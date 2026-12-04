@@ -35,6 +35,73 @@
   // 能力值压缩：减弱属性差异被逐级放大的效应（属性仍然 1–20，但效果向 10 收拢）
   const squash = (v) => 10 + (v - 10) * 0.6;
 
+  // ---------- 原版属性 → 引擎能力 ----------
+  // 球员带 cm（原版 65 项属性，1–20）时，由原版属性合成引擎使用的能力值；
+  // 否则沿用演示数据的简化属性（pac pas fin lng drb tck hea dec pos sta gk）。
+  // 0304 没有“镇定”属性，射门只看射术与技术。
+  const MIX = {
+    pac: { pace: 0.65, acceleration: 0.35 },
+    pas: { passing: 0.6, technique: 0.2, creativity: 0.2 },
+    crs: { crossing: 0.75, technique: 0.25 },
+    fin: { finishing: 0.8, technique: 0.2 },
+    lng: { longShots: 0.8, technique: 0.2 },
+    drb: { dribbling: 0.55, agility: 0.15, balance: 0.1, flair: 0.1, technique: 0.1 },
+    tck: { tackling: 0.7, strength: 0.15, bravery: 0.15 },
+    mrk: { marking: 1 },
+    hea: { heading: 0.5, jumping: 0.35, strength: 0.15 },
+    dec: { decisions: 0.6, anticipation: 0.4 },
+    pos: { positioning: 0.5, anticipation: 0.3, marking: 0.2 },
+    otb: { offTheBall: 1 },
+    sta: { stamina: 0.75, naturalFitness: 0.25 },
+    ftc: { firstTouch: 0.7, technique: 0.3 },
+    gk: { reflexes: 0.35, handling: 0.25, positioning: 0.2, oneOnOnes: 0.2 },
+    gka: { aerialAbility: 0.6, commandOfArea: 0.4 },
+    one: { oneOnOnes: 0.7, reflexes: 0.3 },
+    rush: { rushingOut: 0.5, oneOnOnes: 0.3, anticipation: 0.2 },
+    pen: { penalties: 1 },
+    fkk: { setPieces: 0.6, longShots: 0.4 },
+    crn: { corners: 0.6, crossing: 0.4 },
+    str: { strength: 1 },
+    wr: { workRate: 0.5, teamwork: 0.5 },
+  };
+  const LEGACY = { crs: 'pas', mrk: 'tck', otb: 'dec', ftc: 'drb', gka: 'gk', one: 'gk', rush: 'gk', pen: 'fin', fkk: 'lng', crn: 'pas', str: 'hea', wr: 'sta' };
+  // 位置适应度影响的能力（站位、判断、盯人、跑位、抢断）
+  const POSITIONAL = ['pos', 'dec', 'mrk', 'otb', 'tck'];
+  // 主场优势：主队技术与判断类能力加成（原始 1–20 刻度）
+  const HOME_BONUS = 1.5;
+  const POSS_VALUE = 0.01;
+  const HOME_KEYS = ['pas', 'crs', 'fin', 'lng', 'drb', 'tck', 'hea', 'dec', 'pos'];
+  function baseAttrs(pl) {
+    const a = {};
+    if (pl.cm) {
+      for (const k in MIX) { let v = 0; for (const f in MIX[k]) v += (pl.cm[f] || 1) * MIX[k][f]; a[k] = v; }
+      a.dirt = pl.cm.dirtiness || 8; a.agg = pl.cm.aggression || 10; a.cons = pl.cm.consistency || 12;
+      a.foot = (pl.cm.rightFoot || 0) - (pl.cm.leftFoot || 0); // >0 右脚为主
+    } else {
+      for (const k of ['pac', 'pas', 'fin', 'lng', 'drb', 'tck', 'hea', 'dec', 'pos', 'sta', 'gk']) a[k] = pl[k];
+      for (const k in LEGACY) a[k] = pl[LEGACY[k]];
+      a.dirt = 8; a.agg = 10; a.cons = 14; a.foot = 0;
+    }
+    return a;
+  }
+  // 位置适应度（1–20）：原版位置评分（位置 + 左右中）取较低者
+  function suitability(pl, role) {
+    const r = pl.posr;
+    if (!r) return CLASS[role] === pl.nat ? 20 : 12;
+    const side = (k) => r[k] || 1;
+    switch (role) {
+      case 'GK': return r.goalkeeper || 1;
+      case 'RB': return Math.min(Math.max(r.defender, r.wingBack) || 1, side('rightSide'));
+      case 'LB': return Math.min(Math.max(r.defender, r.wingBack) || 1, side('leftSide'));
+      case 'CB': return Math.min(Math.max(r.defender, r.sweeper) || 1, side('central'));
+      case 'RM': return Math.min(Math.max(r.midfielder, r.attackingMidfielder, r.wingBack * 0.85) || 1, side('rightSide'));
+      case 'LM': return Math.min(Math.max(r.midfielder, r.attackingMidfielder, r.wingBack * 0.85) || 1, side('leftSide'));
+      case 'CM': return Math.min(Math.max(r.midfielder, r.defensiveMidfielder, r.attackingMidfielder) || 1, side('central'));
+      case 'ST': return Math.min(r.attacker || 1, Math.max(side('central'), side('rightSide'), side('leftSide')));
+    }
+    return 10;
+  }
+
   function createMatch(home, away, opts = {}) {
     const teams = [home, away];
     const weatherKey = opts.weather && WEATHER[opts.weather] ? opts.weather : null;
@@ -57,10 +124,10 @@
       R = [0, 1].map((t) => {
         const all = teams[t].players.concat(teams[t].bench || []);
         return all.map((pl, k) => {
-          const a = {};
-          for (const key in pl) if (typeof pl[key] === 'number') a[key] = squash(pl[key]);
+          const base = baseAttrs(pl);
+          if (t === 0) for (const key of HOME_KEYS) base[key] += HOME_BONUS;
           return {
-            gid: t * 16 + k, rid: k, team: t, name: pl.name, nat: pl.nat, raw: pl, a, num: k + 1,
+            gid: t * 16 + k, rid: k, team: t, name: pl.name, nat: pl.nat, raw: pl, base, a: null, form: 0, num: pl.num || k + 1,
             cond: 1, yellow: 0, sentOff: false, played: k < 11, subOff: false, onAt: k < 11 ? 0 : -1, offAt: -1,
             st: { sh: 0, sot: 0, g: 0, as: 0, pa: 0, pc: 0, tk: 0, tkw: 0, fo: 0, sv: 0, kp: 0 },
           };
@@ -74,9 +141,11 @@
         subs: [0, 0], ai: [!!(opts.ai && opts.ai[0]), !!(opts.ai && opts.ai[1])], lastAI: [0, 0],
         tac: [0, 1].map((t) => ({ ...DEFAULT_TAC, formation: teams[t].formation || '4-4-2' })),
         weather: weatherKey || 'sunny', step: 0,
-        stats: [0, 1].map(() => ({ sh: 0, sot: 0, cor: 0, fo: 0, yc: 0, rc: 0, pa: 0, pc: 0, off: 0, cr: 0 })),
+        stats: [0, 1].map(() => ({ sh: 0, sot: 0, cor: 0, fo: 0, yc: 0, rc: 0, pa: 0, pc: 0, off: 0, cr: 0, xg: 0, by: { open: [0, 0], out: [0, 0], head: [0, 0], pen: [0, 0], fk: [0, 0] } })),
       };
       if (!weatherKey) S.weather = pick(['sunny', 'sunny', 'cloudy', 'cloudy', 'rain', 'heavyrain', 'snow', 'wind']);
+      // 当场状态：稳定性越低，发挥起伏越大（原始刻度上的整体偏移）
+      for (const t of R) for (const r of t) { r.form = gauss() * 2.6 * (20 - r.base.cons) / 20; r.a = attrsFor(r, null); }
       S.htAt = HALF_LEN + Math.round(rr(30, 150));
       P = [];
       for (let t = 0; t < 2; t++) {
@@ -91,8 +160,22 @@
       ball = { x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, state: 'dead', owner: -1, fly: null };
       logRids();
     }
-    function setSlot(p, fs) { p.u0 = fs[0]; p.v0 = fs[1]; p.role = fs[2]; p.flag = fs[3] || ''; }
-    function attach(p, r) { p.r = r; p.a = r.a; p.st = r.st; p.name = r.name; }
+    // 场上能力 = 原始能力 + 当场状态，位置类能力再乘以位置适应度系数，最后压缩
+    function attrsFor(r, role) {
+      const k = role ? 0.72 + 0.28 * clamp(suitability(r.raw, role), 1, 20) / 20 : 1;
+      const a = {};
+      for (const key in r.base) {
+        let v = r.base[key];
+        if (key === 'dirt' || key === 'agg' || key === 'cons' || key === 'foot') { a[key] = v; continue; }
+        v = clamp(v + r.form, 1, 20);
+        if (POSITIONAL.includes(key)) v *= k;
+        a[key] = squash(v);
+      }
+      return a;
+    }
+    function refreshA(p) { if (p.r && p.role) p.a = attrsFor(p.r, p.role); }
+    function setSlot(p, fs) { p.u0 = fs[0]; p.v0 = fs[1]; p.role = fs[2]; p.flag = fs[3] || ''; refreshA(p); }
+    function attach(p, r) { p.r = r; p.a = r.a; p.st = r.st; p.name = r.name; refreshA(p); }
     function logRids() {
       const ids = new Int16Array(22);
       for (let i = 0; i < 22; i++) ids[i] = P[i].off ? -1 : P[i].r.gid;
@@ -148,7 +231,7 @@
         const perp = Math.abs(px * dy - py * dx);
         const reach = 1.6 + along * 0.08;
         if (perp < reach + 1.5) {
-          const r = ((reach + 1.5 - perp) / (reach + 1.5)) * (0.34 + q.a.pos * 0.014);
+          const r = ((reach + 1.5 - perp) / (reach + 1.5)) * (0.2 + q.a.pos * 0.024);
           risk += r;
           if (r > wr) { wr = r; who = q; wpt = { x: sx + dx * Math.min(along, L), y: sy + dy * Math.min(along, L) }; }
         }
@@ -164,6 +247,7 @@
       const attr = d > 20 ? p.a.lng : p.a.fin;
       xg *= 0.8 + 0.02 * attr;
       if (pressure < 1.5) xg *= 0.55; else if (pressure < 3) xg *= 0.8;
+      if (d > 20) xg *= 1.3;
       if (d > 20 && W_().wind) xg *= 0.75;
       return { xg: Math.min(xg, 0.8), d, ang };
     }
@@ -249,7 +333,7 @@
       if (!r) return null;
       if (r.taker === p.id) return { x: r.x, y: r.y };
       if (r.kind === 'kickoff') return null;
-      if (r.kind === 'corner' || r.kind === 'penalty') {
+      if (r.kind === 'corner' || r.kind === 'penalty' || (r.kind === 'freekick' && r.cross)) {
         const att = p.team === r.team;
         const gx = r.kind === 'corner' ? (r.x < W / 2 ? 0 : W) : goalX(r.team);
         const s = gx === 0 ? 1 : -1;
@@ -281,6 +365,12 @@
       }
       if (r.kind === 'penalty') { shoot(taker, { penalty: true }); return; }
       if (r.kind === 'freekick' && r.direct) { shoot(taker, { freekick: true }); return; }
+      if (r.kind === 'freekick' && r.cross) {
+        const gx = goalX(r.team), s = gx === 0 ? 1 : -1;
+        startFly('cross', taker, gx + s * rr(5, 13), H / 2 + rr(-8, 8), { lofted: true, corner: true });
+        taker.st.pa++; S.stats[r.team].pa++;
+        return;
+      }
       giveBall(taker);
       S.decide = S.t;
       S.restrictShort = r.kind === 'throw' || r.kind === 'kickoff';
@@ -293,21 +383,30 @@
       const nd = nearestOpp(p.team, p.x, p.y).d;
       let { xg, d } = xgAt(p, p.x, p.y, nd);
       const gk = gkOf(1 - p.team);
-      const gkA = gk ? gk.a.gk : 6;
-      let oT = clamp(0.3 + 0.012 * (d > 20 ? p.a.lng : p.a.fin) - (d > 22 ? 0.07 : 0) - (nd < 1.5 ? 0.1 : 0) - (d > 20 && W_().wind ? 0.06 : 0), 0.15, 0.7);
+      // 单刀（门前 16 米内、身边没有防守球员）时门将看一对一能力
+      const oneOnOne = !opt.penalty && !opt.freekick && !opt.header && d < 16 && nd > 3;
+      const gkA = gk ? (oneOnOne ? (gk.a.gk + gk.a.one) / 2 : gk.a.gk) : 6;
+      let oT = clamp(0.4 + 0.012 * (d > 20 ? p.a.lng : p.a.fin) - (d > 22 ? 0.07 : 0) - (nd < 1.5 ? 0.1 : 0) - (d > 20 && W_().wind ? 0.06 : 0), 0.15, 0.7);
       let pBlock = 0;
-      if (opt.penalty) { xg = 0.76; oT = 0.9; }
-      else if (opt.freekick) { xg = 0.012 + p.a.lng * 0.0018; oT = 0.38; }
+      if (opt.penalty) { xg = 0.62 + p.a.pen * 0.012; oT = 0.86 + p.a.pen * 0.004; }
+      else if (opt.freekick) { xg = 0.01 + p.a.fkk * 0.002; oT = 0.3 + p.a.fkk * 0.008; }
       else if (opt.header) { xg = opt.xg; oT = 0.38 + p.a.hea * 0.012; }
       else pBlock = Math.min(0.35, laneRisk(p.team, p.x, p.y, gx, H / 2).risk * 0.45);
       const gkF = clamp(1.3 - 0.03 * gkA, 0.7, 1.15);
-      const pGoalOnT = clamp((xg / oT) * gkF, 0.03, opt.penalty ? 0.85 : 0.92);
+      // 运动战禁区内射门的实际转化低于选择射门时的估计（门将站位、仓促起脚）
+      const conv = opt.penalty || opt.freekick || opt.header ? 1 : d > 20 ? 1.35 : 0.9;
+      const pGoalOnT = clamp((xg / oT) * conv * (opt.penalty ? 0.5 + 0.5 * gkF : gkF), 0.03, opt.penalty ? 0.9 : 0.92);
       let outcome;
       if (rnd() < pBlock) outcome = 'block';
       else if (rnd() < oT) outcome = rnd() < pGoalOnT ? 'goal' : rnd() < 0.55 * W_().catchK ? 'catch' : 'parry';
       else outcome = 'miss';
 
       p.st.sh++; S.stats[p.team].sh++;
+      // 按射门类型统计 [射门, 进球]：禁区外 = 距离球门线超过 16.5 米或横向超出禁区
+      const outBox = Math.abs(p.x - gx) > 16.5 || Math.abs(p.y - H / 2) > 20.16;
+      const kind = opt.penalty ? 'pen' : opt.freekick ? 'fk' : opt.header ? 'head' : outBox ? 'out' : 'open';
+      S.stats[p.team].by[kind][0]++;
+      S.stats[p.team].xg += Math.min(1, oT * pGoalOnT * (1 - pBlock));
       if (outcome === 'goal' || outcome === 'catch' || outcome === 'parry') { p.st.sot++; S.stats[p.team].sot++; }
       if (S.lastPassFrom >= 0 && S.t - S.lastPassT < 6 && P[S.lastPassFrom].team === p.team && S.lastPassFrom !== p.id) P[S.lastPassFrom].st.kp++;
 
@@ -325,7 +424,7 @@
       else if (d > 22) ev('shot', pick([`${nm}在${Math.round(d)}米外起脚远射！`, `${nm}大力远射！`]), { team: p.team, key: true });
       else ev('shot', pick([`${nm}起脚射门！`, `${nm}抓住机会打门！`, `${nm}拔脚怒射！`]), { team: p.team, key: true });
 
-      startFly('shot', p, tx, ty, { outcome, shooter: p.id, header: !!opt.header });
+      startFly('shot', p, tx, ty, { outcome, shooter: p.id, header: !!opt.header, skind: kind });
       if (opt.header) ball.fly.h = 0.4;
     }
 
@@ -339,6 +438,7 @@
         case 'goal': {
           S.score[p.team]++;
           p.st.g++;
+          S.stats[p.team].by[f.skind][1]++;
           let as = '';
           if (S.lastPassFrom >= 0 && S.t - S.lastPassT < 8 && P[S.lastPassFrom].team === p.team && S.lastPassFrom !== p.id) {
             P[S.lastPassFrom].st.as++; as = `，${P[S.lastPassFrom].name}助攻`;
@@ -356,7 +456,7 @@
         case 'parry':
           if (gk) gk.st.sv++;
           ev('save', pick([`${gk ? gk.name : '门将'}奋力将球扑出！`, `好球！${gk ? gk.name : '门将'}单掌托出！`]) + (W_().catchK < 0.9 && rnd() < 0.4 ? '湿滑的皮球没能抱住。' : ''), { team: def, key: true });
-          if (rnd() < 0.55) {
+          if (rnd() < 0.3) {
             S.stats[p.team].cor++;
             ev('corner', `${teams[p.team].name}获得角球。`, { team: p.team, ext: true });
             cornerFor(p.team, f.ty < H / 2 ? 0 : H);
@@ -368,7 +468,7 @@
           break;
         case 'block':
           ev('block', '射门被防守球员挡了出去。', { team: def, ext: true });
-          if (rnd() < 0.45) { S.stats[p.team].cor++; ev('corner', `${teams[p.team].name}获得角球。`, { team: p.team, ext: true }); cornerFor(p.team, ball.y < H / 2 ? 0 : H); }
+          if (rnd() < 0.3) { S.stats[p.team].cor++; ev('corner', `${teams[p.team].name}获得角球。`, { team: p.team, ext: true }); cornerFor(p.team, ball.y < H / 2 ? 0 : H); }
           else looseBall(ball.x, ball.y, -s * rr(-3, 8), rr(-6, 6), def);
           break;
       }
@@ -377,7 +477,7 @@
       const gx = goalX(team);
       const cx = gx === 0 ? 0.5 : W - 0.5, cy = side === 0 ? 0.5 : H - 0.5;
       const cand = P.filter((q) => q.team === team && !q.off && q.role !== 'GK');
-      const taker = cand.sort((a, b) => b.a.pas - a.a.pas)[0];
+      const taker = cand.sort((a, b) => b.a.crn - a.a.crn)[0];
       setRestart('corner', team, cx, cy, { wait: 4, taker: taker.id });
     }
     function goalKick(team) {
@@ -405,33 +505,40 @@
       const gx = goalX(att.team);
       const inBox = Math.abs(att.x - gx) < 16.5 && Math.abs(att.y - H / 2) < 20.16;
       ev('foul', pick([`${def.name}对${att.name}犯规。`, `${def.name}放倒了${att.name}，裁判鸣哨。`]), { team: def.team, ext: inBox });
-      if (rnd() < (inBox ? 0.3 : 0.1)) {
+      if (rnd() < (inBox ? 0.32 : 0.12) * (0.6 + 0.04 * def.a.dirt)) {
         def.r.yellow++;
         if (def.r.yellow >= 2) {
           ev('red', `${def.name}吃到第二张黄牌，被罚下场！`, { team: def.team, key: true, pid: def.r.gid });
           sendOff(def);
         } else { ev('yellow', `裁判向${def.name}出示黄牌。`, { team: def.team, pid: def.r.gid }); S.stats[def.team].yc++; }
       }
-      if (inBox && rnd() < 0.55) {
+      if (inBox && rnd() < 0.17) {
         ev('pen', '点球！裁判果断指向点球点！', { team: att.team, key: true });
         const s = gx === 0 ? 1 : -1;
-        const cand = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.fin - a.a.fin);
+        const cand = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.pen - a.a.pen);
         setRestart('penalty', att.team, gx + s * 11, H / 2, { wait: 5, taker: cand[0].id });
         return;
       }
+      // 危险区域的任意球：正面由定位球最好的球员决定直接打门还是传中；侧面一般传中找头球
       const dG = dist(att.x, att.y, gx, H / 2);
-      const direct = dG < 28 && Math.abs(att.y - H / 2) < 12;
-      let taker = att;
-      if (direct) {
-        taker = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.lng - a.a.lng)[0];
-        ev('fk', `${teams[att.team].name}在危险区域获得任意球。`, { team: att.team, ext: true });
+      const central = Math.abs(att.y - H / 2) < 14;
+      const setPiece = dG < (central ? 32 : 38) && Math.abs(att.x - gx) > 5;
+      let taker = att, direct = false, cross = false;
+      if (setPiece) {
+        taker = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.fkk - a.a.fkk)[0];
+        if (central && dG < 30 && rnd() < clamp(0.15 + (taker.a.fkk - 10) * 0.04, 0.08, 0.4)) direct = true;
+        else if (rnd() < 0.7) cross = true;
+        if (direct || cross) ev('fk', `${teams[att.team].name}在危险区域获得任意球。`, { team: att.team, ext: true });
       }
-      setRestart('freekick', att.team, clamp(att.x, 1, W - 1), clamp(att.y, 1, H - 1), { wait: direct ? 4 : 2, taker: taker.id, direct });
+      setRestart('freekick', att.team, clamp(att.x, 1, W - 1), clamp(att.y, 1, H - 1), { wait: direct || cross ? 4 : 2, taker: taker.id, direct, cross });
     }
     function tackle(d, c) {
       d.st.tk++;
-      const pFoul = clamp(0.075 - d.a.tck * 0.0025, 0.02, 0.07) * (d.r.yellow ? 0.4 : 1);
-      const pWin = clamp(0.42 + (d.a.tck - c.a.drb) * 0.014 + (d.r.cond - c.r.cond) * 0.15, 0.2, 0.7);
+      const gx = goalX(c.team);
+      const inBox = Math.abs(c.x - gx) < 16.5 && Math.abs(c.y - H / 2) < 20.16;
+      // 禁区内出脚更谨慎
+      const pFoul = clamp(0.064 - d.a.tck * 0.0021, 0.017, 0.06) * (0.7 + 0.03 * d.a.agg) * (d.r.yellow ? 0.4 : 1) * (inBox ? 0.45 : 1);
+      const pWin = clamp(0.42 + (d.a.tck - c.a.drb) * 0.024 + (d.a.str - c.a.str) * 0.008 + (d.r.cond - c.r.cond) * 0.15, 0.15, 0.75);
       const r = rnd();
       if (r < pFoul) { foul(d, c); return; }
       if (r < pFoul + pWin) {
@@ -455,28 +562,38 @@
       const short = S.restrictShort, longOnly = S.restrictLong;
       S.restrictShort = S.restrictLong = false;
       const isGK = c.role === 'GK';
+      // 内锋：惯用脚与所在边路相反（右路左脚、左路右脚），持球后内切而不是下底传中
+      const inverted = (q) => (q.role === 'RM' && q.a.foot < -3) || (q.role === 'LM' && q.a.foot > 3);
       const wx = W_();
       const offs = offsideSet(team);
+      // 控球本身的价值：保住球权的选项（传球成功、带球、持球）都加上它，
+      // 否则本方半场的传球几乎没有价值，后卫一受压就大脚解围，球权来回易手、强弱队控球率没有差别
+      // 只在组织阶段（本方半场到中场）起作用，进入前场后以制造机会为主
+      const B = POSS_VALUE * (tac.passing === 'short' ? 1.25 : tac.passing === 'long' ? 0.75 : 1) * clamp((0.72 - u) / 0.3, 0, 1);
       const lineExactCache = [lineExact(0), lineExact(1)];
 
       // 射门
       const dG = dist(c.x, c.y, gx, H / 2);
       if (!short && !longOnly && !isGK && dG < 34) {
         const { xg } = xgAt(c, c.x, c.y, nd);
-        let minXg = 0.05 - 0.004 * m, k = 0.85;
+        // 好球员少打低质量射门：门槛随“决策”提高
+        const minXg = 0.135 - 0.006 * m + (c.a.dec - 12) * 0.002;
         if (dG > 20) {
-          minXg = 0.026 - 0.004 * m;
-          k = 1.3 + (c.a.lng - 12) * 0.05; // 远射还会带来角球和补射机会
-          if (tac.longshots === 'more') { minXg -= 0.01; k *= 1.15; }
-          if (tac.longshots === 'less') minXg = 1;
-        }
-        if (xg >= minXg || dG < 12) opts.push({ type: 'shot', val: xg * k });
+          // 远射：不用硬门槛（远射 xG 集中在很窄的区间，硬门槛会让远射数量大起大落），
+          // 而是随 xG 平滑提高起脚意愿；远射能力越好越愿意尝试
+          const lo = 0.03 - 0.004 * m - (tac.longshots === 'more' ? 0.008 : 0);
+          let will = clamp((xg - lo) / 0.03, 0, 1) * clamp(0.5 + (c.a.lng - 10) * 0.07, 0.2, 0.9);
+          if (tac.longshots === 'more') will *= 1.6;
+          if (tac.longshots === 'less') will = 0;
+          const k = 1.1 + (c.a.lng - 12) * 0.06; // 远射还会带来角球和补射机会
+          if (rnd() < will) opts.push({ type: 'shot', val: xg * k });
+        } else if (xg >= minXg || dG < 7) opts.push({ type: 'shot', val: xg * 0.85 });
       }
       // 传球与直塞
       const maxL = tac.passing === 'short' ? 38 : isGK ? 60 : 50;
       for (const t of mates(c)) {
         if (t.role === 'GK' && u > 0.3) continue;
-        if (offs.includes(t.id) && rnd() < 0.3 + c.a.dec * 0.02) continue; // 传球者看到了越位
+        if (offs.includes(t.id) && rnd() < 0.05 + c.a.dec * 0.02) continue; // 传球者看到了越位
         const tx = t.x + t.vx * 0.5, ty = t.y + t.vy * 0.5;
         const L = dist(c.x, c.y, tx, ty);
         if (L < 4 || L > maxL) continue;
@@ -485,12 +602,13 @@
         const lofted = L > 30 || isGK;
         const lr = laneRisk(team, c.x, c.y, tx, ty);
         const risk = lofted ? lr.risk * 0.45 + 0.1 + wx.loft : lr.risk;
-        const pS = clamp(0.975 - 0.005 * L - risk - (12 - c.a.pas) * 0.006 - (nd < 2 ? 0.06 : 0) - wx.pass, 0.05, 0.97);
+        // 传球成功率：传球能力差异要能体现在控球上（强队控球更多）；被贴身时技术好的球员受影响小
+        const pS = clamp(0.975 - 0.005 * L - risk - (12 - c.a.pas) * 0.016 - (nd < 2 ? 0.06 + (12 - c.a.ftc) * 0.006 : 0) - wx.pass, 0.05, 0.97);
         const no = nearestOpp(team, tx, ty).d;
         const crowd = opps(team).filter((q) => dist(q.x, q.y, tx, ty) < 7).length;
         let V = (threatAt(team, tx, ty) * (no < 2.5 ? 0.7 : no < 5 ? 0.88 : 1)) / (1 + 0.22 * crowd);
         if (L > 28) V *= tac.passing === 'long' ? 1.18 : tac.passing === 'short' ? 0.8 : 1;
-        opts.push({ type: 'pass', to: t, tx, ty, p: pS, lr, lofted, val: pS * V - (1 - pS) * lossAt(team, c.x, c.y) });
+        opts.push({ type: 'pass', to: t, tx, ty, p: pS, lr, lofted, val: pS * (V + B) - (1 - pS) * lossAt(team, c.x, c.y) });
 
         const ut = tU(team, t.x);
         // 直塞需要对方防线身后有足够空间（低位防守时几乎没有）
@@ -502,43 +620,45 @@
             const lr2 = laneRisk(team, c.x, c.y, ax, ay);
             const space = nearestOpp(team, ax, ay).d;
             const pace = (t.a.pac - nearestOpp(team, t.x, t.y).p.a.pac) * 0.008;
-            const p2 = clamp(0.8 - 0.006 * L2 - lr2.risk * 1.1 - (12 - c.a.pas) * 0.008 + Math.min(space, 8) * 0.025 + pace - 0.17 - wx.pass, 0.04, 0.8);
+            const p2 = clamp(0.8 - 0.006 * L2 - lr2.risk * 1.1 - (12 - c.a.pas) * 0.016 + Math.min(space, 8) * 0.025 + pace - 0.17 - wx.pass, 0.04, 0.8);
             const V2 = threatAt(team, ax, ay) * 1.1 * (tac.passing === 'short' ? 0.92 : 1);
-            opts.push({ type: 'through', to: t, tx: ax, ty: ay, p: p2, lr: lr2, val: p2 * V2 - (1 - p2) * lossAt(team, c.x, c.y) });
+            opts.push({ type: 'through', to: t, tx: ax, ty: ay, p: p2, lr: lr2, val: p2 * (V2 + B) - (1 - p2) * lossAt(team, c.x, c.y) });
           }
         }
       }
       // 传中
-      if (!short && !isGK && Math.abs(v - 0.5) > 0.22 && u > 0.6) {
+      if (!short && !isGK && Math.abs(v - 0.5) > 0.18 && u > 0.55) {
         const box = P.filter((q) => q.team === team && !q.off && q !== c && Math.abs(q.x - gx) < 24 && Math.abs(q.y - H / 2) < 16);
         if (box.length) {
           const tg = pick(box);
           // 传向抢点队员身前的空当：近点、点球点附近
           const tgt = { x: gx - s * clamp(Math.abs(tg.x - gx) - rr(4, 9), 5, 13), y: lerp(tg.y, H / 2, 0.3) };
-          const pW = 0.22 + Math.min(box.length, 3) * 0.1 + (c.a.pas - 10) * 0.01 - wx.loft;
+          const pW = 0.22 + Math.min(box.length, 3) * 0.1 + (c.a.crs - 10) * 0.01 - wx.loft;
           const early = u < 0.72 ? 0.8 : 1;
-          opts.push({ type: 'cross', to: tg, val: pW * 0.3 * early * (tac.passing === 'long' ? 1.12 : 1) * (u > 0.8 ? 1.2 : 1), tx: clamp(tgt.x + rr(-2, 2), 2, W - 2), ty: clamp(tgt.y + rr(-2.5, 2.5), H / 2 - 12, H / 2 + 12) });
+          opts.push({ type: 'cross', to: tg, val: pW * 0.3 * early * (inverted(c) ? 0.7 : 1) * (tac.passing === 'long' ? 1.12 : 1) * (u > 0.8 ? 1.2 : 1), tx: clamp(tgt.x + rr(-2, 2), 2, W - 2), ty: clamp(tgt.y + rr(-2.5, 2.5), H / 2 - 12, H / 2 + 12) });
         }
       }
       // 带球推进 / 过人
       if (!isGK && !longOnly) {
-        const wide = ['RM', 'LM', 'RB', 'LB'].includes(c.role) && Math.abs(v - 0.5) > 0.25;
+        const wide = ['RM', 'LM', 'RB', 'LB'].includes(c.role) && Math.abs(v - 0.5) > 0.25 && !(inverted(c) && u > 0.6);
         const ahx = clamp(c.x + s * 7, 2, W - 2);
-        const ahy = clamp(c.y + (H / 2 - c.y) * (wide ? 0.02 : u > 0.7 ? 0.35 : 0.08), 3, H - 3);
+        const ahy = clamp(c.y + (H / 2 - c.y) * (wide ? 0.02 : inverted(c) && u > 0.6 ? 0.3 : u > 0.7 ? 0.35 : 0.08), 3, H - 3);
         let front = null, fd = 1e9;
         for (const q of opps(team)) {
           const dx = (q.x - c.x) * s, dd = dist(q.x, q.y, c.x, c.y);
           if (dx > -0.5 && dd < 6 && Math.abs(q.y - c.y) < dd * 0.9 + 0.5 && dd < fd) { fd = dd; front = q; }
         }
-        const mk = 1 + 0.06 * m + (wide && u > 0.55 ? 0.08 : 0);
-        if (!front) opts.push({ type: 'carry', tx: ahx, ty: ahy, val: (threatAt(team, ahx, ahy) * 0.97 + 0.002) * mk });
+        // 离球门 22 米内继续带球的收益要打折：防守球员和门将都在收缩，带不到那么近
+        const mk = (1 + 0.06 * m + (wide && u > 0.55 ? 0.08 : 0)) * (dG < 22 && !wide ? 0.72 : 1);
+        if (!front) opts.push({ type: 'carry', tx: ahx, ty: ahy, val: (threatAt(team, ahx, ahy) * 0.97 + 0.002) * mk + B });
         else if (!short) {
-          const pT = clamp(0.36 + (c.a.drb - front.a.tck) * 0.014 + (c.a.pac - front.a.pac) * 0.006 + (c.r.cond - front.r.cond) * 0.15, 0.15, 0.65);
-          opts.push({ type: 'carry', tx: ahx, ty: ahy, front, pT, val: (pT * threatAt(team, ahx, ahy) - (1 - pT) * lossAt(team, c.x, c.y)) * mk });
+          const pT = clamp(0.36 + (c.a.drb - front.a.tck) * 0.024 + (c.a.pac - front.a.pac) * 0.01 + (c.r.cond - front.r.cond) * 0.15, 0.15, 0.65);
+          opts.push({ type: 'carry', tx: ahx, ty: ahy, front, pT, val: (pT * threatAt(team, ahx, ahy) - (1 - pT) * lossAt(team, c.x, c.y)) * mk + pT * B });
         }
       }
-      if (!isGK && u < 0.3 && nd < 3.5) opts.push({ type: 'clear', val: 0.012 * (tac.passing === 'long' ? 1.3 : 1) });
-      if (!isGK && !short && !longOnly) opts.push({ type: 'hold', val: threatAt(team, c.x, c.y) * (nd < 2.5 ? 0.6 : 0.88) });
+      // 解围：压力越大越想大脚解围；判断好的球员更愿意组织出球（4.1.4：好球员少传碰运气的长传）
+      if (!isGK && u < 0.3 && nd < 3.5) opts.push({ type: 'clear', val: B * 0.3 + (0.002 + (3.5 - nd) * 0.0028) * clamp(1.5 - c.a.dec * 0.04, 0.8, 1.3) * (1.35 - u) * (tac.passing === 'long' ? 1.3 : 1) });
+      if (!isGK && !short && !longOnly) opts.push({ type: 'hold', val: (threatAt(team, c.x, c.y) + B) * (nd < 2.5 ? 0.6 : 0.88) });
 
       const noise = 0.0045 * (1.7 - c.a.dec / 20) * (1 + (1 - c.r.cond) * 1.5);
       let best = null, bv = -1e9;
@@ -570,7 +690,7 @@
           c.st.pa++; S.stats[team].pa++; S.stats[team].cr++;
           S.lastPassFrom = c.id; S.lastPassT = S.t;
           ev('cross', pick([`${c.name}从边路传中。`, `${c.name}起球传向禁区！`, `${c.name}送出一脚弧线球。`]), { team, ext: true });
-          const dev = W_().wind ? 4 : 1.5 + (14 - c.a.pas) * 0.25;
+          const dev = W_().wind ? 4 : 1.5 + (14 - c.a.crs) * 0.25;
           startFly('cross', c, o.tx + rr(-dev, dev), o.ty + rr(-dev, dev), { lofted: true, aim: o.to ? o.to.id : -1 });
           break;
         }
@@ -583,7 +703,7 @@
               if (tU(team, c.x) > 0.6 && rnd() < 0.35) ev('dribble', pick([`${c.name}晃过了${d.name}！`, `${c.name}一个变向摆脱${d.name}。`]), { team, ext: true });
             } else {
               d.st.tkw++;
-              if (rnd() < 0.06 * (d.r.yellow ? 0.4 : 1)) { foul(d, c); break; }
+              if (rnd() < 0.035 * (0.7 + 0.03 * d.a.agg) * (d.r.yellow ? 0.4 : 1)) { foul(d, c); break; }
               if (rnd() < 0.5) giveBall(d); else looseBall(c.x, c.y, rr(-4, 4), rr(-4, 4), d.team);
               c.beaten = S.t + 0.8;
               break;
@@ -616,7 +736,7 @@
       const r = f.to >= 0 ? P[f.to] : null;
       // 门将出击扑掉身后球
       const gkD = gkOf(1 - P[f.from].team);
-      if (r && r.through && gkD && dist(gkD.x, gkD.y, f.tx, f.ty) < 7 && rnd() < 0.35 + gkD.a.gk * 0.01) {
+      if (r && r.through && gkD && dist(gkD.x, gkD.y, f.tx, f.ty) < 7 && rnd() < 0.35 + gkD.a.rush * 0.01) {
         ev('claim', `${gkD.name}果断出击，抢在${r.name}之前把球没收。`, { team: gkD.team, ext: true });
         gkD.x = f.tx; gkD.y = f.ty; r.through = false; giveBall(gkD); S.decide = S.t + rr(1.2, 2);
         return;
@@ -625,7 +745,7 @@
         if (r.team === P[f.from].team) {
           if (f.off.includes(r.id)) { callOffside(r); return; }
           // 停球失误（雨雪天更明显）
-          if (rnd() < 0.02 + W_().touch * (1.3 - r.a.drb * 0.03)) {
+          if (rnd() < clamp(0.02 + (12 - r.a.ftc) * 0.004, 0.005, 0.05) + W_().touch * (1.3 - r.a.ftc * 0.03)) {
             looseBall(f.tx, f.ty, (dx / L) * 3 * rk, (dy / L) * 3 * rk, r.team);
             if (W_().touch > 0.03 && rnd() < 0.3) ev('touch', `${r.name}停球失误，湿滑的场地让球溜走了。`, { team: r.team });
             return;
@@ -641,7 +761,7 @@
     function resolveCross(f) {
       const team = P[f.from].team;
       const gk = gkOf(1 - team);
-      if (gk && dist(gk.x, gk.y, f.tx, f.ty) < 6 && rnd() < (0.1 + gk.a.gk * 0.008) * W_().catchK) {
+      if (gk && dist(gk.x, gk.y, f.tx, f.ty) < 6 && rnd() < (0.1 + gk.a.gka * 0.008) * W_().catchK) {
         ev('claim', `${gk.name}出击将球没收。`, { team: 1 - team, ext: true });
         gk.x = f.tx; gk.y = f.ty; giveBall(gk); S.decide = S.t + rr(1.5, 2.5);
         return;
@@ -660,12 +780,13 @@
         P[f.from].st.pc++; S.stats[team].pc++;
         win.x = f.tx; win.y = f.ty; ball.x = f.tx; ball.y = f.ty;
         const d = dist(f.tx, f.ty, goalX(team), H / 2);
-        const xg = clamp(0.21 * Math.exp(-(d - 6) / 6) * (0.65 + win.a.hea * 0.03), 0.02, 0.36);
-        if (d < 17) shoot(win, { header: true, xg });
-        else { looseBall(f.tx, f.ty, 0, 0, team); }
+        const xg = clamp(0.27 * Math.exp(-(d - 6) / 6) * (0.65 + win.a.hea * 0.03), 0.02, 0.4);
+        // 争到头球也不一定能直接攻门：位置越远、头球越差，越可能只是摆渡/回做
+        if (d < 17 && rnd() < clamp(0.62 + (win.a.hea - 10) * 0.04 - (d - 8) * 0.02, 0.3, 0.9)) shoot(win, { header: true, xg });
+        else { looseBall(f.tx, f.ty, rr(-3, 3), rr(-3, 3), team); }
       } else {
         const s = goalX(team) === W ? -1 : 1;
-        if (rnd() < 0.3) {
+        if (rnd() < 0.15) {
           ev('clear', `${win.name}把球顶出了底线。`, { team: win.team });
           S.stats[team].cor++; ev('corner', `${teams[team].name}获得角球。`, { team, ext: true });
           cornerFor(team, f.ty < H / 2 ? 0 : H);
@@ -678,6 +799,10 @@
 
     // ---------- 跑位 ----------
     function targetsAndMove() {
+      // 两阶段更新：先按同一时刻的位置算出所有人的目标，再统一移动。
+      // 逐个移动会让后处理的一方（客队）看到对手本帧的新位置，等于反应零延迟，镜像对局中客队明显占优。
+      const moves = [];
+      const mv = (p, tx, ty, k) => { moves.push(p, tx, ty, k); };
       const carrier = ball.state === 'own' ? P[ball.owner] : null;
       const bx = ball.state === 'fly' ? ball.fly.tx : ball.x;
       const by = ball.state === 'fly' ? ball.fly.ty : ball.y;
@@ -713,18 +838,26 @@
         if (p === carrier) {
           if (S.carry) { tx = S.carry.tx; ty = S.carry.ty; urgent = true; }
           else { tx = p.x + (goalX(team) - p.x) * 0.02; ty = p.y; }
-          move(p, clamp(tx, 1, W - 1), clamp(ty, 1, H - 1), urgent ? 0.82 : 0.3);
+          mv(p, clamp(tx, 1, W - 1), clamp(ty, 1, H - 1), urgent ? 0.82 : 0.3);
           continue;
         }
         const rt = S.restart ? restartTarget(p) : null;
-        if (rt) { move(p, rt.x, rt.y, 0.9); continue; }
-        if (S.restart && S.restart.kind === 'kickoff') { move(p, p.x, p.y, 0.2); continue; }
+        if (rt) { mv(p, rt.x, rt.y, 0.9); continue; }
+        if (S.restart && S.restart.kind === 'kickoff') { mv(p, p.x, p.y, 0.2); continue; }
         if (p.role === 'GK') {
           const u = poss ? 0.05 + 0.08 * bu : 0.012 + 0.04 * bu;
           tx = wX(team, u); ty = wY(team, 0.5 + (bv - 0.5) * 0.22);
           if (ball.state === 'loose' && dist(ball.x, ball.y, ownGoalX(team), H / 2) < 15) { tx = ball.x; ty = ball.y; urgent = true; }
+          // 对方带球逼近：门将出击封角度，出击意识越好站得越靠前
+          if (carrier && carrier.team !== team) {
+            const gx = ownGoalX(team), dc = dist(carrier.x, carrier.y, gx, H / 2);
+            if (dc < 20) {
+              const out = clamp(2 + p.a.rush * 0.25, 2.5, 6.5), k = Math.min(out / dc, 0.92);
+              tx = gx + (carrier.x - gx) * k; ty = H / 2 + (carrier.y - H / 2) * k; urgent = dc < 12;
+            }
+          }
           if (ball.state === 'fly' && ball.fly.kind === 'pass' && ball.fly.to >= 0 && P[ball.fly.to].through && P[ball.fly.to].team !== team && dist(ball.fly.tx, ball.fly.ty, ownGoalX(team), H / 2) < 22) { tx = ball.fly.tx; ty = ball.fly.ty; urgent = true; }
-          move(p, tx, ty, urgent ? 1 : 0.55);
+          mv(p, tx, ty, urgent ? 1 : 0.55);
           continue;
         }
         let u, v;
@@ -738,10 +871,12 @@
             const fwd = p.role === 'ST' ? 0.06 : ['RM', 'LM'].includes(p.role) ? 0.05 : p.role === 'CM' ? 0.04 : 0.02;
             p.ru = rr(-0.03, fwd); p.rv = rr(-0.07, 0.07);
             // 跑位时机失误：偶尔冲过对方防线
-            if (['ST', 'RM', 'LM'].includes(p.role) && bu > 0.45 && rnd() < 0.12 + (20 - p.a.dec) * 0.012) p.misUntil = S.t + rr(1.5, 3.5);
+            if (['ST', 'RM', 'LM'].includes(p.role) && bu > 0.45 && rnd() < 0.11 + (20 - p.a.otb) * 0.012) p.misUntil = S.t + rr(1.5, 3);
           }
           u += p.ru; v += p.rv;
           if (bu > 0.55 && ['RM', 'LM'].includes(p.role)) u += 0.13;
+          // 球在中路前场：无球跑动好的边前卫斜插肋部
+          if (bu > 0.62 && Math.abs(bv - 0.5) < 0.2 && ['RM', 'LM'].includes(p.role) && p.a.otb > 12) { u += 0.012 * (p.a.otb - 12); v = lerp(v, 0.5, 0.3); }
           if (bu > 0.6 && ['RB', 'LB'].includes(p.role)) u += 0.05 + 0.03 * m;
           if (p.flag === 'hold') u -= 0.06;
           const wideBall = Math.abs(bv - 0.5) > 0.24 && bu > 0.6;
@@ -754,7 +889,9 @@
             else if (p.flag === 'runner') { u = Math.max(u, 0.86); v = 0.5; }
             else if ((p.role === 'RM' && bv > 0.6) || (p.role === 'LM' && bv < 0.4)) { u = Math.max(u, 0.86); v = bv < 0.5 ? 0.68 : 0.32; }
           }
-          if (!p.through) u = Math.min(u, offL[team] - 0.008 + (p.misUntil > S.t ? 0.03 : 0));
+          // 跑位时机失误：这段时间里球员真的越过了对方防线（而不只是放宽上限）
+          if (p.misUntil > S.t && !p.through) u = Math.max(u, offL[team] + 0.02);
+          else if (!p.through) u = Math.min(u, offL[team] - 0.008);
         } else {
           const k = clamp((bu - 0.12) / 0.7, 0, 1);
           const shift = 0.03 * (m > 0 ? 1 : 0) + (S.tac[team].press === 'high' ? 0.04 : 0);
@@ -776,7 +913,9 @@
         if (!poss && ['CB', 'RB', 'LB'].includes(p.role) && tU(team, ball.x) < 0.6) {
           let mk = null, md = 11;
           for (const q of opps(team)) { const d = dist(q.x, q.y, tx, ty); if (d < md && q.role !== 'GK') { md = d; mk = q; } }
-          if (mk) { const gx = ownGoalX(team); tx = lerp(tx, mk.x + (gx - mk.x) * 0.06, 0.55); ty = lerp(ty, mk.y, 0.55); }
+          // 盯人越好贴得越紧
+          const tight = 0.35 + p.a.mrk * 0.02;
+          if (mk) { const gx = ownGoalX(team); tx = lerp(tx, mk.x + (gx - mk.x) * 0.06, tight); ty = lerp(ty, mk.y, tight); }
         }
         if (ball.state === 'fly' && ball.fly.to === p.id) { tx = ball.fly.tx; ty = ball.fly.ty; urgent = true; }
         else if (ball.state === 'fly' && ball.fly.kind === 'cross' && p.role !== 'GK' && (ball.fly.aim === p.id || dist(p.x, p.y, ball.fly.tx, ball.fly.ty) < 11)) { tx = ball.fly.tx; ty = ball.fly.ty; urgent = true; }
@@ -790,8 +929,9 @@
           const k2 = tU(team, carrier.x) < 0.5 ? 3 : S.tac[team].press === 'high' ? 4.5 : 6;
           tx = carrier.x + ((gx - carrier.x) / L) * k2; ty = carrier.y + ((H / 2 - carrier.y) / L) * k2;
         }
-        move(p, tx, ty, urgent ? 1 : 0.62);
+        mv(p, tx, ty, urgent ? 1 : 0.62);
       }
+      for (let i = 0; i < moves.length; i += 4) move(moves[i], moves[i + 1], moves[i + 2], moves[i + 3]);
     }
     function move(p, tx, ty, intensity) {
       const vm = vmax(p) * (p.beaten > S.t ? 0.6 : 1);
@@ -959,9 +1099,16 @@
 
       if (ball.state === 'own') {
         const c = P[ball.owner];
+        // 越靠近本方球门，防守球员上抢越坚决
+        const tkRate = 0.45 + (tU(c.team, c.x) > 0.66 ? 0.5 : 0);
         for (const q of P) {
           if (q.off || q.team === c.team || q.beaten > S.t || q.role === 'GK') continue;
-          if (dist(q.x, q.y, c.x, c.y) < 1.8 && rnd() < 0.85 * DT) { tackle(q, c); break; }
+          if (dist(q.x, q.y, c.x, c.y) < 1.8 && rnd() < tkRate * DT) { tackle(q, c); break; }
+        }
+        const gkD = ball.state === 'own' ? gkOf(1 - c.team) : null;
+        if (gkD && ball.owner === c.id && dist(gkD.x, gkD.y, c.x, c.y) < 1.8 && rnd() < (0.2 + gkD.a.rush * 0.03) * DT * 3) {
+          ev('claim', pick([`${gkD.name}果断出击，扑在${c.name}脚下把球没收！`, `${gkD.name}勇敢出击，封住了${c.name}的去路。`]), { team: gkD.team, ext: true });
+          giveBall(gkD); S.decide = S.t + rr(1.2, 2);
         }
         if (ball.state === 'own' && ball.owner === c.id) {
           const u = tU(c.team, c.x);
