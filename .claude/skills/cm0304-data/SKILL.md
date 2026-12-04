@@ -26,6 +26,7 @@ new updates it (see "Keeping this skill current").
 | Retail CD image, v4.1.0 | `copy/CM0304.iso` | Eidos, 2003-11-03 |
 | Install tree rebuilt from the ISO | `copy/cm0304-4.1.0-from-iso/install/` | 2,817 files |
 | CM 03/04 Modern 26.1.0 installer | `copy/CM0304-Modern-26.1.0-Setup.exe` | 2026/27 data, modified exe |
+| Images, audio, fonts, icons | `copy/assets/cm0304-4.1.0/` | output of `tools/extract_assets.py`, with `manifest.csv` |
 | English-club player export | `copy/exports/england-club-players-0304.csv` | output of `tools/cm0304_db.py` |
 
 The six data files other than `lang_db.dat` on the CD match 4.1.5 exactly. Only
@@ -38,6 +39,7 @@ and versions: [references/sources.md](references/sources.md).
 | --- | --- |
 | `extract_retail_iso.py <iso> <out>` | ISO (Joliet) → MSI tables + `Data1.cab` → installed tree. Needs `bsdtar` |
 | `extract_modern_installer.py <exe> <out>` | .NET manifest resources (raw Deflate) of the Modern installer, named by manifest SHA-256 |
+| `extract_assets.py <install> <out>` | Copies every image/WAV/TTF, converts PCX to PNG (ffmpeg), rebuilds .ico/.cur from exe resources, writes manifest.csv |
 | `cm0304_db.py <data/db> <out.csv> [--club-nation England\|all]` | Name tables, clubs, nations, people, attributes → player CSV. About 3 s |
 | `probe_name_table.py` | Legacy. Reads name entries with the old layout; its ids are off by one. Use `cm0304_db.name_tables` |
 
@@ -104,3 +106,5 @@ After any session that touches these files:
 - 2026-12-03: First version. ISO extraction, Modern installer extraction, name
   tables, people, attributes, clubs and nations, and the English-club export.
   Commits daee43a, daceee8, 77a12a8.
+- 2026-12-04: Asset extraction (`tools/extract_assets.py`): 2,230 images, 70 WAV,
+  4 fonts, 6 icons and 19 cursors. Layout notes in references/sources.md.

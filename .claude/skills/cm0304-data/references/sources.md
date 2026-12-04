@@ -15,6 +15,20 @@
   4. Move each file to its install path.
 - Two MSI entries install to the same `data\graphics\backgrounds\config.xml`, with identical content. That is why 2,818 entries give 2,817 files.
 
+## Assets in the 4.1.0 install tree
+
+- Plain files, no packing: 1,893 PNG, 317 JPEG, 11 PCX (grass textures and
+  borders), 9 GIF (pitch surface textures), 70 WAV, 4 TTF.
+- Skins: `data/skins/ter` (default), `retro`, `alternative`, each with
+  `graphics/` and `panels/` XML that reference the images by path. The data
+  editor has its own copies under `editor data/skins`.
+- `data/graphics/backgrounds/clubs/<club>/`: photos, some up to 2401x1801.
+- WAV: all PCM. 53 are mono 22,050 Hz 16-bit; the rest are 44.1 kHz, stereo, or one 32 kHz 8-bit.
+- The exes hold only icons and cursors (RT_GROUP_ICON 14, RT_GROUP_CURSOR 12);
+  an .ico/.cur is rebuilt from the group entry plus the RT_ICON/RT_CURSOR
+  blobs. Cursor blobs start with a u16 hotspot pair.
+- No assets were found in the `.dat` files.
+
 ## Original database SHA-256 values
 
 These are 4.1.5 values, taken from the Modern installer's manifest of the
