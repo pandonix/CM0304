@@ -160,3 +160,6 @@ Open targets, in priority order:
   - Environment: Ghidra 12.2, locally built mac_arm_64 natives, JDK 25.
   - Pipeline: RTTI, names, debug names, full export.
   - Findings: England comps, MT19937, people_db reader, the player block, and PA/CA/reputation initialisation.
+- 2026-12-04: Match engine first pass: MATCH_PLAYER attribute layout (`+0x7bc + i`),
+  CA-based match rating, `effective_attribute` formula, attribute accessor and
+  consistency variation, engine constants block. Used to calibrate the 2D demo.

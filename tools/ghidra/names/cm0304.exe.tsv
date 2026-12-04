@@ -33,3 +33,12 @@ address	namespace	name	kind	source
 00887910	ENG_FA_TROPHY	ENG_FA_TROPHY	function	user
 # Match engine.
 008cba00	MATCH	load_direction_speed_tables	function	user
+008bca20	MATCH	rand_logged	function	user
+008bca50	MATCH	rand_range_logged	function	user
+008e9df0	MATCH_PLAYER	MATCH_PLAYER	function	user
+008fc810	MATCH_PLAYER	init_from_player	function	user
+008fcd10	MATCH_PLAYER	setup_for_kickoff	function	user
+008ee0b0	MATCH_PLAYER	effective_attribute	function	user
+008ee170	MATCH_PLAYER	attribute_with_modifiers	function	user
+008edf90	MATCH_PLAYER	roll_by_rating	function	user
+009598d0	MATCH	init_engine_constants	function	user

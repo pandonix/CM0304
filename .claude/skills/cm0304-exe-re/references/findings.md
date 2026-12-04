@@ -212,6 +212,83 @@ two terms.
 
   Parse the files directly; there is no need to recover how they were generated.
 
+### Match RNG (confirmed)
+
+- `MATCH::rand_logged` (`008bca20`) draws `random_below(n)` and reports the
+  value to the match's random-index logger (used for network sync).
+  `MATCH::rand_range_logged` (`008bca50`) returns a value in [low, high).
+  Engine code uses these two, not `random_below` directly.
+
+### MATCH_PLAYER layout (confirmed from constructor, loader and getters)
+
+- The constructor `008e9df0` embeds a `PLAYING_DATA` object at `+0x7b0`.
+  `PLAYING_DATA` keeps the 65 attributes as bytes at `+0x0c`, in database order
+  (PLAYING_DATA::vf3 `007195b0` reads them; it reorders a few only for file
+  versions below 102, so not for the shipped version 145). In a MATCH_PLAYER,
+  attribute *i* of the cm0304-data `ATTRIBUTES` list is therefore at
+  `+0x7bc + i` (finishing `0x7ca`, consistency `0x7f5`, pace `0x7ef`).
+- `init_from_player` (`008fc810`) copies, from the ACTUAL_PLAYER virtual getters:
+  `+0x80c` CA (plus an optional small form bonus), `+0x810` PA, `+0x806/0x808/0x80a`
+  reputations, and three 0–10000 values at `+0x800/0x802/0x804` (default 10000;
+  `+0x802` behaves like condition/fitness).
+- `+0x74` is the side index (0 or 1) used to pick team arrays; it is not by
+  itself a home-advantage switch.
+
+### Match rating and effective attributes (code-only, structure confirmed)
+
+- At kick-off, `setup_for_kickoff` (`008fcd10`) turns CA into a match rating:
+  optionally blended with a team value as (team + 4·CA)/5, plus the engine
+  constant at `MATCH+0xa0da4` (set to 100 by `init_engine_constants`), then
+  `rating = 100 + that/2`, i.e. about **150 + CA/2**. A second, condition-aware
+  rating at `+0x8a4` is `rating/4 − (10000 − condition)/200 + 150` (before the
+  halving). A different branch (a match-object flag, meaning not yet known)
+  uses `3·CA/4 + 25` instead.
+- `effective_attribute` (`008ee0b0`, args: attribute index, flags): for attribute
+  indices **12–36** (crossing … technique, which includes the GK technical
+  attributes, anticipation, decisions, one-on-ones and positioning) it returns
+  **(rating + 2·attribute) / 10**. Flags can swap in the condition-aware rating,
+  or average both. Every other attribute (position ratings, feet, flair,
+  teamwork, work rate, physical and hidden attributes) is returned raw.
+  - Consequence: for these attributes one attribute point is worth +0.2 and one
+    CA point +0.05, so a CA gap of 4 equals one attribute point. CA dominates;
+    the attribute value mostly sets a player's profile. The remake models this
+    as attribute + (CA − ref)/4 before its own calibration curve.
+- `attribute_with_modifiers` (`008ee170`, args: attribute index, flags) is the
+  general in-match accessor. It calls `effective_attribute`, then applies a
+  response curve chosen by flags (×2, x³/200, x²/13, ×3/2, +5, /2+10, /2+5),
+  and adds modifiers chosen by flags (the per-match variation `+0xb34`, and
+  fields `+0xb3c … +0xb88`), summed, divided by 40 and clamped to about ±10.
+  Callers ask for acceleration, pace, strength, stamina, jumping, dirtiness,
+  balance, finishing, crossing, heading and others; mapping each caller to an
+  action is the next step.
+- `roll_by_rating` (`008edf90`): picks a base value by action type; if
+  `rand(1000) < rand(rating²/200)` the result is in the upper half of the base,
+  otherwise anywhere in [0, base). A higher rating makes good rolls likelier.
+
+### Consistency (code-only)
+
+- In `setup_for_kickoff`: the player gets a per-match variation `+0xb34` when
+  `rand(consistency) < rand(27 − consistency)` (so low consistency triggers far
+  more often). Its size is `rand(80)` bounded by rating/10 and rating/2;
+  otherwise it is 0. `attribute_with_modifiers` adds 2·`+0xb34` before dividing
+  by 40 for some flags. The sign and which actions use it are not traced yet.
+
+### Engine constants (code-only)
+
+- `init_engine_constants` (`009598d0`) fills a block at `MATCH+0xa0d90…+0xa0f48`
+  with tuning values that depend on an engine/version number at `MATCH+6`
+  (branches for about 0xc9–0xda). Examples: `+0xa0da4 = 100` (rating offset),
+  `+0xa0da8 = 133`, `+0xa0d94 = 50`, `+0xa0dac/+0xa0db0 = 5000 or 5500`
+  (copied per player at kick-off, by shirt number up to 10 or above). The
+  meaning of most fields is still open.
+
+### Not yet found
+
+- Shot, save and goal resolution; tackle and foul rolls; card thresholds; the
+  home-advantage mechanism. Trace callers of `attribute_with_modifiers` by
+  attribute (finishing 14 + one-on-ones 31 + reflexes 33 → shots; tackling 21,
+  dirtiness 54, aggression 58 → fouls).
+
 ## Transfers (code-only)
 
 - `ACTUAL_PLAYER::vf29` (`007c6910`) returns 0 and writes a reason code

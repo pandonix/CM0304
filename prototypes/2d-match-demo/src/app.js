@@ -410,7 +410,7 @@
       pane.innerHTML = `<table class="stats"><tr><td><span class="chip" style="display:inline-block;background:${home.color}"></span></td><td></td><td><span class="chip" style="display:inline-block;background:${away.color}"></span></td></tr>` +
         rows.map(([n, a, b]) => { const tot = a + b || 1; return `<tr><td>${a}</td><td>${n}<div class="bar"><div style="width:${(a / tot) * 100}%;background:${home.color}"></div><div style="width:${(b / tot) * 100}%;background:${away.color}"></div></div></td><td>${b}</td></tr>`; }).join('') +
         '</table>' +
-        `<div class="note">比赛由位置级引擎实时模拟，比分不是预先设定的。天气：${M.weatherName}。球员能力值是演示数值，不是原版数据。换人和战术调整在“战术换人”页，从当前播放时刻起生效。快捷键：空格 播放/暂停。</div>`;
+        `<div class="note">比赛由位置级引擎实时模拟，比分不是预先设定的。天气：${M.weatherName}。${home.source ? '球员能力值来自 CM 03/04 原版数据库。' : '球员能力值是演示数值，不是原版数据。'}换人和战术调整在“战术换人”页，从当前播放时刻起生效。快捷键：空格 播放/暂停。</div>`;
     } else if (tab === 'log') {
       const evs = M.events.filter((e) => e.t <= playT).reverse();
       pane.innerHTML = '<div class="log">' + evs.map((e) => {

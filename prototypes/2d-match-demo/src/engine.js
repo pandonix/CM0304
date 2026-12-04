@@ -33,7 +33,7 @@
   const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
   const lerp = (a, b, t) => a + (b - a) * t;
   // 能力值压缩：减弱属性差异被逐级放大的效应（属性仍然 1–20，但效果向 10 收拢）
-  const squash = (v) => 10 + (v - 10) * 0.6;
+  const squash = (v) => 10 + (v - 10) * 0.27;
 
   // ---------- 原版属性 → 引擎能力 ----------
   // 球员带 cm（原版 65 项属性，1–20）时，由原版属性合成引擎使用的能力值；
@@ -68,13 +68,25 @@
   // 位置适应度影响的能力（站位、判断、盯人、跑位、抢断）
   const POSITIONAL = ['pos', 'dec', 'mrk', 'otb', 'tck'];
   // 主场优势：主队技术与判断类能力加成（原始 1–20 刻度）
-  const HOME_BONUS = 1.5;
+  const HOME_BONUS = 1.3;
   const POSS_VALUE = 0.01;
   const HOME_KEYS = ['pas', 'crs', 'fin', 'lng', 'drb', 'tck', 'hea', 'dec', 'pos'];
+  // 原版 cm0304.exe 的比赛内有效属性（FUN_008ee0b0）：属性序号 12–36（传中……技术，含门将技术与
+  // 预判/决断/站位等）取 (比赛评分 + 2×属性)/10，比赛评分 ≈ 150 + CA/2；身体和隐藏属性直接用原值。
+  // 换算成属性单位就是“属性 + CA/4 + 常数”，所以这些属性按 (CA − 150)/4 平移：同样 15 的传球，
+  // CA 180 的球员明显强于 CA 130 的球员。
+  const CA_ANCHORED = ['crossing', 'dribbling', 'finishing', 'heading', 'longShots', 'marking', 'offTheBall', 'passing',
+    'penalties', 'tackling', 'creativity', 'handling', 'aerialAbility', 'commandOfArea', 'communication', 'kicking',
+    'throwing', 'anticipation', 'decisions', 'oneOnOnes', 'positioning', 'reflexes', 'throwIns', 'firstTouch', 'technique'];
+  const CA_REF = 160;
+  // 1 = 完全按原版比例；校准时可调（本引擎的系数与原版不同，过强会放大强弱差距）
+  const CA_WEIGHT = 1;
   function baseAttrs(pl) {
     const a = {};
     if (pl.cm) {
-      for (const k in MIX) { let v = 0; for (const f in MIX[k]) v += (pl.cm[f] || 1) * MIX[k][f]; a[k] = v; }
+      const cm = { ...pl.cm };
+      if (pl.ca > 0) for (const k of CA_ANCHORED) cm[k] = clamp((cm[k] || 1) + (pl.ca - CA_REF) / 4 * CA_WEIGHT, 1, 30);
+      for (const k in MIX) { let v = 0; for (const f in MIX[k]) v += (cm[f] || 1) * MIX[k][f]; a[k] = v; }
       a.dirt = pl.cm.dirtiness || 8; a.agg = pl.cm.aggression || 10; a.cons = pl.cm.consistency || 12;
       a.foot = (pl.cm.rightFoot || 0) - (pl.cm.leftFoot || 0); // >0 右脚为主
     } else {
@@ -167,7 +179,7 @@
       for (const key in r.base) {
         let v = r.base[key];
         if (key === 'dirt' || key === 'agg' || key === 'cons' || key === 'foot') { a[key] = v; continue; }
-        v = clamp(v + r.form, 1, 20);
+        v = clamp(v + r.form, 1, 30);
         if (POSITIONAL.includes(key)) v *= k;
         a[key] = squash(v);
       }
@@ -394,7 +406,7 @@
       else pBlock = Math.min(0.35, laneRisk(p.team, p.x, p.y, gx, H / 2).risk * 0.45);
       const gkF = clamp(1.3 - 0.03 * gkA, 0.7, 1.15);
       // 运动战禁区内射门的实际转化低于选择射门时的估计（门将站位、仓促起脚）
-      const conv = opt.penalty || opt.freekick || opt.header ? 1 : d > 20 ? 1.35 : 0.9;
+      const conv = opt.penalty || opt.freekick || opt.header ? 1 : d > 20 ? 1.55 : 0.9;
       const pGoalOnT = clamp((xg / oT) * conv * (opt.penalty ? 0.5 + 0.5 * gkF : gkF), 0.03, opt.penalty ? 0.9 : 0.92);
       let outcome;
       if (rnd() < pBlock) outcome = 'block';
@@ -582,7 +594,7 @@
           // 远射：不用硬门槛（远射 xG 集中在很窄的区间，硬门槛会让远射数量大起大落），
           // 而是随 xG 平滑提高起脚意愿；远射能力越好越愿意尝试
           const lo = 0.03 - 0.004 * m - (tac.longshots === 'more' ? 0.008 : 0);
-          let will = clamp((xg - lo) / 0.03, 0, 1) * clamp(0.5 + (c.a.lng - 10) * 0.07, 0.2, 0.9);
+          let will = clamp((xg - lo) / 0.03, 0, 1) * clamp(0.62 + (c.a.lng - 10) * 0.07, 0.25, 1);
           if (tac.longshots === 'more') will *= 1.6;
           if (tac.longshots === 'less') will = 0;
           const k = 1.1 + (c.a.lng - 12) * 0.06; // 远射还会带来角球和补射机会
