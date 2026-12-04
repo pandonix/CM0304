@@ -84,11 +84,15 @@ Full layouts are in [references/format.md](references/format.md). The rules that
 ## Open questions
 
 - Which league or division each club plays in: needs the teams and
-  competitions tables in `server_db.dat`. The player block (between type byte
-  and names) for version 145 is only partly mapped.
+  competitions tables in `server_db.dat`.
+- The player block (between the type byte and the names): the exe's reader
+  gives the full field order, including the version-dependent fields (see the
+  `cm0304-exe-re` skill, references/findings.md). Port the sub-readers and check
+  the result on the data.
 - What the header counts 44,675 (staff data rows) and 140,331 in `people_db.dat` mean.
-- How the game generates PA and attributes that are 0 or negative: needs
-  reverse engineering of `cm0304.exe` (the 4.1.0 exe on the CD is unpacked).
+- How the game generates attributes that are 0. The rules for negative or
+  missing PA, CA and reputation have been read from the exe (`cm0304-exe-re`
+  skill), but not yet checked against a started game.
 - The layout of `client_db.dat`, `lang_db.dat` and `pl_hist_*.dat`.
 - Whether the Modern 2026 database parses with the same reader (phase 2).
 
@@ -108,3 +112,5 @@ After any session that touches these files:
   Commits daee43a, daceee8, 77a12a8.
 - 2026-12-04: Asset extraction (`tools/extract_assets.py`): 2,230 images, 70 WAV,
   4 fonts, 6 icons and 19 cursors. Layout notes in references/sources.md.
+- 2026-12-04: Player-block field order and PA/CA initialisation rules found in
+  the exe; see the `cm0304-exe-re` skill.

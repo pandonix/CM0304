@@ -104,6 +104,11 @@ version 147 by one or more conditional bytes that are not yet identified. The
 reader therefore jumps to the next valid name header (regex `HEADER` in
 `cm0304_db.py`) instead of parsing this block.
 
+The exe's own reader (`ACTUAL_PLAYER::read_player_block`, `007674e0`) gives
+the exact field order and the version thresholds for each optional field. See
+the `cm0304-exe-re` skill, references/findings.md, "Player block read order".
+A negative PA is resolved at game start; the rules are in the same file.
+
 **Name header and tail (verified):**
 
 ```

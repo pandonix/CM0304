@@ -1,0 +1,35 @@
+address	namespace	name	kind	source
+# Names confirmed by reading the decompiled code of cm0304.exe 4.1.0 (CD build,
+# SHA-256 prefix F5963EBD6C9DF918). Applied by run_headless.sh analyze after the
+# RTTI names. Add a row per function you identify; keep the "why" in
+# .claude/skills/cm0304-exe-re/references/findings.md.
+# Data stream (file reading). Values are little-endian; swapped when the stream flag != 1.
+009675f0	DATA_STREAM	read_u8	function	user
+00967600	DATA_STREAM	read_u16	function	user
+00967660	DATA_STREAM	read_u32	function	user
+# Random numbers: MT19937 in class RANDOM.
+009747a0	RANDOM	mt_twist	function	user
+009748f0	RANDOM	mt_seed	function	user
+00974850	RANDOM	get	function	user
+009748c0		random_below	function	user
+00974940	RANDOM	set_seeds	function	user
+009749a0	RANDOM	RANDOM	function	user
+# Database loading.
+00744b80	DATABASE	load_people_db	function	user
+0073bff0	DATABASE	read_people_and_select_actual	function	user
+007674e0	ACTUAL_PLAYER	read_player_block	function	user
+00761600	ACTUAL_PLAYER	init_missing_ability_and_reputation	function	user
+00729260	DATABASE	init_person_missing_values	function	user
+# England competitions (constructors called from eng_setup_comps).
+00887950	ENG_PRM	ENG_PRM	function	user
+008874d0	ENG_FIRST	ENG_FIRST	function	user
+008879c0	ENG_SECOND	ENG_SECOND	function	user
+00887a30	ENG_THIRD	ENG_THIRD	function	user
+00887310	ENG_CONF	ENG_CONF	function	user
+00887350	ENG_FA_CUP	ENG_FA_CUP	function	user
+00887560	ENG_LEAGUE_CUP	ENG_LEAGUE_CUP	function	user
+008872d0	ENG_CHARITY	ENG_CHARITY	function	user
+00887720	ENG_VANS_TROPHY	ENG_VANS_TROPHY	function	user
+00887910	ENG_FA_TROPHY	ENG_FA_TROPHY	function	user
+# Match engine.
+008cba00	MATCH	load_direction_speed_tables	function	user
