@@ -3,14 +3,19 @@
 The oracle for function-level comparison (plan section 5.2). It maps the
 unpacked 4.1.0 image at its preferred base, gives it a heap and a stack,
 and calls one function at a time with a sentinel return address. Nothing
-else of the game runs: imports are trapped and fail loudly, so a function
-that reaches into Windows or the CRT is reported instead of faked.
+else of the game runs.
+
+Imports are trapped. A few CRT functions have stand-ins (CRT below) that the
+JS port mirrors exactly in src/core/crt.js: a bump allocator (so both sides
+hand out the same addresses), memmove and strcoll. Any other import stops
+the call with an error instead of being faked.
 """
 import os
 import struct
 
 from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_INVALID
-from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EBX,
+from unicorn.x86_const import (UC_X86_REG_FPCW, UC_X86_REG_GDTR, UC_X86_REG_FS, UC_X86_REG_CS,
+                               UC_X86_REG_SS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_GS, UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EBX,
                                UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP,
                                UC_X86_REG_EIP)
 
@@ -25,6 +30,8 @@ HEAP_SIZE = 0x04000000
 STACK = 0x30000000
 STACK_SIZE = 0x00100000
 SENTINEL = 0x0eff0000   # return address that ends a call
+TEB = 0x0efe0000        # a thread block for fs: (SEH frames use fs:[0])
+GDT = 0x0efd0000
 
 
 def align(n, a=0x1000):
@@ -49,6 +56,7 @@ class Machine:
         uc.mem_map(HEAP, HEAP_SIZE)
         uc.mem_map(STACK, STACK_SIZE)
         uc.mem_map(SENTINEL, 0x1000)
+        self._setup_fs()
         self.imports = {}
         n = 0
         for dll, name, iat in pe.imports():
@@ -56,18 +64,56 @@ class Machine:
             self.imports[slot] = f'{dll}!{name}'
             uc.mem_write(iat, struct.pack('<I', slot))
             n += 1
+        # Reset restores this state, including the patched import table.
+        self.pristine = bytes(uc.mem_read(self.base, len(self.pristine)))
         uc.mem_map(STUBS, align(n * 16 + 16))
         uc.mem_write(STUBS, b'\xcc' * (n * 16))
         self.stubs_end = STUBS + n * 16
         uc.hook_add(UC_HOOK_CODE, self._trap_import, begin=STUBS, end=self.stubs_end)
         uc.hook_add(UC_HOOK_MEM_INVALID, self._bad_mem)
         self.brk = HEAP
+        self.sizes = {}
         self.fault = None
+
+    def _setup_fs(self):
+        """Point fs at a zeroed TEB through a small GDT, so functions with an
+        exception frame (push fs:[0] / mov fs:[0], esp) run. Loading a GDT
+        means every segment register needs a flat 32-bit descriptor too.
+        Page 0 stays unmapped, so null-pointer reads still fault."""
+        uc = self.uc
+        uc.mem_map(TEB, 0x1000)
+        uc.mem_map(GDT, 0x1000)
+
+        def entry(base, limit, access, flags):
+            return (limit & 0xffff) | ((base & 0xffffff) << 16) | (access << 40) | \
+                (((limit >> 16) & 0xf) << 48) | (flags << 52) | (((base >> 24) & 0xff) << 56)
+        gdt = [0,
+               entry(0, 0xfffff, 0x9a, 0xc),      # 1: flat code, 4K pages, 32-bit
+               entry(0, 0xfffff, 0x92, 0xc),      # 2: flat data
+               entry(TEB, 0xfff, 0x92, 0x4)]      # 3: fs -> TEB
+        uc.mem_write(GDT, b''.join(struct.pack('<Q', e) for e in gdt))
+        uc.reg_write(UC_X86_REG_GDTR, (0, GDT, len(gdt) * 8 - 1, 0x0))
+        uc.reg_write(UC_X86_REG_CS, 1 << 3)
+        for reg in (UC_X86_REG_SS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_GS):
+            uc.reg_write(reg, 2 << 3)
+        uc.reg_write(UC_X86_REG_FS, 3 << 3)
 
     # -- faults -------------------------------------------------------------
     def _trap_import(self, uc, addr, size, _):
-        self.fault = f'import called: {self.imports.get(addr, hex(addr))}'
-        uc.emu_stop()
+        name = self.imports.get(addr, hex(addr)).split('!')[-1]
+        handler = CRT.get(name)
+        if handler is None:
+            self.fault = f'import called: {self.imports.get(addr, hex(addr))}'
+            uc.emu_stop()
+            return
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        ret, = struct.unpack('<I', self.read(esp, 4))
+        args = struct.unpack('<6I', self.read(esp + 4, 24))
+        eax = handler(self, *args)
+        if eax is not None:
+            uc.reg_write(UC_X86_REG_EAX, eax & 0xffffffff)
+        uc.reg_write(UC_X86_REG_ESP, esp + 4)   # cdecl: the caller pops the arguments
+        uc.reg_write(UC_X86_REG_EIP, ret)
 
     def _bad_mem(self, uc, access, addr, size, value, _):
         eip = uc.reg_read(UC_X86_REG_EIP)
@@ -81,11 +127,14 @@ class Machine:
         self.brk = HEAP
 
     def alloc(self, size, fill=0):
+        """Bump allocation, 16-byte aligned; the same rule as Mem.malloc in JS."""
         addr = self.brk
-        self.brk = align(self.brk + size, 16)
+        self.brk = align(self.brk + max(size, 1), 16)
         if self.brk > HEAP + HEAP_SIZE:
             raise OracleError('oracle heap exhausted')
-        self.uc.mem_write(addr, bytes([fill]) * size)
+        self.sizes[addr] = size
+        if fill:
+            self.uc.mem_write(addr, bytes([fill]) * size)
         return addr
 
     def read(self, addr, n):
@@ -118,6 +167,9 @@ class Machine:
             uc.reg_write(reg, 0)
         uc.reg_write(UC_X86_REG_ECX, ecx & 0xffffffff)
         uc.reg_write(UC_X86_REG_EDX, edx & 0xffffffff)
+        # x87 as a Windows process has it: 53-bit precision, round to
+        # nearest, exceptions masked (the emulator starts at 64-bit).
+        uc.reg_write(UC_X86_REG_FPCW, 0x027f)
         uc.reg_write(UC_X86_REG_ESP, sp)
         self.fault = None
         try:
@@ -129,6 +181,47 @@ class Machine:
         if uc.reg_read(UC_X86_REG_EIP) != SENTINEL:
             raise OracleError(f'{addr:#x}: did not return within {limit} instructions')
         return uc.reg_read(UC_X86_REG_EAX), uc.reg_read(UC_X86_REG_EDX)
+
+
+def _cstr(mc, a):
+    out = bytearray()
+    while True:
+        b = mc.read(a + len(out), 64)
+        z = b.find(0)
+        if z >= 0:
+            return bytes(out + b[:z])
+        out += b
+
+
+def _realloc(mc, p, n, *_):
+    if p == 0:
+        return mc.alloc(n)
+    q = mc.alloc(n)
+    k = min(mc.sizes.get(p, 0), n)
+    if k:
+        mc.write(q, mc.read(p, k))
+    return q
+
+
+def _memmove(mc, d, s, n, *_):
+    if n:
+        mc.write(d, mc.read(s, n))
+    return d
+
+
+def _strcoll(mc, a, b, *_):
+    x, y = _cstr(mc, a), _cstr(mc, b)
+    return 0 if x == y else (-1 if x < y else 1)
+
+
+CRT = {
+    'malloc': lambda mc, n, *_: mc.alloc(n),
+    'calloc': lambda mc, k, n, *_: mc.alloc(k * n),
+    'realloc': _realloc,
+    'free': lambda mc, p, *_: 0,
+    'memmove': _memmove,
+    'strcoll': _strcoll,
+}
 
 
 def s32(v):

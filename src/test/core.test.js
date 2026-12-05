@@ -97,3 +97,26 @@ test('original .mdt tables parse with the expected sizes', { skip: !fs.existsSyn
     assert.ok(Math.abs(len - 16384) < 3, `direction ${a}: length ${len}`);
   }
 });
+
+// The JS table installer must place the .mdt payloads exactly where the
+// oracle's installer does (both follow the original loaders).
+const IMAGE = path.resolve(__dirname, '../../copy/fixtures/match/image-4.1.0.bin');
+test('tables install into the same globals as the oracle image', {
+  skip: (!fs.existsSync(TABLES) || !fs.existsSync(IMAGE)) && 'local game directory or oracle image missing',
+}, () => {
+  const IMAGE_LO = 0x00aa5000;
+  const image = new Uint8Array(fs.readFileSync(IMAGE));
+  const m = new Mem(0x10000000, 16);
+  const seg = m.addSegment(IMAGE_LO, new Uint8Array(image.length));
+  T.installFromDir(m, TABLES);
+  for (const [name, [addr, size, stride, offsets]] of Object.entries(T.PLACEMENT)) {
+    const count = T.LAYOUT[name][0] * T.LAYOUT[name][1] / size;
+    for (let i = 0; i < count; i++) {
+      const rec = Math.floor(i / offsets.length), k = i % offsets.length;
+      const o = addr - IMAGE_LO + rec * stride + offsets[k];
+      for (let j = 0; j < size; j++) {
+        if (seg.bytes[o + j] !== image[o + j]) assert.fail(`${name} value ${i} differs at 0x${(IMAGE_LO + o + j).toString(16)}`);
+      }
+    }
+  }
+});

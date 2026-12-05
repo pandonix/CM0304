@@ -18,7 +18,10 @@ skill; this one covers the program.
 - What may be committed: the tools in `tools/ghidra/`, the hand-confirmed names
   file (addresses and names only), and findings written in our own words in
   `references/findings.md` (rules, constants and formulas, not pasted code).
-- Only analyse statically. Never run the exe on the Mac.
+- Never run the game on the Mac. Since 2026-12-04 (approved by the user),
+  single functions may run in the Unicorn emulator to compare the JS port
+  with the original: `tools/match-oracle/` (imports trapped, no game loop).
+  Its fixtures are derived data and stay under `copy/`.
 - Use the unpacked 4.1.0 exe from the CD's `Data1.cab`
   (`copy/cm0304-4.1.0-from-iso/install/cm0304.exe`, SHA-256 prefix F5963EBD6C9DF918).
   The exe in the ISO root is wrapped by disc protection; do not analyse it.
@@ -80,6 +83,14 @@ q class 'MATCH'               # classes and method counts
 RTTI tables (`copy/re/cm0304-4.1.0/rtti/`): `rtti_classes.tsv` lists each class
 with its base chain; `rtti_vtables.tsv` maps class, vftable offset and slot to
 the target function.
+
+## Checking a reading of the code
+
+The decompiled C can be wrong. Run the function in the oracle instead of
+trusting it: `copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py <addr>`
+shows the instructions, `calls.py <addr>` shows the `this` of every call,
+and `gen_fixtures.py` compares the port with the original byte for byte
+(see `tools/match-oracle/README.md`).
 
 ## How to find the code behind a rule
 
@@ -163,3 +174,9 @@ Open targets, in priority order:
 - 2026-12-04: Match engine first pass: MATCH_PLAYER attribute layout (`+0x7bc + i`),
   CA-based match rating, `effective_attribute` formula, attribute accessor and
   consistency variation, engine constants block. Used to calibrate the 2D demo.
+- 2026-12-04: Oracle and first verified port (plan M1): RNG, attribute chain,
+  rolls, ball curve and integer square roots match the original on 10,000
+  cases each. Corrections: RNG first draw after a twist, captain blend.
+- 2026-12-04: Kick-off setup verified (plan M2 part 1): `setup_for_kickoff`,
+  the functions it calls and `init_engine_constants` (34 in all) match the
+  original (position pool, positions and penalty, cached values and rolls). Three more wrong-`this` calls found.

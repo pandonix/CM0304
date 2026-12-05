@@ -1,0 +1,238 @@
+"""Shared pieces of the fixture generators: worlds, recording, writing.
+
+A fixture group is a list of cases. Every case starts from the same memory:
+the group's world (heap objects built by a generator) and the exe's pristine
+globals (.rdata and .data). The case applies randomized writes, runs one or
+more original functions, and records their return values and every byte
+they changed, on the heap (including memory they allocate) and in the
+globals. The JS test replays the case and requires the same.
+"""
+import base64
+import gzip
+import hashlib
+import json
+import os
+import struct
+
+from unicorn import UC_HOOK_MEM_WRITE
+
+from machine import Machine, HEAP, HEAP_SIZE, ROOT, EXE, OracleError, s32
+
+OUT = os.path.join(ROOT, 'copy', 'fixtures', 'match')
+IMAGE_LO = 0x00aa5000          # .rdata start
+IMAGE_HI = 0x00f80000          # end of .data, page aligned
+IMAGE_FILE = 'image-4.1.0.bin'
+HEAP_SLACK = 0x00800000        # room for allocations made while a case runs
+PAGE = 0x1000
+
+
+TABLES_DIR = os.path.join(ROOT, 'copy', 'cm0304-4.1.0-from-iso', 'install', 'data', 'tables')
+
+# Where the original's table loaders put each .mdt payload in the globals
+# (read from the loader loops; see src/core/tables.js PLACEMENT, which must
+# agree): name -> (address, bytes per value, record stride, offsets).
+PLACEMENT = {
+    'angle_lookup_table': (0x00daf2e0, 2, 2, (0,)),
+    'distance_lookup_table': (0x00de9c60, 4, 4, (0,)),
+    'ball_at_feet_offsets': (0x00da9e78, 4, 12, (0, 4)),
+    'distance_angle_table': (0x00d406f0, 4, 12, (0, 4)),
+    'si_sqrt_table': (0x00e5faa0, 4, 4, (0,)),
+    'direction_table': (0x00ed6ce8, 4, 4, (0,)),
+    'speed_direction_table': (0x00e5ef60, 4, 4, (0,)),
+    'speed_angle_table': (0x00e907e8, 4, 20, (0x10, 0, 4, 8, 0xc)),
+}
+
+
+def install_tables(mc):
+    for name, (addr, size, stride, offsets) in PLACEMENT.items():
+        raw = open(os.path.join(TABLES_DIR, name + '.mdt'), 'rb').read()[12:]
+        n = len(raw) // size
+        span = (n // len(offsets)) * stride
+        buf = bytearray(mc.read(addr, span))
+        for i in range(n):
+            rec, k = divmod(i, len(offsets))
+            o = rec * stride + offsets[k]
+            buf[o:o + size] = raw[i * size:(i + 1) * size]
+        mc.write(addr, buf)
+
+
+class World:
+    """A heap built once per group. Subclasses add objects in build().
+
+    Every world starts from the exe's globals with the .mdt tables installed,
+    as they are once the original has started."""
+
+    def __init__(self, mc, rng):
+        self.mc = mc
+        self.rng = rng
+        mc.reset_data()
+        install_tables(mc)
+        startup = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
+        mc.sizes = {}
+        self.build()
+        # Globals the world's construction changed (on top of the image file).
+        self.image_changes = diff(startup, mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO), IMAGE_LO)
+        self.end = mc.brk
+        self.sizes = dict(mc.sizes)
+        self.bytes = mc.read(HEAP, self.end - HEAP)
+
+    def build(self):
+        raise NotImplementedError
+
+
+class Recorder:
+    def __init__(self, world, returns):
+        self.w = world
+        self.mc = mc = world.mc
+        self.returns = returns
+        self.writes = []
+        self.dirty = set()
+        self.pristine_image = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
+        mc.uc.hook_add(UC_HOOK_MEM_WRITE, self._hook, begin=HEAP, end=HEAP + HEAP_SIZE - 1)
+        mc.uc.hook_add(UC_HOOK_MEM_WRITE, self._hook, begin=IMAGE_LO, end=IMAGE_HI - 1)
+
+    def _hook(self, uc, access, addr, size, value, _):
+        self.dirty.add(addr >> 12)
+        self.dirty.add((addr + size - 1) >> 12)
+
+    # -- reference memory (what a page holds before the case) ---------------
+    def reference(self, page):
+        a = page << 12
+        if HEAP <= a < HEAP + HEAP_SIZE:
+            o = a - HEAP
+            chunk = self.w.bytes[o:o + PAGE]
+            return bytearray(chunk + bytes(PAGE - len(chunk)))
+        if IMAGE_LO <= a < IMAGE_HI:
+            o = a - IMAGE_LO
+            return bytearray(self.pristine_image[o:o + PAGE])
+        raise OracleError(f'write outside tracked memory at {a:#x}')
+
+    # -- case writes ---------------------------------------------------------
+    def put(self, addr, data):
+        self.writes.append([addr, data.hex()])
+        self.mc.write(addr, data)
+        self.dirty.add(addr >> 12)
+        self.dirty.add((addr + len(data) - 1) >> 12)
+
+    def i8(self, a, v): self.put(a, (v & 0xff).to_bytes(1, 'little'))
+    def i16(self, a, v): self.put(a, (v & 0xffff).to_bytes(2, 'little'))
+    def i32(self, a, v): self.put(a, (v & 0xffffffff).to_bytes(4, 'little'))
+
+    def run(self, calls):
+        """calls: list of (fn, ecx, args). Returns (case, error)."""
+        out = []
+        try:
+            for fn, ecx, args in calls:
+                eax, _ = self.mc.call(fn, args, ecx=ecx)
+                val = ret_value(self.returns[fn], eax)
+                out.append({'fn': f'{fn:08x}', 'ecx': ecx, 'args': [a & 0xffffffff for a in args], 'ret': val})
+        except OracleError as e:
+            self.reset()
+            return None, str(e)
+        changes = []
+        for page in sorted(self.dirty):
+            ref = self.reference(page)
+            base = page << 12
+            for addr, hx in self.writes:
+                b = bytes.fromhex(hx)
+                for k, v in enumerate(b):
+                    if base <= addr + k < base + PAGE:
+                        ref[addr + k - base] = v
+            changes += diff(bytes(ref), self.mc.read(base, PAGE), base)
+        case = {'writes': self.writes, 'calls': out, 'changes': merge(changes)}
+        self.reset()
+        return case, None
+
+    def reset(self):
+        for page in self.dirty:
+            self.mc.write(page << 12, bytes(self.reference(page)))
+        self.dirty = set()
+        self.writes = []
+        self.mc.brk = self.w.end
+        self.mc.sizes = dict(self.w.sizes)
+
+
+def ret_value(kind, eax):
+    """The part of eax a function's callers use: None (void), i32, u32,
+    i16/u16 (ax) or i8/u8 (al, e.g. a bool or a char)."""
+    if kind is None:
+        return None
+    if kind == 'i32':
+        return s32(eax)
+    if kind == 'u32':
+        return eax & 0xffffffff
+    if kind == 'i16':
+        v = eax & 0xffff
+        return v - 0x10000 if v & 0x8000 else v
+    if kind == 'u16':
+        return eax & 0xffff
+    if kind == 'i8':
+        v = eax & 0xff
+        return v - 0x100 if v & 0x80 else v
+    if kind == 'u8':
+        return eax & 0xff
+    raise ValueError(kind)
+
+
+def merge(runs):
+    """Join runs that continue across a page boundary."""
+    out = []
+    for addr, hx in runs:
+        if out and out[-1][0] + len(out[-1][1]) // 2 == addr:
+            out[-1][1] += hx
+        else:
+            out.append([addr, hx])
+    return out
+
+
+def diff(a, b, base):
+    out = []
+    i, n = 0, len(a)
+    while i < n:
+        if a[i] != b[i]:
+            j = i
+            while j < n and (a[j] != b[j] or (j + 1 < n and a[j + 1] != b[j + 1])):
+                j += 1
+            out.append([base + i, b[i:j].hex()])
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def b64gz(data):
+    return base64.b64encode(gzip.compress(bytes(data), 6)).decode()
+
+
+def write_image(mc):
+    """The globals every world starts from: pristine exe data plus tables."""
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, IMAGE_FILE)
+    mc.reset_data()
+    install_tables(mc)
+    data = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
+    if not os.path.exists(path) or open(path, 'rb').read() != data:
+        with open(path, 'wb') as f:
+            f.write(data)
+
+
+def write_fixture(name, world, cases):
+    doc = {
+        'format': 2, 'exe': '4.1.0',
+        'exe_sha256': hashlib.sha256(open(EXE, 'rb').read()).hexdigest(),
+        'group': name,
+        'heap_base': HEAP, 'heap_size': len(world.bytes) + HEAP_SLACK,
+        'world': b64gz(world.bytes),
+        'sizes': sorted([a, n] for a, n in world.sizes.items()),
+        'image_base': IMAGE_LO, 'image_file': IMAGE_FILE,
+        'image_changes': world.image_changes,
+        'cases': cases,
+    }
+    path = os.path.join(OUT, f'{name}.json')
+    with open(path, 'w') as f:
+        json.dump(doc, f, separators=(',', ':'))
+    return path
+
+
+def rand_i32(r):
+    return r.choice([r.randint(-2**31, 2**31 - 1), r.randint(-1000, 1000), r.randint(-100000, 100000), 0])

@@ -66,3 +66,37 @@ Add new entries at the end.
   `(?:[\x20-\x7e]\x00){5,}`.
 - The game stores its own file names in ASCII ("people_db" plus an extension
   that is added at run time), so search for the stem rather than for "people_db.dat".
+
+## 9. The decompiler can drop a change of `this`
+
+- **What happened:** the decompiled `attribute_with_modifiers` recursed on
+  `this`; the port followed it and failed the oracle on the first case. The
+  disassembly showed `mov ecx, ebp` (the captain) before the call.
+- **Next time:** for every `__thiscall` call inside a ported function, check
+  the instruction that sets ecx. Let the oracle decide when in doubt.
+
+## 10. Use the oracle before writing findings as confirmed
+
+- Two readings in findings.md were incomplete (the RNG's first draw after a
+  twist; the captain blend). Both showed up only when the port was compared
+  with the original function in Unicorn. Mark a rule "confirmed by the
+  oracle" only after that comparison passes.
+
+## 11. Run functions under the CPU state Windows gives them
+
+- **What happened:** functions with an exception frame read `fs:[0]` and
+  faulted in Unicorn; float code would have rounded at 64-bit precision.
+  Resetting the image also undid the patched import table, so the next CRT
+  call jumped into the exe's raw import data.
+- **Next time:** the oracle sets a GDT with a TEB for fs, the x87 control
+  word 0x27f (53-bit, as on Windows), and snapshots the image after the
+  imports are patched. Keep page 0 unmapped so null reads still fault.
+
+## 12. A surviving mutation is either equivalent or a gap in the inputs
+
+- When a deliberate change to the port still passes, first check whether it
+  can change the result at all (for example, a value clamped to at least 1
+  makes a "== 0" branch dead). If it can, add the boundary to the generator
+  (exact thresholds, a table filled by the real callers) and run again.
+- `tools/match-oracle/calls.py <addr>` lists each call with the
+  instruction that last set ecx: use it on every function before porting.

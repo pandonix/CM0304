@@ -19,14 +19,16 @@ copy/venv-oracle/bin/pip install unicorn capstone
 ## Use
 
 ```sh
-# Run the original functions and write fixtures to copy/fixtures/match/ (about 70 s)
-copy/venv-oracle/bin/python -I tools/match-oracle/gen_fixtures.py --n 10000
+# Run the original functions and write fixtures to copy/fixtures/match/
+copy/venv-oracle/bin/python -I tools/match-oracle/gen_fixtures.py --n 2500
+#   --only m2-     one milestone or group (prefix)   --seed 7   another sample
 
 # Replay them on the port
 cd src && node --test 'test/*.test.js'
 
-# Disassemble a function when the decompiled C is in doubt
+# When the decompiled C is in doubt
 copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py 008ee170 0x440
+copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `this` of each call
 ```
 
 ## Files
@@ -34,20 +36,37 @@ copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py 008ee170 0x440
 | File | Role |
 | --- | --- |
 | `pe.py` | Minimal PE32 reader: sections, imports |
-| `machine.py` | Unicorn harness: image, heap, stack, call one function |
-| `gen_fixtures.py` | Case generators per function group; writes fixtures |
+| `machine.py` | Unicorn harness: image, heap, stack, CRT stand-ins, call one function |
+| `oracle_lib.py` | Worlds, case recording (dirty pages), `.mdt` install, fixture format 2 |
+| `groups_m1.py`, `groups_m2.py` | Case generators per function group, one file per milestone |
+| `gen_fixtures.py` | Command line: builds each group's world and writes its fixture |
 | `disasm.py` | Capstone disassembly of the original |
+| `calls.py` | Each call in a function with the instruction that last set ecx |
 | `port-ledger.tsv` | Every function in the port, its status and case count |
 
 ## How a case works
 
-1. A fixed world is built on the heap at `0x10000000`: a MATCH (with its
-   RANDOM seeded by the original `mt_seed`), two MATCH_TEAMs, 22
-   MATCH_PLAYERs and four CURVE objects.
+1. Each group builds a world on the heap at `0x10000000` (for example a
+   MATCH with its RANDOM seeded by the original `mt_seed`, two teams,
+   their clubs and players), on top of the exe's globals with the `.mdt`
+   tables installed where the original's loaders put them.
 2. The generator writes randomized field values (plausible ranges, plus
-   wild values in a quarter of the cases).
+   wild values in some cases, plus exact thresholds where a branch needs
+   them).
 3. The original functions run; the generator records their return values
-   and every heap byte they change. A write to the image's globals stops
-   the run, since the port would not see it.
-4. The JS test rebuilds the same heap, applies the same writes, calls the
-   port and requires identical return values and identical heap pages.
+   and every byte they change on the heap (including memory they
+   allocate) and in the globals.
+4. The JS test rebuilds the same memory, applies the same writes, calls the
+   port and requires identical return values and identical pages.
+
+Cases where the original faults (for example a division by zero on a wild
+value) are dropped and counted in the generator's output.
+
+## CPU state
+
+Functions run as in a Windows process: a GDT gives `fs` a thread block (for
+exception frames), the x87 control word is 0x27f (53-bit precision, as
+Windows sets it), and imports go to stand-ins for `malloc`, `calloc`,
+`realloc`, `free`, `memmove` and `strcoll`. The heap allocator is a bump
+allocator that the JS `Mem` mirrors, so both hand out the same addresses.
+Page 0 is unmapped, so null-pointer reads fault as in the original.

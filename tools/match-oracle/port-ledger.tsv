@@ -22,5 +22,39 @@ address	name	bytes	js	status	exe	cases	note
 0094bb80	CURVE::coefficients	224	src/core/curve.js coefficients	fn-verified	4.1.0	10000
 0094bc60	CURVE::next_segment	259	src/core/curve.js nextSegment	fn-verified	4.1.0	10000
 0094c7b0	CURVE::step	76	src/core/curve.js step	fn-verified	4.1.0	10000
-008f8390	MATCH_PLAYER::refresh_cached_attributes	4026		todo	4.1.0		needs 008f7410, 008ea020, 008bc280, 008bc2d0 (M2)
+009598d0	MATCH::init_engine_constants	1777	src/core/constants.js initEngineConstants	fn-verified	4.1.0	500	all version branches (MATCH+6)
+008de690	position history pool ctor	22	src/core/person.js initPool	fn-verified	4.1.0	250	static, run by the world builder
+0050a9a0	T_DEL_STEP_ARRAY::get	50	src/core/person.js poolGet	fn-verified	4.1.0	250	via 008cc730
+008cc730	alloc_position_history	190	src/core/person.js allocPositionHistory	fn-verified	4.1.0	250	global pool at 0xed7834, grows by 40 via realloc
+008c6080	angle_to	379	src/core/person.js angleTo	fn-verified	4.1.0	1250	40 calls per case; writes a debug global
+008bba10	MATCH_PERSON::place_at	176	src/core/person.js placeAt	fn-verified	4.1.0	2500
+008bccc0	MATCH_PERSON::init_for_match	364	src/core/person.js initForMatch	fn-verified	4.1.0	2500
+008b97c0	set_bytes8	59	src/core/person.js setBytes8	fn-verified	4.1.0	2500
+00951f90	MATCH_TEAM::relation_type1	62	src/core/person.js teamRelation	fn-verified	4.1.0	1250	this = a team
+00951fd0	MATCH_TEAM::relation_type2	62	src/core/person.js teamRelation	fn-verified	4.1.0	1250	this = a team
+008f6da0	MATCH_PLAYER::shares_name	111	src/core/person.js sharesName	fn-verified	4.1.0	1250	uses strcoll via 0096d4e0
+0096d4e0	STRING::equals	36	src/core/crt.js strcoll	fn-verified	4.1.0	1250	via 008f6da0
+008f71c0	MATCH_PLAYER::spread_by_experience	135	src/core/person.js spreadByExperience	fn-verified	4.1.0	1250
+008bc280	MATCH_PERSON::relation_type1	77	src/core/cached.js personRelation	fn-verified	4.1.0	10000
+008bc2d0	MATCH_PERSON::relation_type2	77	src/core/cached.js personRelation	fn-verified	4.1.0	10000
+008c3380	MATCH_PLAYER::has_flag60	29	src/core/cached.js hasFlag60	fn-verified	4.1.0	10000
+00952250	MATCH_TEAM::match_flag	18	src/core/cached.js teamMatchFlag	fn-verified	4.1.0	10000
+00952200	MATCH_TEAM::tie_score	69	src/core/cached.js teamTieScore	fn-verified	4.1.0	10000
+008c34b0	MATCH_TEAM::is_ahead	138	src/core/cached.js teamCompare	fn-verified	4.1.0	10000	second tie score is the opponent's (decompiler shows this)
+008c35b0	MATCH_TEAM::is_behind	138	src/core/cached.js teamCompare	fn-verified	4.1.0	10000	as 008c34b0
+0095bd90	CLUB::value	67	src/core/cached.js clubValue	fn-verified	4.1.0	10000	this = team+0x444 (decompiler shows the player)
+008ea020	MATCH_PLAYER::roll_b88	636	src/core/cached.js rollB88	fn-verified	4.1.0	10000	writes global 0xda9e74
+008f7410	MATCH_PLAYER::roll_b40	3651	src/core/cached.js rollB40	fn-verified	4.1.0	10000
+008f8390	MATCH_PLAYER::refresh_cached_attributes	4026	src/core/cached.js refreshCachedAttributes	fn-verified	4.1.0	10000	relation calls: player->captain, then captain->player
+008b3220	position_line_rank	61	src/core/positions.js lineRank	fn-verified	4.1.0	5000
+008ea2a0	MATCH_PLAYER::order_positions	229	src/core/positions.js orderPositions	fn-verified	4.1.0	5000
+008e96f0	MATCH_PLAYER::second_or_main_position	20	src/core/positions.js secondOrMain	fn-verified	4.1.0	5000
+008ea390	MATCH_PLAYER::update_position_penalty	1580	src/core/positions.js updatePositionPenalty	fn-verified	4.1.0	5000	x87 at 53-bit precision; books time to +0xb70 twice for bit 4
+00a2ff60	_ftol2	117	src/core/positions.js ftol	fn-verified	4.1.0	5000	CRT; via 008ea390
+008b2d90	TACTICS::role_record	33	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000	inlined in the port
+008b2bb0	PLAYER_TACTICS::copy	178	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000	copy to a stack object; only used fields ported
+008b4b50	PLAYER_TACTICS::ctor	95	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000	stack object; no lasting effect
+008f8280	MATCH_PLAYER::apply_tactic_role	269	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000
+008fcd10	MATCH_PLAYER::setup_for_kickoff	3316	src/core/kickoff.js setupForKickoff	fn-verified	4.1.0	10000	relation calls on teams (decompiler shows none)
+008fc810	MATCH_PLAYER::init_from_player	1280		todo	4.1.0		input boundary (ACTUAL_PLAYER, dynamic_cast); M2 part 2
 0094cbb0	MATCH_BALL::plot_bounce	6966		todo	4.1.0		M3

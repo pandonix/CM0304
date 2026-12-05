@@ -42,3 +42,18 @@ address	namespace	name	kind	source
 008ee170	MATCH_PLAYER	attribute_with_modifiers	function	user
 008edf90	MATCH_PLAYER	roll_by_rating	function	user
 009598d0	MATCH	init_engine_constants	function	user
+# Ball flight curve and integer square roots (verified against the original in tools/match-oracle).
+0094c500	CURVE	init	function	user
+0094bb80	CURVE	coefficients	function	user
+0094bc60	CURVE	next_segment	function	user
+0094c7b0	CURVE	step	function	user
+008c6560		isqrt32	function	user
+008c64d0		vector_length	function	user
+# Kick-off setup (verified against the original in tools/match-oracle).
+008cc730	MATCH_PERSON	alloc_position_history	function	user
+008c6080	MATCH	angle_to	function	user
+008bba10	MATCH_PERSON	place_at	function	user
+008bccc0	MATCH_PERSON	init_for_match	function	user
+008f8280	MATCH_PLAYER	apply_tactic_role	function	user
+008ea2a0	MATCH_PLAYER	order_positions	function	user
+008ea390	MATCH_PLAYER	update_position_penalty	function	user

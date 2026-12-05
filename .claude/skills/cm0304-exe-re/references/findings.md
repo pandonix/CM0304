@@ -282,6 +282,61 @@ two terms.
   (copied per player at kick-off, by shirt number up to 10 or above). The
   meaning of most fields is still open.
 
+### Kick-off setup (confirmed by the oracle, 2026-12-04)
+
+Ported and compared with the original on 10,000 cases (plan M2, part 1).
+
+- `setup_for_kickoff` (`008fcd10`) takes the MATCH, the shirt slot (0..10
+  start, 11 and up on the bench) and a home flag. It runs once per player.
+- **Attaching to the match** (`008bccc0`): in a full match (MATCH+8 == 0)
+  the player gets a position history from a global pool at `0x00ed7834`
+  (pointers to 0x10684-byte buffers; one is free again when its byte
+  +0x10680 is 0; the array grows 40 at a time). The pitch size comes from
+  the match info block (MATCH+0x7c, +8 length, +0xc width).
+- **Condition** (+0x80c): blended 4:1 with the club value at +0x7de unless
+  club flag +0x878 bit 0 is set. In a full match the engine constant at
+  MATCH+0xa0da4 (100) is added, then the value is halved and 100 added.
+  In an incidents-only match it becomes 3/4 of itself plus 25.
+- **Relationship table** on the person (count +0x388, entries of 0x14
+  bytes at +0x390: type, value at +2, id at +4). Types 3/4 name a team
+  (team+0x440), types 1/2 a club (club+0xc) or a person (+0xc). Kick-off
+  copies the values for the player's own and the opposing team or club to
+  +0x774..+0x77b. The teams have a table of the same shape (count +0x2d,
+  entries at +0x34) that names players.
+- +0x77c and +0x780 start at -50 / +50 when MATCH+0x94 is set, then add the
+  team value at +0x2c and the two team relation values: the opposing
+  team's for +0x77c, the own team's for +0x780.
+- +0xbfc (kept to 1..30) starts from the player's value and moves with
+  +0x860, the relationship bytes and the own team's relation values.
+- **Stats line:** +0xc60 points into the MATCH stats block (MATCH+0x90) at
+  side × 0x688 + slot × 0x40 + 0x668; +0xc64 at side × 0x688 + 0x5a0.
+- In an incidents-only match the starting goalkeeper (position bit 1) is
+  stored at MATCH+0x423e8 + side × 4.
+- **Tactical role** (`008f8280`): the club holds 11 role records of 0x52
+  bytes from club+0x91c; slot +0x831 picks one (above 10 means 0). The record
+  gives the main and second position words (+0x882, +0x884) and four
+  instruction words (+0xc68..+0xc74).
+- **Positions:** the position word has one bit per line (1, 2, 4, 8, 0x10,
+  0x20, 0x40) and one per side (0x80..0x800); 0x1000 adds a free role. The
+  bytes +0x7bd..+0x7c7 rate the player in each. `update_position_penalty`
+  (`008ea390`) sets +0xb5c, the out-of-position penalty, from those ratings
+  (the second position adds half). It also books the match time since its
+  last call into one counter per line (+0xb68..+0xb80) as elapsed × 1.5 /
+  480, using floating point. For a bit-4 role it books that time twice.
+- **Cached values** (`refresh_cached_attributes`): five mental values
+  (+0x354..+0x364) move towards the captain's by the captain's +0xbfc / 50
+  into +0xc38..+0xc48. +0xb58 depends on the captain and on the
+  relationship values between player and captain in both directions. The
+  function reads the captain without a null check, so a team always has
+  one at kick-off. Then two random rolls run: `008f7410` sets +0xb44 (only at
+  kick-off) and +0xb40 (-100..100); `008ea020` sets +0xb88 (0..100). Both
+  draw many times from the match RANDOM, and the number of draws depends on
+  the state, so a port must follow the branch order exactly.
+- **The decompiler shows the wrong `this`** for these calls: the
+  team relation lookups in `setup_for_kickoff` (they run on teams), the club
+  value in `008f7410` (team+0x444), and the second tie score in
+  `008c34b0`/`008c35b0` (the opponent's). See lessons #9.
+
 ### Not yet found
 
 - Shot, save and goal resolution; tackle and foul rolls; card thresholds; the

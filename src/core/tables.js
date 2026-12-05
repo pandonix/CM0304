@@ -51,12 +51,50 @@
     return t;
   }
 
+  // Where the original's loaders put each table in its globals, and how
+  // (read from the loops in 008cb750, 008cb8b0, 008cba00, 008cbdd0,
+  // 008cbf40, 008cc0b0). Records with a stride wider than the values read
+  // keep their other bytes untouched (zero at startup).
+  //   [global address, bytes per value, record stride, value offsets in record]
+  const PLACEMENT = {
+    angle_lookup_table: [0x00daf2e0, 2, 2, [0]],
+    distance_lookup_table: [0x00de9c60, 4, 4, [0]],
+    ball_at_feet_offsets: [0x00da9e78, 4, 12, [0, 4]],
+    distance_angle_table: [0x00d406f0, 4, 12, [0, 4]],
+    si_sqrt_table: [0x00e5faa0, 4, 4, [0]],
+    direction_table: [0x00ed6ce8, 4, 4, [0]],
+    speed_direction_table: [0x00e5ef60, 4, 4, [0]],
+    speed_angle_table: [0x00e907e8, 4, 20, [0x10, 0, 4, 8, 0xc]],
+  };
+
+  // Write the payloads into the exe globals on memory `m`, as the
+  // original's loaders do at startup. read(name) returns the whole file.
+  function install(m, read) {
+    for (const [name, [addr, size, stride, offsets]] of Object.entries(PLACEMENT)) {
+      const file = read(name);
+      const raw = file.subarray(HEADER);
+      const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      const n = raw.length / size;
+      for (let i = 0; i < n; i++) {
+        const rec = Math.floor(i / offsets.length), k = i % offsets.length;
+        const at = addr + rec * stride + offsets[k];
+        if (size === 2) m.w16(at, view.getUint16(i * 2, true));
+        else m.w32(at, view.getUint32(i * 4, true));
+      }
+    }
+  }
+
   function loadFromDir(dir) {
     const fs = require('node:fs'), path = require('node:path');
     return load(name => new Uint8Array(fs.readFileSync(path.join(dir, name + '.mdt'))));
   }
 
-  const api = { LAYOUT, parse, load, loadFromDir };
+  function installFromDir(m, dir) {
+    const fs = require('node:fs'), path = require('node:path');
+    install(m, name => new Uint8Array(fs.readFileSync(path.join(dir, name + '.mdt'))));
+  }
+
+  const api = { LAYOUT, PLACEMENT, parse, load, loadFromDir, install, installFromDir };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTables = api;
 })(this);

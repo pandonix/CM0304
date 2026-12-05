@@ -10,9 +10,16 @@ a browser script (global `CM*` objects) and as a Node module.
 | `core/random.js` | RANDOM (MT19937 as the original reads it) and the match's logged draws |
 | `core/attributes.js` | In-match attribute values and rolls of a MATCH_PLAYER |
 | `core/curve.js` | Fixed-point Bezier stepping for ball flight; integer square roots |
-| `core/tables.js` | The original `.mdt` lookup tables |
+| `core/tables.js` | The original `.mdt` lookup tables and where the original keeps them |
+| `core/crt.js` | C runtime stand-ins (allocation, `memmove`, `strcoll`) on the byte heap |
+| `core/constants.js` | Engine tuning constants by engine version |
+| `core/person.js` | MATCH_PERSON setup: position history pool, placement, headings, small helpers |
+| `core/cached.js` | Per-match cached values and the kick-off rolls |
+| `core/positions.js` | Tactical role, position words and the out-of-position penalty |
+| `core/kickoff.js` | `setup_for_kickoff`: everything a player needs before the first step |
 | `test/core.test.js` | Unit tests that need no original data |
 | `test/oracle.test.js` | Replays fixtures recorded from the original exe |
+| `test/ports.js` | Original entry point -> port, for the oracle test |
 
 Each ported function names its original address. Status per function is in
 `tools/match-oracle/port-ledger.tsv`.
