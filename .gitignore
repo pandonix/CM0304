@@ -2,3 +2,5 @@ copy/
 .DS_Store
 dist/
 prototypes/2d-match-demo/src/teams.orig.js
+.playwright-mcp/
+__pycache__/

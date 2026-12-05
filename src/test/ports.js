@@ -56,7 +56,7 @@ const PORTS = {
   '00952200': (m, ecx, [x]) => Q.teamTieScore(m, ecx, x),
   '008c34b0': (m, ecx, [x]) => Q.teamCompare(m, ecx, x, true),
   '008c35b0': (m, ecx, [x]) => Q.teamCompare(m, ecx, x, false),
-  '0095bd90': (m, ecx, [i]) => Q.clubValue(m, ecx, i),
+  '0095bd90': (m, ecx, [i]) => Q.managerValue(m, ecx, i),
   '008ea020': (m, ecx) => Q.rollB88(m, ecx),
   '008f7410': (m, ecx, [full]) => Q.rollB40(m, ecx, (full & 0xff) !== 0),
   '008f8390': (m, ecx, [again]) => Q.refreshCachedAttributes(m, ecx, again),
@@ -69,5 +69,17 @@ const PORTS = {
   // M2: setup_for_kickoff
   '008fcd10': (m, ecx, [match, slot, home]) => KO.setupForKickoff(m, ecx, match, slot, home),
 };
+
+// Further tables in test/ports-*.js (one per work stream), each exporting
+// { PORTS }. An address may be registered only once.
+const fs = require('fs');
+const path = require('path');
+for (const f of fs.readdirSync(__dirname).filter(n => /^ports-.+\.js$/.test(n)).sort()) {
+  const extra = require(path.join(__dirname, f)).PORTS;
+  for (const [addr, fn] of Object.entries(extra)) {
+    if (PORTS[addr]) throw new Error(`${f}: ${addr} is already registered`);
+    PORTS[addr] = fn;
+  }
+}
 
 module.exports = { PORTS, s };

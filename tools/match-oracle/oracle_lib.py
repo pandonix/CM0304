@@ -212,8 +212,11 @@ def write_image(mc):
     install_tables(mc)
     data = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
     if not os.path.exists(path) or open(path, 'rb').read() != data:
-        with open(path, 'wb') as f:
+        # Atomic: several generators may run at once.
+        tmp = f'{path}.{os.getpid()}.tmp'
+        with open(tmp, 'wb') as f:
             f.write(data)
+        os.replace(tmp, path)
 
 
 def write_fixture(name, world, cases):
@@ -229,8 +232,10 @@ def write_fixture(name, world, cases):
         'cases': cases,
     }
     path = os.path.join(OUT, f'{name}.json')
-    with open(path, 'w') as f:
+    tmp = f'{path}.{os.getpid()}.tmp'
+    with open(tmp, 'w') as f:
         json.dump(doc, f, separators=(',', ':'))
+    os.replace(tmp, path)
     return path
 
 

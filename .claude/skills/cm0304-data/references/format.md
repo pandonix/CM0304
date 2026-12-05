@@ -200,6 +200,26 @@ Game-file header, from the exe's file-stream code (`00968520`, `009683e0`):
 same layout. File versions seen: `.pkm` 224, `match_stats_cfg` 3, other
 `.cmt` 1.
 
+## Match commentary (`data/match events/events.cfg`, mapped 2026-12-05)
+
+- UTF-16LE text, 727 events, each with lines in 14 languages including
+  CHINESE_SIMPLIFIED. Each event has an id and an importance value; each
+  language has its own number of variants (38 events differ between English
+  and Chinese), and about 25 events still carry English text in the Chinese
+  lines. Markers in a line: `<Y>` black on yellow, `<R>` black on red, `<O>`
+  switch to the other team's colours; otherwise the acting team's colours.
+  The incident stores the variant index; an out-of-range index uses variant 0.
+  Loaded by the exe at `008e50b0` (see `cm0304-exe-re`). Details and open
+  fields: `docs/ui-notes.md`.
+
+## Tactic files (`data/tactics/*.tac`, mapped 2026-12-05)
+
+- 12-byte header: ".tac" in UTF-16BE and a version. Then a little-endian
+  TACTICS record: three strings, a u32, a u8, and 11 role records. A role
+  holds 24 (x, y) byte pairs (2 phases × 3 × 4 ball zones), the main and
+  second position words, instruction words and bytes, then a TEAM_TACTICS
+  record. Read by the exe at `008b6af0` / `008b2760`.
+
 ## Other files (not yet mapped)
 
 - `lang_db.dat`: names of clubs, competitions, stadiums and awards in several

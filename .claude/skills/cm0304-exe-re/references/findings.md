@@ -293,14 +293,14 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
   (pointers to 0x10684-byte buffers; one is free again when its byte
   +0x10680 is 0; the array grows 40 at a time). The pitch size comes from
   the match info block (MATCH+0x7c, +8 length, +0xc width).
-- **Condition** (+0x80c): blended 4:1 with the club value at +0x7de unless
-  club flag +0x878 bit 0 is set. In a full match the engine constant at
+- **Condition** (+0x80c): blended 4:1 with the manager value at +0x7de unless
+  manager flag +0x878 bit 0 is set. In a full match the engine constant at
   MATCH+0xa0da4 (100) is added, then the value is halved and 100 added.
   In an incidents-only match it becomes 3/4 of itself plus 25.
 - **Relationship table** on the person (count +0x388, entries of 0x14
   bytes at +0x390: type, value at +2, id at +4). Types 3/4 name a team
-  (team+0x440), types 1/2 a club (club+0xc) or a person (+0xc). Kick-off
-  copies the values for the player's own and the opposing team or club to
+  (team+0x440), types 1/2 the team's MATCH_MANAGER (team+0x444, person id at +0xc).
+  Kick-off copies the values for the player's own and the opposing team or manager to
   +0x774..+0x77b. The teams have a table of the same shape (count +0x2d,
   entries at +0x34) that names players.
 - +0x77c and +0x780 start at -50 / +50 when MATCH+0x94 is set, then add the
@@ -312,8 +312,8 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
   side × 0x688 + slot × 0x40 + 0x668; +0xc64 at side × 0x688 + 0x5a0.
 - In an incidents-only match the starting goalkeeper (position bit 1) is
   stored at MATCH+0x423e8 + side × 4.
-- **Tactical role** (`008f8280`): the club holds 11 role records of 0x52
-  bytes from club+0x91c; slot +0x831 picks one (above 10 means 0). The record
+- **Tactical role** (`008f8280`): the MATCH_MANAGER (team+0x444) holds 11 role records of 0x52
+  bytes from manager+0x91c; slot +0x831 picks one (above 10 means 0). The record
   gives the main and second position words (+0x882, +0x884) and four
   instruction words (+0xc68..+0xc74).
 - **Positions:** the position word has one bit per line (1, 2, 4, 8, 0x10,
@@ -333,7 +333,7 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
   draw many times from the match RANDOM, and the number of draws depends on
   the state, so a port must follow the branch order exactly.
 - **The decompiler shows the wrong `this`** for these calls: the
-  team relation lookups in `setup_for_kickoff` (they run on teams), the club
+  team relation lookups in `setup_for_kickoff` (they run on teams), the manager
   value in `008f7410` (team+0x444), and the second tie score in
   `008c34b0`/`008c35b0` (the opponent's). See lessons #9.
 
@@ -343,6 +343,105 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
   home-advantage mechanism. Trace callers of `attribute_with_modifiers` by
   attribute (finishing 14 + one-on-ones 31 + reflexes 33 → shots; tackling 21,
   dirtiness 54, aggression 58 → fouls).
+
+### Main loop, time and units (confirmed in the emulator, 2026-12-05)
+
+- **Driver.** `MATCH::simulate` (`008d88f0`) is called by
+  `play_match_to_time` (`005acb10`) in mode 5 with a target time, and by
+  `calculate_incidents` (`005af600`) in mode 5 with no target after
+  `MATCH::start` (`008d7b40`). Modes 1, 2 and 3 stop after 40, 480 and 480
+  steps; the safety cap is 96,000. One step runs the period and restart
+  state machine (flags at MATCH+0x6c8), calls `MATCH_PLAYER::action` for each
+  person in the step list (MATCH+0x426a0, count byte +0x42768), books
+  possession time, computes the next planned step (`008c72a0`, into +0xbc),
+  then adds 1 to the step counter +0xb0 and, while bit 0x20000 is set, to
+  the match clock +0xac.
+- **Time.** The shown minute is clock × 1.5 / 480 + 1 (`008c96e0`), so 320
+  clock steps make a minute and 14,400 a half. State bits: 0x40 first half,
+  0x80 second half, 0x20 extra time, 0x10000000 after half time, 0x8000000
+  finished.
+- **Units.** Positions and heights are tenths of a yard: the posts stand at
+  goal centre ± 40 (a goal 8 yards wide) and the bar at height 27 (8 feet).
+  The pitch is 1100 × 750 unless the stadium gives its own size (yards × 10,
+  kept within 1000–1300 × 600–900; `MATCH_STADIUM::setup`, `00959310`).
+  x runs across the pitch, y along it. In the match info block (MATCH+0x7c):
+  +8 length, +0xc width, +0x10 goal-centre x (half the width), +0x14
+  halfway-line y (half the length), +0x20 goal depth, +0x1e pitch-condition
+  bits. The home side defends y = 0 in the first half.
+- **Objects.** The two MATCH_BALLs hang at MATCH+0x68/+0x6c; each team's
+  starting eleven at team+0x4cc. team+0x444 is a **MATCH_MANAGER** (built by
+  `00958410`), not a club: it holds the tactics at +0x8ec, the 11 role
+  records at +0x91c, the captain index +0x8e0 and the person id at +0xc that
+  relationship types 1/2 refer to. Earlier notes that said "club" mean this
+  object.
+- **Score.** team+0x4ac holds the goals; half time copies it to +0x4ad and
+  the end of normal time to +0x4b0. +0x4b1/+0x4b2 are shoot-out goals (-1
+  until one starts) and kicks left (5). The stats block keeps goals at
+  +0x6c + side × 6 and half-time goals at +0x6d + side × 6.
+- **Whole match in the emulator.** Built with the original constructors
+  (MATCH, balls, officials, teams, managers, 23 players a side) and a
+  shipped `.tac` tactic per side, a full match runs in Unicorn in about
+  140 s and repeats exactly. The match-events (commentary) loader is not
+  needed. `qsort` and the x87 helpers must run as the game's own
+  `msvcr71.dll`: the order qsort gives equal keys feeds the simulation. A
+  restart needs a taker with player +0x8a6 = 1 and a person at +0x7ac.
+- **Database boundary.** `init_from_player` (`008fc810`) and
+  `init_from_person` (`008c0020`) read every database value through virtual
+  calls on PERSON/PLAYER and the game object, so the port replaces them by a
+  plain input record (`src/io/input.js`). Setup draws one
+  `random_below(100000)` per person, so set-up order changes the random
+  sequence.
+- **Tactic files (`.tac`).** 12-byte header (".tac" in UTF-16BE and a
+  version), then a little-endian TACTICS record: three strings, a u32, a u8
+  and 11 roles. A role holds 24 (x, y) byte pairs (2 phases × 3 × 4 ball
+  zones), the main and second position words, instruction words and bytes,
+  then a TEAM_TACTICS record. Read by `008b6af0` / `008b2760`; kick-off copies
+  role n to the player in slot n.
+
+### Ball flight (fn-verified, 2026-12-05)
+
+- **Path.** A kick (`plot_kick`, `0094e980`) or bounce (`plot_bounce`,
+  `0094cbb0`) fills a 1000-entry path inside MATCH_BALL, one point per step
+  (x, y, height, speed tag), following a cubic curve. Height moves linearly
+  toward the target height and then bounces; the vertical speed comes from
+  the drop, and the percentage rate halves after the first flight. Each
+  bounce shortens the next flight: distance × 300‰, speed × 400‰, vertical
+  speed × 300‰, adjusted by the pitch-condition bits. Spin adds a drift from
+  the distance/angle table, at most 20 per step and halved beyond ± 10.
+- **Goal frame.** A point crossing a goal line is interpolated to the line.
+  Strictly inside the posts (± 40) and below 27 is a goal; the far end is
+  credited to MATCH+0x5ebc and the near end to the other team. At ± 40 or
+  ± 41 the ball hits a post and a new heading is drawn at random; some drawn
+  headings still go in and are clamped to 275, 85, 265 or 95. At exactly 27
+  between the posts it hits the bar and the heading is mirrored. After the
+  frame, vertical speed becomes min(v + 4, 3v) and speed and rate halve. A
+  goal stops the ball at the back of the net (from engine version 0xd1 it is
+  walked back a tenth of a step at a time). Side netting at goal centre ∓ 41
+  cuts speed to a quarter. Leaving play sets +0x3f06 and the exit step; the
+  path is cut 80 beyond the pitch.
+- **A loop in the original that never ends.** Near the near-goal posts the
+  heading is redrawn until it fits. With a kick heading of 0–24 crossing
+  left of centre, or 336–359 crossing right of centre, no heading fits and
+  the loop runs forever (about 1.7% of generated post cases). The port keeps
+  it; whatever drives a whole match must guard it or show real play never
+  gets there.
+- **Quirk.** When the previous point has the same y as the current one, the
+  back-of-net placement multiplies where it otherwise divides. Kept.
+- **Decompiler traps here.** `plot_bounce` loses the `this` of its curve
+  and other-team calls and prints the post-heading loop after its
+  `return`; `0094c620` shows a 64-bit division that is a 32-bit `idiv`; the
+  ball's byte-returning queries leave junk in the upper bytes of eax;
+  `vector_length`, `isqrt32` and `angle_to` pop their own arguments.
+
+### Drawing and screen layout (2026-12-05)
+
+The 2D pitch drawing rules (scale, markings, grass, dot and ball sizes,
+shadows, draw order) are in `docs/render-notes.md`, and the match screen's
+XML layout rules (attachment flags, stacking, arrangement) and the commentary
+source in `docs/ui-notes.md`, each with addresses and a confidence mark.
+Commentary text comes from `data/match events/events.cfg` (UTF-16LE, 727
+events × 14 languages, Simplified Chinese included), loaded by
+`MATCH_EVENT_HANDLER::load_config` (`008e50b0`) and assembled by `008e22c0`.
 
 ## Match recording and replay (code-only, 2026-12-04)
 

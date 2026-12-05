@@ -58,16 +58,16 @@
     return 0;
   }
 
-  // 0095bd90: a club (team+0x444) value by index; indices 20..27 blend in
+  // 0095bd90: a MATCH_MANAGER (team+0x444) value by index; indices 20..27 blend in
   // the short at +0x7de.
-  function clubValue(m, club, idx) {
+  function managerValue(m, manager, idx) {
     idx = C.i8(idx);
-    const v = m.i8(club + 0x7bc + idx);
+    const v = m.i8(manager + 0x7bc + idx);
     if (idx < 20 || idx > 27) return v;
-    return div(m.i16(club + 0x7de) + v * 2, 10);
+    return div(m.i16(manager + 0x7de) + v * 2, 10);
   }
 
-  // The team's captain: club+0x8e0 indexes the eleven at team+0x4cc.
+  // The team's captain: manager+0x8e0 indexes the eleven at team+0x4cc.
   function captain(m, team) {
     const i = m.i8(m.u32(team + 0x444) + 0x8e0);
     return i < 0 ? 0 : m.u32(team + 0x4cc + i * 4);
@@ -132,7 +132,7 @@
     if (full) m.w32(p + 0xb98, attr(m, p, 0x40, 0x100001));
     const r98 = rnd(m, p, m.i32(p + 0xb98) + 2);
     if (full) {
-      const base = rnd(m, p, (clubValue(m, m.u32(team + 0x444), 0x19) - 10) * 10);   // this = club
+      const base = rnd(m, p, (managerValue(m, m.u32(team + 0x444), 0x19) - 10) * 10);   // this = manager
       m.w32(p + 0xb44, base - div(m.i8(p + 0x775), k + 1));
       add(rnd(m, p, m.i8(p + 0x774)) - div(m.i8(p + 0x779), k + 1));
       add(rnd(m, p, m.i8(p + 0x778)));
@@ -389,7 +389,7 @@
   function refreshCachedAttributes(m, p, again) {
     again = C.u8(again) !== 0;
     const team = m.u32(p + 0x6c);
-    const club = m.u32(team + 0x444);
+    const manager = m.u32(team + 0x444);
     const cap = captain(m, team);
     const pairs = [[0xc40, 0x354], [0xc3c, 0x364], [0xc48, 0x360], [0xc44, 0x358], [0xc38, 0x35c]];
     if (!again) {
@@ -401,9 +401,9 @@
         }
       }
     }
-    if (cap === p) m.w32(p + 0xb58, (m.i32(club + 0x8e4) - 10) * 3);
+    if (cap === p) m.w32(p + 0xb58, (m.i32(manager + 0x8e4) - 10) * 3);
     else if (cap === 0) m.w32(p + 0xb58, -70);
-    else m.w32(p + 0xb58, (m.i32(club + 0x8e4) - 20) * 3 + m.i32(cap + 0xbfc) * 2 + m.i8(cap + 0x818));
+    else m.w32(p + 0xb58, (m.i32(manager + 0x8e4) - 20) * 3 + m.i32(cap + 0xbfc) * 2 + m.i8(cap + 0x818));
     // this = the player, argument the captain (then the other way round).
     let r = personRelation(m, p, cap, 2);
     if (r !== 0) m.w32(p + 0xb58, m.i32(p + 0xb58) + Math.imul(m.i32(p + 0xc40) + 1, div(r, -3)));
@@ -510,7 +510,7 @@
   }
 
   const api = {
-    personRelation, hasFlag60, teamMatchFlag, teamTieScore, teamCompare, clubValue, captain,
+    personRelation, hasFlag60, teamMatchFlag, teamTieScore, teamCompare, managerValue, captain,
     rollB88, rollB40, refreshCachedAttributes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

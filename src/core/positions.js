@@ -148,15 +148,15 @@
     m.w32(p + 0xb64, m.i32(match + 0xb0));
   }
 
-  // 008f8280: take the player's role from the club's tactics (one of 11
-  // records of 0x52 bytes at club+0x91c, chosen by +0x831), then order the
+  // 008f8280: take the player's role from the manager's tactics (one of 11
+  // records of 0x52 bytes at manager+0x91c, chosen by +0x831), then order the
   // positions and refresh the penalty. (The original copies the record into
   // a stack PLAYER_TACTICS first; only the fields below are used.)
   function applyTacticRole(m, p) {
-    const club = m.u32(m.u32(p + 0x6c) + 0x444);
+    const manager = m.u32(m.u32(p + 0x6c) + 0x444);
     let i = m.u8(p + 0x831);
     if (i > 10) i = 0;
-    const rec = club + 0x8ec + 0x30 + i * 0x52;
+    const rec = manager + 0x8ec + 0x30 + i * 0x52;
     const main = m.u16(rec + 0x34);
     m.w16(p + 0x882, main);
     m.w16(p + 0x898, main);
@@ -168,9 +168,9 @@
     const flags = m.u32(rec + 0x44);
     m.w32(p + 0xc74, m.u32(rec + 0x48));
     m.w32(p + 0xc70, m.i32(p + 0xafc) === -1 ? flags & ~0x10 : flags | 0x10);
-    m.w32(p + 0xc78, m.u32(club + 0xca6));
-    m.w32(p + 0xc80, m.u32(club + 0xcaa));
-    m.w32(p + 0xc84, m.u32(club + 0xcae));
+    m.w32(p + 0xc78, m.u32(manager + 0xca6));
+    m.w32(p + 0xc80, m.u32(manager + 0xcaa));
+    m.w32(p + 0xc84, m.u32(manager + 0xcae));
     updatePositionPenalty(m, p);
   }
 

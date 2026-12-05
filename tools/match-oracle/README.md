@@ -48,7 +48,7 @@ copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `t
 
 1. Each group builds a world on the heap at `0x10000000` (for example a
    MATCH with its RANDOM seeded by the original `mt_seed`, two teams,
-   their clubs and players), on top of the exe's globals with the `.mdt`
+   their MATCH_MANAGERs and players), on top of the exe's globals with the `.mdt`
    tables installed where the original's loaders put them.
 2. The generator writes randomized field values (plausible ranges, plus
    wild values in some cases, plus exact thresholds where a branch needs

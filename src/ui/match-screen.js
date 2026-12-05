@@ -1,0 +1,800 @@
+// The match screen (plan M8): the original's global panels (menu bar, info
+// bar), screens/match.xml and the skin's match title bar, laid out by
+// CMLayout with the exe's attachment rules and drawn with the skin images.
+//
+// Boundaries:
+// - Data comes from a driver (src/ui/mock-driver.js documents the
+//   interface); the screen never runs match logic and never draws random
+//   numbers.
+// - The 2D pitch is stream D's renderer: CMRender.create(canvas, options)
+//   with draw(frame) and resize(). Without src/render a placeholder canvas
+//   is drawn; see mountPitch() below.
+// - Text: Chinese (text-zh.js); commentary from events.cfg via CMCommentary.
+(function (root) {
+  'use strict';
+
+  const L = root.CMLayout, SK = root.CMSkin, CM = root.CMCommentary, TX = root.CMText;
+  const t = (k, v) => TX.t(k, v);
+  const pt = v => Math.round(v * 4 / 3);          // skin font sizes are points
+  const rgb = SK.rgbCss;
+
+  // Sizes the exe gives widget kinds from their skin images (not in XML).
+  const KIND_SIZE = {
+    meno: { h: 42 }, mnp3: { h: 42 }, reci: { h: 42 },   // menubar/option_* are 42 high
+    tab3: { h: 22 },                                     // tabs/* are 22 high
+    abtn: { h: 22 }, pbtn: { h: 22 },                    // button/* are 22 high
+    tick: { h: 21 },                                     // ticker/frame_* are 21 high
+  };
+
+  // Colours of the incident kinds, from match.xml <colour id=...>.
+  const INCIDENT_COLOUR_ID = {
+    goal: 'goac', own_goal: 'ownc', penalty: 'penc', missed_penalty: 'misc', yellow: 'yelc',
+    red: 'redc', injury: 'injc', substitution: 'subc', man_of_match: 'momc', other: 'incc',
+  };
+
+  function el(tag, cls, parent, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function place(e, abs, base) {
+    e.style.left = (abs.x - base.x) + 'px';
+    e.style.top = (abs.y - base.y) + 'px';
+    e.style.width = Math.max(0, abs.w) + 'px';
+    e.style.height = Math.max(0, abs.h) + 'px';
+  }
+
+  function create(host, opts) {
+    const data = opts.data;
+    const driver = opts.driver;
+    const S = data.settings;
+    const selc = S.selc || [255, 255, 51];
+    const dscl = S.dscl || [160, 160, 160];
+    const textColour = Array.isArray(S.txcl) ? S.txcl : [255, 255, 255];
+    const fonts = {
+      control: pt(S.cnsn || 9), controlSmall: pt(S.cnss || 7), title: pt(S.tlss || 22),
+      text: pt(S.txsn || 10), textSmall: pt(S.txss || 9),
+    };
+    SK.setAssets(data.assets || {});
+    const commentaryDb = data.commentary && data.commentary.events ? data.commentary : CM.placeholderDb();
+    const placeholderDb = CM.placeholderDb();
+    const matchColours = data.trees.match.colours;
+    const teams = driver.teams;
+
+    const ui = {
+      panel: opts.initialPanel || L.find(data.trees.match, 'pnls').props.dflt || 'bmin',
+      refs: {}, panels: {}, renderer: null, commentary: { lines: [], idx: 0, until: 0, shownAt: 0 },
+      popup: null, dialog: null,
+    };
+
+    host.classList.add('cm-host');
+    const stage = el('div', 'cm-stage', host);
+    stage.setAttribute('role', 'application');
+    stage.setAttribute('aria-label', '比赛界面');
+
+    // ----------------------------------------------------------- layout ---
+
+    function intrinsic(node) {
+      if (node.kind === 'mttp') return { h: L.num(data.trees.titleBar.props.heig, 80) };
+      if (node.kind === 'cmmp') return { w: L.num(data.trees.menuBar.props.widt, 90) };
+      if (node.kind === 'infp') return { h: L.num(data.trees.infoBar.props.heig, 30) };
+      if (node.kind === 'cmtp') return { h: 84 };
+      if (node.kind === 'pict') {
+        const a = SK.asset(node.props.file + '_left') || SK.asset(node.props.file + '_top') || SK.asset(node.props.file);
+        if (a && node.props.asiz) return { h: a.h };
+      }
+      if ((node.kind === 'abtn' || node.kind === 'pbtn') && node.measure) return { w: node.measure, h: 22 };
+      return KIND_SIZE[node.kind] || null;
+    }
+
+    function measureText(s, px) {
+      const c = measureText.c || (measureText.c = document.createElement('canvas').getContext('2d'));
+      c.font = 'bold ' + px + 'px ' + getComputedStyle(stage).fontFamily;
+      return Math.ceil(c.measureText(s).width);
+    }
+
+    function computeLayout(W, H) {
+      const lay = o => Object.assign({ intrinsic, defaultWidth: L.num(S.dcwd, 128), defaultHeight: L.num(S.dcht, 20) }, o);
+      const global = L.clone(data.trees.global);
+      L.layout(global, { x: 0, y: 0, w: W, h: H }, lay());
+      const menu = L.find(global, 'menu').abs, info = L.find(global, 'info').abs;
+      // The screen area: from 4 px right of the menu bar to 4 px from the
+      // right edge, 4 px from the top to 4 px above the info bar; the screen
+      // content sits 4 px inside it. Inferred from the global panels'
+      // stko offsets and matched to the reference screenshots (notes).
+      const screen = { x: menu.x + menu.w - 1 + 4, y: 4 };
+      screen.w = W - 4 - screen.x; screen.h = info.y - 4 - screen.y;
+      const content = { x: screen.x + 4, y: screen.y + 4, w: screen.w - 8, h: screen.h - 8 };
+
+      const match = L.clone(data.trees.match);
+      L.layout(match, content, lay());
+
+      const menuBar = L.clone(data.trees.menuBar);
+      // In a match the date box and Continue are hidden and the match
+      // clock and Play/Pause are shown (reference screenshots).
+      L.find(menuBar, 'gamd').props.hidn = '1';
+      L.find(menuBar, 'mttm').props.hidn = '0';
+      L.find(menuBar, 'cont').props.hidn = '1';
+      L.find(menuBar, 'mtpl').props.hidn = '0';
+      L.layout(menuBar, menu, lay());
+
+      const infoBar = L.clone(data.trees.infoBar);
+      const acts = L.find(infoBar, 'acts');
+      // The match screen adds its action buttons to the info bar's action
+      // box (the exe does this in code; texts from match controls.xml).
+      const btn = (id, kind, text) => ({ kind, id, props: { text }, colours: {}, layouts: [], children: [], measure: measureText(text, fonts.control) + 32 });
+      acts.children.push(btn('opts', 'pbtn', t('options') + ' ▼'));
+      acts.children.push(btn('htac', 'abtn', t('tactics_of', { team: teams[0].short })));
+      acts.children.push(btn('atac', 'abtn', t('tactics_of', { team: teams[1].short })));
+      L.layout(infoBar, info, lay());
+
+      const mttp = L.find(match, 'mttl');
+      const titleBar = L.clone(data.trees.titleBar);
+      L.layout(titleBar, mttp.abs, lay());
+      return { W, H, global, match, menuBar, infoBar, titleBar };
+    }
+
+    // ------------------------------------------------------------ render ---
+
+    function build() {
+      const W = Math.max(800, host.clientWidth || 1024);
+      const H = Math.max(600, host.clientHeight || 768);
+      const L0 = computeLayout(W, H);
+      ui.layout = L0;
+      stage.textContent = '';
+      ui.refs = {}; ui.panels = {};
+      if (ui.renderer && ui.renderer.destroy) ui.renderer.destroy();
+      ui.renderer = null;
+      stage.style.width = W + 'px'; stage.style.height = H + 'px';
+      const base = { x: 0, y: 0 };
+      // Background picture, darkened by the skin's bgcl at bgop.
+      const bg = el('div', 'cm-bg', stage);
+      place(bg, { x: 0, y: 0, w: W, h: H }, base);
+      const pic = SK.asset('bg/default');
+      if (pic) bg.style.backgroundImage = 'url("' + pic.url + '")';
+      const shade = el('div', 'cm-bg-shade', bg);
+      shade.style.background = rgb(S.bgcl || [0, 0, 0], L.num(S.bgop, 0.7));
+
+      renderTree(L0.menuBar, stage, base);
+      renderTree(L0.infoBar, stage, base);
+      renderTree(L0.match, stage, base);
+      update();
+    }
+
+    function renderTree(node, parentEl, parentAbs) {
+      const e = el('div', 'w w-' + node.kind, parentEl);
+      place(e, node.abs, parentAbs);
+      if (node.id) { e.dataset.id = node.id; if (!ui.refs[node.id]) ui.refs[node.id] = e; }
+      if (L.isHidden(node)) e.hidden = true;
+      const r = RENDER[node.kind] || RENDER[node.id];
+      const skipKids = r ? r(node, e) : false;
+      if (!skipKids) for (const c of node.children) renderTree(c, e, node.abs);
+      return e;
+    }
+
+    const colourOf = (c, dflt) => (c === 'selection' ? selc : Array.isArray(c) ? c : dflt);
+
+    function label(e, text, px, colour, align) {
+      const s = el('span', 'lbl', e, text);
+      s.style.fontSize = px + 'px';
+      if (colour) s.style.color = rgb(colour);
+      if (align) s.style.justifyContent = align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+      return s;
+    }
+
+    function skinButton(e, base, text, colour, onClick, opts2) {
+      opts2 = opts2 || {};
+      const b = el('button', 'cm-btn', e);
+      b.type = 'button';
+      SK.slice3(b, base);
+      const s = el('span', 'lbl', b, text);
+      s.style.fontSize = (opts2.px || fonts.control) + 'px';
+      s.style.color = rgb(colour || textColour);
+      const state = st => SK.slice3(b, base, st);
+      b.addEventListener('pointerenter', () => !b.disabled && !opts2.inert && state('over'));
+      b.addEventListener('pointerleave', () => state(b.disabled ? 'disabled' : null));
+      b.addEventListener('pointerdown', () => !b.disabled && !opts2.inert && state('clicked'));
+      b.addEventListener('pointerup', () => !b.disabled && !opts2.inert && state('over'));
+      if (onClick) b.addEventListener('click', onClick);
+      if (opts2.disabled) { b.disabled = true; state('disabled'); s.style.color = rgb(dscl); }
+      // Shell buttons that lead to other screens: drawn as in the original,
+      // announced as unavailable, no action in this phase.
+      if (opts2.inert) { b.setAttribute('aria-disabled', 'true'); b.tabIndex = -1; b.title = t('not_available'); }
+      if (opts2.title) b.setAttribute('aria-label', opts2.title);
+      return b;
+    }
+
+    const RENDER = {
+      // --- pictures ---
+      pict(node, e) {
+        const f = node.props.file;
+        if (f === 'panels/menubar') SK.slice3v(e, f);
+        else if (f === 'panels/titlebar' && (node.id === 'hpic' || node.id === 'apic')) {
+          const team = teams[node.id === 'hpic' ? 0 : 1];
+          SK.slice3Tinted(e, f, team.bg);
+        } else if (SK.asset(f + '_left')) SK.slice3(e, f);
+        else if (SK.asset(f)) { e.style.backgroundImage = 'url("' + SK.asset(f).url + '")'; e.style.backgroundRepeat = 'no-repeat'; }
+        return true;
+      },
+      // --- title bar texts ---
+      text(node, e) {
+        if (node.id === 'tea1' || node.id === 'tea2') {
+          const team = teams[node.id === 'tea1' ? 0 : 1];
+          const s = label(e, team.name, fonts.title, team.fg, node.props.algn);
+          s.classList.add('title');
+        }
+        return true;
+      },
+      labl(node, e) {
+        const id = node.id;
+        if (id === 'hgls' || id === 'agls') {
+          const s = label(e, '0', pt(L.num(node.props.size, 18)), colourOf(node.colours.colr, [0, 0, 0]));
+          s.setAttribute('aria-live', 'polite');
+          ui.refs[id + ':text'] = s;
+        } else if (id === 'vers') {
+          label(e, data.version || '4.1.0', fonts.controlSmall, colourOf(node.colours.colr, selc));
+        } else if (id === 'cmnt') {
+          const s = label(e, '', pt(L.num(node.props.size, 13)), null, 'centre');
+          s.setAttribute('aria-live', 'polite');
+          ui.refs['cmnt:text'] = s;
+        } else if (node.props.text && node.props.text !== 'version') {
+          label(e, t(node.props.text), fonts.control, colourOf(node.colours.colr, textColour));
+        }
+        return true;
+      },
+      // --- menu bar ---
+      mttm(node, e) {
+        const half = label(e, '', fonts.controlSmall, textColour);
+        half.classList.add('mttm-half');
+        const min = label(e, '', fonts.title - 3, textColour);
+        min.classList.add('mttm-min');
+        ui.refs['mttm:half'] = half; ui.refs['mttm:min'] = min;
+        return true;
+      },
+      meno(node, e) {
+        if (node.id === 'prev' || node.id === 'next') {
+          skinButton(e, 'menubar/' + node.id, '', null, null, { inert: true, title: t(node.props.hint || '') });
+        } else if (node.id === 'mtpl') {
+          const b = skinButton(e, 'menubar/option', t('pause'), colourOf(node.colours.colr, selc), () => driver.toggle(), { title: t('pause') + '（空格）' });
+          b.setAttribute('aria-keyshortcuts', 'Space');
+          ui.refs['mtpl:btn'] = b;
+        } else if (node.props.text) {
+          skinButton(e, 'menubar/option', t(node.props.text), colourOf(node.colours.colr, textColour), null, { inert: true });
+        }
+        return true;
+      },
+      mnp3(node, e) {
+        const name = node.id === 'mang' ? (opts.managerName || '经理') : t(node.props.text || '');
+        skinButton(e, 'menubar/option', name, colourOf(node.colours.colr, textColour), null, { inert: true });
+        return true;
+      },
+      reci(node, e) { return RENDER.mnp3(node, e); },
+      urnp() { return true; },
+      // --- info bar ---
+      tick(node, e) {
+        e.classList.add('cm-ticker');
+        SK.slice3(e, 'ticker/frame');
+        const s = label(e, teams[0].name + ' 对 ' + teams[1].name, fonts.control, colourOf(node.colours.colr, [0, 255, 255]));
+        s.style.color = 'rgb(121,206,255)';
+        return true;
+      },
+      prgp() { return true; },
+      pbtn(node, e) {
+        if (node.id === 'opts') {
+          const b = skinButton(e, 'button/button', node.props.text, textColour, () => openOptions(b));
+          b.setAttribute('aria-haspopup', 'menu');
+          b.setAttribute('aria-keyshortcuts', 'O');
+          ui.refs['opts:btn'] = b;
+        }
+        return true;
+      },
+      abtn(node, e) {
+        if (node.id === 'htac' || node.id === 'atac') {
+          const side = node.id === 'htac' ? 0 : 1;
+          const b = skinButton(e, 'button/button', node.props.text, textColour, () => openTactics(side, b));
+          b.setAttribute('aria-haspopup', 'dialog');
+        }
+        return true;
+      },
+      // --- match screen ---
+      mttp() { // the title bar is drawn from the skin's match title bar tree
+        renderTree(ui.layout.titleBar, stage, { x: 0, y: 0 });
+        return true;
+      },
+      mbox(node, e) { buildPanels(node, e); return true; },
+      pbox(node, e) {
+        if (node.id === 'cmif') e.classList.add('darkened');
+        if (node.id === 'cmpc') { e.classList.add('thin-border'); ui.refs['cmpc:box'] = e; }
+        return false;
+      },
+      poss(node, e) { buildPossession(node, e); return true; },
+      mtct() { return true; },
+    };
+
+    // ------------------------------------------------------- panels box ---
+
+    function buildPanels(node, e) {
+      const tabsTop = L.num((node.props.tprp || {}).tabs, 5);
+      const bottomOffs = L.num((node.props.bprp || {}).offs, 5);
+      const all = node.children;
+      const top = all.slice(0, Math.min(tabsTop, bottomOffs)).filter(p => !L.isHidden(p));
+      const bottom = all.slice(bottomOffs).filter(p => !L.isHidden(p) && p.id !== 'mltp' || (p.id === 'mltp' && opts.leagueMatch !== false));
+      const TAB_H = KIND_SIZE.tab3.h;
+      const W = node.abs.w, H = node.abs.h;
+      const body = el('div', 'cm-panel-body', e);
+      Object.assign(body.style, { left: '0px', top: TAB_H + 'px', width: W + 'px', height: (H - 2 * TAB_H) + 'px' });
+      ui.refs['pnls:body'] = body;
+      ui.bodySize = { w: W, h: H - 2 * TAB_H };
+      const bars = [];
+      const makeBar = (list, y, name) => {
+        const bar = el('div', 'cm-tabs', e);
+        bar.setAttribute('role', 'tablist');
+        bar.setAttribute('aria-label', name);
+        Object.assign(bar.style, { left: '0px', top: y + 'px', width: W + 'px', height: TAB_H + 'px' });
+        const n = list.length;
+        list.forEach((p, i) => {
+          const x0 = Math.round(i * W / n), x1 = Math.round((i + 1) * W / n);
+          const tab = el('button', 'cm-tab', bar);
+          tab.type = 'button';
+          tab.setAttribute('role', 'tab');
+          tab.dataset.panel = p.id;
+          tab.dataset.pos = i === 0 ? 'first' : i === n - 1 ? 'last' : 'normal';
+          Object.assign(tab.style, { left: x0 + 'px', width: (x1 - x0) + 'px' });
+          let title = t(p.props.title);
+          if (p.id === 'hfms') title = t('stats_of', { team: teams[0].short });
+          if (p.id === 'afms') title = t('stats_of', { team: teams[1].short });
+          el('span', 'lbl', tab, title).style.fontSize = fonts.control + 'px';
+          tab.addEventListener('click', () => { if (!tab.getAttribute('aria-disabled')) selectPanel(p.id, true); });
+          tab.addEventListener('keydown', ev => {
+            const tabs = [...bar.querySelectorAll('.cm-tab')];
+            const k = tabs.indexOf(tab);
+            let j = null;
+            if (ev.key === 'ArrowRight') j = (k + 1) % tabs.length;
+            else if (ev.key === 'ArrowLeft') j = (k - 1 + tabs.length) % tabs.length;
+            else if (ev.key === 'Home') j = 0;
+            else if (ev.key === 'End') j = tabs.length - 1;
+            if (j != null) { ev.preventDefault(); tabs[j].focus(); }
+          });
+        });
+        bars.push(bar);
+      };
+      makeBar(top, 0, '比赛面板');
+      makeBar(bottom, H - TAB_H, '统计面板');
+      ui.tabBars = bars;
+      for (const p of top.concat(bottom)) {
+        const pe = el('div', 'cm-panel cm-panel-' + p.kind, body);
+        pe.setAttribute('role', 'tabpanel');
+        pe.hidden = true;
+        ui.panels[p.id] = { node: p, el: pe };
+      }
+      selectPanel(ui.panel, false);
+    }
+
+    function tabState(tab, sel, dis) {
+      const pos = tab.dataset.pos;
+      SK.slice3(tab, 'tabs/' + pos, dis ? 'disabled' : sel ? 'selected' : null);
+      tab.querySelector('.lbl').style.color = rgb(dis ? dscl : sel ? selc : textColour);
+    }
+
+    function selectPanel(id, focus) {
+      if (!ui.panels[id]) id = Object.keys(ui.panels)[0];
+      ui.panel = id;
+      for (const k in ui.panels) ui.panels[k].el.hidden = k !== id;
+      for (const bar of ui.tabBars || []) {
+        for (const tab of bar.querySelectorAll('.cm-tab')) {
+          const sel = tab.dataset.panel === id;
+          const dis = tab.dataset.panel === 'mtrp' && !driver.state.finished;
+          tab.setAttribute('aria-selected', sel ? 'true' : 'false');
+          if (dis) tab.setAttribute('aria-disabled', 'true'); else tab.removeAttribute('aria-disabled');
+          tab.tabIndex = sel || (!bar.querySelector('[aria-selected="true"]') && tab === bar.firstChild) ? 0 : -1;
+          tabState(tab, sel, dis);
+        }
+        if (!bar.querySelector('[tabindex="0"]') && bar.firstChild) bar.firstChild.tabIndex = 0;
+      }
+      if (id === 'hilg') mountPitch();
+      renderPanel(id);
+      if (focus) {
+        const tab = stage.querySelector('.cm-tab[data-panel="' + id + '"]');
+        if (tab) tab.focus();
+      }
+    }
+
+    // -------------------------------------------------------- 2D pitch ---
+
+    // Integration point for stream D (src/render). The renderer owns the
+    // whole panel: pitch picture, players, ball, clock box and player
+    // markers. This side only provides the canvas, the teams and frames.
+    function mountPitch() {
+      const p = ui.panels.hilg;
+      if (!p || p.canvas) return;
+      const c = el('canvas', 'cm-pitch', p.el);
+      c.setAttribute('aria-label', '2D 球场');
+      const dpr = root.devicePixelRatio || 1;
+      c.width = Math.round(ui.bodySize.w * dpr); c.height = Math.round(ui.bodySize.h * dpr);
+      c.style.width = ui.bodySize.w + 'px'; c.style.height = ui.bodySize.h + 'px';
+      p.canvas = c;
+      const R = opts.renderer || root.CMRender;
+      if (R && typeof R.create === 'function') {
+        try {
+          ui.renderer = R.create(c, Object.assign({
+            assetBase: data.renderAssetBase, sources: data.renderSources || null,
+            teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: true,
+          }, opts.renderOptions || {}));
+          if (ui.renderer.ready && ui.renderer.ready.catch) ui.renderer.ready.catch(err => console.error(err));
+        } catch (err) { console.error('CMRender.create failed', err); ui.renderer = null; }
+      }
+      if (!ui.renderer) drawPlaceholderPitch(c);
+    }
+    // Team colours and numbers in the renderer's format (0xAARRGGBB).
+    const argb = c => (0xff000000 | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
+    function renderTeams() {
+      return teams.map((tm, side) => {
+        const list = driver.active ? driver.active(side) : tm.players;
+        return {
+          kit: { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) },
+          gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
+          numbers: list.map(p => p.num), names: list.map(p => p.name.split(' ').slice(1).join(' ')), gkSlot: 0,
+        };
+      });
+    }
+    function drawPlaceholderPitch(c) {
+      const g = c.getContext('2d');
+      const w = c.width, h = c.height;
+      g.fillStyle = '#5d742e'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2;
+      g.strokeRect(w * 0.06, h * 0.08, w * 0.88, h * 0.84);
+      g.beginPath(); g.moveTo(w / 2, h * 0.08); g.lineTo(w / 2, h * 0.92); g.stroke();
+      g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(14 * (root.devicePixelRatio || 1)) + 'px sans-serif';
+      g.textAlign = 'center'; g.fillText(t('pitch_waiting'), w / 2, h / 2);
+    }
+    function drawPitchFrame() {
+      if (ui.renderer && ui.panel === 'hilg') {
+        try { ui.renderer.draw(driver.frame ? driver.frame() : null); } catch (err) { console.error(err); ui.renderer = null; }
+      }
+    }
+
+    // ---------------------------------------------------- other panels ---
+
+    function table(parent, head, rows, cls) {
+      const tb = el('table', 'cm-table ' + (cls || ''), parent);
+      if (head) {
+        const tr = el('tr', null, el('thead', null, tb));
+        head.forEach(h => el('th', null, tr, h));
+      }
+      const body = el('tbody', null, tb);
+      rows.forEach(r => {
+        const tr = el('tr', null, body);
+        r.forEach(c => {
+          const td = el('td', null, tr);
+          if (c && typeof c === 'object') { td.textContent = c.text; if (c.colour) td.style.color = rgb(c.colour); if (c.cls) td.className = c.cls; }
+          else td.textContent = c == null ? '' : c;
+        });
+      });
+      return tb;
+    }
+    const incidentColour = type => matchColours[INCIDENT_COLOUR_ID[type] || 'incc'] || [255, 255, 255];
+    const INCIDENT_LABEL = { goal: 'goals', own_goal: 'own_goal', penalty: 'penalty', missed_penalty: 'missed_penalty', yellow: 'yellow', red: 'red', injury: 'injury', substitution: 'substitution' };
+
+    function renderPanel(id) {
+      const p = ui.panels[id];
+      if (!p || id === 'hilg') return;
+      const st = driver.state;
+      const box = p.el;
+      box.textContent = '';
+      const inner = el('div', 'cm-panel-inner', box);
+      const S2 = st.stats;
+      switch (p.node.kind) {
+        case 'bmin': { // overview: incidents per team in the XML colours
+          const cols = el('div', 'cm-cols', inner);
+          [0, 1].forEach(side => {
+            const col = el('section', 'cm-group', cols);
+            el('h3', null, col, teams[side].name + '  ' + st.score[side]);
+            const rows = st.incidents.filter(i => i.team === side).map(i => [
+              { text: i.minute + "'", cls: 'num' },
+              { text: t(INCIDENT_LABEL[i.type] || 'incident'), colour: incidentColour(i.type) },
+              { text: i.player2 ? i.player + ' / ' + i.player2 : i.player, colour: incidentColour(i.type) },
+            ]);
+            table(col, null, rows.length ? rows : [['', '—', '']]);
+          });
+          break;
+        }
+        case 'mtst': {
+          const keys = ['possession', 'shots', 'on_target', 'corners', 'fouls', 'offsides', 'yellow', 'red'];
+          table(inner, [teams[0].name, '', teams[1].name], keys.map(k => [
+            { text: S2[0][k] + (k === 'possession' ? '%' : ''), cls: 'num val' }, { text: t(k), cls: 'mid' },
+            { text: S2[1][k] + (k === 'possession' ? '%' : ''), cls: 'num val' }]), 'stats');
+          break;
+        }
+        case 'mazp': { // action zones: where the ball has been, by thirds
+          const grid = el('div', 'cm-zones', inner);
+          const shares = [[30, 40, 30], [25, 50, 25], [20, 45, 35]];
+          [t('def_third'), t('mid_third'), t('att_third')].forEach((name, r) => {
+            [t('left'), t('centre'), t('right')].forEach((c, k) => {
+              const z = el('div', 'cm-zone', grid);
+              el('span', null, z, name + ' · ' + c);
+              el('b', null, z, shares[r][k] + '%');
+            });
+          });
+          break;
+        }
+        case 'mtrp': {
+          if (!st.finished) { el('p', 'cm-note', inner, t('report_locked')); break; }
+          const rows = st.report.map(ev => {
+            const f = formatCommentary(ev, 'report');
+            return [{ text: Math.floor(ev.time / 60) + "'", cls: 'num' }, f ? f.lines.map(l => l.text).join(' ') : ''];
+          }).filter(r => r[1]);
+          table(inner, null, rows);
+          break;
+        }
+        case 'hfms': case 'afms': {
+          const side = p.node.kind === 'hfms' ? 0 : 1;
+          const list = driver.active ? driver.active(side) : teams[side].players;
+          table(inner, [t('no'), t('pos'), t('player'), t('shots'), t('goals'), t('rating')],
+            list.map(pl => [{ text: pl.num, cls: 'num' }, pl.pos, pl.name, { text: pl.shots, cls: 'num val' }, { text: pl.goals, cls: 'num val' }, { text: pl.rating.toFixed(1), cls: 'num val' }]));
+          break;
+        }
+        case 'bmts': {
+          const cols = el('div', 'cm-cols', inner);
+          [0, 1].forEach(side => {
+            const col = el('section', 'cm-group', cols);
+            el('h3', null, col, teams[side].name);
+            const list = driver.active ? driver.active(side) : teams[side].players;
+            table(col, null, list.map(pl => [{ text: pl.num, cls: 'num' }, pl.name, { text: pl.rating.toFixed(1), cls: 'num val' }]));
+          });
+          break;
+        }
+        case 'mlsp':
+          table(inner, null, st.latest.map(g => [g.home, { text: g.score[0] + ' - ' + g.score[1], cls: 'mid val' }, g.away, { text: g.minute + "'", cls: 'num' }]));
+          break;
+        case 'mltp':
+          table(inner, ['', t('team'), t('played'), t('won'), t('drawn'), t('lost'), t('gf'), t('ga'), t('pts')],
+            st.table.map((r, i) => [{ text: i + 1, cls: 'num' }, { text: r.team, cls: teams.some(tm => tm.name === r.team) ? 'own' : '' },
+              { text: r.p, cls: 'num' }, { text: r.w, cls: 'num' }, { text: r.d, cls: 'num' }, { text: r.l, cls: 'num' },
+              { text: r.gf, cls: 'num' }, { text: r.ga, cls: 'num' }, { text: r.pts, cls: 'num val' }]));
+          break;
+        default: break;
+      }
+    }
+
+    // ------------------------------------------------------ commentary ---
+
+    function formatCommentary(ev, part) {
+      const o = { lang: 'CHINESE_SIMPLIFIED', part: part || 'ingame' };
+      return CM.format(ev, commentaryDb, teams, o) || CM.format(ev, placeholderDb, teams, o);
+    }
+
+    function buildPossession(node, e) {
+      e.classList.add('cm-poss');
+      const lab = label(e, t(node.props.text || 'Last 5 Mins'), fonts.control, textColour, 'right');
+      // Label to the left of the bar; the bar starts `inse` px in from the
+      // right of the label column and leaves `gap` px (props of ls5m).
+      const inse = L.num(node.props.inse, 80), gap = L.num(node.props.gap, 40);
+      lab.style.width = (inse + 60) + 'px'; lab.style.right = 'auto';
+      const well = el('div', 'cm-poss-well', e);
+      Object.assign(well.style, { left: (inse + 60 + gap / 2) + 'px', right: (inse + 60 + gap / 2) + 'px' });
+      SK.slice3(well, 'possession/well');
+      const home = el('div', 'cm-poss-home', well), away = el('div', 'cm-poss-away', well);
+      home.style.background = rgb(teams[0].bg); away.style.background = rgb(teams[1].bg);
+      ui.refs['poss:home'] = home; ui.refs['poss:away'] = away;
+      well.setAttribute('role', 'meter');
+      well.setAttribute('aria-label', t('Last 5 Mins') + ' ' + t('possession'));
+      ui.refs['poss:well'] = well;
+    }
+
+    function showCommentary(ev) {
+      const f = formatCommentary(ev);
+      if (!f) return;
+      ui.commentary.lines = f.lines;
+      ui.commentary.idx = 0;
+      ui.commentary.duration = f.duration;
+      ui.commentary.placeholder = f.placeholder;
+      ui.commentary.shownAt = nowMs();
+      paintCommentary();
+    }
+    function paintCommentary() {
+      const box = ui.refs['cmpc:box'], txt = ui.refs['cmnt:text'];
+      const c = ui.commentary;
+      const line = c.lines[c.idx];
+      if (!box || !txt) return;
+      if (!line) { box.hidden = true; if (ui.refs.ls5m) ui.refs.ls5m.hidden = false; return; }
+      box.hidden = false;
+      if (ui.refs.ls5m) ui.refs.ls5m.hidden = true;
+      box.style.background = rgb(line.bg);
+      txt.style.color = rgb(line.fg);
+      txt.textContent = line.text + (c.placeholder ? '  ' + t('commentary_placeholder') : '');
+    }
+    // Successive '|' lines each stay for the event's duration (scaled by
+    // speed); the last one stays until the next event or three durations.
+    function stepCommentary(now) {
+      const c = ui.commentary;
+      if (!c.lines.length) return;
+      const per = (c.duration || 2000) / Math.max(0.25, driver.state.speed);
+      if (now - c.shownAt < per) return;
+      if (c.idx < c.lines.length - 1) { c.idx++; c.shownAt = now; paintCommentary(); }
+      else if (now - c.shownAt > per * 3 || !driver.state.running && driver.state.finished) {
+        if (!driver.state.finished) { c.lines = []; paintCommentary(); }
+      }
+    }
+
+    // -------------------------------------------------- dynamic values ---
+
+    function update() {
+      const st = driver.state;
+      const r = ui.refs;
+      if (r['hgls:text']) r['hgls:text'].textContent = st.score[0];
+      if (r['agls:text']) r['agls:text'].textContent = st.score[1];
+      if (r['mttm:half']) {
+        const half = st.finished ? t('full_time') : st.half === 0 ? t('not_started') : st.half === 1 ? t('first_half') : t('second_half');
+        r['mttm:half'].textContent = half;
+        r['mttm:min'].textContent = Math.floor(st.time / 60);
+      }
+      const b = r['mtpl:btn'];
+      if (b) {
+        const lbl = b.querySelector('.lbl');
+        lbl.textContent = st.running ? t('pause') : t('resume');
+        b.disabled = !!st.finished;
+        b.setAttribute('aria-pressed', st.running ? 'false' : 'true');
+      }
+      if (r['poss:home']) {
+        const h = Math.round(st.last5[0]);
+        r['poss:home'].style.width = h + '%';
+        r['poss:away'].style.left = h + '%';
+        r['poss:away'].style.width = (100 - h) + '%';
+        r['poss:well'].setAttribute('aria-valuenow', h);
+        r['poss:well'].setAttribute('aria-valuetext', teams[0].short + ' ' + h + '% / ' + teams[1].short + ' ' + (100 - h) + '%');
+      }
+      if (ui.panel !== 'hilg') renderPanel(ui.panel);
+    }
+
+    // ---------------------------------------------- popups and dialogs ---
+
+    // Options menu: the match controls.xml popups (speed, highlights).
+    function openOptions(anchor) {
+      closePopup();
+      const ctl = data.trees.controls;
+      const speed = L.findAll(ctl, n => n.id === 'sped')[0];
+      const hl = L.findAll(ctl, n => n.props.sele === 'sthl')[0];
+      const menu = el('div', 'cm-menu', stage);
+      menu.setAttribute('role', 'menu');
+      SK.slice9(menu, 'menu/box');
+      const items = [];
+      const group = (title, list, current, apply, valueOf, key) => {
+        el('div', 'cm-menu-head', menu, t(title) + (key ? '（' + key + '）' : ''));
+        list.forEach(rec => {
+          const v = valueOf(rec);
+          const it = el('button', 'cm-menu-item', menu, t(rec.name));
+          it.type = 'button';
+          it.setAttribute('role', 'menuitemradio');
+          const on = v === current;
+          it.setAttribute('aria-checked', on ? 'true' : 'false');
+          if (on) it.style.color = rgb(selc);
+          it.addEventListener('click', () => { apply(v); closePopup(); anchor.focus(); });
+          items.push(it);
+        });
+      };
+      group('Speed', speed.props.itms, driver.state.speed, v => driver.setSpeed(v), r => Number(r.sped), '+/-');
+      group('Highlights', hl.props.itms, driver.state.mode, v => { driver.setMode(v); if (ui.renderer && ui.renderer.setMode) ui.renderer.setMode(v); }, r => Number(r.inf1), 'V');
+      const a = anchor.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      menu.style.left = (a.left - s.left) + 'px';
+      menu.style.bottom = (s.bottom - a.top + 2) + 'px';
+      anchor.setAttribute('aria-expanded', 'true');
+      menu.addEventListener('keydown', ev => {
+        const k = items.indexOf(document.activeElement);
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); items[(k + 1) % items.length].focus(); }
+        else if (ev.key === 'ArrowUp') { ev.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); closePopup(); anchor.focus(); }
+        else if (ev.key === 'Tab') { closePopup(); }
+      });
+      ui.popup = { el: menu, anchor };
+      (items.find(i => i.getAttribute('aria-checked') === 'true') || items[0]).focus();
+    }
+    function closePopup() {
+      if (!ui.popup) return;
+      ui.popup.anchor.setAttribute('aria-expanded', 'false');
+      ui.popup.el.remove();
+      ui.popup = null;
+    }
+
+    // Tactics: for now only the substitution, sent as driver.applyChange.
+    function openTactics(side, anchor) {
+      closePopup(); closeDialog();
+      const team = teams[side];
+      const dlg = el('div', 'cm-dialog', stage);
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      SK.slice9(dlg, 'boxes/plain');
+      const h = el('h2', null, dlg, t('sub_title', { team: team.name }));
+      h.id = 'cm-dlg-title';
+      dlg.setAttribute('aria-labelledby', h.id);
+      const row = (name, list) => {
+        const lab = el('label', 'cm-field', dlg);
+        el('span', null, lab, name);
+        const sel = el('select', null, lab);
+        list.forEach(p => { const o = el('option', null, sel, p.num + '  ' + p.name + '  ' + p.pos); o.value = p.id; });
+        return sel;
+      };
+      const offSel = row(t('sub_off'), (driver.active ? driver.active(side) : team.players));
+      const onSel = row(t('sub_on'), team.bench.filter(p => !p.used));
+      const btns = el('div', 'cm-dialog-buttons', dlg);
+      const ok = skinButton(el('div', 'cm-dlg-btn', btns), 'button/button', t('confirm'), textColour, () => {
+        driver.applyChange({ type: 'substitution', team: side, off: offSel.value, on: onSel.value });
+        closeDialog(); anchor.focus();
+      });
+      skinButton(el('div', 'cm-dlg-btn', btns), 'button/button', t('cancel'), textColour, () => { closeDialog(); anchor.focus(); });
+      if (!onSel.options.length) { ok.disabled = true; }
+      dlg.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeDialog(); anchor.focus(); }
+        if (ev.key === 'Tab') { // keep focus inside
+          const f = [...dlg.querySelectorAll('select,button:not([disabled])')];
+          const i = f.indexOf(document.activeElement);
+          if (ev.shiftKey && i <= 0) { ev.preventDefault(); f[f.length - 1].focus(); }
+          else if (!ev.shiftKey && i === f.length - 1) { ev.preventDefault(); f[0].focus(); }
+        }
+      });
+      ui.dialog = dlg;
+      offSel.focus();
+    }
+    function closeDialog() { if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; } }
+
+    // ------------------------------------------------------- keyboard ---
+
+    const SPEEDS = [0.5, 1, 2];
+    function onKey(ev) {
+      if (ui.dialog || ev.altKey || ev.ctrlKey || ev.metaKey) return;
+      const tag = (ev.target && ev.target.tagName) || '';
+      const typing = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+      if (typing) return;
+      if ((ev.key === ' ' && tag !== 'BUTTON') || ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); driver.toggle(); }
+      else if (ev.key === '+' || ev.key === '=') { const i = SPEEDS.indexOf(driver.state.speed); driver.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, i + 1)]); }
+      else if (ev.key === '-' || ev.key === '_') { const i = SPEEDS.indexOf(driver.state.speed); driver.setSpeed(SPEEDS[Math.max(0, i - 1)]); }
+      else if (ev.key === 'v' || ev.key === 'V') driver.setMode((driver.state.mode + 1) % 4);
+      else if ((ev.key === 'o' || ev.key === 'O') && ui.refs['opts:btn']) openOptions(ui.refs['opts:btn']);
+      else if (ev.key === 'Escape') closePopup();
+      else if (/^[1-9]$/.test(ev.key) && !ui.popup) {
+        const tabs = [...stage.querySelectorAll('.cm-tab')];
+        const tab = tabs[Number(ev.key) - 1];
+        if (tab && !tab.getAttribute('aria-disabled')) selectPanel(tab.dataset.panel, true);
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', ev => {
+      if (ui.popup && !ui.popup.el.contains(ev.target) && !ui.popup.anchor.contains(ev.target)) closePopup();
+    });
+
+    // ------------------------------------------------------ wiring ---
+
+    const nowMs = () => (root.performance ? root.performance.now() : Date.now());
+    driver.on('commentary', ev => showCommentary(ev));
+    driver.on('tick', () => update());
+    driver.on('incident', () => update());
+    driver.on('state', () => { update(); if (driver.state.finished) selectPanel(ui.panel, false); });
+
+    let raf = null;
+    function frame(now) {
+      stepCommentary(now);
+      drawPitchFrame();
+      raf = root.requestAnimationFrame(frame);
+    }
+
+    build();
+    raf = root.requestAnimationFrame(frame);
+    let rsz = null;
+    root.addEventListener('resize', () => {
+      clearTimeout(rsz);
+      rsz = setTimeout(() => {
+        const keep = ui.panel;
+        build(); selectPanel(keep, false);
+        if (ui.renderer && ui.renderer.resize) ui.renderer.resize();
+      }, 100);
+    });
+
+    return {
+      selectPanel, showCommentary, update, layout: () => ui.layout,
+      destroy() { root.cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); host.textContent = ''; },
+    };
+  }
+
+  root.CMMatchScreen = { create };
+})(this);

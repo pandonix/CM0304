@@ -1,0 +1,95 @@
+/* Match screen. Geometry comes from the layout engine (inline left/top/
+   width/height); this file only sets materials and text. */
+html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
+.cm-host { position: relative; width: 100vw; height: 100vh; min-width: 800px; min-height: 600px; overflow: hidden; }
+.cm-stage {
+  position: absolute; left: 0; top: 0; overflow: hidden;
+  font-family: "CMChianti", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", sans-serif;
+  font-weight: bold; color: #fff; user-select: none; -webkit-font-smoothing: antialiased;
+}
+.cm-stage * { box-sizing: border-box; }
+.w { position: absolute; }
+.w[hidden] { display: none; }
+.sk3 { position: absolute; inset: 0; pointer-events: none; }
+.sk { position: absolute; top: 0; bottom: 0; display: block; background-repeat: no-repeat; }
+
+.cm-bg { position: absolute; background: #222 center / cover no-repeat; }
+.cm-bg-shade { position: absolute; inset: 0; }
+
+.lbl {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.1; pointer-events: none;
+}
+.lbl.title { text-shadow: 1px 1px 0 rgba(0, 0, 0, .55); }
+.w-text .lbl { padding: 0 2px; }
+
+/* skin buttons: the whole widget rectangle is the button */
+.cm-btn {
+  position: absolute; inset: 0; padding: 0 8px; margin: 0; border: 0; background: none; color: inherit;
+  font: inherit; cursor: pointer;
+}
+.cm-btn .lbl { padding: 0 8px; white-space: normal; text-align: center; }
+.cm-btn:disabled { cursor: default; }
+.cm-btn:focus-visible, .cm-tab:focus-visible, .cm-menu-item:focus-visible, .cm-dialog select:focus-visible {
+  outline: 2px solid #f6fc33; outline-offset: -3px;
+}
+
+.w-mttm .mttm-half { bottom: auto; height: 50%; padding-top: 8px; }
+.w-mttm .mttm-min { top: 40%; }
+
+.cm-ticker .lbl { justify-content: center; padding: 0 12px; }
+
+/* commentary bar (match.xml pbox cmif: no_border, darkened) */
+.darkened { background: rgba(0, 0, 0, .55); }
+.thin-border { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .7); }
+.thin-border .lbl { padding: 0 8px; }
+.cm-poss .lbl { bottom: 0; }
+.cm-poss-well { position: absolute; top: 0; bottom: 0; }
+.cm-poss-home, .cm-poss-away { position: absolute; top: 3px; bottom: 3px; }
+.cm-poss-home { left: 3px; }
+
+/* panels box: tab3 bars and the panel body */
+.cm-tabs { position: absolute; }
+.cm-tab { position: absolute; top: 0; height: 100%; padding: 0; margin: 0; border: 0; background: none; font: inherit; color: #fff; cursor: pointer; }
+.cm-tab[aria-disabled="true"] { cursor: default; }
+.cm-panel-body { position: absolute; overflow: hidden; }
+.cm-panel { position: absolute; inset: 0; }
+.cm-panel[hidden] { display: none; }
+.cm-pitch { position: absolute; left: 0; top: 0; display: block; }
+.cm-panel-inner { position: absolute; inset: 4px; overflow: auto; background: rgba(65, 67, 61, .64); padding: 6px 8px; font-size: 12px; }
+.cm-cols { display: flex; gap: 8px; }
+.cm-cols > section { flex: 1 1 0; min-width: 0; }
+.cm-group h3 { margin: 0 0 4px; font-size: 15px; color: rgb(255, 255, 51); }
+.cm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cm-table th { color: rgb(255, 255, 51); text-align: left; font-weight: bold; padding: 2px 4px; border-bottom: 1px solid rgba(255, 255, 255, .25); }
+.cm-table td { padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
+.cm-table tbody tr:nth-child(even) { background: rgba(0, 0, 0, .22); }
+.cm-table .num { text-align: right; font-variant-numeric: tabular-nums; width: 3em; }
+.cm-table .val { color: rgb(255, 255, 51); }
+.cm-table .mid { text-align: center; }
+.cm-table .own { color: rgb(255, 255, 51); }
+.cm-table.stats { max-width: 560px; margin: 8px auto; font-size: 14px; }
+.cm-table.stats td { padding: 4px 8px; }
+.cm-table.stats td:first-child { text-align: right; }
+.cm-table.stats td:last-child { text-align: left; }
+.cm-note { color: rgb(160, 160, 160); }
+.cm-zones { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px; height: 100%; border: 2px solid #fff; }
+.cm-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(93, 116, 46, .55); outline: 1px solid rgba(255, 255, 255, .8); }
+.cm-zone b { font-size: 22px; color: rgb(255, 255, 51); }
+
+/* popup menu (menu/box skin) */
+.cm-menu { position: absolute; min-width: 170px; padding: 10px 12px 10px 30px; z-index: 20; display: flex; flex-direction: column; }
+.cm-menu > * { position: relative; }
+.cm-menu-head { color: rgb(160, 160, 160); font-size: 11px; padding: 4px 0 2px; }
+.cm-menu-item { height: 20px; padding: 0 6px; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.cm-menu-item[aria-checked="true"]::before { content: "\2713  "; }
+
+/* tactics dialog (boxes/plain skin) */
+.cm-dialog { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 380px; padding: 14px 18px; z-index: 30; }
+.cm-dialog > * { position: relative; }
+.cm-dialog h2 { margin: 0 0 10px; font-size: 16px; color: rgb(255, 255, 51); }
+.cm-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; }
+.cm-field span { width: 40px; }
+.cm-field select { flex: 1; font: inherit; font-weight: normal; background: #294b76; color: #fff; border: 1px solid #6f8faf; height: 22px; }
+.cm-dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+.cm-dlg-btn { position: relative; width: 90px; height: 22px; }

@@ -7,7 +7,7 @@ from groups_m1 import FLAG_COMBOS
 
 MATCH_SIZE = 0xa1000
 TEAM_SIZE = 0x700
-CLUB_SIZE = 0x1000
+MANAGER_SIZE = 0x1000
 PLAYER_SIZE = 0xd00
 INFO_SIZE = 0x40
 STATS_SIZE = 0x2000
@@ -46,25 +46,25 @@ class World2(World):
         mc.call(0x009748f0, [r.randint(0, 2**32 - 1)], ecx=m + RANDOM_AT + 4)
         self.info = mc.alloc(INFO_SIZE)
         mc.w32(m + 0x7c, self.info)
-        for off, v in ((8, 1050), (0xc, 680), (0x10, 525), (0x14, 340)):
+        for off, v in ((8, 1050), (0xc, 680), (0x10, 340), (0x14, 525)):
             mc.w32(self.info + off, v)
         self.extra = mc.alloc(0x80)          # MATCH+0x18, read for its +0x60
         mc.w32(m + 0x18, self.extra)
         self.stats = mc.alloc(STATS_SIZE)
         mc.w32(m + 0x90, self.stats)
-        self.teams, self.clubs, self.players = [], [], []
+        self.teams, self.managers, self.players = [], [], []
         for t in range(2):
             team = mc.alloc(TEAM_SIZE)
-            club = mc.alloc(CLUB_SIZE)
-            mc.w32(team + 0x444, club)
+            manager = mc.alloc(MANAGER_SIZE)
+            mc.w32(team + 0x444, manager)
             mc.w32(team + 0x440, 1000 + t)
-            mc.w32(club + 0xc, 2000 + t)
-            mc.w8(club + 0x8e0, 0xff)
+            mc.w32(manager + 0xc, 2000 + t)
+            mc.w8(manager + 0x8e0, 0xff)
             mc.w8(team + 0x564, 16)
             mc.w32(m + 0x88 + 4 * t, team)
             mc.w32(team + 0x62c, m)
             self.teams.append(team)
-            self.clubs.append(club)
+            self.managers.append(manager)
         for t in range(2):
             mc.w32(self.teams[t] + 0x28, self.teams[1 - t])
         for t in range(2):
@@ -238,7 +238,7 @@ def randomize_person(rec, r, p, wild=False):
         rec.i8(e, r.choice([1, 2, 3]))
         rec.i8(e + 2, r.randint(-128, 127))
         rec.i32(e + 4, r.choice([50000 + r.randint(0, 10), 50100 + r.randint(0, 10), 1]))
-        if r.random() < 0.4:               # a team (types 3/4) or club (1/2) entry
+        if r.random() < 0.4:               # a team (types 3/4) or manager (1/2) entry
             rec.i8(e, r.choice([1, 2, 3, 4]))
             rec.i32(e + 4, r.choice([1000, 1001, 2000, 2001]))
 
@@ -266,12 +266,12 @@ def randomize_context(rec, r, w):
         rec.i32(team + 0x428, r.randint(0, 20))
         rec.i8(team + 0x43f, r.randint(1, 20))
         rec.i8(team + 0x630, r.choice([0, 0, 1]))
-        club = w.clubs[t]
+        manager = w.managers[t]
         for i in range(0x30):
-            rec.i8(club + 0x7bc + i, r.randint(1, 20))
-        rec.i16(club + 0x7de, r.randint(0, 200))
-        rec.i32(club + 0x8e4, r.randint(1, 20))
-        rec.i8(club + 0x8e0, r.randint(0, 10))
+            rec.i8(manager + 0x7bc + i, r.randint(1, 20))
+        rec.i16(manager + 0x7de, r.randint(0, 200))
+        rec.i32(manager + 0x8e4, r.randint(1, 20))
+        rec.i8(manager + 0x8e0, r.randint(0, 10))
 
 
 def gen_cached(rec, r):
@@ -280,7 +280,7 @@ def gen_cached(rec, r):
     t = r.randint(0, 1)
     p = w.players[t * 16 + r.randint(0, 10)]
     randomize_person(rec, r, p, r.random() < 0.15)
-    cap_idx = rec.mc.i8(w.clubs[t] + 0x8e0)
+    cap_idx = rec.mc.i8(w.managers[t] + 0x8e0)
     cap = w.players[t * 16 + cap_idx]
     if cap != p:
         randomize_person(rec, r, cap)
@@ -299,7 +299,7 @@ def gen_cached(rec, r):
             (0x008c35b0, team, [r.randint(-3, 3) & 0xff]),
             (0x00952200, team, [r.randint(-3, 3) & 0xff]),
             (0x00952250, team, []),
-            (0x0095bd90, w.clubs[t], [r.randint(0, 0x2f)]),
+            (0x0095bd90, w.managers[t], [r.randint(0, 0x2f)]),
             (0x008bc280, p, [cap]), (0x008bc2d0, p, [cap]),
             (0x008bc280, cap, [p]), (0x008bc2d0, cap, [p]),
             (0x008c3380, p, []),
@@ -330,7 +330,7 @@ def gen_positions(rec, r):
     w = rec.w
     t = r.randint(0, 1)
     p = w.players[t * 16 + r.randint(0, 15)]
-    m, club = w.match, w.clubs[t]
+    m, manager = w.match, w.managers[t]
     wild = r.random() < 0.15
     for i in range(0x7bc, 0x7fb):
         rec.i8(p + i, r.randint(-128, 127) if wild and r.random() < 0.3 else r.randint(1, 20))
@@ -348,11 +348,11 @@ def gen_positions(rec, r):
     rec.i8(p + 0x831, r.choice([r.randint(0, 10), r.randint(0, 255)]))
     rec.i32(p + 0xafc, r.choice([-1, r.randint(0, 30)]))
     for i in range(11):
-        base = club + 0x8ec + 0x30 + i * 0x52
+        base = manager + 0x8ec + 0x30 + i * 0x52
         rec.i16(base + 0x34, position(r))
         rec.i16(base + 0x36, position(r))
         rec.put(base + 0x3c, bytes(r.getrandbits(8) for _ in range(0x15)))
-    rec.put(club + 0xca6, bytes(r.getrandbits(8) for _ in range(12)))
+    rec.put(manager + 0xca6, bytes(r.getrandbits(8) for _ in range(12)))
     k = r.random()
     if k < 0.4:
         return [(0x008f8280, p, [])]
@@ -378,16 +378,16 @@ def gen_kickoff(rec, r):
     p = w.players[t * 16 + j]
     randomize_person(rec, r, p, r.random() < 0.1)
     rec.i32(p + 0x82c, r.choice([-1, -5, r.randint(0, 30)]))
-    club = w.clubs[t]
+    manager = w.managers[t]
     for i in range(3):
-        rec.i32(club + 0x7ec + i * 4, r.choice([rec.mc.i32(p + 0xc), 0, 50000 + r.randint(0, 15)]))
-    rec.i8(club + 0x878, r.getrandbits(8))
+        rec.i32(manager + 0x7ec + i * 4, r.choice([rec.mc.i32(p + 0xc), 0, 50000 + r.randint(0, 15)]))
+    rec.i8(manager + 0x878, r.getrandbits(8))
     for i in range(11):
-        base = club + 0x8ec + 0x30 + i * 0x52
+        base = manager + 0x8ec + 0x30 + i * 0x52
         rec.i16(base + 0x34, position(r))
         rec.i16(base + 0x36, position(r))
     for tt in range(2):                     # captains get the fields the blend reads
-        cap = w.players[tt * 16 + rec.mc.i8(w.clubs[tt] + 0x8e0)]
+        cap = w.players[tt * 16 + rec.mc.i8(w.managers[tt] + 0x8e0)]
         if cap != p:
             randomize_person(rec, r, cap)
     pid = rec.mc.i32(p + 0xc)

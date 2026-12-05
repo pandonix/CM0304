@@ -1,0 +1,169 @@
+// Match commentary: the original's text source and the UI's event -> text
+// interface.
+//
+// Source (see docs/ui-notes.md): the original reads its commentary from
+// `data/match events/events.cfg`, a UTF-16LE text file with 727 events, each
+// in 14 languages including CHINESE_SIMPLIFIED. The loader is 008e50b0 and
+// the text builder (tags, per-line colours) is 008e22c0. The file is
+// copyrighted game data: build.py reads it from copy/ at build time and the
+// result is never committed. Without it the UI falls back to the small
+// PLACEHOLDER table below.
+//
+// Interface: the engine emits commentary events
+//   { key: 'EVENT_SHOT_HEADER', variant: 2, team: 0|1, args: { p1, p2, t, ... } }
+// The variant index is chosen by the engine (the original stores it in the
+// incident, 008e22c0 reads param_2[1]), never by the UI, so the UI draws no
+// random numbers.
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------- events.cfg ---
+
+  // Format, one event:
+  //   # EVENT_NAME
+  //   = id, importance, f2..f8 [, SOUND_...]
+  //   > weight, duration_ms [, x]           before every variant
+  //   INGAME <LANG>: text with <tags>, '|' separates successive lines
+  //   REPORT <LANG>: past-tense text for the match report
+  //   REPLAY <LANG>: text used in replays (often empty)
+  // Each language has its own list of variants, and the lists do not always
+  // have the same length (38 events differ between English and Chinese), so
+  // variants are kept per language. 008e22c0 looks the incident's variant
+  // index up in the current language's list and uses variant 0 when the
+  // index is out of range.
+  function parseEventsCfg(text, langs) {
+    langs = langs || ['ENGLISH', 'CHINESE_SIMPLIFIED'];
+    const want = new Set(langs);
+    const events = {};
+    let ev = null, pending = null;
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.replace(/\r$/, '');
+      if (line.startsWith('# EVENT_')) {
+        const name = line.slice(2).trim();
+        ev = events[name] = { name, id: -1, importance: 0, fields: [], sounds: [], langs: {} };
+        for (const l of langs) ev.langs[l] = [];
+        continue;
+      }
+      if (!ev) continue;
+      if (line.startsWith('=')) {
+        const parts = line.slice(1).split(',').map(s => s.trim()).filter(s => s !== '');
+        const nums = [];
+        for (const p of parts) { if (/^-?\d+$/.test(p)) nums.push(Number(p)); else ev.sounds.push(p); }
+        ev.id = nums[0];
+        ev.importance = nums[1] || 0;
+        ev.fields = nums.slice(1);
+        continue;
+      }
+      if (line.startsWith('>')) {
+        const nums = line.slice(1).split(',').map(s => s.trim()).filter(s => s !== '').map(Number);
+        pending = { weight: nums[0] || 0, duration: nums[1] || 0, extra: nums.length > 2 ? nums[2] : null };
+        continue;
+      }
+      const m = /^(INGAME|REPORT|REPLAY) ([A-Z_]+): ?(.*)$/.exec(line);
+      if (!m) continue;
+      const [, part, lang, body] = m;
+      if (!want.has(lang)) continue;
+      const list = ev.langs[lang];
+      if (part === 'INGAME') {
+        list.push({ weight: pending ? pending.weight : 0, duration: pending ? pending.duration : 0, extra: pending ? pending.extra : null, ingame: body, report: '' });
+      } else if (part === 'REPORT' && list.length) {
+        list[list.length - 1].report = body;
+      }
+    }
+    return events;
+  }
+
+  // ------------------------------------------------------ placeholder ---
+
+  // PLACEHOLDER: our own short Chinese lines, used only when events.cfg was
+  // not available at build time. Not the original text.
+  const PLACEHOLDER = {
+    EVENT_WAIT: ['<p1> 控球'],
+    EVENT_PASS_SHORT_FORWARD: ['<p1> 把球传给 <p2>'],
+    EVENT_SHOT_JUST_WIDE: ['<p1> 射门稍稍偏出'],
+    EVENT_TAKE_CORNER: ['<p1> 主罚角球'],
+    EVENT_SHOT_HEADER: ['<p1> 头球攻门!'],
+    EVENT_GOAL_SCORED: ['<tc> 进球了!!'],
+    EVENT_GOALIE_OWN_GOAL: ['<p1> 打进乌龙球!!!'],
+    EVENT_SCORED_PENALTY: ['<p1> 罚进点球!'],
+    EVENT_MISSED_PENALTY: ['<p1> 罚失点球!'],
+    EVENT_YELLOW_CARD: ['<Y><p1> 吃到黄牌'],
+    EVENT_SECOND_YELLOW_CARD: ['<R><p1> 两黄变一红，被罚下场'],
+    EVENT_SENT_OFF: ['<R><p1> 被红牌罚下'],
+    EVENT_PLAYER_INJURED_FORCED_OFF: ['<p1> 受伤，无法坚持'],
+    EVENT_SUBSTITUTION: ['<p1> 替换 <p2> 上场'],
+    EVENT_KICK_OFF: ['<t> 开球'],
+    EVENT_HALF_TIME_WHISTLE: ['上半场结束'],
+    EVENT_FINAL_WHISTLE: ['全场比赛结束'],
+  };
+
+  function placeholderDb() {
+    const events = {};
+    for (const name in PLACEHOLDER) {
+      events[name] = {
+        name, id: -1, importance: /GOAL|PENALTY|RED/.test(name) ? 2 : (/YELLOW|INJUR|SUBST/.test(name) ? 1 : 0),
+        fields: [], sounds: [], placeholder: true,
+        langs: { CHINESE_SIMPLIFIED: PLACEHOLDER[name].map(t => ({ weight: 10, duration: 2000, extra: null, ingame: t, report: t })) },
+      };
+    }
+    return { placeholder: true, events };
+  }
+
+  // ------------------------------------------------------- formatting ---
+
+  // Fixed colours of the tag table in 008e22c0, stored as BGRA at
+  // 00d313c8 (black), 00d313cc (white), 00d313e4 (red 224,0,0) and
+  // 00d313f8 (yellow 255,240,0).
+  const BLACK = [0, 0, 0], WHITE = [255, 255, 255], RED = [224, 0, 0], YELLOW = [255, 240, 0];
+
+  // Build the lines of one commentary event.
+  //   ev     { key, variant, team, args }
+  //   db     { events } (from parseEventsCfg or placeholderDb)
+  //   teams  [home, away], each { fg:[r,g,b], bg:[r,g,b], name }
+  // Each line starts in the acting team's colours (foreground and
+  // background, 008e22c0 at its top); <Y> and <R> switch the line to black
+  // on yellow / red, <O> to the other team's colours.
+  function format(ev, db, teams, opts) {
+    opts = opts || {};
+    const lang = opts.lang || 'CHINESE_SIMPLIFIED';
+    const part = opts.part || 'ingame';
+    const def = db && db.events[ev.key];
+    if (!def) return null;
+    let list = def.langs[lang];
+    if (!list || !list.length) list = def.langs.ENGLISH;
+    if (!list || !list.length) return null;
+    let vi = ev.variant | 0;
+    if (vi < 0 || vi >= list.length) vi = 0; // as the original does
+    const v = list[vi];
+    const tpl = v[part] || v.ingame;
+    if (!tpl) return null;
+    const side = ev.team === 1 ? 1 : 0;
+    const own = teams && teams[side], other = teams && teams[1 - side];
+    const baseFg = own ? own.fg : WHITE, baseBg = own ? own.bg : BLACK;
+    const args = ev.args || {};
+    const lines = tpl.split('|').map(seg => {
+      let fg = baseFg, bg = baseBg;
+      const text = seg.replace(/<([A-Za-z0-9]+)>/g, (m, tag) => {
+        switch (tag) {
+          case 'Y': case 'y': fg = BLACK; bg = YELLOW; return '';
+          case 'R': case 'r': fg = BLACK; bg = RED; return '';
+          case 'O': case 'o': if (other) { fg = other.fg; bg = other.bg; } return '';
+          case 'Rf': return args.Rf || args.referee || (lang === 'ENGLISH' ? 'The referee' : '主裁判');
+          case 'rf': return args.rf || args.referee || (lang === 'ENGLISH' ? 'the referee' : '主裁判');
+          case 'tc': return args.tc || (own ? (own.short || own.name) : '');
+          case 't': return args.t || (own ? own.name : '');
+          case 't1': return args.t1 || (teams && teams[0] ? teams[0].name : '');
+          case 't2': return args.t2 || (other ? other.name : '');
+          case 'p1c': return (args.p1c || args.p1 || '').toUpperCase();
+          default: return args[tag] != null ? String(args[tag]) : '';
+        }
+      }).replace(/\{s\}/g, lang === 'ENGLISH' ? "'s" : '').replace(/\s+/g, ' ').trim();
+      return { text, fg, bg };
+    });
+    return { key: ev.key, importance: def.importance, duration: v.duration || 2000, lines, placeholder: !!def.placeholder };
+  }
+
+  const api = { parseEventsCfg, placeholderDb, format, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CMCommentary = api;
+})(this);

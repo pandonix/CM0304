@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CM0304 2D 比赛画面 · 渲染开发页</title>
+<!--
+  Development page for src/render (plan M7). Serve the repository root over
+  http so the original images can be read, for example
+    python3 -m http.server 8000      (from the repository root)
+    http://localhost:8000/src/render/dev.html
+  Query parameters:
+    assets=<url>   data/graphics of the original install
+                   (default ../../copy/cm0304-4.1.0-from-iso/install/data/graphics)
+    size=WxH       canvas size in logical pixels (default 768x534, the 2D panel
+                   of the 1024x768 match screen)
+    ref=<url>      show a reference screenshot beside the canvas
+    scene=reel|lineup|moving|arc   cond=<flags>   t=<frame>   paused=1
+-->
+<style>
+  body { margin: 0; background: #1b2633; color: #dde; font: 12px Tahoma, Verdana, Arial, sans-serif; }
+  #bar { display: flex; gap: 8px; align-items: center; padding: 6px 8px; background: #2b3f5c; height: 28px; }
+  #bar label { display: flex; gap: 4px; align-items: center; }
+  #wrap { display: flex; gap: 12px; padding: 8px; align-items: flex-start; }
+  #pitch { display: block; background: transparent; }
+  #status { margin-left: auto; font-variant-numeric: tabular-nums; min-width: 260px; text-align: right; }
+  #ref { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="play">暂停</button>
+  <button id="step">单步</button>
+  <label>速度 <select id="speed"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select></label>
+  <label>场景 <select id="scene"><option value="reel">全部</option><option value="lineup">静止站位</option><option value="moving">球员移动</option><option value="arc">高球</option></select></label>
+  <label>场地 <select id="cond"><option value="0">正常</option><option value="1">泥泞</option><option value="4">干燥</option><option value="32">积雪</option><option value="16">冰冻</option></select></label>
+  <label><input type="checkbox" id="names"> 显示持球人名字</label>
+  <span id="status"></span>
+</div>
+<div id="wrap">
+  <canvas id="pitch"></canvas>
+  <img id="ref" alt="reference">
+</div>
+<script src="pitch.js"></script>
+<script src="icons.js"></script>
+<script src="assets.js"></script>
+<script src="renderer.js"></script>
+<script src="testframes.js"></script>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const [W, H] = (q.get('size') || '768x534').split('x').map(Number);
+const canvas = document.getElementById('pitch');
+canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+if (q.get('ref')) { const r = document.getElementById('ref'); r.src = q.get('ref'); r.style.display = 'block'; }
+
+const TF = CMRenderTestFrames;
+const names = ['Green', 'Edworthy', 'Mackay', 'Fleming', 'Drury', 'Holt', 'Francis', 'Mulryne', 'McKenna', 'Roberts', 'Huckerby'];
+const names2 = ['Gould', 'Alexander', 'Lucketti', 'Mears', 'Edwards', 'McKenna', 'Cresswell', 'Lewis', 'Etuhu', 'Fuller', 'Healy'];
+const view = CMRender.create(canvas, {
+  assetBase: q.get('assets') || '../../copy/cm0304-4.1.0-from-iso/install/data/graphics',
+  condition: +(q.get('cond') || 0),
+  teams: [
+    { kit: { fill: 0xfff0e81e, outline: 0xff0a6e2a, text: 0xff0a6e2a }, gk: { fill: 0xff3cb4ff, outline: 0xff000000, text: 0xff000000 },
+      numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], names, gkSlot: 0 },
+    { kit: { fill: 0xfff4f4f4, outline: 0xff1e2a6e, text: 0xff1e2a6e }, gk: { fill: 0xff282828, outline: 0xffffffff, text: 0xffffffff },
+      numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], names: names2, gkSlot: 0 },
+  ],
+});
+document.getElementById('cond').value = String(+(q.get('cond') || 0));
+
+const scenes = {
+  reel: () => TF.reel(),
+  lineup: () => TF.lineup(8),
+  moving: () => TF.moving(400),
+  arc: () => TF.ballArc({ from: 9, to: 20, steps: 40, peak: 140 }),
+};
+let frames = [], i = 0, playing = q.get('paused') !== '1', acc = 0, prev = performance.now();
+function load(name) { frames = scenes[name](); i = Math.min(+(q.get('t') || 0), frames.length - 1); }
+const sceneSel = document.getElementById('scene');
+sceneSel.value = q.get('scene') || 'reel';
+load(sceneSel.value);
+sceneSel.onchange = () => { load(sceneSel.value); show(); };
+document.getElementById('cond').onchange = e => view.setOptions({ condition: +e.target.value });
+document.getElementById('names').onchange = e => view.setOptions({ holderLabel: e.target.checked });
+const playBtn = document.getElementById('play');
+playBtn.onclick = () => { playing = !playing; playBtn.textContent = playing ? '暂停' : '播放'; };
+playBtn.textContent = playing ? '暂停' : '播放';
+document.getElementById('step').onclick = () => { playing = false; playBtn.textContent = '播放'; i = (i + 1) % frames.length; show(); };
+const status = document.getElementById('status');
+
+function show() {
+  const f = frames[i];
+  view.draw(f);
+  const L = view.layout;
+  status.textContent = `帧 ${i}/${frames.length - 1} · 球 z=${f.ball.z} · 比例 ${L.s.toFixed(4)} · 球场 ${L.pitchX}×${L.pitchY}`;
+}
+function tick(now) {
+  const dt = now - prev; prev = now;
+  if (playing) {
+    acc += dt * TF.STEPS_PER_SECOND * +document.getElementById('speed').value / 1000;
+    while (acc >= 1) { acc -= 1; i = (i + 1) % frames.length; }
+    show();
+  }
+  requestAnimationFrame(tick);
+}
+view.ready.then(show, e => { status.textContent = '缺少原版资源'; console.error(e.message); });
+requestAnimationFrame(tick);
+window.__view = view; window.__frames = () => frames;
+</script>
+</body>
+</html>

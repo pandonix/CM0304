@@ -67,3 +67,51 @@ address	namespace	name	kind	source
 007d6e10	MATCH_STATS_MANAGER	add_match	function	user
 005ab360	MATCH_SESSION	rebuild_match	function	user
 0059f8c0	MATCH_CONTROLS_PANEL	save_match_to_file	function	user
+008c0020	MATCH_PERSON	init_from_person	function	user
+008d88f0	MATCH	simulate	function	user
+008d7b40	MATCH	start	function	user
+008de850	MATCH	MATCH	function	user
+00959160	MATCH_TEAM	MATCH_TEAM	function	user
+00958410	MATCH_MANAGER	MATCH_MANAGER	function	user
+00957d50	MATCH_TEAM	setup_for_kickoff	function	user
+00956d30	MATCH_TEAM	pick_restart_taker	function	user
+008d0820	MATCH	half_time	function	user
+008c96e0	MATCH	display_minute	function	user
+008c72a0	MATCH	next_step_tick	function	user
+00959310	MATCH_STADIUM	setup	function	user
+009594e0	MATCH_STADIUM	set_weather_flags	function	user
+008f73d0	PLAYING_DATA	copy	function	user
+008b4f30	TACTICS	TACTICS	function	user
+008b6af0	TACTICS	read	function	user
+008b2760	PLAYER_TACTICS	read	function	user
+008e50b0	MATCH_EVENT_HANDLER	load_config	function	user
+00428d80	MATCH	compute_home_edge	function	user
+008bb810	MATCH	other_team	function	user
+008bb830	MATCH	random_below_logged	function	user
+008c3810		spin_drift_x	function	user
+008c3850		spin_drift_y	function	user
+008c65e0		distance_between	function	user
+008c7c80		sqrt_by_table	function	user
+008c98a0		table_distance	function	user
+008c7610		heading_difference	function	user
+0094bac0	CURVE	redirect	function	user
+0094bb30	CURVE	straight	function	user
+0094c620	CURVE	resume	function	user
+0094c800	MATCH_BALL	MATCH_BALL	function	user
+0094c840	MATCH_BALL	init_for_match	function	user
+0094bd70	MATCH_BALL	clear_path	function	user
+0094bdb0	MATCH_BALL	stamp_tick	function	user
+0094c0d0	MATCH_BALL	place_at	function	user
+0094c080	MATCH_BALL	y_at	function	user
+0094bf40	MATCH_BALL	point_at	function	user
+0094bdc0	MATCH_BALL	point_now	function	user
+0094c230	MATCH_BALL	next_bounce_tick	function	user
+0094c290	MATCH_BALL	keep_in_play	function	user
+0094c380	MATCH_BALL	near_own_goal	function	user
+0094c3d0	MATCH_BALL	near_opp_goal	function	user
+0094c420	MATCH_BALL	in_own_half	function	user
+0094c450	MATCH_BALL	near_own_line	function	user
+0094c490	MATCH_BALL	on_wing	function	user
+0094c4e0	MATCH_BALL	last_tick	function	user
+0094cbb0	MATCH_BALL	plot_bounce	function	user
+0094e980	MATCH_BALL	plot_kick	function	user

@@ -42,7 +42,7 @@ address	name	bytes	js	status	exe	cases	note
 00952200	MATCH_TEAM::tie_score	69	src/core/cached.js teamTieScore	fn-verified	4.1.0	10000
 008c34b0	MATCH_TEAM::is_ahead	138	src/core/cached.js teamCompare	fn-verified	4.1.0	10000	second tie score is the opponent's (decompiler shows this)
 008c35b0	MATCH_TEAM::is_behind	138	src/core/cached.js teamCompare	fn-verified	4.1.0	10000	as 008c34b0
-0095bd90	CLUB::value	67	src/core/cached.js clubValue	fn-verified	4.1.0	10000	this = team+0x444 (decompiler shows the player)
+0095bd90	MATCH_MANAGER::value	67	src/core/cached.js managerValue	fn-verified	4.1.0	10000	this = team+0x444 (decompiler shows the player)
 008ea020	MATCH_PLAYER::roll_b88	636	src/core/cached.js rollB88	fn-verified	4.1.0	10000	writes global 0xda9e74
 008f7410	MATCH_PLAYER::roll_b40	3651	src/core/cached.js rollB40	fn-verified	4.1.0	10000
 008f8390	MATCH_PLAYER::refresh_cached_attributes	4026	src/core/cached.js refreshCachedAttributes	fn-verified	4.1.0	10000	relation calls: player->captain, then captain->player
@@ -56,5 +56,43 @@ address	name	bytes	js	status	exe	cases	note
 008b4b50	PLAYER_TACTICS::ctor	95	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000	stack object; no lasting effect
 008f8280	MATCH_PLAYER::apply_tactic_role	269	src/core/positions.js applyTacticRole	fn-verified	4.1.0	5000
 008fcd10	MATCH_PLAYER::setup_for_kickoff	3316	src/core/kickoff.js setupForKickoff	fn-verified	4.1.0	10000	relation calls on teams (decompiler shows none)
-008fc810	MATCH_PLAYER::init_from_player	1280		todo	4.1.0		input boundary (ACTUAL_PLAYER, dynamic_cast); M2 part 2
-0094cbb0	MATCH_BALL::plot_bounce	6966		todo	4.1.0		M3
+008fc810	MATCH_PLAYER::init_from_player	1280	src/io/input.js (record)	todo	4.1.0		database boundary through virtual calls; replaced by the INPUT record
+0094cbb0	MATCH_BALL::plot_bounce	6966	src/core/ball.js plotBounce	fn-verified	4.1.0	15000	2132/2153 instructions covered; the rest is the error exit and padding. Near-goal post loop can hang in the original
+008d88f0	MATCH::simulate	21751		todo	4.1.0		driver; a whole match runs in Unicorn (wholematch_probe.py)
+008d7b40	MATCH::start	3376		todo	4.1.0		runs team setup and setup_for_kickoff per player
+00957d50	MATCH_TEAM::setup_for_kickoff	1181		todo	4.1.0		calls 008fcd10 per squad slot
+00956d30	MATCH_TEAM::pick_restart_taker	2313		todo	4.1.0		needs player +0x8a6==1 and +0x7ac
+008c96e0	MATCH::display_minute	434		todo	4.1.0		clock*1.5/480+1, period caps
+008c72a0	MATCH::next_step_tick	335		todo	4.1.0		
+008d0820	MATCH::half_time	880		todo	4.1.0		
+00959310	MATCH_STADIUM::setup	460		todo	4.1.0		pitch size, crowd
+008b6af0	TACTICS::read	233		todo	4.1.0		.tac reader
+008b2760	PLAYER_TACTICS::read	318		todo	4.1.0		
+008bb810	MATCH::other_team	21	src/core/ball.js otherTeam	fn-verified	4.1.0	1497	
+008bb830	MATCH::random_below_logged	47	src/core/ball.js randomLogged	fn-verified	4.1.0	1498	
+008c3810	spin_drift_x	63	src/core/ball.js spinDriftX	fn-verified	4.1.0	1427	distance_angle table, extrapolated from column 50 for amounts of 100 or more
+008c3850	spin_drift_y	63	src/core/ball.js spinDriftY	fn-verified	4.1.0	1413	
+008c65e0	distance_between	28	src/core/ball.js distanceBetween	fn-verified	4.1.0	1499	
+008c7c80	sqrt_by_table	54	src/core/ball.js sqrtTable	fn-verified	4.1.0	1498	out-of-range halving loop untested (the oracle stops on the error report)
+008c98a0	table_distance	42	src/core/ball.js tableDistance	fn-verified	4.1.0	1498	
+008c7610	heading_difference	42	src/core/ball.js headingDifference	fn-verified	4.1.0	1495	writes debug global 0xe907e4
+0094bac0	CURVE::redirect	110	src/core/ball.js redirect	fn-verified	4.1.0	1816	
+0094bb30	CURVE::straight	72	src/core/ball.js straight	fn-verified	4.1.0	1824	
+0094c620	CURVE::resume	395	src/core/ball.js resume	fn-verified	4.1.0	1809	
+0094c800	MATCH_BALL::MATCH_BALL	58	src/core/ball.js construct	fn-verified	4.1.0	449	
+0094c840	MATCH_BALL::init_for_match	867	src/core/ball.js initForMatch	fn-verified	4.1.0	2274	
+0094bd70	MATCH_BALL::clear_path	50	src/core/ball.js clearPath	fn-verified	4.1.0	1511	
+0094bdb0	MATCH_BALL::stamp_tick	16	src/core/ball.js stampTick	fn-verified	4.1.0	1518	
+0094c0d0	MATCH_BALL::place_at	94	src/core/ball.js placeAt	fn-verified	4.1.0	1490	
+0094c080	MATCH_BALL::y_at	79	src/core/ball.js yAt	fn-verified	4.1.0	1526	no-ball-player branch only
+0094bf40	MATCH_BALL::point_at	306	src/core/ball.js pointAt	ported	4.1.0	1496	no-ball-player branch verified; with a ball player it throws (needs 008bbac0 and 008c6dc0)
+0094bdc0	MATCH_BALL::point_now	375	src/core/ball.js pointAt	ported	4.1.0	1500	as 0094bf40
+0094c230	MATCH_BALL::next_bounce_tick	85	src/core/ball.js nextBounceTick	fn-verified	4.1.0	1543	
+0094c290	MATCH_BALL::keep_in_play	238	src/core/ball.js keepInPlay	fn-verified	4.1.0	1498	
+0094c380	MATCH_BALL::near_own_goal	78	src/core/ball.js nearGoal	fn-verified	4.1.0	1487	byte return
+0094c3d0	MATCH_BALL::near_opp_goal	78	src/core/ball.js nearGoal	fn-verified	4.1.0	1514	byte return
+0094c420	MATCH_BALL::in_own_half	43	src/core/ball.js inOwnHalf	fn-verified	4.1.0	1496	byte return
+0094c450	MATCH_BALL::near_own_line	51	src/core/ball.js nearOwnLine	fn-verified	4.1.0	1493	byte return
+0094c490	MATCH_BALL::on_wing	72	src/core/ball.js onWing	fn-verified	4.1.0	1533	byte return
+0094c4e0	MATCH_BALL::last_tick	32	src/core/ball.js lastTick	ported	4.1.0	1466	no-ball-player branch verified
+0094e980	MATCH_BALL::plot_kick	1480	src/core/ball.js plotPath	fn-verified	4.1.0	6000	only the logger call is uncovered

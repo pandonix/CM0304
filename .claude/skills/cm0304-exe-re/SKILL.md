@@ -187,3 +187,7 @@ Open targets, in priority order:
   to `copy/re/cm0304-4.1.5-chs`: MATCH::pack order unchanged; person
   references embed whole person records. All 47 `.pkm` in the save read to
   the end (seed, both squads, attributes) with `tools/cm0304_pkm.py`.
+- 2026-12-05: Whole match runs in Unicorn (driver `008d88f0`); time units,
+  pitch units (tenths of a yard), MATCH_MANAGER at team+0x444, `.tac` format.
+  Ball flight ported (28 functions incl. `plot_bounce`, `plot_kick`); a loop in
+  the original near the posts that never ends. Engine closure: 749 functions.

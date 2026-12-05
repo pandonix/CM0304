@@ -45,7 +45,7 @@
     m.w8(p + 0x830, slot);
     m.w8(p + 0x831, slot < 11 ? slot : -1);
     const team = m.u32(p + 0x6c);
-    const club = m.u32(team + 0x444);
+    const manager = m.u32(team + 0x444);
     m.w16(p + 0x898, m.u16(p + 0x882));
     m.w8(p + 0x819, m.u8(p + 0x818));
     for (const o of [0x894, 0x890, 0x89c]) m.w32(p + o, 0);
@@ -68,10 +68,10 @@
     m.w32(p + 0x97c, -1000);
     m.w32(p + 0x980, 0);
     m.w32(p + 0x984, 0);
-    // Which of the club's three named people (+0x7ec) is this player.
+    // Which of the manager's three named people (+0x7ec) is this player.
     m.w8(p + 0xb29, 0xff);
     for (let i = 0; i < 3; i++) {
-      if (m.i32(club + 0x7ec + i * 4) === m.i32(p + 0xc)) { m.w8(p + 0xb29, i); break; }
+      if (m.i32(manager + 0x7ec + i * 4) === m.i32(p + 0xc)) { m.w8(p + 0xb29, i); break; }
     }
     if (m.i32(p + 0x82c) < -1) m.w32(p + 0x82c, -2 - m.i32(p + 0x82c));
 
@@ -83,7 +83,7 @@
     m.w16(p + 0x80e, s);
     m.w16(p + 0x812, m.u16(p + 0x810));
     const blend = () => {
-      if ((m.u8(club + 0x878) & 1) === 0) m.w16(p + 0x80c, div(m.i16(club + 0x7de) + s * 4, 5));
+      if ((m.u8(manager + 0x878) & 1) === 0) m.w16(p + 0x80c, div(m.i16(manager + 0x7de) + s * 4, 5));
     };
     const fitness = () => i16(div(10000 - m.i16(p + 0x802), 200));
     if (m.u8(mt + 8) === 0) {
@@ -114,7 +114,8 @@
     }
 
     // Relationship entries (+0x390, stride 0x14) towards the two teams and
-    // their clubs: types 3/4 name a team (+0x440), 1/2 a club (+0xc).
+    // their managers: types 3/4 name a team (+0x440), 1/2 the team's
+    // MATCH_MANAGER (team+0x444), by its person id at +0xc.
     const opp = m.u32(p + 0x70);
     const n = m.i8(p + 0x388);
     for (let i = 0; i < n; i++) {
