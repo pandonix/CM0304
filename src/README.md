@@ -1,0 +1,25 @@
+# src: the match module ported from cm0304.exe
+
+Plain JavaScript, no dependencies, as in the prototypes: each file works as
+a browser script (global `CM*` objects) and as a Node module.
+
+| File | Contents |
+| --- | --- |
+| `core/cint.js` | C integer semantics of the original (int32 wrap, truncating division, shifts, 64-bit high word) |
+| `core/mem.js` | The byte heap: match state in the original's memory layout, pointers as addresses |
+| `core/random.js` | RANDOM (MT19937 as the original reads it) and the match's logged draws |
+| `core/attributes.js` | In-match attribute values and rolls of a MATCH_PLAYER |
+| `core/curve.js` | Fixed-point Bezier stepping for ball flight; integer square roots |
+| `core/tables.js` | The original `.mdt` lookup tables |
+| `test/core.test.js` | Unit tests that need no original data |
+| `test/oracle.test.js` | Replays fixtures recorded from the original exe |
+
+Each ported function names its original address. Status per function is in
+`tools/match-oracle/port-ledger.tsv`.
+
+```sh
+cd src && node --test 'test/*.test.js'
+```
+
+Without `copy/fixtures/match/` the oracle test is skipped with a notice and
+does not count as passed; see `tools/match-oracle/README.md` to generate it.

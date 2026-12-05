@@ -1,0 +1,26 @@
+# Port ledger for the match engine (plan section 3.4). Addresses and names only.
+# status: todo | ported | fn-verified (function-level oracle passes) | subsystem-verified
+# exe: the build the port was checked against.
+address	name	bytes	js	status	exe	cases	note
+009747a0	RANDOM::mt_twist	168	src/core/random.js mtTwist	fn-verified	4.1.0	1000	via mt_seed and get
+009748f0	RANDOM::mt_seed	67	src/core/random.js mtSeed	fn-verified	4.1.0	1000
+00974850	RANDOM::get	102	src/core/random.js get	fn-verified	4.1.0	1000	first draw after a twist reads the index cell (624)
+009748c0	random_below	8	src/core/random.js randomBelow	fn-verified	4.1.0	5000	RANDOM object + 4
+008bca20	MATCH::rand_logged	48	src/core/random.js randLogged	fn-verified	4.1.0	5000	RANDOM at MATCH+0x427b8, logger at +0x427a8
+008bca50	MATCH::rand_range_logged	68	src/core/random.js randRangeLogged	fn-verified	4.1.0	5000
+008ee0b0	MATCH_PLAYER::effective_attribute	187	src/core/attributes.js effectiveAttribute	fn-verified	4.1.0	10000
+008ee170	MATCH_PLAYER::attribute_with_modifiers	1074	src/core/attributes.js attributeWithModifiers	fn-verified	4.1.0	10000	captain blend recurses on the captain, not this
+008edf90	MATCH_PLAYER::roll_by_rating	235	src/core/attributes.js rollByRating	fn-verified	4.1.0	10000
+008e9960	MATCH_PLAYER::roll_finishing	16	src/core/attributes.js rollFinishing	fn-verified	4.1.0	10000
+008e9970	MATCH_PLAYER::roll_tackling	16	src/core/attributes.js rollTackling	fn-verified	4.1.0	10000
+008e9980	MATCH_PLAYER::roll_heading	16	src/core/attributes.js rollHeading	fn-verified	4.1.0	10000
+008e99d0	MATCH_PLAYER::roll_long_shots	16	src/core/attributes.js rollLongShots	fn-verified	4.1.0	10000
+008c3470	MATCH_PLAYER::roll_reflexes	16	src/core/attributes.js rollReflexes	fn-verified	4.1.0	10000
+008c6560	isqrt32	118	src/core/curve.js isqrt32	fn-verified	4.1.0	2000
+008c64d0	vector_length	130	src/core/curve.js length	fn-verified	4.1.0	2000
+0094c500	CURVE::init	286	src/core/curve.js init	fn-verified	4.1.0	10000
+0094bb80	CURVE::coefficients	224	src/core/curve.js coefficients	fn-verified	4.1.0	10000
+0094bc60	CURVE::next_segment	259	src/core/curve.js nextSegment	fn-verified	4.1.0	10000
+0094c7b0	CURVE::step	76	src/core/curve.js step	fn-verified	4.1.0	10000
+008f8390	MATCH_PLAYER::refresh_cached_attributes	4026		todo	4.1.0		needs 008f7410, 008ea020, 008bc280, 008bc2d0 (M2)
+0094cbb0	MATCH_BALL::plot_bounce	6966		todo	4.1.0		M3
