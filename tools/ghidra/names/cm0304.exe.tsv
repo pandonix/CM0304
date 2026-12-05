@@ -115,3 +115,4 @@ address	namespace	name	kind	source
 0094c4e0	MATCH_BALL	last_tick	function	user
 0094cbb0	MATCH_BALL	plot_bounce	function	user
 0094e980	MATCH_BALL	plot_kick	function	user
+00958510	MATCH_TEAM	create_squad	function	user

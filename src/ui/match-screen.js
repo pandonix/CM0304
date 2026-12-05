@@ -406,14 +406,22 @@
     // Integration point for stream D (src/render). The renderer owns the
     // whole panel: pitch picture, players, ball, clock box and player
     // markers. This side only provides the canvas, the teams and frames.
+    const PITCH_INSET = 4;
     function mountPitch() {
       const p = ui.panels.hilg;
       if (!p || p.canvas) return;
       const c = el('canvas', 'cm-pitch', p.el);
       c.setAttribute('aria-label', '2D 球场');
       const dpr = root.devicePixelRatio || 1;
-      c.width = Math.round(ui.bodySize.w * dpr); c.height = Math.round(ui.bodySize.h * dpr);
-      c.style.width = ui.bodySize.w + 'px'; c.style.height = ui.bodySize.h + 'px';
+      // The pitch widget keeps the default stks inset of 4 on every side
+      // (009a8fa0): at 1024 x 768 the 920 x 542 body gives a 912 x 534
+      // widget, whose 737 x 532 pitch bitmap lands at (187, 120) as in
+      // reference screenshot 04.
+      const inset = PITCH_INSET;
+      const w = ui.bodySize.w - 2 * inset, h = ui.bodySize.h - 2 * inset;
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      c.style.width = w + 'px'; c.style.height = h + 'px';
+      c.style.left = inset + 'px'; c.style.top = inset + 'px';
       p.canvas = c;
       const R = opts.renderer || root.CMRender;
       if (R && typeof R.create === 'function') {

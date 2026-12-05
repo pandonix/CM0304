@@ -251,7 +251,7 @@ def gen_state(rec, r):
         elif k == 10:
             calls.append((0x0094c420, b, [r.choice([TEAM_A, TEAM_B]), 0, r.choice([r.randint(0, L), L // 2, L // 2 + 1])]))
         elif k == 11:
-            calls.append((0x0094c450, b, [r.choice([TEAM_A, TEAM_B]), 0, r.choice([r.randint(0, L), 299, 300, L - 300, L - 301])]))
+            calls.append((0x0094c450, b, [r.choice([TEAM_A, TEAM_B]), 0, r.choice([r.randint(0, L), 299, 300, L - 299, L - 300, L - 301])]))
         elif k == 12:
             calls.append((0x0094c490, b, [r.choice([r.randint(-10, W + 10), W * 2 // 7, W * 5 // 7, W * 2 // 7 - 1, W * 5 // 7 + 1])]))
         else:
@@ -369,7 +369,7 @@ def gen_kick(rec, r):
     cx = rec.mc.i32(b + 0x28) if not calls else w.mc.i32(w.info + 0x10)
     now = rec.mc.i32(m + 0xb0)
     x0, y0 = start_point(r, L, W, cx, depth)
-    z0 = r.choice([0, 0, 0, r.randint(0, 30)])
+    z0 = r.choice([0, 0, 0, r.randint(0, 30), 26, 27, 28])   # 27: the bar
     keep = -1
     if r.random() < 0.2:
         # an existing path the kick starts part-way along

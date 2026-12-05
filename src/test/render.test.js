@@ -186,3 +186,25 @@ test('test frames have the plan 3.3 shape', () => {
   assert.strictEqual(TF.headingOf(0, 1), 0);
   assert.strictEqual(TF.headingOf(1, 0), 90);
 });
+
+test('engine frames (plan 3.3 v1) convert to renderer frames', () => {
+  const R = require('../render/renderer.js');
+  const State = require('../core/state.js');
+  // Field names must follow the engine's frame description.
+  assert.deepStrictEqual(Object.keys(State.FRAME.fields), ['tick', 'clock', 'state', 'score', 'ball', 'players']);
+  const players = Array.from({ length: 22 }, (_, i) => (i === 3 ? null : [10 + i, 20 + i, i * 15]));
+  const f = R.fromEngine({ tick: 900, clock: 640, state: 0x40, score: [1, 0], ball: [375, 550, 27], players });
+  assert.deepStrictEqual(f.ball, { x: 375, y: 550, z: 27 });
+  assert.strictEqual(f.players.length, 22);
+  assert.strictEqual(f.players[3], null);
+  assert.deepStrictEqual(f.players[21], { x: 31, y: 41, heading: 315 });
+  assert.strictEqual(f.holder, -1);
+  // 640 clock steps = 2 minutes; the widget clock counts 480 per minute.
+  assert.strictEqual(f.t, 960);
+  assert.strictEqual(R.clockText(f.t), '02:00');
+  // Renderer frames pass through unchanged.
+  const own = { t: 5, players: [], ball: { x: 1, y: 2, z: 0 } };
+  assert.strictEqual(R.fromEngine(own), own);
+  // Draw plan from an engine frame: 21 players and the ball.
+  assert.strictEqual(R.plan(P.layout(768, 534), f, {}).length, 22);
+});

@@ -66,8 +66,8 @@ address	name	bytes	js	status	exe	cases	note
 008c72a0	MATCH::next_step_tick	335		todo	4.1.0		
 008d0820	MATCH::half_time	880		todo	4.1.0		
 00959310	MATCH_STADIUM::setup	460		todo	4.1.0		pitch size, crowd
-008b6af0	TACTICS::read	233		todo	4.1.0		.tac reader
-008b2760	PLAYER_TACTICS::read	318		todo	4.1.0		
+008b6af0	TACTICS::read	233		todo	4.1.0		.tac reader; outside the engine closure (game load path, input boundary)
+008b2760	PLAYER_TACTICS::read	318		todo	4.1.0		outside the engine closure (input boundary)		
 008bb810	MATCH::other_team	21	src/core/ball.js otherTeam	fn-verified	4.1.0	1497	
 008bb830	MATCH::random_below_logged	47	src/core/ball.js randomLogged	fn-verified	4.1.0	1498	
 008c3810	spin_drift_x	63	src/core/ball.js spinDriftX	fn-verified	4.1.0	1427	distance_angle table, extrapolated from column 50 for amounts of 100 or more

@@ -77,7 +77,7 @@ XML 的 `<layout kind=...>` 在 exe 里是 LAYOUT_ATTACHMENT 的子类。规则�
 
 ## 5. 2D 球场的嵌入
 
-`hilg` 面板只提供画布：面板区 920 × 542（1024 × 768 时），按设备像素比放大。存在 `CMRender` 时调用 `CMRender.create(canvas, { assetBase | sources, teams, fontFamily, showClock })`，每个动画帧 `draw(driver.frame())`，窗口变化时重建并 `resize()`。队色按渲染层要求的 0xAARRGGBB 传入（传 CSS 字符串时圆点画不出，已告知需核对）。渲染层脚本的加载顺序从 `src/render/renderer.js` 头部注释的 `<script>` 行读取；单文件构建把草皮与图标原图以 data URL 放进 `sources`。没有渲染层时画占位球场。
+`hilg` 面板只提供画布：面板区 920 × 542（1024 × 768 时），画布按 `stks` 默认缩进四边各留 4，即 912 × 534，按设备像素比放大。这样球场位图是 737 × 532，落在 (187, 120)，与截图 04 一致（2026-12-05 核对；此前画布占满面板区，球场大了约 1.5%）。存在 `CMRender` 时调用 `CMRender.create(canvas, { assetBase | sources, teams, fontFamily, showClock })`，每个动画帧 `draw(driver.frame())`，窗口变化时重建并 `resize()`。队色按渲染层要求的 0xAARRGGBB 传入（传 CSS 字符串时圆点画不出，已告知需核对）。渲染层脚本的加载顺序从 `src/render/renderer.js` 头部注释的 `<script>` 行读取；单文件构建把草皮与图标原图以 data URL 放进 `sources`。没有渲染层时画占位球场。
 
 ## 6. 未还原与待查
 

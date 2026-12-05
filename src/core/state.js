@@ -90,7 +90,7 @@
     ['vtable', 0x00, 'ptr', 'MATCH_TEAM::vftable', 'high'],
     ['form', 0x04, 'i8', 'team mood/form value added to the score difference (0095e8e0)', 'low'],
     ['reputation', 0x24, 'i16', 'from the club record +0x48 at setup', 'medium'],
-    ['isHuman', 0x26, 'u8', 'set when this team is the one passed as the user team (00958510)', 'medium'],
+    ['atOwnGround', 0x26, 'u8', 'this team plays at its own ground: create_squad (00958510) compares with the team MATCH_STADIUM::setup (00959310) returns; neither side at a neutral venue', 'high'],
     ['isAway', 0x27, 'u8', 'this != MATCH.home', 'high'],
     ['opponent', 0x28, 'ptr', 'the other MATCH_TEAM', 'high'],
     ['relationBase', 0x2c, 'i8', 'value added to player relation bytes at kick-off', 'high'],

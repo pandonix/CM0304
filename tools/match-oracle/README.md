@@ -61,6 +61,13 @@ copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `t
 
 Cases where the original faults (for example a division by zero on a wild
 value) are dropped and counted in the generator's output.
+A CPU exception stops the case and is reported with its vector and EIP
+(`CPU divide error (int 0) at eip ...`); the machine then restores its
+saved CPU context, because the emulator otherwise keeps the exception
+pending and the next one turns into a double fault or a run to the
+instruction limit. "did not return within N instructions" therefore means
+a real endless loop in the original (for example the post-heading redraw
+in `plot_bounce`).
 
 ## CPU state
 

@@ -50,6 +50,12 @@
 //     officials: [{ x, y, heading, kind: 'referee'|'assistant'|'physio'|'doctor' }], // optional
 //     event: 'yellow'|'red'|'offside'|'replay'|null,   // optional icon
 //   }
+//
+// draw() also takes the engine's own frame (plan 3.3 v1, CMState.frame()):
+//   { tick, clock, state, score, ball: [x, y, z], players: [22 x [x, y, heading] | null] }
+// fromEngine() converts it; t becomes clock * 1.5, the original's
+// match-length factor (008c96e0), so the 480-steps-per-minute clock shows
+// the same minute the engine does (320 clock steps per minute).
 // ---------------------------------------------------------------------------
 (function (root) {
   'use strict';
@@ -77,6 +83,19 @@
   }
   function kitOf(k) {
     return { fill: colour(k.fill), outline: colour(k.outline), text: colour(k.text) };
+  }
+
+  // Engine frame v1 -> renderer frame. Renderer frames pass through.
+  function fromEngine(f) {
+    if (!f || !Array.isArray(f.ball)) return f;
+    return {
+      t: f.clock != null ? trunc(f.clock * 3 / 2) : f.t,
+      players: (f.players || []).map(p => (p ? { x: p[0], y: p[1], heading: p[2] } : null)),
+      ball: { x: f.ball[0], y: f.ball[1], z: f.ball[2] },
+      holder: f.holder != null ? f.holder : -1,
+      officials: f.officials,
+      event: f.event,
+    };
   }
 
   // Pure: everything that will be drawn for a frame, in draw order (first =
@@ -178,7 +197,7 @@
     }
 
     function draw(frame) {
-      if (frame !== undefined) last = frame;
+      if (frame !== undefined) last = fromEngine(frame);
       if (!L) resize();
       if (failure) return drawError();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -244,7 +263,7 @@
     return api;
   }
 
-  const api = { create, plan, clockText, DEFAULT_TEAMS };
+  const api = { create, plan, clockText, fromEngine, DEFAULT_TEAMS };
   if (isNode) module.exports = api;
   else root.CMRender = api;
 })(this);

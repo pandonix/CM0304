@@ -30,7 +30,7 @@ address	name	bytes	class	depth	callers	status	via	note
 00428810		87	world	5	1		direct	game code
 00428870		1246	world	5	1		direct	game code
 00428d50		42	world	1	1		direct	game code
-00428d80		294	world	1	1		direct	game code
+00428d80	MATCH::compute_home_edge	294	world	1	1		direct	game code
 00428eb0		76	world	4	1		direct	game code
 00428f90		766	world	4	1		direct	game code
 00429290		772	world	2	1		direct	game code
@@ -184,7 +184,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008b34e0		38	engine	4	1		direct	tactics module
 008b4b50	PLAYER_TACTICS::ctor	95	engine	2	6	fn-verified	direct	tactics module
 008b4bf0		173	engine	4	1		direct	tactics module
-008b4f30		240	engine	3	2		direct	tactics module
+008b4f30	TACTICS::TACTICS	240	engine	3	2		direct	tactics module
 008b51c0		109	engine	6	1		direct	tactics module
 008b5a30	T_ARRAY_VPLAYER_TACTICS_D::vf1_008b5a30	110	crt	4	1		direct	library
 008b5ca0	T_ARRAY_VPLAYER_TACTICS_D::vf8_008b5ca0	99	crt	4	1		direct	library
@@ -239,8 +239,8 @@ address	name	bytes	class	depth	callers	status	via	note
 008bb7c0		13	engine	3	1		direct	
 008bb7d0		25	engine	2	10		direct	
 008bb7f0		21	engine	1	3		direct	
-008bb810		21	engine	1	7		direct	
-008bb830		47	engine	1	9		direct	
+008bb810	MATCH::other_team	21	engine	1	7	fn-verified	direct	
+008bb830	MATCH::random_below_logged	47	engine	1	9	fn-verified	direct	
 008bb860		67	engine	1	5		direct	
 008bb8b0		172	engine	1	8		direct	
 008bb960		169	engine	2	6		direct	
@@ -335,8 +335,8 @@ address	name	bytes	class	depth	callers	status	via	note
 008c37a0		35	engine	1	1		direct	
 008c37d0		21	engine	1	2		direct	
 008c37f0		20	engine	1	1		direct	
-008c3810		63	engine	1	20		direct	
-008c3850		63	engine	1	20		direct	
+008c3810	spin_drift_x	63	engine	1	20	fn-verified	direct	
+008c3850	spin_drift_y	63	engine	1	20	fn-verified	direct	
 008c3890		64	engine	2	4		direct	
 008c38d0		64	engine	2	4		direct	
 008c3910		79	engine	1	2		direct	
@@ -356,7 +356,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008c6200		654	engine	2	5		direct	
 008c64d0	vector_length	130	engine	2	13	fn-verified	direct	
 008c6560	isqrt32	118	engine	3	2	fn-verified	direct	
-008c65e0		28	engine	1	43		direct	
+008c65e0	distance_between	28	engine	1	43	fn-verified	direct	
 008c6600		23	engine	3	1		direct	
 008c6620		254	engine	1	2		direct	
 008c6720		42	engine	1	1		direct	
@@ -367,12 +367,12 @@ address	name	bytes	class	depth	callers	status	via	note
 008c7180		119	engine	2	1		direct	
 008c7200		93	engine	2	2		direct	
 008c7260		63	engine	1	4		direct	
-008c72a0		335	engine	1	1		direct	
+008c72a0	MATCH::next_step_tick	335	engine	1	1	todo	direct	
 008c73f0		115	engine	2	3		direct	
 008c7470		45	engine	2	2		direct	
 008c74a0		120	engine	3	6		direct	
 008c7520		231	engine	2	10		direct	
-008c7610		42	engine	2	24		direct	
+008c7610	heading_difference	42	engine	2	24	fn-verified	direct	
 008c7640		36	engine	3	1		direct	
 008c7670		57	engine	4	2		direct	
 008c76b0		64	engine	2	4		direct	
@@ -391,7 +391,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008c7bd0		86	engine	1	2		direct	
 008c7c30		24	engine	3	1		direct	
 008c7c50		44	engine	1	4		direct	
-008c7c80		54	engine	4	1		direct	
+008c7c80	sqrt_by_table	54	engine	4	1	fn-verified	direct	
 008c7cc0		65	engine	1	1		direct	
 008c7d10		88	engine	3	2		direct	
 008c7d70		43	engine	2	2		direct	
@@ -407,8 +407,8 @@ address	name	bytes	class	depth	callers	status	via	note
 008c83e0		3617	engine	2	2		direct	
 008c9240		1089	engine	1	1		direct	
 008c9690		77	engine	3	1		direct	
-008c96e0		434	engine	1	20		direct	
-008c98a0		42	engine	3	2		direct	
+008c96e0	MATCH::display_minute	434	engine	1	20	todo	direct	
+008c98a0	table_distance	42	engine	3	2	fn-verified	direct	
 008c98d0		1776	engine	2	1		direct	
 008c9fc0		954	engine	2	1		direct	
 008ca380		5044	engine	1	1		direct	
@@ -431,7 +431,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008cf8e0		744	engine	1	1		direct	
 008cfbe0		2243	engine	1	4		direct	
 008d04d0	MATCH::pack	848	engine	2	10		vcall1	virtual slot 1 (pack)
-008d0820		880	engine	1	2		direct	
+008d0820	MATCH::half_time	880	engine	1	2	todo	direct	
 008d0b90		2405	engine	1	2		direct	
 008d1510		1328	engine	1	2		direct	
 008d1a60		1636	engine	1	2		direct	
@@ -450,8 +450,8 @@ address	name	bytes	class	depth	callers	status	via	note
 008d7ae0	T_BASE_DEL_ARRAY_PAVMATCH_RELATIONSHIP_F::vf0_008d7ae0	30	crt	2	3		container0	library
 008d7b00	T_BASE_DEL_ARRAY_PAVTACTIC_CHANGE_F::vf0_008d7b00	30	crt	2	3		container0	library
 008d7b20	T_BASE_DEL_ARRAY_PAVPERSON_POS_CONTAINER_F::vf0_008d7b20	30	crt	2	3		container0	library
-008d7b40		3376	engine	1	2		direct	
-008d88f0		21751	engine	0	3		root	
+008d7b40	MATCH::start	3376	engine	1	2	todo	direct	
+008d88f0	MATCH::simulate	21751	engine	0	3	todo	root	
 008dde10	MATCH::unpack	1	engine	1	19		vcall2	virtual slot 2 (unpack)
 008de3b0		166	engine	3	1		direct	
 008de460		158	engine	4	1		direct	
@@ -462,7 +462,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008de6b0	T_DEL_ARRAY_PAVMATCH_RELATIONSHIP_F::vf0_008de6b0	30	crt	2	3		container0	library
 008de6d0		158	engine	3	1		direct	
 008de830	T_DEL_STEP_ARRAY_PAVPERSON_POS_CONTAINER_F_0CI::vf0_008de830	30	crt	2	3		container0	library
-008de850		413	engine	2	1		direct	
+008de850	MATCH::MATCH	413	engine	2	1		direct	
 008de9f0	T_DEL_STEP_ARRAY_PAVTACTIC_CHANGE_F_09::vf0_008de9f0	30	crt	2	3		container0	library
 008dea10		226	engine	2	1		direct	
 008deb00	MATCH::vf0_008deb00	30	engine	1	10		vcall0	virtual dtor
@@ -502,7 +502,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008e4ea0	T_DEL_ARRAY_PAVEVENT_TEXT_F::vf0_008e4ea0	30	crt	2	3		container0	library
 008e4ee0		269	engine	5	1		direct	
 008e5090	T_DEL_STEP_ARRAY_PAVEVENT_TYPE_J_0CNI::vf0_008e5090	30	crt	2	3		container0	library
-008e50b0		6686	engine	4	1		direct	commentary text files loader
+008e50b0	MATCH_EVENT_HANDLER::load_config	6686	engine	4	1		direct	commentary text files loader
 008e6c10	T_DEL_STEP_ARRAY_PAVEVENT_TYPE_J_0CNI::vf10_008e6c10	39	crt	4	8		container10	library
 008e6cd0	MATCH_EVENT_HANDLER::MATCH_EVENT_HANDLER	110	engine	3	1		direct	MATCH_EVENT_HANDLER ctor (commentary; owns its own RANDOM)
 008e96c0		13	engine	2	1		direct	
@@ -670,7 +670,7 @@ address	name	bytes	class	depth	callers	status	via	note
 008f7360		25	engine	3	2		direct	
 008f7380		40	engine	2	5		direct	
 008f73b0	MATCH_PLAYER::vf0_008f73b0	30	engine	1	10		vcall0	virtual dtor
-008f73d0		60	engine	5	1		direct	
+008f73d0	PLAYING_DATA::copy	60	engine	5	1		direct	
 008f7410	MATCH_PLAYER::roll_b40	3651	engine	3	1	fn-verified	direct	
 008f8280	MATCH_PLAYER::apply_tactic_role	269	engine	2	6	fn-verified	direct	
 008f8390	MATCH_PLAYER::refresh_cached_attributes	4026	engine	2	7	fn-verified	direct	
@@ -761,36 +761,36 @@ address	name	bytes	class	depth	callers	status	via	note
 00939d40		52140	engine	2	2		direct	
 009468f0		19021	engine	1	2		direct	
 0094b340		1905	engine	1	3		direct	
-0094bac0		110	engine	3	1		direct	
-0094bb30		72	engine	3	1		direct	
+0094bac0	CURVE::redirect	110	engine	3	1	fn-verified	direct	
+0094bb30	CURVE::straight	72	engine	3	1	fn-verified	direct	
 0094bb80	CURVE::coefficients	224	engine	3	3	fn-verified	direct	
 0094bc60	CURVE::next_segment	259	engine	4	1	fn-verified	direct	
-0094bd70		50	engine	3	1		direct	
-0094bdb0		16	engine	1	2		direct	
-0094bdc0		375	engine	1	1		direct	
-0094bf40		306	engine	2	15		direct	
-0094c080		79	engine	2	2		direct	
-0094c0d0		94	engine	1	15		direct	
+0094bd70	MATCH_BALL::clear_path	50	engine	3	1	fn-verified	direct	
+0094bdb0	MATCH_BALL::stamp_tick	16	engine	1	2	fn-verified	direct	
+0094bdc0	MATCH_BALL::point_now	375	engine	1	1	ported	direct	
+0094bf40	MATCH_BALL::point_at	306	engine	2	15	ported	direct	
+0094c080	MATCH_BALL::y_at	79	engine	2	2	fn-verified	direct	
+0094c0d0	MATCH_BALL::place_at	94	engine	1	15	fn-verified	direct	
 0094c130	MATCH_BALL::set_coords_to_ball_player	256	engine	2	4		direct	
-0094c230		85	engine	1	6		direct	
-0094c290		238	engine	1	1		direct	
-0094c380		78	engine	2	1		direct	
-0094c3d0		78	engine	3	2		direct	
-0094c420		43	engine	1	1		direct	
-0094c450		51	engine	3	3		direct	
-0094c490		72	engine	1	1		direct	
-0094c4e0		32	engine	1	4		direct	
+0094c230	MATCH_BALL::next_bounce_tick	85	engine	1	6	fn-verified	direct	
+0094c290	MATCH_BALL::keep_in_play	238	engine	1	1	fn-verified	direct	
+0094c380	MATCH_BALL::near_own_goal	78	engine	2	1	fn-verified	direct	
+0094c3d0	MATCH_BALL::near_opp_goal	78	engine	3	2	fn-verified	direct	
+0094c420	MATCH_BALL::in_own_half	43	engine	1	1	fn-verified	direct	
+0094c450	MATCH_BALL::near_own_line	51	engine	3	3	fn-verified	direct	
+0094c490	MATCH_BALL::on_wing	72	engine	1	1	fn-verified	direct	
+0094c4e0	MATCH_BALL::last_tick	32	engine	1	4	ported	direct	
 0094c500	CURVE::init	286	engine	2	1	fn-verified	direct	
-0094c620		395	engine	2	1		direct	
+0094c620	CURVE::resume	395	engine	2	1	fn-verified	direct	
 0094c7b0	CURVE::step	76	engine	3	1	fn-verified	direct	
-0094c800		58	engine	1	2		direct	
-0094c840		867	engine	2	1		direct	
-0094cbb0	MATCH_BALL::plot_bounce	6966	engine	2	1	todo	direct	
+0094c800	MATCH_BALL::MATCH_BALL	58	engine	1	2	fn-verified	direct	
+0094c840	MATCH_BALL::init_for_match	867	engine	2	1	fn-verified	direct	
+0094cbb0	MATCH_BALL::plot_bounce	6966	engine	2	1	fn-verified	direct	
 0094e700		189	engine	2	3		direct	
 0094e7c0		189	engine	2	2		direct	
 0094e880		124	engine	1	4		direct	
 0094e900		124	engine	1	1		direct	
-0094e980		1480	engine	1	13		direct	
+0094e980	MATCH_BALL::plot_kick	1480	engine	1	13	fn-verified	direct	
 009507c0	TACTIC_CHANGE::vf2_009507c0	70	engine	3	1		direct	
 00950810		29	engine	3	1		direct	
 009508a0	PLAYER_TACTICS_CHANGE::vf2_009508a0	54	engine	3	1		direct	
@@ -850,27 +850,27 @@ address	name	bytes	class	depth	callers	status	via	note
 00955190		2458	engine	3	1		direct	
 00955b40		2677	engine	1	7		direct	
 009565c0		1885	engine	1	1		direct	
-00956d30		2313	engine	1	4		direct	
+00956d30	MATCH_TEAM::pick_restart_taker	2313	engine	1	4	todo	direct	
 009577e0		469	engine	2	1		direct	
 009579c0		627	engine	2	1		direct	
 00957d10	T_ARRAY_PAVGOAL_INFO_F::vf8_00957d10	53	crt	2	3		container8	library
-00957d50		1181	engine	2	1		direct	
+00957d50	MATCH_TEAM::setup_for_kickoff	1181	engine	2	1	todo	direct	
 00958200		200	engine	1	2		direct	
 00958300	T_ARRAY_PAVGOAL_INFO_F::vf0_00958300	61	crt	2	3		container0	library
 00958340		169	engine	4	1		direct	
 009583f0	T_BASE_DEL_ARRAY_PAVGOAL_INFO_F::vf0_009583f0	30	crt	2	3		container0	library
-00958410		108	engine	2	2		direct	
+00958410	MATCH_MANAGER::MATCH_MANAGER	108	engine	2	2		direct	
 00958480	MATCH_MANAGER::vf0_00958480	30	engine	1	10		vcall0	virtual dtor
 009584a0		111	engine	2	1		direct	
-00958510	MATCH_TEAM::MATCH_TEAM	1773	engine	1	1		direct	
+00958510	MATCH_TEAM::create_squad	1773	engine	1	1		direct	
 00958c00	MATCH_TEAM::vf2_00958c00	1190	engine	1	19		vcall2	virtual slot 2 (unpack)
 009590b0		166	engine	3	1		direct	
-00959160		214	engine	1	2		direct	
+00959160	MATCH_TEAM::MATCH_TEAM	214	engine	1	2		direct	
 00959240	T_DEL_ARRAY_PAVGOAL_INFO_F::vf0_00959240	30	crt	2	3		container0	library
 00959260		135	engine	2	1		direct	
 009592f0	MATCH_TEAM::vf0_009592f0	30	engine	1	10		vcall0	virtual dtor
-00959310		460	engine	1	1		direct	
-009594e0		179	engine	3	1		direct	
+00959310	MATCH_STADIUM::setup	460	engine	1	1	todo	direct	
+009594e0	MATCH_STADIUM::set_weather_flags	179	engine	3	1		direct	
 009595a0		15	engine	2	1		direct	
 009595b0	MATCH_STADIUM::vf1_009595b0	361	engine	2	10		vcall1	virtual slot 1 (pack)
 00959720	MATCH_STADIUM::vf2_00959720	271	engine	1	19		vcall2	virtual slot 2 (unpack)
@@ -899,7 +899,7 @@ address	name	bytes	class	depth	callers	status	via	note
 0095bab0		55	engine	3	2		direct	
 0095baf0		564	engine	4	1		direct	
 0095bd30		90	engine	4	1		direct	
-0095bd90	CLUB::value	67	engine	3	2	fn-verified	direct	
+0095bd90	MATCH_MANAGER::value	67	engine	3	2	fn-verified	direct	
 0095bde0		67	engine	3	1		direct	
 0095be30		3103	engine	2	3		direct	
 0095ca60	MATCH_MANAGER::load_tactics	2770	engine	2	3		direct	

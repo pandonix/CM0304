@@ -13,7 +13,7 @@ the call with an error instead of being faked.
 import os
 import struct
 
-from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_MEM_INVALID
+from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE, UC_HOOK_INTR, UC_HOOK_MEM_INVALID
 from unicorn.x86_const import (UC_X86_REG_FPCW, UC_X86_REG_GDTR, UC_X86_REG_FS, UC_X86_REG_CS,
                                UC_X86_REG_SS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_GS, UC_X86_REG_EAX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_EBX,
                                UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP,
@@ -71,9 +71,15 @@ class Machine:
         self.stubs_end = STUBS + n * 16
         uc.hook_add(UC_HOOK_CODE, self._trap_import, begin=STUBS, end=self.stubs_end)
         uc.hook_add(UC_HOOK_MEM_INVALID, self._bad_mem)
+        # A CPU exception (e.g. #DE on idiv by zero) must stop the run: without
+        # this hook the emulator can retry the faulting instruction until the
+        # instruction limit, which reads like an endless loop.
+        uc.hook_add(UC_HOOK_INTR, self._cpu_exception)
         self.brk = HEAP
         self.sizes = {}
         self.fault = None
+        self.cpu_clean = uc.context_save()
+        self.cpu_dirty = False
 
     def _setup_fs(self):
         """Point fs at a zeroed TEB through a small GDT, so functions with an
@@ -114,6 +120,13 @@ class Machine:
             uc.reg_write(UC_X86_REG_EAX, eax & 0xffffffff)
         uc.reg_write(UC_X86_REG_ESP, esp + 4)   # cdecl: the caller pops the arguments
         uc.reg_write(UC_X86_REG_EIP, ret)
+
+    def _cpu_exception(self, uc, intno, _):
+        eip = uc.reg_read(UC_X86_REG_EIP)
+        name = {0: 'divide error', 3: 'breakpoint', 4: 'overflow', 6: 'invalid opcode', 13: 'general protection'}.get(intno, 'exception')
+        self.fault = f'CPU {name} (int {intno}) at eip {eip:#x}'
+        self.cpu_dirty = True
+        uc.emu_stop()
 
     def _bad_mem(self, uc, access, addr, size, value, _):
         eip = uc.reg_read(UC_X86_REG_EIP)
@@ -157,6 +170,11 @@ class Machine:
     def call(self, addr, args=(), ecx=0, edx=0, limit=50_000_000):
         """Call addr with stack args (cdecl/stdcall/thiscall). Returns (eax, edx)."""
         uc = self.uc
+        if self.cpu_dirty:
+            # Clear the emulator's pending-exception state left by the last
+            # CPU exception; otherwise the next one becomes a double fault.
+            uc.context_restore(self.cpu_clean)
+            self.cpu_dirty = False
         sp = STACK + STACK_SIZE - 0x100
         for a in reversed(args):
             sp -= 4

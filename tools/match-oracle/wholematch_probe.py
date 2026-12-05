@@ -322,7 +322,7 @@ def frame(mc, w):
             p = mc.u32(team + 0x4cc + 4 * k)
             players.append([mc.i32(p + 0x38), mc.i32(p + 0x3c), mc.u16(p + 0x42)] if p else None)
     return {
-        'tick': mc.i32(m + 0xb0), 'clock': mc.i32(m + 0xac), 'flags': mc.u32(m + 0x6c8),
+        'tick': mc.i32(m + 0xb0), 'clock': mc.i32(m + 0xac), 'state': mc.u32(m + 0x6c8),
         'score': [mc.i8(t + 0x4ac) for t in w.teams],
         'ball': [mc.i32(ball + 0x14), mc.i32(ball + 0x18), mc.i32(ball + 0x1c)],
         'players': players,
