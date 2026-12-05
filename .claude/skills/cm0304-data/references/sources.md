@@ -62,6 +62,27 @@ Executables:
   installed 4.1.5.
 - Its data: 2026/27 season, 30 nations, more than 140,000 players.
 
+## Installed 4.1.5 Chinese edition `copy/CM0304-MC`
+
+An installed game tree supplied by the user, with 23 save games in
+`user data/games/`. Not an untouched original:
+
+- `INSTALL.LOG`: "CM03-04 完全中文版" by Thor Interactive (thor.com.cn),
+  installer `CHS41550.EXE`, version 4.1.5.51, upgrading 4.15.40.
+- `cm0304.exe`: 9,781,248 bytes, SHA-256 prefix 87355D5434198F6F, linked
+  2004-03-02, unpacked (.text, .rdata, .data, .rsrc). Its version resource
+  still says 4,1,0,0, as the 4.1.0 exe's does, so do not use it to tell the
+  versions apart. It writes match files with version 224 (4.1.0: 218).
+  Decompiled export: `copy/re/cm0304-4.1.5-chs/`.
+- Same as the 4.1.5 originals: `client_db.dat`, `pl_hist_dt.dat`,
+  `pl_hist_id.dat`.
+- Changed by the Chinese patch (2004-08): `people_db.dat` (3B17BE6C1CA9624F),
+  `server_db.dat` (1EFE71EE15740250), `pl_hist_index.dat` (5D21B32078648C12),
+  `lang_db.dat` (5032CE949360486E). Added: `cnname.dat`, `langdb_bk.dat`,
+  `CMNameTool.exe`.
+- Extras that are not part of the game: `3dm/`, `3dmConfig.ini` (a 3DM
+  launcher), `SearchCM 03-04/`.
+
 ## Community resources
 
 - `github.com/leandrolsouza/cm0304-save-editor`, MIT licence. Rust readers for

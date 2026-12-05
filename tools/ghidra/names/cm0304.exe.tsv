@@ -57,3 +57,13 @@ address	namespace	name	kind	source
 008f8280	MATCH_PLAYER	apply_tactic_role	function	user
 008ea2a0	MATCH_PLAYER	order_positions	function	user
 008ea390	MATCH_PLAYER	update_position_penalty	function	user
+008d04d0	MATCH	pack	function	user
+008dde10	MATCH	unpack	function	user
+00717f00		pack_attribute_block	function	user
+007d4eb0		match_archive_file_name	function	user
+007d5790	MATCH_STATS_MANAGER	write_match_archive	function	user
+007d59e0	MATCH_STATS_MANAGER	read_match_archive	function	user
+007d6510	MATCH_STATS_MANAGER	archive_category	function	user
+007d6e10	MATCH_STATS_MANAGER	add_match	function	user
+005ab360	MATCH_SESSION	rebuild_match	function	user
+0059f8c0	MATCH_CONTROLS_PANEL	save_match_to_file	function	user

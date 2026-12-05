@@ -171,6 +171,35 @@ naturalFitness, determination.
 The order matches `FIELDS` in the save editor's `attributes.rs`. Its
 `convert()` applies only to saves.
 
+## Save games (`user data/games/*.cm4`)
+
+Read on the 4.1.5 Chinese edition (`copy/CM0304-MC`, save `222.cm4`, 21 MB).
+
+- The `.cm4` file is a plain, uncompressed container. Each member starts with
+  `u32 123456789` (0x075BCD15), `u8` flag (2 for files), the member name in
+  UTF-16LE padded to 0x40 bytes, and `u32 size`. The member's bytes follow at
+  member offset 0x49, and the next member starts at offset `0x49 + size`.
+- The first entries (`rgman` and one more) are part of a summary block and do
+  not follow this chain; scanning for the magic and keeping names that match
+  `[A-Za-z0-9_.]+` recovers 140 members from `222.cm4`.
+- Each member is a game file with its own header, which carries the
+  extension: `.dat` (managers such as `comp_man`, `game_db`), `.cmt` (records
+  such as `match_stats_dt`, `fixtures_2003`) or `.pkm` (packed matches,
+  `match_<id>`). See the `cm0304-exe-re` skill (findings.md, "Match recording
+  and replay") for the match files.
+- `game_db.dat` is the save's database (internal version 147), as read by the
+  community save editor.
+- `tools/cm0304_pkm.py extract <save.cm4> <out>` writes the members out (keep
+  the output under `copy/`); `show <match_<id>.pkm>` prints the seed and both
+  squads of an archived match.
+
+Game-file header, from the exe's file-stream code (`00968520`, `009683e0`):
+`u8` compression flag (0 = none), four `u16` characters of the extension
+(".pkm", ".cmt", ".dat"), `u16` file version, then one `u8` sub-version
+(the requested version modulo 10). The `.dat` header described above is the
+same layout. File versions seen: `.pkm` 224, `match_stats_cfg` 3, other
+`.cmt` 1.
+
 ## Other files (not yet mapped)
 
 - `lang_db.dat`: names of clubs, competitions, stadiums and awards in several

@@ -114,3 +114,5 @@ After any session that touches these files:
   4 fonts, 6 icons and 19 cursors. Layout notes in references/sources.md.
 - 2026-12-04: Player-block field order and PA/CA initialisation rules found in
   the exe; see the `cm0304-exe-re` skill.
+- 2026-12-04: Save-game container (`.cm4`) and game-file header in format.md;
+  the installed 4.1.5 Chinese edition `copy/CM0304-MC` in sources.md.

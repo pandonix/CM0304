@@ -344,6 +344,123 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
   attribute (finishing 14 + one-on-ones 31 + reflexes 33 → shots; tackling 21,
   dirtiness 54, aggression 58 → fouls).
 
+## Match recording and replay (code-only, 2026-12-04)
+
+A match is never stored as frames. It is stored as its kick-off input and is
+re-simulated to be watched again.
+
+- `MATCH::pack` (`008d04d0`) / `MATCH::unpack` (`008dde10`) serialise a MATCH
+  to a network or file stream: engine version (`MATCH+6`, 0xda in 4.1.0),
+  date, fixture and team references, flags, officials and stadium, the
+  `RANDOM_SEED` (`+0x427ac`, two ints), both `MATCH_TEAM`s (lineups, tactics),
+  and from version 0xd2 an extra int at `+0xa0f48`. The MATCH also holds a
+  `TACTIC_CHANGE` log (each entry: byte, int, byte).
+- Each `MATCH_PLAYER` packs its 65 attribute bytes (`pack_attribute_block`
+  `00717f00`, one header byte then `+0xc .. +0x4c`) and its match state, so a
+  packed match carries the kick-off attributes and does not depend on the
+  later database. Person references go through `00726ec0` (id plus type).
+- Version-dependent branches in `init_engine_constants` exist so an old
+  recorded match sets up as it did.
+- `MATCH_SESSION::rebuild_match` (`005ab360`) unpacks the kick-off state
+  again; `play_match_to_time` replays from kick-off and compares the RNG draw
+  count with a per-time checkpoint list; `calculate_incidents` simulates the
+  whole match up front (twice on a server, a third time on a mismatch). A
+  tactic change re-simulates and checks the part before the change is
+  unchanged. In-match "Replays"/"Highlights" therefore need no frame buffer.
+- **Archive in the save game.** After a match, `MATCH_STATS_MANAGER::add_match`
+  (`007d6e10`, called from the matchday code `00618230`) picks a category with
+  `archive_category` (`007d6510`; -1 = not kept). The rules look at the human
+  managers' clubs and nations and at team reputations (for example both under
+  0x2134 and a sum over 10000 or one over 0x1963). Each category is a ring
+  buffer; the record id is stored in `MATCH_STATS+0x12b8` and the packed
+  match is written to `match_<id>.pkm` (`write_match_archive` `007d5790`);
+  an evicted slot is overwritten. `read_match_archive` (`007d59e0`) reloads it,
+  rejects version < 0x6e or 0x6d, and checks the home and away team ids
+  against the fixture.
+- `GAME::save_game` (`0043ce70`) collects every `.cmt`, `.pkm` and `.apm` file
+  in the game folder (`DAT_00ed8cb0`) into the save, so archived matches
+  travel with the save. Match stats go to `match_stats_cfg`/`match_stats_ext`
+  (`.cmt`); `MATCH_STATS` holds results, team and player stats and incidents
+  but no seed.
+- User side: the match controls menu has "Save match to file" (`0059f8c0`,
+  default name "<home> v <away>", extension `.pkm`); the main menu has
+  "Choose a match file to load" (command `PLSM` in `00496ee0`).
+- Checked on a real save (4.1.5 Chinese edition, `copy/CM0304-MC`, save
+  `222.cm4`; container format in the `cm0304-data` skill, format.md):
+  - The save holds 47 `match_<id>.pkm`, 17-24 KB each (not the 659 KB
+    in-memory MATCH), plus `match_stats_cfg`, `match_stats_id` and
+    `match_stats_dt` (`.cmt`). **Confirmed.**
+  - `match_stats_cfg` (file version 3): `u16 1500` (total), `u32 0`, then
+    four categories of `u32 capacity, u32 first id, u32 next slot`:
+    (450, 0, 0), (600, 450, 3), (375, 1050, 29), (75, 1425, 50), then
+    `u32 107` (records in use) and id lists. The `.pkm` ids in the save are
+    450-452, 1050-1078 and 22 ids in 1453-1474: exactly the filled slots of
+    categories 1 and 2, and part of category 3. **Confirmed.**
+  - `match_stats_dt` holds 107 fixed-size MATCH_STATS records of 3,810
+    bytes after the 12-byte header; `match_stats_id` lists their offsets.
+    The archive id (`MATCH_STATS+0x12b8`) is the `i32` 16 bytes before the
+    end of each record. All 47 `.pkm` ids appear there; the other 60 records
+    (category 3, ids 1425-1499) have statistics but no `.pkm`, so some kept
+    matches keep no replay (the `param_4` delete path of
+    `write_match_archive`). **Confirmed.**
+  - `.pkm` layout so far: 12-byte file header (see format.md), file version
+    0xe0 = 224 (4.1.0 writes 0xda = 218). The archive stream is in
+    reference-by-id mode (stream `+8` set), so the opening references are
+    `u16` ids: competition (80 in these files), then three null (`0xffff`)
+    references, then `u16` engine version 0xe0. Next come four bytes (the
+    third varies 0x0e-0x1f between matches), the kick-off `SI_DATE` (`u8`,
+    `u16` day, `u16` year: day 214 of 2003 onward) and the scalar fields
+    (`u8`, `i32`, `u8`, `i32`, `u8`, `u8`, `u16`, `i32` about 675-700,
+    `i32` 3). **Confirmed** on eight files.
+  - The 4.1.5 exe (export `copy/re/cm0304-4.1.5-chs`) packs a MATCH in the
+    same order as 4.1.0: `MATCH::pack` is `008dabe0`, the person reference
+    `0072c4d0`, `MATCH_PERSON::pack` `008c5b30`, `MATCH_STADIUM::pack`
+    `009657c0`, `RANDOM_SEED::pack` `008b5e60` (two `i32`). The extra bytes
+    come from the person references: the officials, managers and players
+    are packed with mode 2, which writes `i32` person id, `u8` mode|4,
+    `i32` type and then the whole person record with its name strings
+    (referee "Daniele Tombolini", manager "Alberto Malesani", the squad). The
+    team tactic follows with its name and author ("3-4-3", "Paul Collyer").
+  - `MATCH_PERSON::pack` in 4.1.5: person reference, `i32 +0xc`, objects
+    `+0x78c` and `+0x798`, 13 `i32` (`+0x35c, 354, 358, 360, 364, 36c, 370,
+    37c, 380, 374, 378, 384, +8`), `u8` count with that many objects (stride
+    0x14), `i32 +0x368`, object `+0x7a4`. **Confirmed** on the two empty
+    assistant slots of each file: a null reference is `i32 -1, u8 2`, and
+    each such official takes exactly 78 bytes (offsets 0x35 and 0x83).
+  - Person reference, mode 2: `i32` person id, `u8` 6, `i32` uid, then the
+    first name, surname and common name as strings (`i32 n`, UTF-16, `u16 0`
+    when `n > 0`). A null reference is `i32 -1, u8 2`. `MATCH_PERSON` objects
+    `+0x78c`, `+0x798` and `+0x7a4` are strings too (full name, short name,
+    list name such as "Tombolini, D"), and each of the `+0x388` objects
+    takes 14 bytes (`u8, u16, u8, i32, i32, u8`).
+  - After the three officials: `MATCH_STADIUM` (`u16` id, 5 `i32`, `u8`,
+    5 `i32`, `u8`), then **the seed** (`i32, i32`), then the MATCH_STATS'
+    `RESULT` (`i32`, two 6-byte score arrays, all `0xff` before the match,
+    then the FIXTURE with embedded club records), then both `MATCH_TEAM`s.
+    The kick-off setup (`008dee90` in 4.1.0) copies the two seed values to
+    `MATCH+0x427b0/b4` and calls `RANDOM::set_seeds(a, b)`; `b` goes to
+    `mt_seed`. The game makes seeds as `GetTickCount() % 270` and `% 569`,
+    and all 47 saved pairs are inside those ranges. **Confirmed.**
+  - Each `MATCH_PLAYER` (`008f5080`): `u8` header and the 65 attribute bytes
+    (`0071d5d0`), 121 bytes of match fields (CA `+0x80c`, PA `+0x810`,
+    condition `+0x802`, reputations `+0x806..+0x80a`, ...), then its
+    `MATCH_PERSON` record. Each team has one staff record before its squad.
+  - Read with `tools/cm0304_pkm.py` on all 47 files of `222.cm4`: two squads
+    each (23+23 for the Italian pre-season games, 18+18 for others), 2,022
+    players. 1,422 of them are in the Chinese edition's `people_db.dat` by
+    uid; 88% of their non-technical attributes are equal and 87% of CAs are
+    within 10 (the save has moved on from the database). Technical
+    attributes (indexes 12-36) are stored relative to CA, as in saves.
+    Every file ends with 25 bytes of team trailer and three `i32`
+    (`+0x1c`, `+0x20`, `+0xa0f50`), so the tactic-change log is empty in all
+    47 (no human changes in these matches). The scores are not set: a
+    `.pkm` is the kick-off input, and the result lives in MATCH_STATS.
+    **Confirmed.**
+  - Still open: replaying a `.pkm` bit for bit needs the whole match engine
+    ported; the embedded fixture and club records are skipped, not decoded.
+  - Still open: the category rules in detail, the seed's position, and
+    whether an unpacked match reproduces the original result bit for bit.
+
 ## Transfers (code-only)
 
 - `ACTUAL_PLAYER::vf29` (`007c6910`) returns 0 and writes a reason code

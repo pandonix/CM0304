@@ -180,3 +180,10 @@ Open targets, in priority order:
 - 2026-12-04: Kick-off setup verified (plan M2 part 1): `setup_for_kickoff`,
   the functions it calls and `init_engine_constants` (34 in all) match the
   original (position pool, positions and penalty, cached values and rolls). Three more wrong-`this` calls found.
+- 2026-12-04: Match recording: MATCH::pack/unpack, `match_<id>.pkm` archive
+  bundled into the save, re-simulation replay, "Save match to file".
+- 2026-12-04: Match archive checked on a 4.1.5 Chinese save: ring buffers,
+  archive ids and the `.pkm` header confirmed. 4.1.5 Chinese exe decompiled
+  to `copy/re/cm0304-4.1.5-chs`: MATCH::pack order unchanged; person
+  references embed whole person records. All 47 `.pkm` in the save read to
+  the end (seed, both squads, attributes) with `tools/cm0304_pkm.py`.
