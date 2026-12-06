@@ -10,7 +10,7 @@
 // writes, including ones whose meaning is not known yet.
 //
 // Memory is a list of segments. The first is the heap; `addSegment` maps
-// another range, such as the exe's .rdata/.data globals (0x00aa5000 up).
+// another range, such as the exe's .rdata/.data globals (4.1.5: 0x00ab5000 up; 4.1.0: 0x00aa5000).
 // The heap allocator is a bump allocator with 16-byte alignment. The
 // oracle's stand-in for the CRT allocator follows the same rule, so both
 // sides hand out the same addresses.

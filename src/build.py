@@ -2,6 +2,9 @@
 
     python3 -I src/build.py [--data DIR] [--skin ter] [--out dist/cm0304-match.html]
 
+The default data folder is the 4.1.5 Chinese edition's (copy/CM0304-MC/data),
+the port target since plan milestone M11; --data or CM0304_DATA overrides it.
+
 1. Runs src/ui/gen-data.js (Node) on the original game data to parse the
    screen, panel and skin XML and the commentary file (events.cfg).
 2. Writes copy/ui-build/match-data.js for the dev page (src/index.html);
@@ -24,7 +27,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DEFAULT_DATA = os.path.join(ROOT, 'copy', 'cm0304-4.1.0-from-iso', 'install', 'data')
+DEFAULT_DATA = os.path.join(ROOT, 'copy', 'CM0304-MC', 'data')
 BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 
 # Skin image groups the screen uses (relative to skins/<skin>/graphics).
@@ -75,6 +78,45 @@ def skin_chain(data_dir, skin):
     return chain
 
 
+# Font slots of the text renderer, as the 4.1.5 exe fills them at start-up
+# (static initialiser 00aa2a40, names at 00c45c48..00c45c74): the file stem in
+# data/fonts, tried as .ttf and then .t2k. Slot 0 (Chianti BT Bold) is the
+# skin's text font. The Chinese edition adds data/language_fonts.cfg (read by
+# 009778a0): "<language name>" then a tab and a slot number; when the current
+# language is listed, every text request uses that slot instead of its own.
+# For Chinese it is slot 9, the file russian.ttf, which in this edition is the
+# "CM4 Chinese-PRC" font (Latin and Cyrillic plus about 7,000 hanzi).
+FONT_SLOTS = ['TT1212M_'] * 5 + ['tt0756m_', 'TT1212M_', 'symbol', 'korean', 'russian', 'polish']
+
+
+def find_ci(folder, name):
+    """A file in folder matched case-insensitively (the game runs on Windows)."""
+    if os.path.isdir(folder):
+        for n in os.listdir(folder):
+            if n.lower() == name.lower():
+                return os.path.join(folder, n)
+    return None
+
+
+def text_font(data_dir):
+    """(path, slot) of the font the game draws text with in Chinese."""
+    slot = 0
+    cfg = os.path.join(data_dir, 'language_fonts.cfg')
+    if os.path.exists(cfg):
+        lines = [l.strip() for l in open(cfg, encoding='latin-1').read().splitlines()]
+        for name, value in zip(lines, lines[1:]):
+            if re.search(r'chinese.*simpl', name, re.I) and value.isdigit():
+                slot = int(value)
+                break
+    if not 0 <= slot < len(FONT_SLOTS):
+        fail('language_fonts.cfg names font slot %d, outside the 11 slots' % slot)
+    for ext in ('.ttf', '.t2k'):
+        path = find_ci(os.path.join(data_dir, 'fonts'), FONT_SLOTS[slot] + ext)
+        if path:
+            return path, slot
+    fail('missing font file %s.ttf for slot %d in %s' % (FONT_SLOTS[slot], slot, os.path.join(data_dir, 'fonts')))
+
+
 def collect_assets(data_dir, skin):
     """key -> absolute path. Skin images fall back to the parent skins."""
     assets = {}
@@ -89,8 +131,8 @@ def collect_assets(data_dir, skin):
                 if name.lower().endswith('.png') and name.startswith(prefix):
                     assets[d + '/' + name[:-4]] = os.path.join(folder, name)
     bg = os.path.join(data_dir, 'graphics', 'backgrounds', 'default.jpg')
-    font = os.path.join(data_dir, 'fonts', 'TT1212M_.TTF')  # Chianti BT Bold, the skin's text font
-    for key, path in (('bg/default', bg), ('font/chianti', font)):
+    font, _ = text_font(data_dir)
+    for key, path in (('bg/default', bg), ('font/text', font)):
         if not os.path.exists(path):
             fail('missing original file ' + path)
         assets[key] = path
@@ -147,11 +189,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('CM0304_DATA', DEFAULT_DATA))
     ap.add_argument('--skin', default='ter')
+    ap.add_argument('--version', default=None,
+                    help='version label on the screen (default: 4.1.5 when the data has language_fonts.cfg, '
+                         'which only the Chinese edition ships, else 4.1.0)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'dist', 'cm0304-match.html'))
     args = ap.parse_args()
 
     if not os.path.isdir(args.data):
-        fail('original game data not found at %s\n  (extract the 4.1.0 CD into copy/, see the cm0304-data skill, '
+        fail('original game data not found at %s\n  (copy the 4.1.5 Chinese edition into copy/CM0304-MC, see the cm0304-data skill, '
              'or pass --data / set CM0304_DATA)' % args.data)
     os.makedirs(BUILD_DIR, exist_ok=True)
     json_path = os.path.join(BUILD_DIR, 'match-data.json')
@@ -163,7 +208,13 @@ def main():
         fail('gen-data.js failed (exit %d)' % e.returncode)
     with open(json_path, encoding='utf-8') as f:
         data = json.load(f)
-    data['version'] = '4.1.0'
+    data['version'] = args.version or (
+        '4.1.5' if os.path.exists(os.path.join(args.data, 'language_fonts.cfg')) else '4.1.0')
+    font_path, font_slot = text_font(args.data)
+    # Slot 0 is Chianti BT *Bold*; the other faces are regular and the skin asks
+    # for bold, so the browser emboldens them (see docs/ui-notes.md).
+    data['textFont'] = {'file': os.path.basename(font_path), 'slot': font_slot,
+                        'weight': 'bold' if font_slot == 0 else 'normal'}
 
     assets = collect_assets(args.data, args.skin)
     renders = render_scripts()

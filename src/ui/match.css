@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-host { position: relative; width: 100vw; height: 100vh; min-width: 800px; min-height: 600px; overflow: hidden; }
 .cm-stage {
   position: absolute; left: 0; top: 0; overflow: hidden;
-  font-family: "CMChianti", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", sans-serif;
+  font-family: "CMText", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Heiti SC", sans-serif;
   font-weight: bold; color: #fff; user-select: none; -webkit-font-smoothing: antialiased;
 }
 .cm-stage * { box-sizing: border-box; }

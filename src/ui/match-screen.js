@@ -234,7 +234,7 @@
           s.setAttribute('aria-live', 'polite');
           ui.refs[id + ':text'] = s;
         } else if (id === 'vers') {
-          label(e, data.version || '4.1.0', fonts.controlSmall, colourOf(node.colours.colr, selc));
+          label(e, data.version || '4.1.5', fonts.controlSmall, colourOf(node.colours.colr, selc));
         } else if (id === 'cmnt') {
           const s = label(e, '', pt(L.num(node.props.size, 13)), null, 'centre');
           s.setAttribute('aria-live', 'polite');

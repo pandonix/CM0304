@@ -1,4 +1,7 @@
-// MATCH_PLAYER::setup_for_kickoff (008fcd10), ported from cm0304.exe 4.1.0.
+// MATCH_PLAYER::setup_for_kickoff, ported from cm0304.exe 4.1.5 (Chinese
+// edition, 00907710; first ported from 4.1.0, 008fcd10). 4.1.5 changes the
+// kick-off condition, the +0xb34 roll, +0xb38 and +0xbcc from engine
+// versions 0xdb / 0xdd on (real 4.1.5 matches are 0xe0); see the comments.
 //
 // Runs once per player in the squad before the first step of a match:
 // attaches the player to the MATCH, picks its team and side, sets the
@@ -41,7 +44,7 @@
       m.w8(p + 0x74, 0);
       m.w32(p + 0x70, m.u32(mt + 0x8c));
     }
-    m.w8(p + 0x7a8, P.sharesName(m, p));
+    m.w8(p + 0x784, P.sharesName(m, p));   // 4.1.5 (4.1.0: +0x7a8)
     m.w8(p + 0x830, slot);
     m.w8(p + 0x831, slot < 11 ? slot : -1);
     const team = m.u32(p + 0x6c);
@@ -86,13 +89,34 @@
       if ((m.u8(manager + 0x878) & 1) === 0) m.w16(p + 0x80c, div(m.i16(manager + 0x7de) + s * 4, 5));
     };
     const fitness = () => i16(div(10000 - m.i16(p + 0x802), 200));
+    // The per-match roll at +0xb34: rand(c) < rand(27 - c) with c the
+    // attribute at +0x7f5, then rand(80).
+    const rollB34 = () => {
+      const c = m.i8(p + 0x7f5);
+      const ra = R.randLogged(m, p, c);
+      return ra < R.randLogged(m, p, 27 - c) ? R.randLogged(m, p, 80) : null;
+    };
     if (m.u8(mt + 8) === 0) {
       blend();
-      const k = m.i16(mt + 0xa0da4);
-      m.w16(p + 0x80c, m.i16(p + 0x80c) + k);
-      m.w16(p + 0x810, k + m.i16(p + 0x810));
-      s = m.i16(p + 0x80c);
-      m.w16(p + 0x8a4, i16(div(s, 4)) - fitness() + 150);
+      if (m.u16(mt + 6) < 0xdb) {
+        const k = m.i16(mt + 0xa0da4);
+        m.w16(p + 0x80c, m.i16(p + 0x80c) + k);
+        m.w16(p + 0x810, k + m.i16(p + 0x810));
+        s = m.i16(p + 0x80c);
+        m.w16(p + 0x8a4, i16(div(s, 4)) - fitness() + 150);
+      } else {
+        // 4.1.5, version >= 0xdb: the roll comes first (no cap) and is taken
+        // off the condition with a fitness term over 150 instead of 200;
+        // the rating at +0x8a4 then has no separate fitness term.
+        const v = rollB34();
+        m.w32(p + 0xb34, v === null ? 0 : v);
+        m.w16(p + 0x80c, m.i16(p + 0x80c) - i16(div(10000 - m.i16(p + 0x802), 150)) - m.u16(p + 0xb34));
+        const k = m.i16(m.u32(p + 0x68) + 0xa0da4);
+        m.w16(p + 0x80c, k + m.i16(p + 0x80c));
+        m.w16(p + 0x810, m.i16(p + 0x810) + k);
+        s = m.i16(p + 0x80c);
+        m.w16(p + 0x8a4, i16(div(s, 4)) + 150);
+      }
       m.w16(p + 0x80c, div(s, 2) + 100);
     } else {
       blend();
@@ -101,16 +125,18 @@
       m.w16(p + 0x8a4, i16(div(s * 40, 100)) - fitness() + 120);
     }
 
-    const c = m.i8(p + 0x7f5);
-    const ra = R.randLogged(m, p, c);
-    if (ra < R.randLogged(m, p, 27 - c)) {
-      const v = R.randLogged(m, p, 80);
-      const cond = m.i16(p + 0x80c);
-      m.w32(p + 0xb34, v);
-      if (div(cond, 2) < v) m.w32(p + 0xb34, div(cond, 2));
-      else if (v * 10 < cond) m.w32(p + 0xb34, div(cond, 10));
-    } else {
-      m.w32(p + 0xb34, 0);
+    // Under the old rules (4.1.5: version < 0xdb or MATCH+8 set) the roll
+    // comes here, capped by the condition.
+    if (!A.newRules(m, p)) {
+      const v = rollB34();
+      if (v !== null) {
+        const cond = m.i16(p + 0x80c);
+        m.w32(p + 0xb34, v);
+        if (div(cond, 2) < v) m.w32(p + 0xb34, div(cond, 2));
+        else if (v * 10 < cond) m.w32(p + 0xb34, div(cond, 10));
+      } else {
+        m.w32(p + 0xb34, 0);
+      }
     }
 
     // Relationship entries (+0x390, stride 0x14) towards the two teams and
@@ -209,7 +235,7 @@
     m.w32(p + 0xc60, (side * STATS_STRIDE + m.i8(p + 0x830) * 0x40 + 0x668 + stats) | 0);
     m.w32(p + 0xc64, (side * STATS_STRIDE + 0x5a0 + stats) | 0);
     const line = m.u32(p + 0xc60);
-    const a7ac = m.u32(p + 0x7ac);
+    const a7ac = m.u32(p + 0x788);   // the database person: +0x788 in 4.1.5 (4.1.0 +0x7ac)
     m.w32(line + 4, a7ac === 0 ? -1 : m.u32(a7ac + 8));
     m.w8(line + 8, m.u8(p + 0x82c));
     m.w8(line + 0x22, div(m.i32(p + 0xa8c) + 500, 1000));
@@ -243,7 +269,10 @@
     for (const o of [0xb54, 0xb50, 0xb4c, 0xb48]) m.w32(p + o, 0);
     if (slot < 11) O.applyTacticRole(m, p);
     Q.refreshCachedAttributes(m, p, 0);
-    m.w32(p + 0xbcc, (25 - m.i32(p + 0xc48)) * 2);
+    // 4.1.5: from version 0xdd on +0xbcc follows another scale.
+    const c48 = m.i32(p + 0xc48);
+    if (m.u16(m.u32(p + 0x68) + 6) < 0xdd) m.w32(p + 0xbcc, (25 - c48) * 2);
+    else m.w32(p + 0xbcc, c48 > 4 ? 65 - c48 * 3 : (10 - c48) * 5 * 2);
     m.w8(p + 0x5b, m.u32(m.u32(p + 0x68) + 0x5ebc) === m.u32(p + 0x6c) ? 1 : 0);
     for (let o = 0xc88; o <= 0xcbc; o += 4) m.w32(p + o, 0);
     mt = m.u32(p + 0x68);
@@ -266,15 +295,17 @@
           const c818 = m.i8(p + 0x818);
           const v = (40 - m.i32(p + 0x364)) * 3 - div(Math.imul(mine, 100), pos24) - div(c818 * c818, 10);
           m.w32(p + 0xb38, v < 0 ? 0 : v);
-          return;
+        } else {
+          m.w32(p + 0xb38, 100 - div(Math.imul(mine, 200), i24 < 1 ? 1 : i24));
         }
-        m.w32(p + 0xb38, 100 - div(Math.imul(mine, 200), i24 < 1 ? 1 : i24));
       } else {
         const i30 = m.i32(info + 0x30);
         const v = div(Math.imul(div(Math.imul(div(mine, 1000) + 50, mine), pos24), m.i32(info + 0x28)),
           i30 < 1 ? 1 : i30);
         m.w32(p + 0xb38, -40 - v);
       }
+      // 4.1.5: one and a half times as much from version 0xdb on.
+      if (m.u16(mt + 6) > 0xda) m.w32(p + 0xb38, div(Math.imul(m.i32(p + 0xb38), 3), 2));
       return;
     }
     const a = m.i16(team + 0x24), b = m.i16(opp + 0x24);

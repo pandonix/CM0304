@@ -97,6 +97,7 @@ address	name	bytes	class	depth	callers	status	via	note
 006a2e10		149	world	5	1		direct	game code
 006c4710		133	crt	3	3		container3	container method
 00717f00	pack_attribute_block	73	world	3	1		direct	game code
+00717f50		70	world	2	1		direct	game code
 007196f0		235	world	3	1		direct	player data bit set
 0071c910	DATABASE_RECORD::vf1_0071c910	3	world	2	2		direct	by name
 0071c940		24	world	3	1		direct	game code

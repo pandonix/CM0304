@@ -17,8 +17,24 @@
     return x.length === y.length ? 0 : (x.length < y.length ? -1 : 1);
   }
 
+  function wstr(m, a) {
+    const out = [];
+    for (let c = m.u16(a); c !== 0; a += 2, c = m.u16(a)) out.push(c);
+    return out;
+  }
+
+  // wcscoll in the "C" locale: comparison by UTF-16 code unit, -1 / 0 / 1.
+  // The 4.1.5 Chinese exe keeps names as wide strings; its callers in the
+  // match code only test the result for 0.
+  function wcscoll(m, a, b) {
+    const x = wstr(m, a), y = wstr(m, b);
+    const n = Math.min(x.length, y.length);
+    for (let i = 0; i < n; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+    return x.length === y.length ? 0 : (x.length < y.length ? -1 : 1);
+  }
+
   const api = {
-    cstr, strcoll,
+    cstr, strcoll, wstr, wcscoll,
     malloc: (m, n) => m.malloc(n),
     realloc: (m, p, n) => m.realloc(p, n),
     free: (m, p) => m.free(p),

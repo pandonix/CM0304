@@ -1,4 +1,5 @@
-// Fixed-point curve stepping used for ball flight, ported from cm0304.exe 4.1.0.
+// Fixed-point curve stepping used for ball flight, ported from cm0304.exe 4.1.0
+// and checked unchanged on 4.1.5 (same code; tools/match-oracle fixtures).
 //
 // A CURVE is 0x4c bytes (19 int32 slots, index k at +4k):
 //   [0],[1]   position x, y in 1/16384 units

@@ -16,7 +16,8 @@
 // and `width` (default 750) across x; a stadium's own size (yards) is x 10,
 // clamped to 1000..1300 by 600..900. One simulation tick is 1/8 s of play
 // clock before scaling: the match minute is clock * 1.5 / 480 + 1, so a
-// match minute is 320 ticks, a half 14400 (MATCH+0xa0f40 holds the 1.5).
+// match minute is 320 ticks, a half 14400 (MATCH+0xa0f48 holds the 1.5; it
+// was +0xa0f40 in 4.1.0). Offsets are those of 4.1.5 (Chinese edition).
 (function (root) {
   'use strict';
 
@@ -24,7 +25,7 @@
   const MATCH = [
     ['vtable', 0x00, 'ptr', 'MATCH::vftable', 'high'],
     ['flag4', 0x04, 'u8', 'cleared by constructor and unpack', 'low'],
-    ['version', 0x06, 'u16', 'engine version, 0xda in 4.1.0; old recordings set up by their version', 'high'],
+    ['version', 0x06, 'u16', 'engine version, 0xe0 in 4.1.5 (0xda in 4.1.0); old recordings set up by their version', 'high'],
     ['incidentsOnly', 0x08, 'u8', 'nonzero: no 2D simulation, the driver resolves incidents only (008d3520)', 'high'],
     ['fixture', 0x18, 'ptr', 'fixture/competition context; +0x60 (short) read at setup', 'medium'],
     ['rules', 0x38, 'u32', 'from stats +0x50; bits 0x81 allow extra time (minute limits 105/120)', 'medium'],
@@ -64,8 +65,8 @@
     ['finalRandomIndex', 0x4317c, 'i32', 'RNG draw checkpoint compared on replay (play_match_to_time)', 'high'],
     ['tickLog', 0x43190, 'i32[]', '96000 ints, one per tick, cleared at match start', 'medium'],
     ['constants', 0xa0d90, 'struct', 'engine constants (init_engine_constants, ported)', 'high'],
-    ['timeScale', 0xa0f40, 'f64', '1.5: clock ticks to minutes is clock * 1.5 / 480', 'high'],
-    ['homeEdge', 0xa0f48, 'i32', 'home advantage -10..10 from the fixture context (00428d80)', 'medium'],
+    ['timeScale', 0xa0f48, 'f64', '1.5: clock ticks to minutes is clock * 1.5 / 480 (4.1.0: +0xa0f40)', 'high'],
+    ['homeEdge', 0xa0f50, 'i32', 'home advantage -10..10 from the fixture context (00428b70; 4.1.0 00428d80, +0xa0f48)', 'medium'],
   ];
 
   const STADIUM = [
@@ -114,9 +115,9 @@
 
   const MANAGER = [
     ['flags878', 0x878, 'u32', 'bit 0: set-piece takers come from the tactic', 'medium'],
-    ['captainIndex', 0x8e0, 'i8', 'squad index of the captain (-1 none)', 'high'],
-    ['tactics', 0x8ec, 'struct', 'TACTICS as read from a .tac file (008b6af0)', 'high'],
-    ['roles', 0x91c, 'struct', '11 PLAYER_TACTICS of 0x52 bytes (tactics +0x30)', 'high'],
+    ['captainIndex', 0x8e4, 'i8', 'squad index of the captain (-1 none); 4.1.0: +0x8e0', 'high'],
+    ['tactics', 0x8f0, 'struct', 'TACTICS as read from a .tac file (008b6af0); 4.1.0: +0x8ec', 'high'],
+    ['roles', 0x920, 'struct', '11 PLAYER_TACTICS of 0x52 bytes (tactics +0x30)', 'high'],
   ];
 
   // One PLAYER_TACTICS record (0x52 bytes); the .tac reader 008b2760 gives
@@ -148,9 +149,11 @@
     ['mental', 0x354, 'i32[7]', 'person attributes copied from the database (+0x354..+0x36c)', 'high'],
     ['relationCount', 0x388, 'u8', 'relationship entries', 'high'],
     ['relations', 0x390, 'struct', 'entries of 0x14: type, value +2, id +4', 'high'],
-    ['name', 0x784, 'struct', 'STRING full name', 'high'],
-    ['surname', 0x790, 'struct', 'STRING surname (data pointer at +0x794)', 'high'],
-    ['source', 0x7ac, 'ptr', 'database PERSON (vtable calls); +8 its id. A set-piece taker needs one', 'high'],
+    ['sharesName', 0x784, 'u8', 'another player shares the surname (4.1.0: +0x7a8)', 'high'],
+    ['source', 0x788, 'ptr', 'database PERSON (vtable calls); +8 its id. A set-piece taker needs one', 'high'],
+    ['name', 0x78c, 'struct', 'STRING full name (4.1.0: +0x784; wide in 4.1.5)', 'high'],
+    ['surname', 0x798, 'struct', 'STRING surname, data pointer at +0x79c (4.1.0: +0x790)', 'high'],
+    ['initial', 0x7a4, 'struct', 'STRING reversed initial (init_from_person 008c9f50)', 'medium'],
     ['attributes', 0x7bc, 'i8[65]', 'player attributes (attribute block, pack_attribute_block)', 'high'],
     ['shirt', 0x82c, 'i32', 'squad number', 'medium'],
     ['slot', 0x830, 'i8', 'squad slot; < 11 starts', 'high'],

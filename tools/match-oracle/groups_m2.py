@@ -2,8 +2,30 @@
 helpers, cached attributes, setup_for_kickoff)."""
 import struct
 
-from oracle_lib import World, rand_i32
+import oracle_lib
+from oracle_lib import World, rand_i32, A
 from groups_m1 import FLAG_COMBOS
+
+V415 = oracle_lib.TARGET == '4.1.5'
+
+
+def PO(off):
+    """A MATCH_PERSON field at the target: 4.1.5 moved the byte +0x7a8 and
+    the pointer +0x7ac to +0x784 / +0x788 and the fields +0x784..+0x7a7 up
+    by 8 (4.1.0 offsets in, target offsets out)."""
+    if not V415:
+        return off
+    if off in (0x7a8, 0x7ac):
+        return off - 0x24
+    return off + 8 if 0x784 <= off < 0x7a8 else off
+
+
+def MO(off):
+    """A MATCH_MANAGER field at the target: from +0x898 on, 4 bytes up in 4.1.5."""
+    return off + 4 if V415 and off >= 0x898 else off
+
+
+SPAN = 0xa0f48 if V415 else 0xa0f40     # MATCH: the double the half length is divided by
 
 MATCH_SIZE = 0xa1000
 TEAM_SIZE = 0x700
@@ -40,9 +62,9 @@ class World2(World):
 
     def build(self):
         mc, r = self.mc, self.rng
-        mc.call(0x008de690, [], ecx=POOL)    # static constructor of the pool
+        mc.call(0x008de690, [], ecx=A(POOL))  # static constructor of the pool
         self.match = m = mc.alloc(MATCH_SIZE)
-        mc.w16(m + 6, 0xda)
+        mc.w16(m + 6, 0xe0 if V415 else 0xda)
         mc.call(0x009748f0, [r.randint(0, 2**32 - 1)], ecx=m + RANDOM_AT + 4)
         self.info = mc.alloc(INFO_SIZE)
         mc.w32(m + 0x7c, self.info)
@@ -59,7 +81,7 @@ class World2(World):
             mc.w32(team + 0x444, manager)
             mc.w32(team + 0x440, 1000 + t)
             mc.w32(manager + 0xc, 2000 + t)
-            mc.w8(manager + 0x8e0, 0xff)
+            mc.w8(manager + MO(0x8e0), 0xff)
             mc.w8(team + 0x564, 16)
             mc.w32(m + 0x88 + 4 * t, team)
             mc.w32(team + 0x62c, m)
@@ -79,16 +101,19 @@ class World2(World):
                 if j < 11:
                     mc.w32(self.teams[t] + 0x4cc + j * 4, p)
                 rep = mc.alloc(0x10)
-                name = mc.alloc(16)
-                mc.write(name, r.choice(NAMES) + b'\0')
+                nm = r.choice(NAMES)
+                # 4.1.5 keeps names as wide strings (UTF-16), 4.1.0 as bytes.
+                text = nm.decode().encode('utf-16-le') + b'\0\0' if V415 else nm + b'\0'
+                name = mc.alloc(len(text))
+                mc.write(name, text)
                 mc.w32(rep + 8, name)
-                mc.w32(p + 0x794, rep)
+                mc.w32(p + PO(0x794), rep)
                 c60 = mc.alloc(0x20)
                 mc.w32(p + 0xc60, c60)
                 if r.random() < 0.5:
                     other = mc.alloc(0x10)
                     mc.w32(other + 8, r.randint(0, 5000))
-                    mc.w32(p + 0x7ac, other)
+                    mc.w32(p + PO(0x7ac), other)
                 self.players.append(p)
         # A pool with 44 histories (past one growth step), some free again.
         self.histories = [mc.call(0x008cc730, [])[0] for _ in range(44)]
@@ -106,7 +131,8 @@ def coord(r):
 
 def gen_constants(rec, r):
     m = rec.w.match
-    v = r.choice([0xda, r.randint(0xc0, 0xdf), r.randint(0, 0xffff), 0xc9, 0xca, 0xce, 0xd1, 0xd2, 0xd3, 0xd4])
+    v = r.choice([0xda, r.randint(0xc0, 0xdf), r.randint(0, 0xffff), 0xc9, 0xca, 0xce, 0xd1, 0xd2, 0xd3, 0xd4,
+                  0xdb, 0xdc, 0xdd, 0xde, 0xdf, 0xe0, 0xe0, 0xe1])
     rec.i16(m + 6, v)
     return [(0x009598d0, m, [])]
 
@@ -141,6 +167,8 @@ def gen_person(rec, r):
     rec.i8(w.match + 8, r.choice([0, 0, 1]))
     rec.i32(w.match + 0xb0, r.randint(0, 96000))
     rec.i8(p + 0x5b, r.choice([0, 1]))
+    # The shares-name byte, so that init_for_match's clearing of it shows.
+    rec.i8(p + PO(0x7a8), r.choice([0, 1, r.randint(1, 255)]))
     for off in (0x78, 0x80):
         rec.i32(p + off, r.randint(0, 1100))
     which = r.random()
@@ -246,7 +274,10 @@ def randomize_person(rec, r, p, wild=False):
 def randomize_context(rec, r, w):
     m = w.match
     rec.i8(m + 4, r.choice([0, 0, 1]))
-    rec.i16(m + 6, r.choice([0xda, 0xda, r.randint(0xc8, 0xdb)]))
+    # Engine version: 4.1.5 tests >= 0xdb and >= 0xdc; real 4.1.5 matches are 0xe0.
+    rec.i16(m + 6, r.choice([0xe0, 0xe0, 0xdc, 0xdb, 0xda, r.randint(0xc8, 0xe0)]) if V415
+            else r.choice([0xda, 0xda, r.randint(0xc8, 0xdb)]))
+    rec.i8(m + 8, r.choice([0, 0, 0, 1]))
     rec.i8(m + 0x3d, r.choice([0, 0, 1]))
     rec.i32(m + 0x40, r.randint(0, 200))
     rec.i32(m + 0x44, r.choice([0, 1, 2, 3]))
@@ -270,8 +301,8 @@ def randomize_context(rec, r, w):
         for i in range(0x30):
             rec.i8(manager + 0x7bc + i, r.randint(1, 20))
         rec.i16(manager + 0x7de, r.randint(0, 200))
-        rec.i32(manager + 0x8e4, r.randint(1, 20))
-        rec.i8(manager + 0x8e0, r.randint(0, 10))
+        rec.i32(manager + MO(0x8e4), r.randint(1, 20))
+        rec.i8(manager + MO(0x8e0), r.randint(0, 10))
 
 
 def gen_cached(rec, r):
@@ -280,7 +311,7 @@ def gen_cached(rec, r):
     t = r.randint(0, 1)
     p = w.players[t * 16 + r.randint(0, 10)]
     randomize_person(rec, r, p, r.random() < 0.15)
-    cap_idx = rec.mc.i8(w.managers[t] + 0x8e0)
+    cap_idx = rec.mc.i8(w.managers[t] + MO(0x8e0))
     cap = w.players[t * 16 + cap_idx]
     if cap != p:
         randomize_person(rec, r, cap)
@@ -343,16 +374,16 @@ def gen_positions(rec, r):
     b0 = r.randint(0, 96000)
     rec.i32(m + 0xb0, b0)
     rec.i32(p + 0xb64, r.choice([b0, b0 - r.randint(0, 5000), r.randint(0, 96000), b0 - 320, b0 - 640]))
-    rec.put(m + 0xa0f40, struct.pack('<d', r.choice([1.5, 1.5, 1.0, 2.0, r.uniform(0, 3)])))
+    rec.put(m + SPAN, struct.pack('<d', r.choice([1.5, 1.5, 1.0, 2.0, r.uniform(0, 3)])))
     rec.i32(p + 0xc6c, r.getrandbits(5))
     rec.i8(p + 0x831, r.choice([r.randint(0, 10), r.randint(0, 255)]))
     rec.i32(p + 0xafc, r.choice([-1, r.randint(0, 30)]))
     for i in range(11):
-        base = manager + 0x8ec + 0x30 + i * 0x52
+        base = manager + MO(0x8ec) + 0x30 + i * 0x52
         rec.i16(base + 0x34, position(r))
         rec.i16(base + 0x36, position(r))
         rec.put(base + 0x3c, bytes(r.getrandbits(8) for _ in range(0x15)))
-    rec.put(manager + 0xca6, bytes(r.getrandbits(8) for _ in range(12)))
+    rec.put(manager + MO(0xca6), bytes(r.getrandbits(8) for _ in range(12)))
     k = r.random()
     if k < 0.4:
         return [(0x008f8280, p, [])]
@@ -383,11 +414,11 @@ def gen_kickoff(rec, r):
         rec.i32(manager + 0x7ec + i * 4, r.choice([rec.mc.i32(p + 0xc), 0, 50000 + r.randint(0, 15)]))
     rec.i8(manager + 0x878, r.getrandbits(8))
     for i in range(11):
-        base = manager + 0x8ec + 0x30 + i * 0x52
+        base = manager + MO(0x8ec) + 0x30 + i * 0x52
         rec.i16(base + 0x34, position(r))
         rec.i16(base + 0x36, position(r))
     for tt in range(2):                     # captains get the fields the blend reads
-        cap = w.players[tt * 16 + rec.mc.i8(w.managers[tt] + 0x8e0)]
+        cap = w.players[tt * 16 + rec.mc.i8(w.managers[tt] + MO(0x8e0))]
         if cap != p:
             randomize_person(rec, r, cap)
     pid = rec.mc.i32(p + 0xc)

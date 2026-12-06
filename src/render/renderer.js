@@ -1,5 +1,6 @@
 // CMRender: the 2D match view (plan M7), drawn by the rules of the original
-// pitch widget (MATCH_PITCH_PANEL -> PITCH_WITH_PLAYERS, cm0304.exe 4.1.0).
+// pitch widget (MATCH_PITCH_PANEL -> PITCH_WITH_PLAYERS, cm0304.exe
+// 4.1.5; addresses in comments are 4.1.0, mapped in the notes).
 // Evidence and confidence for each rule: docs/render-notes.md.
 //
 // ---------------------------------------------------------------------------

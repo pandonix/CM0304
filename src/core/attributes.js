@@ -1,4 +1,5 @@
-// In-match attribute values of a MATCH_PLAYER, ported from cm0304.exe 4.1.0.
+// In-match attribute values of a MATCH_PLAYER, ported from cm0304.exe 4.1.5
+// (Chinese edition; first ported from 4.1.0, addresses of both are given).
 //
 // p is the address of a MATCH_PLAYER on the byte heap. Field offsets are
 // the original's. Known meanings (see the cm0304-exe-re findings):
@@ -11,12 +12,25 @@
   const R = typeof require === 'function' ? require('./random.js') : root.CMRandom;
   const { div } = C;
 
-  // 008ee0b0 effective_attribute(index, flags). Indices 12..36 blend the
-  // match rating in; every other attribute is returned raw.
+  // The rules a match plays by depend on the engine version of its MATCH
+  // (u16 at +6; real 4.1.5 matches carry 0xe0) and on the byte at MATCH+8:
+  // 4.1.5 tests "version >= 0xdb and that byte 0" in several places. In this
+  // mode the attribute counts double in the rating blend, the consistency
+  // modifier is left out and the fatigue rule changes (below).
+  function newRules(m, p) {
+    const match = m.u32(p + 0x68);
+    return m.u16(match + 6) >= 0xdb && m.u8(match + 8) === 0;
+  }
+
+  // effective_attribute(index, flags): 4.1.5 008f8800 (4.1.0 008ee0b0).
+  // Indices 12..36 blend the match rating in; every other attribute is
+  // returned raw. Under the new rules (4.1.5 only) the attribute is doubled
+  // before the blend.
   function effectiveAttribute(m, p, index, flags) {
     const idx = C.i8(index);
-    const attr = m.i8(p + 0x7bc + idx);
+    let attr = m.i8(p + 0x7bc + idx);
     if (idx < 12 || idx > 36) return attr;
+    if (newRules(m, p)) attr *= 2;
     if (flags & 0x800000) {
       return div(div(m.i16(p + 0x8a4), 2) + attr * 2 + div(m.i16(p + 0x80c), 2), 10);
     }
@@ -27,21 +41,25 @@
   // Round to the nearest multiple of 40, halves away from zero, then divide.
   const per40 = v => div(v + (v < 1 ? -20 : 20), 40);
 
-  // The team's captain (a MATCH_PLAYER address) or 0.
+  // The team's captain (a MATCH_PLAYER address) or 0. The captain's slot is
+  // a byte of the MATCH_MANAGER (team+0x444): +0x8e4 in 4.1.5 (+0x8e0 in 4.1.0).
   function captainOf(m, p) {
     const team = m.u32(p + 0x6c);
-    const idx = m.i8(m.u32(team + 0x444) + 0x8e0);
+    const idx = m.i8(m.u32(team + 0x444) + 0x8e4);
     return idx < 0 ? 0 : m.u32(team + 0x4cc + idx * 4);
   }
 
-  // 008ee170 attribute_with_modifiers(index, flags): effective attribute,
-  // through a response curve chosen by flags, minus a penalty built from the
-  // flag-selected modifiers (scaled by 1/40 and clamped), never below 1.
+  // attribute_with_modifiers(index, flags): 4.1.5 008f88d0 (4.1.0 008ee170).
+  // Effective attribute, through a response curve chosen by flags, minus a
+  // penalty built from the flag-selected modifiers (scaled by 1/40 and
+  // clamped), never below 1.
   function attributeWithModifiers(m, p, index, flags) {
     flags >>>= 0;
     const f = bit => (flags & bit) !== 0;
+    const fresh = newRules(m, p);
     let mod = 0;
-    if (f(0x4080)) mod = m.i32(p + 0xb34) << 1;
+    // The consistency modifier only under the old rules (4.1.5).
+    if (!fresh && f(0x4080)) mod = m.i32(p + 0xb34) << 1;
     if (f(0x4200)) mod = (mod - m.i32(p + 0xb40)) | 0;
     if (f(0x4400)) mod = (mod + div(m.i32(p + 0xb3c), 2)) | 0;
     if (f(0x4800)) {
@@ -50,9 +68,11 @@
     if (f(0x5000)) mod = (Math.imul(m.i32(p + 0xb5c), 5) + mod) | 0;
     if (f(0x6000)) mod = (mod + m.i32(p + 0xb88)) | 0;
     const fatigue = () => (m.i32(p + 0xb8) - m.i32(p + 0xb4) + 1000000) | 0;
+    // Fatigue. 4.1.5 checks 0x4000000 before 0x8 (4.1.0 the other way
+    // round); under the new rules the /5000 step answers to 0x4008.
     if (f(0x10)) mod = (mod + div(fatigue(), 2500)) | 0;
-    else if (f(0x8)) mod = (mod + div(fatigue(), 5000)) | 0;
     else if (f(0x4000000)) mod = (mod + div(fatigue(), 10000)) | 0;
+    else if (fresh ? f(0x4008) : f(0x8)) mod = (mod + div(fatigue(), 5000)) | 0;
     if (f(0x6)) mod = div(mod, 2);
 
     const e = effectiveAttribute(m, p, index, flags);
@@ -143,7 +163,7 @@
   const rollReflexes = rollCached(0xbe4);   // 008c3470
 
   const api = {
-    effectiveAttribute, attributeWithModifiers, rollByRating, captainOf,
+    newRules, effectiveAttribute, attributeWithModifiers, rollByRating, captainOf,
     rollFinishing, rollTackling, rollHeading, rollLongShots, rollReflexes,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

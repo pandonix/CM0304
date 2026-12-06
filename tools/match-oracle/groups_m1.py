@@ -1,4 +1,5 @@
 """M1 fixture groups: RNG, attribute chain and rolls, ball curve, square roots."""
+import oracle_lib
 from oracle_lib import World, rand_i32
 
 MATCH_SIZE = 0xa1000
@@ -16,6 +17,19 @@ RETURNS = {
     0x008c6560: 'u32', 0x008c64d0: 'u32',
     0x0094c500: None, 0x0094bb80: None, 0x0094bc60: None, 0x0094c7b0: None,
 }
+
+# MATCH_MANAGER byte holding the captain's slot: +0x8e4 in 4.1.5, +0x8e0 in
+# 4.1.0 (the manager's fields from +0x898 on moved 4 bytes in 4.1.5).
+CAPTAIN = 0x8e4 if oracle_lib.TARGET == '4.1.5' else 0x8e0
+
+
+def rules(rec, r):
+    """Engine version (MATCH+6) and the byte at MATCH+8, around the 4.1.5
+    tests 'version >= 0xdb' / '>= 0xdc' and 'byte == 0'."""
+    m = rec.w.match
+    rec.i16(m + 6, r.choice([0xda, 0xdb, 0xdc, 0xe0, 0xe0, 0xd9, r.randint(0, 0xffff)]))
+    rec.i8(m + 8, r.choice([0, 0, 0, 1, r.randint(0, 255)]))
+
 
 # Every flag bit attribute_with_modifiers tests, plus combinations the
 # original passes from refresh_cached_attributes.
@@ -40,7 +54,7 @@ class World1(World):
             team = mc.alloc(TEAM_SIZE)
             tac = mc.alloc(TACTICS_SIZE)
             mc.w32(team + 0x444, tac)
-            mc.w8(tac + 0x8e0, 0xff)
+            mc.w8(tac + CAPTAIN, 0xff)
             self.teams.append(team)
             self.tactics.append(tac)
         for t in range(2):
@@ -97,7 +111,7 @@ def setup_captain(rec, r, p):
     w = rec.w
     t = 0 if p in w.players[:11] else 1
     idx = r.choice([-1, r.randint(0, 10), r.randint(11, TEAM_SLOTS - 1), r.randint(0, 10)])
-    rec.i8(w.tactics[t] + 0x8e0, idx)
+    rec.i8(w.tactics[t] + CAPTAIN, idx)
     if 0 <= idx < 11:
         cap = w.players[t * 11 + idx]
         if cap != p:
@@ -118,6 +132,7 @@ def gen_attributes(rec, r):
     w = rec.w
     p = r.choice(w.players)
     wild = r.random() < 0.25
+    rules(rec, r)
     randomize_player(rec, r, p, wild)
     setup_captain(rec, r, p)
     calls = []

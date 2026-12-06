@@ -1,6 +1,7 @@
 // MATCH_BALL: the ball's flight path, bounces, and the goal frame and net,
-// ported from cm0304.exe 4.1.0 and compared with the original function by
-// function (tools/match-oracle, groups_m3_ball.py).
+// ported from cm0304.exe 4.1.0, moved to 4.1.5 (one change, in plot_bounce)
+// and compared with the 4.1.5 original function by function
+// (tools/match-oracle, groups_m3_ball.py).
 //
 // A MATCH_BALL (0x3f24 bytes) holds a precomputed path, one point per
 // match tick:
@@ -34,10 +35,10 @@
   const P = node ? require('./person.js') : root.CMPerson;
   const { div, rem, mul, i16 } = C;
 
-  const DEBUG = 0x00e907e4;          // a global several helpers write a difference to
-  const DISTANCE_ANGLE = 0x00d406f0; // spin drift per spin kind and amount (12-byte entries)
-  const SQRT_TABLE = 0x00e5faa0;     // si_sqrt_table: square roots of 0..49999
-  const DIRECTION = 0x00ed6ce8;      // direction_table: x, y per degree, scaled by 2^14
+  const DEBUG = 0x00ea5a8c;          // a global several helpers write a difference to (4.1.0 00e907e4)
+  const DISTANCE_ANGLE = 0x00d55998; // spin drift per spin kind and amount (12-byte entries) (4.1.0 00d406f0)
+  const SQRT_TABLE = 0x00e74d48;     // si_sqrt_table: square roots of 0..49999 (4.1.0 00e5faa0)
+  const DIRECTION = 0x00eebf90;      // direction_table: x, y per degree, scaled by 2^14 (4.1.0 00ed6ce8)
   const PATH = 0x58, ENTRY = 16, PATH_LEN = 1000;
   const BALL_SIZE = 0x3f24;
 
@@ -187,7 +188,7 @@
 
   // 0094c800: constructor.
   function construct(m, b) {
-    m.w32(b, 0x00c33b9c);             // MATCH_BALL::vftable
+    m.w32(b, 0x00c44d3c);             // MATCH_BALL::vftable (4.1.0 00c33b9c)
     m.w32(b + 8, -1); m.w32(b + 0xc, -1); m.w32(b + 4, -1);
     m.w16(b + 0x3ee8, 0);
     m.w32(b + 0x3ef0, 0);
@@ -694,16 +695,26 @@
     }
 
     // Walk a point that went through the back of the net back along the
-    // path, a tenth at a time, until it is inside the goal.
+    // path, a tenth at a time, until it is inside the goal. From version
+    // 0xdb on (4.1.5, plot_bounce 00958e10) the steps carry the remainders of
+    // the tenths over to the next step, so a short pull-back still moves the
+    // point; below that a step can round to nothing, which ends the walk at
+    // the clamp below.
     function intoNet(far, lim) {
       const ver = m.u16(match + 6);
+      let rx = 0, ry = 0;
       for (;;) {
         const inside = (far ? y <= lim : y >= lim) && x <= CX + 40 && x >= CX - 40;
         if (inside) break;
         const k = kNow();
         const px = prev(k, 0), py = prev(k, 4);
         let nx, ny;
-        if (ver >= 0xd4) {
+        if (ver >= 0xdb) {
+          const ax = (rx - px + x) | 0, ay = (ry - py + y) | 0;
+          rx = ax % 10; ry = ay % 10;
+          nx = (x - div(ax, 10)) | 0;
+          ny = (y - div(ay, 10)) | 0;
+        } else if (ver >= 0xd4) {
           let dx = (x - px) | 0, dy = (y - py) | 0;
           dx = dx > 0 ? (dx + 5) | 0 : (dx - 5) | 0;
           nx = (x - div(dx, 10)) | 0;

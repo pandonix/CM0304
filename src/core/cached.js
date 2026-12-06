@@ -1,5 +1,6 @@
 // Per-match cached player values set at kick-off, ported from cm0304.exe
-// 4.1.0: refresh_cached_attributes (008f8390) and the two random "form"
+// 4.1.5 (Chinese edition; first ported from 4.1.0, addresses of both at each
+// function): refresh_cached_attributes (00902b40; 4.1.0 008f8390) and the two random "form"
 // rolls it runs, plus the small team and relation helpers they use.
 //
 // Where the decompiler lost the `this` of a call, the port follows the
@@ -67,9 +68,10 @@
     return div(m.i16(manager + 0x7de) + v * 2, 10);
   }
 
-  // The team's captain: manager+0x8e0 indexes the eleven at team+0x4cc.
+  // The team's captain: manager+0x8e4 (4.1.5; 4.1.0 +0x8e0) indexes the
+  // eleven at team+0x4cc.
   function captain(m, team) {
-    const i = m.i8(m.u32(team + 0x444) + 0x8e0);
+    const i = m.i8(m.u32(team + 0x444) + 0x8e4);
     return i < 0 ? 0 : m.u32(team + 0x4cc + i * 4);
   }
 
@@ -96,7 +98,7 @@
         const r = rnd(m, p, m.i32(p + 0xc3c));
         const q = div(opp24 + (m.i32(p + 0x84c) + 500 + m.i32(p + 0x848)) * -2 - m.i16(p + 0x808),
           div(m.i32(p + 0x84c), 10) + 1 + m.i8(p + 0x818) + r);
-        m.w32(0x00da9e74, q);
+        m.w32(0x00dbf11c, q);  // 4.1.0 00da9e74
         v += rnd(m, p, q > 99 ? 100 : q);
       }
       const c = m.i8(p + 0x833);
@@ -382,10 +384,13 @@
     return b0;
   }
 
-  // 008f8390 refresh_cached_attributes: blend the five mental attributes
-  // towards the captain's, compute +0xb58, run the two rolls and fill the
-  // cached attribute block +0xb8c.. with attribute_with_modifiers.
-  // `again` is set when refreshing during a match rather than at kick-off.
+  // refresh_cached_attributes, 4.1.5 00902b40 (4.1.0 008f8390): blend the
+  // five mental attributes towards the captain's, compute +0xb58, run the two
+  // rolls and fill the cached attribute block +0xb8c.. with
+  // attribute_with_modifiers. `again` is set when refreshing during a match
+  // rather than at kick-off. 4.1.5 picks other flag sets for several values
+  // from engine versions 0xdb, 0xdc, 0xdd and 0xe0 on (real 4.1.5 matches
+  // are 0xe0), and from 0xe0 on bases +0xc00 on fatigue instead of +0x800.
   function refreshCachedAttributes(m, p, again) {
     again = C.u8(again) !== 0;
     const team = m.u32(p + 0x6c);
@@ -401,9 +406,10 @@
         }
       }
     }
-    if (cap === p) m.w32(p + 0xb58, (m.i32(manager + 0x8e4) - 10) * 3);
+    // manager+0x8e8 in 4.1.5 (4.1.0 +0x8e4)
+    if (cap === p) m.w32(p + 0xb58, (m.i32(manager + 0x8e8) - 10) * 3);
     else if (cap === 0) m.w32(p + 0xb58, -70);
-    else m.w32(p + 0xb58, (m.i32(manager + 0x8e4) - 20) * 3 + m.i32(cap + 0xbfc) * 2 + m.i8(cap + 0x818));
+    else m.w32(p + 0xb58, (m.i32(manager + 0x8e8) - 20) * 3 + m.i32(cap + 0xbfc) * 2 + m.i8(cap + 0x818));
     // this = the player, argument the captain (then the other way round).
     let r = personRelation(m, p, cap, 2);
     if (r !== 0) m.w32(p + 0xb58, m.i32(p + 0xb58) + Math.imul(m.i32(p + 0xc40) + 1, div(r, -3)));
@@ -435,7 +441,8 @@
       const s802 = m.i16(p + 0x802);
       m.w32(p + 0xb0, s802 < 0x2134 ? Math.imul(b0, 0x2134) : Math.imul(s802, b0));
       m.w32(p + 0xb0, div(m.i32(p + 0xb0), 10000));
-      m.w32(p + 0xc00, attr(m, p, 0x3d, 0) + div(10000 - m.i16(p + 0x800), 500));
+      if (ver() < 0xe0) m.w32(p + 0xc00, attr(m, p, 0x3d, 0) + div(10000 - m.i16(p + 0x800), 500));
+      else m.w32(p + 0xc00, attr(m, p, 0x3d, 0) + div((m.i32(p + 0xb8) - m.i32(p + 0xb4) + 1000000) | 0, 40000));
       const a = set(0xc4c, 0x25, 0);
       const b = set(0xc50, 0x26, 0);
       m.w32(p + 0xc54, a < b ? a : b);
@@ -480,8 +487,11 @@
       return;
     }
 
-    set(0xb90, 0x1e, 0x291c028); set(0xb9c, 0x11, 0x504068); set(0xba4, 0x20, 0x50c068);
-    set(0xbdc, 0x15, 0x2804028); set(0xbb0, 0x34, 0x200008); set(0x344, 0x3b, 10);
+    const v = ver();
+    set(0xb90, 0x1e, v < 0xdc ? 0x291c028 : 0x11c00a); set(0xb9c, 0x11, 0x504068);
+    set(0xba4, 0x20, v < 0xdb ? 0x50c068 : 0x70c028);
+    set(0xbdc, 0x15, v < 0xdb ? 0x2804028 : 0x804029);
+    set(0xbb0, 0x34, v < 0xdb ? 0x200008 : 0x2000008); set(0x344, 0x3b, 10);
     set(0xbb4, 0x3a, 0x20a);
     const bb8 = set(0xbb8, 0x31, 0x1000008);
     const v34c = set(0x34c, 0x37, 10);
@@ -491,14 +501,18 @@
     set(0xbc8, 0x36, 0x180200);
     if (!again) {
       const b94 = set(0xb94, 0x12, 0x404021);
-      set(0xba0, 0x27, 0x20501); set(0xba8, 0x16, 0x444021); set(0xbd4, 0x23, 0x1004020);
+      set(0xba0, 0x27, 0x20501); set(0xba8, 0x16, ver() < 0xdb ? 0x444021 : 0x2044020);
+      set(0xbd4, 0x23, 0x1004020);
       set(0xbbc, 0x13, 0x2804020); set(0xbc0, 0xc, 0x2804020); set(0xc14, 0x14, 0x404021);
       set(0xbd0, 0x24, 0x1004020); set(0xbe8, 0xf, 0x404021);
       set(0xbec, 0xd, ver() < 0xd2 ? 0x2004020 : 0x4060);
-      set(0xc10, 0x30, 0x404060); set(0xc04, 0x28, 0x2004020); set(0xc08, 0x22, 0x1004000);
+      set(0xc10, 0x30, 0x404060); set(0xc04, 0x28, 0x2004020);
+      set(0xc08, 0x22, ver() < 0xe0 ? 0x1004000 : 0x4004);
       set(0xbc4, 0xe, 0x2404020); set(0xc0c, 0x10, 0x2404000);
       setTail(m, p);
-      set(0xbe4, 0x21, 0x804020); set(0xbe0, 0x17, 0x804020); set(0xbf8, 0x31, 0);
+      const w = ver();
+      const save = w < 0xdb ? 0x804020 : (w < 0xdd ? 0x4022 : 0x4024);
+      set(0xbe4, 0x21, save); set(0xbe0, 0x17, save); set(0xbf8, 0x31, 0);
       lastBlock(m.i32(p + 0xb0));
       // Same rule as weatherAdjustB94, but on the +0xbac read before.
       weatherAdjustB94(m, p, b94, bac);

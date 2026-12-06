@@ -84,7 +84,7 @@ test('RANDOM::get range for n > 0, n = 0 and n < 0', () => {
   }
 });
 
-const TABLES = path.resolve(__dirname, '../../copy/cm0304-4.1.0-from-iso/install/data/tables');
+const TABLES = path.resolve(__dirname, '../../copy/CM0304-MC/data/tables');   // 4.1.5 Chinese edition (same files as 4.1.0)
 test('original .mdt tables parse with the expected sizes', { skip: !fs.existsSync(TABLES) && 'local game directory missing' }, () => {
   const t = T.loadFromDir(TABLES);
   for (const [name, [count]] of Object.entries(T.LAYOUT)) assert.strictEqual(t[name].length, count, name);
@@ -100,11 +100,11 @@ test('original .mdt tables parse with the expected sizes', { skip: !fs.existsSyn
 
 // The JS table installer must place the .mdt payloads exactly where the
 // oracle's installer does (both follow the original loaders).
-const IMAGE = path.resolve(__dirname, '../../copy/fixtures/match/image-4.1.0.bin');
+const IMAGE = path.resolve(__dirname, '../../copy/fixtures/match/image-4.1.5.bin');
 test('tables install into the same globals as the oracle image', {
   skip: (!fs.existsSync(TABLES) || !fs.existsSync(IMAGE)) && 'local game directory or oracle image missing',
 }, () => {
-  const IMAGE_LO = 0x00aa5000;
+  const IMAGE_LO = 0x00ab5000;   // 4.1.5 .rdata start (4.1.0: 0x00aa5000)
   const image = new Uint8Array(fs.readFileSync(IMAGE));
   const m = new Mem(0x10000000, 16);
   const seg = m.addSegment(IMAGE_LO, new Uint8Array(image.length));

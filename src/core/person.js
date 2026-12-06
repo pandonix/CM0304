@@ -1,5 +1,5 @@
 // MATCH_PERSON setup and small helpers used at kick-off, ported from
-// cm0304.exe 4.1.0. Ported from the disassembly: the decompiled C loses the
+// cm0304.exe 4.1.5 (first ported from 4.1.0). Ported from the disassembly: the decompiled C loses the
 // `this` of several calls in this area.
 //
 // A MATCH_PERSON (base of MATCH_PLAYER) keeps, among others:
@@ -14,8 +14,8 @@
 
   // The global pool of position histories, a T_DEL_STEP_ARRAY of pointers:
   // +0 vftable, +4 data, +8 count (i16), +0xc capacity (i16).
-  const POOL = 0x00ed7834;
-  const POOL_VFTABLE = 0x00c31e0c;
+  const POOL = 0x00eecadc;  // 4.1.0 00ed7834
+  const POOL_VFTABLE = 0x00c42f9c;  // 4.1.0 00c31e0c
   const HISTORY_SIZE = 0x10684;
   const HISTORY_IN_USE = 0x10680;
 
@@ -27,12 +27,15 @@
     m.w32(POOL, POOL_VFTABLE);
   }
 
-  // 0050a9a0: element i of the pool (vftable slot 9).
-  function poolGet(m, i) {
+  // 0050a9a0: T_DEL_STEP_ARRAY::get, element i of a step array (vftable
+  // slot 9). The method is shared by every step array, so it works on
+  // `self` (ecx), not only on the position-history pool.
+  function stepArrayGet(m, self, i) {
     i = C.i16(i);
-    if (i < 0 || i >= m.i16(POOL + 8)) throw new Error('position pool index out of range');
-    return m.u32(m.u32(POOL + 4) + i * 4);
+    if (i < 0 || i >= m.i16(self + 8)) throw new Error('step array index out of range');
+    return m.u32(m.u32(self + 4) + i * 4);
   }
+  function poolGet(m, i) { return stepArrayGet(m, POOL, i); }
 
   // 008cc730: take a free position history from the pool, or make one.
   function allocPositionHistory(m) {
@@ -61,8 +64,8 @@
 
   // Round half away from zero to tenths: (v ± 5) / 10.
   const tenths = v => div(v < 0 ? v - 5 : (v !== 0 ? v + 5 : 0), 10);
-  const ANGLE_CENTRE = 0x00dcc930;   // angle_lookup_table[150][200]
-  const ANGLE_DEBUG = 0x00e907e4;    // a global the function also writes
+  const ANGLE_CENTRE = 0x00de1bd8;   // angle_lookup_table[150][200] (4.1.0 00dcc930)
+  const ANGLE_DEBUG = 0x00ea5a8c;    // a global the function also writes (4.1.0 00e907e4)
 
   // 008c6080: heading in degrees (0..359) from (x0, y0) towards (x1, y1),
   // looked up in angle_lookup_table by the offset in tenths. Small offsets
@@ -134,7 +137,8 @@
     m.w32(p + 0x24, t);
   }
 
-  // 008bccc0: attach the person to `match` and reset its per-match state.
+  // init_for_match, 4.1.5 008c6b80 (4.1.0 008bccc0): attach the person to
+  // `match` and reset its per-match state.
   // In a full match (MATCH+8 == 0) it also gets a position history.
   function initForMatch(m, p, match) {
     m.w32(p + 0x68, match);
@@ -144,7 +148,7 @@
       placeAt(m, p, 0, 0, 0);
     }
     const mt = m.u32(p + 0x68);
-    m.w8(p + 0x7a8, 0);
+    m.w8(p + 0x784, 0);              // 4.1.5 (4.1.0: +0x7a8)
     m.w8(p + 0x11, 0);
     m.w32(p + 0x54, 0);
     m.w16(p + 0x50, 0);
@@ -202,15 +206,17 @@
     return 0;
   }
 
-  // 008f6da0: does a team-mate or an opponent share this player's name?
-  // (Compares the STRING at +0x790; used to choose how commentary names him.)
+  // shares_name, 4.1.5 00901550 (4.1.0 008f6da0): does a team-mate or an
+  // opponent share this player's name?
+  // (Compares the name at +0x798; used to choose how commentary names him.)
   function sharesName(m, p) {
     const crt = typeof require === 'function' ? require('./crt.js') : root.CMCrt;
     const str = s => m.u32(m.u32(s + 4) + 8);
     for (let side = 0x88; side < 0x90; side += 4) {
       for (let i = 0; i < m.i8(m.u32(p + 0x6c) + 0x564); i++) {
         const other = m.u32(m.u32(m.u32(p + 0x68) + side) + 0x44c + i * 4);
-        if (other !== p && crt.strcoll(m, str(other + 0x790), str(p + 0x790)) === 0) return 1;
+        // 4.1.5: the name at +0x798 (4.1.0 +0x790), a wide string, wcscoll.
+        if (other !== p && crt.wcscoll(m, str(other + 0x798), str(p + 0x798)) === 0) return 1;
       }
     }
     return 0;
@@ -233,7 +239,7 @@
 
   const api = {
     POOL, POOL_VFTABLE, initPool, poolGet, allocPositionHistory, angleTo, placeAt,
-    initForMatch, setBytes8, teamRelation, sharesName, spreadByExperience,
+    initForMatch, setBytes8, teamRelation, sharesName, spreadByExperience, stepArrayGet,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPerson = api;

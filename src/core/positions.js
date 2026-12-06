@@ -1,5 +1,6 @@
 // A player's tactical role at kick-off and the out-of-position penalty,
-// ported from cm0304.exe 4.1.0 (008f8280 and the functions it calls).
+// ported from cm0304.exe 4.1.5 (00902a30 and the functions it calls; 4.1.0
+// 008f8280). 4.1.5 moves the manager fields, see the comments.
 //
 // +0x882 / +0x884 hold the player's main and second position as bit flags
 // (low bits the line from goal outwards, 0x80..0x800 the side, 0x1000 a
@@ -11,7 +12,7 @@
   const C = typeof require === 'function' ? require('./cint.js') : root.CInt;
   const { div } = C;
 
-  const ONE_OVER_480 = 0x00bd7de0;   // the double 1/480 in .rdata
+  const ONE_OVER_480 = 0x00be8b00;   // the double 1/480 in .rdata (4.1.0 00bd7de0)
 
   function f64(m, a) {
     const dv = new DataView(new ArrayBuffer(8));
@@ -63,7 +64,7 @@
     const match = m.u32(p + 0x68);
     const r = a => m.i8(p + a);
     const elapsed = (m.i32(match + 0xb0) - m.i32(p + 0xb64)) | 0;
-    const d = ftol(elapsed * f64(m, match + 0xa0f40) * f64(m, ONE_OVER_480));
+    const d = ftol(elapsed * f64(m, match + 0xa0f48) * f64(m, ONE_OVER_480));   // 4.1.0: +0xa0f40
     const bump = o => m.w32(p + o, (m.i32(p + o) + d) | 0);
     if (d !== 0) {
       const pen = m.i32(p + 0xb5c);
@@ -148,15 +149,16 @@
     m.w32(p + 0xb64, m.i32(match + 0xb0));
   }
 
-  // 008f8280: take the player's role from the manager's tactics (one of 11
-  // records of 0x52 bytes at manager+0x91c, chosen by +0x831), then order the
+  // apply_tactic_role, 4.1.5 00902a30 (4.1.0 008f8280): take the player's
+  // role from the manager's tactics (one of 11 records of 0x52 bytes at
+  // manager+0x920, chosen by +0x831), then order the
   // positions and refresh the penalty. (The original copies the record into
   // a stack PLAYER_TACTICS first; only the fields below are used.)
   function applyTacticRole(m, p) {
     const manager = m.u32(m.u32(p + 0x6c) + 0x444);
     let i = m.u8(p + 0x831);
     if (i > 10) i = 0;
-    const rec = manager + 0x8ec + 0x30 + i * 0x52;
+    const rec = manager + 0x8f0 + 0x30 + i * 0x52;   // tactics at manager+0x8f0 (4.1.0 +0x8ec)
     const main = m.u16(rec + 0x34);
     m.w16(p + 0x882, main);
     m.w16(p + 0x898, main);
@@ -168,9 +170,9 @@
     const flags = m.u32(rec + 0x44);
     m.w32(p + 0xc74, m.u32(rec + 0x48));
     m.w32(p + 0xc70, m.i32(p + 0xafc) === -1 ? flags & ~0x10 : flags | 0x10);
-    m.w32(p + 0xc78, m.u32(manager + 0xca6));
-    m.w32(p + 0xc80, m.u32(manager + 0xcaa));
-    m.w32(p + 0xc84, m.u32(manager + 0xcae));
+    m.w32(p + 0xc78, m.u32(manager + 0xcaa));      // 4.1.5; 4.1.0 +0xca6 / +0xcaa / +0xcae
+    m.w32(p + 0xc80, m.u32(manager + 0xcae));
+    m.w32(p + 0xc84, m.u32(manager + 0xcb2));
     updatePositionPenalty(m, p);
   }
 

@@ -10,7 +10,7 @@
     http://localhost:8000/src/render/dev.html
   Query parameters:
     assets=<url>   data/graphics of the original install
-                   (default ../../copy/cm0304-4.1.0-from-iso/install/data/graphics)
+                   (default ../../copy/CM0304-MC/data/graphics)
     size=WxH       canvas size in logical pixels (default 768x534, the 2D panel
                    of the 1024x768 match screen)
     ref=<url>      show a reference screenshot beside the canvas
@@ -57,7 +57,7 @@ const TF = CMRenderTestFrames;
 const names = ['Green', 'Edworthy', 'Mackay', 'Fleming', 'Drury', 'Holt', 'Francis', 'Mulryne', 'McKenna', 'Roberts', 'Huckerby'];
 const names2 = ['Gould', 'Alexander', 'Lucketti', 'Mears', 'Edwards', 'McKenna', 'Cresswell', 'Lewis', 'Etuhu', 'Fuller', 'Healy'];
 const view = CMRender.create(canvas, {
-  assetBase: q.get('assets') || '../../copy/cm0304-4.1.0-from-iso/install/data/graphics',
+  assetBase: q.get('assets') || '../../copy/CM0304-MC/data/graphics',
   condition: +(q.get('cond') || 0),
   teams: [
     { kit: { fill: 0xfff0e81e, outline: 0xff0a6e2a, text: 0xff0a6e2a }, gk: { fill: 0xff3cb4ff, outline: 0xff000000, text: 0xff000000 },

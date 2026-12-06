@@ -1,6 +1,7 @@
 // 2D pitch geometry and pitch drawing, after PITCH / PITCH_WITH_PLAYERS of
-// cm0304.exe 4.1.0. See docs/render-notes.md for the evidence behind every
-// number here; the addresses in the comments point at the original code.
+// cm0304.exe 4.1.5 (same rules as 4.1.0). See docs/render-notes.md for the
+// evidence behind every number here; the addresses in the comments are the
+// 4.1.0 ones, and the notes give the 4.1.5 address next to each.
 //
 // Coordinates:
 // - World ("engine") units: the first coordinate x runs across the pitch

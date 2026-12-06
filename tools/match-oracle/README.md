@@ -1,7 +1,9 @@
 # match-oracle
 
 Function-level comparison between the JS port in `src/core/` and the
-original `cm0304.exe` (4.1.0, unpacked CD build). See the plan,
+original `cm0304.exe`. The target is the 4.1.5 Chinese edition
+(`copy/CM0304-MC/cm0304.exe`, the build the saves come from); the 4.1.0
+unpacked CD build stays available as a reference with `--exe 4.1.0`. See the plan,
 `plan/CM0304 比赛模块 exe 还原开发与测试计划.md`, section 5.2.
 
 The oracle runs single functions of the original in the Unicorn x86
@@ -22,12 +24,18 @@ copy/venv-oracle/bin/pip install unicorn capstone
 # Run the original functions and write fixtures to copy/fixtures/match/
 copy/venv-oracle/bin/python -I tools/match-oracle/gen_fixtures.py --n 2500
 #   --only m2-     one milestone or group (prefix)   --seed 7   another sample
+#   --exe 4.1.0 --out copy/fixtures/match-4.1.0   the 4.1.0 reference set
+# Groups name functions by their 4.1.0 address; oracle_lib.A() maps them to
+# the target through copy/replay/addrmap-*.json and funcmap-*.json, and a
+# missing mapping is an error. Each fixture records its exe and sha256, and
+# the image is image-<exe>.bin. The port (src/test/ports.js) is keyed by
+# 4.1.5 entry points, so the 4.1.0 set does not replay on it.
 
 # Replay them on the port
 cd src && node --test 'test/*.test.js'
 
 # When the decompiled C is in doubt
-copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py 008ee170 0x440
+copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py 008f88d0 0x4a0   # --exe 4.1.0 for the reference
 copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `this` of each call
 ```
 
@@ -43,6 +51,8 @@ copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `t
 | `disasm.py` | Capstone disassembly of the original |
 | `calls.py` | Each call in a function with the instruction that last set ecx |
 | `port-ledger.tsv` | Every function in the port, its status and case count |
+| `closure.py` | Static call closure of the engine: `closure.tsv` (4.1.0), `--exe 4.1.5` writes `closure-4.1.5.tsv` with each function's 4.1.0 partner and same / changed / new |
+| `pair_415.py` | Function pairing 4.1.0 -> 4.1.5 for the port (extends `machine_415`'s map by hand, layout and call-site pairs; `--check` prints the evidence) |
 
 ## How a case works
 

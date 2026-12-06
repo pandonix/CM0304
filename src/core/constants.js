@@ -1,10 +1,14 @@
-// Match engine tuning constants, ported from cm0304.exe 4.1.0.
+// Match engine tuning constants, ported from cm0304.exe 4.1.5 (Chinese
+// edition; first ported from 4.1.0).
 //
-// 009598d0 init_engine_constants fills a block of the MATCH object at
-// +0xa0d90 .. +0xa0f80. Several values depend on the engine version at
-// MATCH+6 (the MATCH constructor sets 0xda = 218 in 4.1.0; lower values
-// replay matches recorded by older builds). All branches are kept so a
-// recorded match of any version sets up the same way.
+// init_engine_constants (4.1.5 00965ae0, 4.1.0 009598d0) fills a block of
+// the MATCH object at +0xa0d90 .. +0xa0f88. Several values depend on the
+// engine version at MATCH+6 (the MATCH constructor sets 0xe0 = 224 in
+// 4.1.5, 0xda in 4.1.0; lower values replay matches recorded by older
+// builds). All branches are kept so a recorded match of any version sets up
+// the same way. 4.1.5 adds the 0xdb and >= 0xdc branches and three fields
+// at +0xa0f2c..+0xa0f34, which moves the block from +0xa0f2c on by 8 bytes
+// against 4.1.0 (the half-length double at +0xa0f48 was at +0xa0f40).
 (function (root) {
   'use strict';
 
@@ -14,25 +18,35 @@
     const v = m.u16(match + 6);
     const w = (off, val) => m.w32(match + BASE + off, val);
 
-    // +0xa0f40: the double 1.5
-    m.w32(match + 0xa0f40, 0);
-    m.w32(match + 0xa0f44, 0x3ff80000);
+    // +0xa0f48: the double 1.5 (4.1.0: +0xa0f40)
+    m.w32(match + 0xa0f48, 0);
+    m.w32(match + 0xa0f4c, 0x3ff80000);
     w(0xd9c, v < 0xd1 ? 10 : 11);
     w(0xda4, 100);   // added to CA at kick-off (match rating offset)
     w(0xda8, 133);
     w(0xd94, 50);
     w(0xd98, 15);
-    if (v < 0xd2) w(0xf48, 0);
-    w(0xf34, 6750);
-    w(0xf38, 11);
-    w(0xf2c, v < 0xd1 ? (v < 0xca ? 62 : 67) : 55);
-    w(0xda0, 18);
+    if (v < 0xd2) w(0xf50, 0);
+    w(0xf40, 6750);
+    w(0xf44, 11);
+    if (v >= 0xdd) w(0xf38, 52);
+    else if (v >= 0xdb) w(0xf38, 50);
+    else w(0xf38, v < 0xd1 ? (v < 0xca ? 62 : 67) : 55);
+    w(0xda0, v < 0xdb ? 18 : 10);
     w(0xd90, 500);
 
     // Per-shirt-group values (+0xdac/+0xdb0 copied to players at kick-off)
     // and a set of small modifiers, by version.
     let dcc = 0;
-    if (v >= 0xda) {
+    if (v >= 0xdc) {
+      w(0xdac, 5000); w(0xdb0, 5000);
+      w(0xdb4, 4); w(0xdb8, -1); w(0xdc0, -1); w(0xdbc, -1);
+      w(0xdc8, 7); w(0xdcc, 8); w(0xdc4, 8); w(0xdd0, 9); w(0xdd4, 11);
+    } else if (v === 0xdb) {
+      w(0xdac, 5000); w(0xdb0, 5000);
+      w(0xdb4, 1); w(0xdb8, 1); w(0xdbc, 1); w(0xdc0, 2); w(0xdc8, 4); w(0xdcc, 5);
+      w(0xdc4, 6); w(0xdd0, 6); w(0xdd4, 8);
+    } else if (v === 0xda) {
       w(0xdb8, -6); w(0xdbc, -6);
       dcc = 4;
       w(0xdac, 5000); w(0xdb0, 5000);
@@ -104,11 +118,18 @@
     w(0xed4, -1000); w(0xed8, -225); w(0xedc, -750); w(0xeec, -1000); w(0xef0, -10); w(0xf00, -10);
     w(0xef8, -10); w(0xef4, -10); w(0xefc, -100); w(0xf08, -100); w(0xf10, -300);
     if (v < 0xca) { w(0xf0c, -100); w(0xf04, -100); } else { w(0xf0c, -50); w(0xf04, -50); }
-    if (v < 0xc9) { w(0xf14, 300); w(0xf18, 100); } else { w(0xf14, 750); w(0xf18, 300); }
-    w(0xf1c, -500); w(0xf20, -200); w(0xf24, 200); w(0xf28, 500);
-    w(0xf4c, 1000); w(0xf50, 750); w(0xf54, 750); w(0xf58, 500); w(0xf5c, 1500); w(0xf60, 1000);
-    w(0xf64, 750); w(0xf68, 500); w(0xf6c, 1000); w(0xf70, 250); w(0xf74, 200); w(0xf78, 1000);
-    w(0xf7c, 1000); w(0xf80, -10);
+    // 4.1.5: fixed (4.1.0: 300 / 100 below version 0xc9, else 750 / 300).
+    w(0xf14, 500); w(0xf18, 200);
+    if (v < 0xdb) {
+      w(0xf1c, -500); w(0xf20, -200); w(0xf24, 200); w(0xf28, 500);
+      w(0xf2c, 0); w(0xf30, 0); w(0xf34, 0);
+    } else {
+      w(0xf1c, -300); w(0xf20, -150); w(0xf24, 100); w(0xf28, 200);
+      w(0xf2c, -300); w(0xf30, -150); w(0xf34, 200);
+    }
+    w(0xf54, 1000); w(0xf58, 750); w(0xf5c, 750); w(0xf60, 500); w(0xf64, 1500); w(0xf68, 1000);
+    w(0xf6c, 750); w(0xf70, 500); w(0xf74, 1000); w(0xf78, 250); w(0xf7c, 200); w(0xf80, 1000);
+    w(0xf84, 1000); w(0xf88, -10);
   }
 
   const api = { initEngineConstants };

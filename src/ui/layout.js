@@ -1,6 +1,7 @@
 // Layout of the original's XML screens and panels (data/screens, data/panels,
 // data/skins/<skin>/panels), parsed into a widget tree and laid out with the
-// same attachment rules as cm0304.exe 4.1.0.
+// same attachment rules as cm0304.exe 4.1.0 and 4.1.5 (unchanged; see
+// docs/ui-notes.md for the address pairs).
 //
 // The XML only names widget kinds and attachments; the meaning of each
 // attachment comes from the exe (see docs/ui-notes.md for addresses):

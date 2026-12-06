@@ -39,10 +39,16 @@
     s.onload = s.onerror = function () { loadScripts(list.slice(1), done); };
     document.head.appendChild(s);
   }
+  function pitchParam(v) {
+    var m = /^(\d{3,4})x(\d{3,4})$/.exec(v || '');
+    return m ? { pitch: { length: Number(m[1]), width: Number(m[2]), goalDepth: 18 } } : {};
+  }
   function loadFont(done) {
-    var f = data.assets && data.assets['font/chianti'];
+    // The font the build picked for Chinese text (data.textFont, see build.py).
+    var f = data.assets && (data.assets['font/text'] || data.assets['font/chianti']);
     if (!f || !window.FontFace) return done();
-    new FontFace('CMChianti', 'url("' + f.url + '")', { weight: 'bold' }).load()
+    var weight = (data.textFont && data.textFont.weight) || 'bold';
+    new FontFace('CMText', 'url("' + f.url + '")', { weight: weight }).load()
       .then(function (face) { document.fonts.add(face); done(); }, function () { done(); });
   }
 
@@ -52,6 +58,10 @@
       var screen = CMMatchScreen.create(app, {
         data: data, driver: driver,
         initialPanel: params.get('panel') || undefined,
+        // ?pitch=1120x730: the stadium's pitch length x width in tenths of a
+        // yard. Real matches take it from the stadium record (it varies, e.g.
+        // 1090..1150 x 690..760 in the 4.1.5 saves); the default is 1100x750.
+        renderOptions: pitchParam(params.get('pitch')),
         managerName: '经理',
       });
       window.cmMatch = { screen: screen, driver: driver };

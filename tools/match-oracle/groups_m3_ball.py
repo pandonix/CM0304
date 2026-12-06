@@ -1,4 +1,5 @@
 """M3 stream C fixture groups: MATCH_BALL (flight path, bounces, goal frame)."""
+import oracle_lib
 from oracle_lib import World, rand_i32
 
 MATCH_SIZE = 0xa1000
@@ -21,6 +22,10 @@ RETURNS = {
 }
 
 VERSIONS = [0xc8, 0xc9, 0xcd, 0xce, 0xcf, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd8, 0xd9, 0xda]
+V415 = oracle_lib.TARGET == '4.1.5'
+if V415:
+    # 4.1.5 tests version >= 0xdb near the posts; its own matches are 0xe0.
+    VERSIONS += [0xdb, 0xdc, 0xdd, 0xe0] * 4
 TEAM_A, TEAM_B = 0x10f00000, 0x10f00400   # identities only, never dereferenced
 
 
@@ -31,7 +36,7 @@ class WorldBall(World):
     def build(self):
         mc, r = self.mc, self.rng
         self.match = m = mc.alloc(MATCH_SIZE)
-        mc.w16(m + 6, 0xda)
+        mc.w16(m + 6, 0xe0 if V415 else 0xda)
         mc.call(0x009748f0, [r.randint(0, 2**32 - 1)], ecx=m + RANDOM_AT + 4)
         mc.call(0x009598d0, [], ecx=m)            # init_engine_constants
         self.info = mc.alloc(INFO_SIZE)

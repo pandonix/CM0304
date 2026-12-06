@@ -1,5 +1,7 @@
 // Pitch icons: player dots, officials, the ball and the event icon, after
-// PITCH_ICON / PERSON_ICON / PLAYER_ICON / BALL_ICON of cm0304.exe 4.1.0.
+// PITCH_ICON / PERSON_ICON / PLAYER_ICON / BALL_ICON of cm0304.exe 4.1.5
+// (rules first read from 4.1.0 and re-checked on 4.1.5; addresses in
+// comments are 4.1.0 ones unless marked, mapped in docs/render-notes.md).
 // Size rules are pure functions (tested in src/test/render.test.js); the draw
 // functions take a 2D context in logical pixels.
 (function (root) {
@@ -63,8 +65,10 @@
   function ballShadowOffset(zEngine) { return trunc(ballZ(zEngine) * 75); }
   // BALL_ICON::vf11 (009e8220): radius = base + level, or 2 * base + level
   // with ball flag 1; base = max(2, trunc(3 * s)) (+0xb06).
+  // 4.1.5 (BALL_ICON draw 009f8290): the big ball adds two thirds of the
+  // height step, truncated; 4.1.0 (009e8220) doubled the base instead.
   function ballRadius(L, level, big) {
-    return (big ? 2 * L.ballBase : L.ballBase) + level;
+    return big ? L.ballBase + Math.trunc(2 * level / 3) : L.ballBase + level;
   }
 
   // Heading marks (009cc0a0): two small discs (radius 2, number colour) on

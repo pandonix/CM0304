@@ -7,7 +7,7 @@ else of the game runs.
 
 Imports are trapped. A few CRT functions have stand-ins (CRT below) that the
 JS port mirrors exactly in src/core/crt.js: a bump allocator (so both sides
-hand out the same addresses), memmove and strcoll. Any other import stops
+hand out the same addresses), memmove, strcoll and wcscoll. Any other import stops
 the call with an error instead of being faked.
 """
 import os
@@ -232,6 +232,21 @@ def _strcoll(mc, a, b, *_):
     return 0 if x == y else (-1 if x < y else 1)
 
 
+def _wstr(mc, a):
+    out = []
+    while True:
+        c = mc.u16(a + 2 * len(out))
+        if c == 0:
+            return out
+        out.append(c)
+
+
+def _wcscoll(mc, a, b, *_):
+    # "C" locale: by UTF-16 code unit (the 4.1.5 Chinese exe's wide names).
+    x, y = _wstr(mc, a), _wstr(mc, b)
+    return 0 if x == y else (-1 if x < y else 1)
+
+
 CRT = {
     'malloc': lambda mc, n, *_: mc.alloc(n),
     'calloc': lambda mc, k, n, *_: mc.alloc(k * n),
@@ -239,6 +254,7 @@ CRT = {
     'free': lambda mc, p, *_: 0,
     'memmove': _memmove,
     'strcoll': _strcoll,
+    'wcscoll': _wcscoll,
 }
 
 

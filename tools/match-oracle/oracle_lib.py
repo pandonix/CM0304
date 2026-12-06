@@ -19,14 +19,88 @@ from unicorn import UC_HOOK_MEM_WRITE
 from machine import Machine, HEAP, HEAP_SIZE, ROOT, EXE, OracleError, s32
 
 OUT = os.path.join(ROOT, 'copy', 'fixtures', 'match')
-IMAGE_LO = 0x00aa5000          # .rdata start
-IMAGE_HI = 0x00f80000          # end of .data, page aligned
-IMAGE_FILE = 'image-4.1.0.bin'
 HEAP_SLACK = 0x00800000        # room for allocations made while a case runs
 PAGE = 0x1000
 
+# The exe the fixtures are taken from (plan D3, 2026-12-05: the 4.1.5 Chinese
+# edition, gen_fixtures' default; 4.1.0 is kept for reference runs and is
+# what this module selects on import, for the 4.1.0-only tools such as
+# wholematch_probe.py and trace_match.py). Groups name
+# original addresses as 4.1.0 addresses; A() maps them to the target exe
+# (identity on 4.1.0), and TargetMachine.call maps every entry it is given.
+# The globals below are set by set_target().
+EXES = {
+    '4.1.5': {'exe': os.path.join(ROOT, 'copy', 'CM0304-MC', 'cm0304.exe'),
+              'image': (0x00ab5000, 0x00f95000),          # .rdata start to .rsrc start
+              'tables': os.path.join(ROOT, 'copy', 'CM0304-MC', 'data', 'tables')},
+    '4.1.0': {'exe': EXE,
+              'image': (0x00aa5000, 0x00f80000),          # .rdata start to end of .data
+              'tables': os.path.join(ROOT, 'copy', 'cm0304-4.1.0-from-iso', 'install', 'data', 'tables')},
+}
+TARGET = None
+TARGET_EXE = None
+IMAGE_LO = IMAGE_HI = None
+IMAGE_FILE = None
+TABLES_DIR = None
+_MAP = {}
 
-TABLES_DIR = os.path.join(ROOT, 'copy', 'cm0304-4.1.0-from-iso', 'install', 'data', 'tables')
+# 4.1.0 -> 4.1.5 pairs neither machine_415's map nor pair_415 has, each
+# checked by hand (2026-12-05).
+EXTRA_415 = {
+    0x00bd7de0: 0x00be8b00,    # the double 1/480 (.rdata); the only copy of those 8 bytes in 4.1.5
+}
+
+
+def _map_415():
+    """4.1.0 -> 4.1.5: functions from pair_415's cached pairing
+    (copy/replay/funcmap-4.1.0-4.1.5.json), every other address from
+    machine_415's map (globals, vtables, tables)."""
+    import machine_415
+    amap, _ = machine_415.address_map()
+    out = dict(amap)
+    path = os.path.join(ROOT, 'copy', 'replay', 'funcmap-4.1.0-4.1.5.json')
+    fm = json.load(open(path))
+    for k, v in fm['pairs'].items():
+        out[int(k, 16)] = int(v[0] if isinstance(v, list) else v, 16)
+    for k, v in fm.get('code', {}).items():
+        out.setdefault(int(k, 16), int(v, 16))
+    out.update(EXTRA_415)
+    return out
+
+
+def set_target(name):
+    """Select the exe fixtures are taken from: '4.1.5' (default) or '4.1.0'."""
+    global TARGET, TARGET_EXE, IMAGE_LO, IMAGE_HI, IMAGE_FILE, TABLES_DIR, _MAP
+    t = EXES[name]
+    TARGET, TARGET_EXE = name, t['exe']
+    IMAGE_LO, IMAGE_HI = t['image']
+    IMAGE_FILE = f'image-{name}.bin'
+    TABLES_DIR = t['tables']
+    _MAP = _map_415() if name == '4.1.5' else {}
+
+
+def A(addr):
+    """A 4.1.0 address of the original, at the target exe. Addresses outside
+    the exe image (heap, stack, small numbers) pass through."""
+    if TARGET == '4.1.0' or not (0x00400000 <= addr < 0x01000000):
+        return addr
+    if addr in _MAP:
+        return _MAP[addr]
+    raise OracleError(f'{addr:#010x} has no {TARGET} partner')
+
+
+class TargetMachine(Machine):
+    """Machine on the target exe; call() takes 4.1.0 entry points."""
+    maps_calls = True
+
+    def __init__(self):
+        super().__init__(TARGET_EXE)
+
+    def call(self, addr, *a, **k):
+        return super().call(A(addr), *a, **k)
+
+
+set_target('4.1.0')
 
 # Where the original's table loaders put each .mdt payload in the globals
 # (read from the loader loops; see src/core/tables.js PLACEMENT, which must
@@ -44,6 +118,8 @@ PLACEMENT = {
 
 
 def install_tables(mc):
+    """The tables at the PLACEMENT addresses as they stand (machine_415 and
+    replay_pkm call this with PLACEMENT already moved)."""
     for name, (addr, size, stride, offsets) in PLACEMENT.items():
         raw = open(os.path.join(TABLES_DIR, name + '.mdt'), 'rb').read()[12:]
         n = len(raw) // size
@@ -56,6 +132,18 @@ def install_tables(mc):
         mc.write(addr, buf)
 
 
+def install_target_tables(mc):
+    """install_tables at the target exe's addresses."""
+    saved = dict(PLACEMENT)
+    try:
+        for k, (addr, *rest) in saved.items():
+            PLACEMENT[k] = (A(addr), *rest)
+        install_tables(mc)
+    finally:
+        PLACEMENT.clear()
+        PLACEMENT.update(saved)
+
+
 class World:
     """A heap built once per group. Subclasses add objects in build().
 
@@ -66,7 +154,7 @@ class World:
         self.mc = mc
         self.rng = rng
         mc.reset_data()
-        install_tables(mc)
+        install_target_tables(mc)
         startup = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
         mc.sizes = {}
         self.build()
@@ -123,9 +211,11 @@ class Recorder:
         out = []
         try:
             for fn, ecx, args in calls:
-                eax, _ = self.mc.call(fn, args, ecx=ecx)
+                # A TargetMachine maps fn itself; other machines (the replay
+                # machines of groups_m10_real) get the target address.
+                eax, _ = self.mc.call(fn if getattr(self.mc, 'maps_calls', False) else A(fn), args, ecx=ecx)
                 val = ret_value(self.returns[fn], eax)
-                out.append({'fn': f'{fn:08x}', 'ecx': ecx, 'args': [a & 0xffffffff for a in args], 'ret': val})
+                out.append({'fn': f'{A(fn):08x}', 'ecx': ecx, 'args': [a & 0xffffffff for a in args], 'ret': val})
         except OracleError as e:
             self.reset()
             return None, str(e)
@@ -209,7 +299,7 @@ def write_image(mc):
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, IMAGE_FILE)
     mc.reset_data()
-    install_tables(mc)
+    install_target_tables(mc)
     data = mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO)
     if not os.path.exists(path) or open(path, 'rb').read() != data:
         # Atomic: several generators may run at once.
@@ -221,8 +311,8 @@ def write_image(mc):
 
 def write_fixture(name, world, cases):
     doc = {
-        'format': 2, 'exe': '4.1.0',
-        'exe_sha256': hashlib.sha256(open(EXE, 'rb').read()).hexdigest(),
+        'format': 2, 'exe': TARGET,
+        'exe_sha256': hashlib.sha256(open(TARGET_EXE, 'rb').read()).hexdigest(),
         'group': name,
         'heap_base': HEAP, 'heap_size': len(world.bytes) + HEAP_SLACK,
         'world': b64gz(world.bytes),

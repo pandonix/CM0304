@@ -7,9 +7,15 @@ src/test/oracle.test.js replays the cases on the JS port.
 
 Usage:
     copy/venv-oracle/bin/python -I tools/match-oracle/gen_fixtures.py [--n 10000] [--seed 1] [--only m2-]
+        [--exe 4.1.5|4.1.0] [--out DIR]
 
-Output: copy/fixtures/match/<group>.json and the exe globals image
-(copyrighted-derived data, never committed).
+--exe picks the original the fixtures come from: 4.1.5 (the Chinese edition,
+copy/CM0304-MC/cm0304.exe, the port's target since plan D3 2026-12-05) or
+4.1.0 (the CD build, kept for reference). Groups name 4.1.0 addresses;
+oracle_lib.A() maps them to the chosen exe.
+
+Output: copy/fixtures/match/<group>.json (or --out) and the exe globals
+image image-<exe>.bin (copyrighted-derived data, never committed).
 """
 import argparse
 import os
@@ -18,14 +24,18 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from machine import Machine, ROOT  # noqa: E402
-from oracle_lib import Recorder, write_fixture, write_image  # noqa: E402
+from machine import ROOT  # noqa: E402
+import oracle_lib  # noqa: E402
+from oracle_lib import Recorder, TargetMachine, write_fixture, write_image  # noqa: E402
 import glob  # noqa: E402
 import importlib  # noqa: E402
 
-# Every groups_*.py next to this file (one per milestone or work stream).
-MODULES = [importlib.import_module(os.path.basename(f)[:-3])
-           for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_*.py')))]
+
+def modules():
+    """Every groups_*.py next to this file (one per milestone or work
+    stream), imported after the target is set (some read its globals)."""
+    return [importlib.import_module(os.path.basename(f)[:-3])
+            for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_*.py')))]
 
 
 def main():
@@ -33,14 +43,19 @@ def main():
     ap.add_argument('--n', type=int, default=2000, help='cases for a weight-1 group')
     ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--only', help='only groups whose name starts with this')
+    ap.add_argument('--exe', choices=sorted(oracle_lib.EXES), default='4.1.5')
+    ap.add_argument('--out', help='fixture directory (default copy/fixtures/match)')
     a = ap.parse_args()
-    write_image(Machine())
-    for mod in MODULES:
+    oracle_lib.set_target(a.exe)
+    if a.out:
+        oracle_lib.OUT = os.path.abspath(a.out)
+    write_image(TargetMachine())
+    for mod in modules():
         for name, (world_cls, gen, weight) in mod.GROUPS.items():
             if a.only and not name.startswith(a.only):
                 continue
             t0 = time.time()
-            mc = Machine()  # fresh hooks and memory per group
+            mc = TargetMachine()  # fresh hooks and memory per group
             r = random.Random(f'{a.seed}:{name}')
             world = world_cls(mc, r)
             rec = Recorder(world, mod.RETURNS)

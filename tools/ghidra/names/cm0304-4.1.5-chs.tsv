@@ -1,0 +1,130 @@
+address	namespace	name	kind	source	addr_410
+# Hand-confirmed names for cm0304.exe 4.1.5 Chinese edition (4.1.5.51,
+# copy/CM0304-MC/cm0304.exe), carried over from names/cm0304.exe.tsv (4.1.0)
+# through the function pairing of tools/match-oracle/pair_415.py. Applied by
+# run_headless.sh analyze with NAMES_TSV pointing here. Column 6 is the 4.1.0
+# address of the same function (reference only).
+# Data stream (file reading). Values are little-endian; swapped when the stream flag != 1.
+009741a0	DATA_STREAM	read_u8	function	user	009675f0
+009741b0	DATA_STREAM	read_u16	function	user	00967600
+00974210	DATA_STREAM	read_u32	function	user	00967660
+# Random numbers: MT19937 in class RANDOM.
+00982670	RANDOM	mt_twist	function	user	009747a0
+009827c0	RANDOM	mt_seed	function	user	009748f0
+00982720	RANDOM	get	function	user	00974850
+00982790		random_below	function	user	009748c0
+00982810	RANDOM	set_seeds	function	user	00974940
+00982870	RANDOM	RANDOM	function	user	009749a0
+# Database loading.
+0074aa70	DATABASE	load_people_db	function	user	00744b80
+00741ed0	DATABASE	read_people_and_select_actual	function	user	0073bff0
+0076df50	ACTUAL_PLAYER	read_player_block	function	user	007674e0
+00768150	ACTUAL_PLAYER	init_missing_ability_and_reputation	function	user	00761600
+0072ea00	DATABASE	init_person_missing_values	function	user	00729260
+# England competitions (constructors called from eng_setup_comps).
+00890f20	ENG_PRM	ENG_PRM	function	user	00887950
+00890aa0	ENG_FIRST	ENG_FIRST	function	user	008874d0
+00890f90	ENG_SECOND	ENG_SECOND	function	user	008879c0
+00891070	ENG_THIRD	ENG_THIRD	function	user	00887a30
+008908c0	ENG_CONF	ENG_CONF	function	user	00887310
+00890920	ENG_FA_CUP	ENG_FA_CUP	function	user	00887350
+00890b30	ENG_LEAGUE_CUP	ENG_LEAGUE_CUP	function	user	00887560
+00890880	ENG_CHARITY	ENG_CHARITY	function	user	008872d0
+00890cf0	ENG_VANS_TROPHY	ENG_VANS_TROPHY	function	user	00887720
+00890ee0	ENG_FA_TROPHY	ENG_FA_TROPHY	function	user	00887910
+# Match engine.
+008d60c0	MATCH	load_direction_speed_tables	function	user	008cba00
+008c68e0	MATCH	rand_logged	function	user	008bca20
+008c6910	MATCH	rand_range_logged	function	user	008bca50
+008f44b0	MATCH_PLAYER	MATCH_PLAYER	function	user	008e9df0
+00907210	MATCH_PLAYER	init_from_player	function	user	008fc810
+00907710	MATCH_PLAYER	setup_for_kickoff	function	user	008fcd10
+008f8800	MATCH_PLAYER	effective_attribute	function	user	008ee0b0
+008f88d0	MATCH_PLAYER	attribute_with_modifiers	function	user	008ee170
+008f86e0	MATCH_PLAYER	roll_by_rating	function	user	008edf90
+00965ae0	MATCH	init_engine_constants	function	user	009598d0
+00902b40	MATCH_PLAYER	refresh_cached_attributes	function	user	008f8390
+008f4020	MATCH_PLAYER	roll_finishing	function	user	008e9960
+008f4030	MATCH_PLAYER	roll_tackling	function	user	008e9970
+008f4040	MATCH_PLAYER	roll_heading	function	user	008e9980
+008f4090	MATCH_PLAYER	roll_long_shots	function	user	008e99d0
+008cd6f0	MATCH_PLAYER	roll_reflexes	function	user	008c3470
+008c9f50	MATCH_PERSON	init_from_person	function	user	008c0020
+00964720	MATCH_TEAM	create_squad	function	user	00958510
+008c6d20	MATCH_REFEREE	whistle	function	user	008bce60
+008c8370	MATCH_REFEREE	judge_challenge	function	user	008be440
+008f5ba0	MATCH	foul_type_severity	function	user	008eb4e0
+008d9950	MATCH	apply_referee_decision	function	user	008cf240
+0090efb0	MATCH_PLAYER	choose_foul_type	function	user	00904030
+0090f7e0	MATCH_PLAYER	book	function	user	00904720
+# Ball flight curve and integer square roots (verified against the original in tools/match-oracle).
+00958760	CURVE	init	function	user	0094c500
+00957de0	CURVE	coefficients	function	user	0094bb80
+00957ec0	CURVE	next_segment	function	user	0094bc60
+00958a10	CURVE	step	function	user	0094c7b0
+008d0ab0		isqrt32	function	user	008c6560
+008d0a20		vector_length	function	user	008c64d0
+008dabe0	MATCH	pack	function	user	008d04d0
+008e87c0	MATCH	unpack	function	user	008dde10
+0071d5d0		pack_attribute_block	function	user	00717f00
+007dd830		match_archive_file_name	function	user	007d4eb0
+007dddc0	MATCH_STATS_MANAGER	write_match_archive	function	user	007d5790
+007de030	MATCH_STATS_MANAGER	read_match_archive	function	user	007d59e0
+007de3e0	MATCH_STATS_MANAGER	archive_category	function	user	007d6510
+007e04a0	MATCH_STATS_MANAGER	add_match	function	user	007d6e10
+005ac750	MATCH_SESSION	rebuild_match	function	user	005ab360
+005a0bc0	MATCH_CONTROLS_PANEL	save_match_to_file	function	user	0059f8c0
+008d6e40	MATCH_PERSON	alloc_position_history	function	user	008cc730
+008d05d0	MATCH	angle_to	function	user	008c6080
+008c58d0	MATCH_PERSON	place_at	function	user	008bba10
+008c6b80	MATCH_PERSON	init_for_match	function	user	008bccc0
+00902a30	MATCH_PLAYER	apply_tactic_role	function	user	008f8280
+008f4960	MATCH_PLAYER	order_positions	function	user	008ea2a0
+008f4a50	MATCH_PLAYER	update_position_penalty	function	user	008ea390
+008e3100	MATCH	simulate	function	user	008d88f0
+008e01d0	MATCH	start	function	user	008d7b40
+008e9170	MATCH	MATCH	function	user	008de850
+00965370	MATCH_TEAM	MATCH_TEAM	function	user	00959160
+00964600	MATCH_MANAGER	MATCH_MANAGER	function	user	00958410
+009640e0	MATCH_TEAM	setup_for_kickoff	function	user	00957d50
+00963090	MATCH_TEAM	pick_restart_taker	function	user	00956d30
+008daf30	MATCH	half_time	function	user	008d0820
+008d3da0	MATCH	display_minute	function	user	008c96e0
+008d17f0	MATCH	next_step_tick	function	user	008c72a0
+00965520	MATCH_STADIUM	setup	function	user	00959310
+009656f0	MATCH_STADIUM	set_weather_flags	function	user	009594e0
+00901b80	PLAYING_DATA	copy	function	user	008f73d0
+008beab0	TACTICS	TACTICS	function	user	008b4f30
+008c0790	TACTICS	read	function	user	008b6af0
+008bc2d0	PLAYER_TACTICS	read	function	user	008b2760
+008ef950	MATCH_EVENT_HANDLER	load_config	function	user	008e50b0
+00428b70	MATCH	compute_home_edge	function	user	00428d80
+008c5530	MATCH	other_team	function	user	008bb810
+008c5550	MATCH	random_below_logged	function	user	008bb830
+008cdaa0		spin_drift_x	function	user	008c3810
+008cdae0		spin_drift_y	function	user	008c3850
+008d0b30		distance_between	function	user	008c65e0
+008d21d0		sqrt_by_table	function	user	008c7c80
+008d3f60		table_distance	function	user	008c98a0
+008d1b60		heading_difference	function	user	008c7610
+00957d20	CURVE	redirect	function	user	0094bac0
+00957d90	CURVE	straight	function	user	0094bb30
+00958880	CURVE	resume	function	user	0094c620
+00958a60	MATCH_BALL	MATCH_BALL	function	user	0094c800
+00958aa0	MATCH_BALL	init_for_match	function	user	0094c840
+00957fd0	MATCH_BALL	clear_path	function	user	0094bd70
+00958010	MATCH_BALL	stamp_tick	function	user	0094bdb0
+00958330	MATCH_BALL	place_at	function	user	0094c0d0
+009582e0	MATCH_BALL	y_at	function	user	0094c080
+009581a0	MATCH_BALL	point_at	function	user	0094bf40
+00958020	MATCH_BALL	point_now	function	user	0094bdc0
+00958490	MATCH_BALL	next_bounce_tick	function	user	0094c230
+009584f0	MATCH_BALL	keep_in_play	function	user	0094c290
+009585e0	MATCH_BALL	near_own_goal	function	user	0094c380
+00958630	MATCH_BALL	near_opp_goal	function	user	0094c3d0
+00958680	MATCH_BALL	in_own_half	function	user	0094c420
+009586b0	MATCH_BALL	near_own_line	function	user	0094c450
+009586f0	MATCH_BALL	on_wing	function	user	0094c490
+00958740	MATCH_BALL	last_tick	function	user	0094c4e0
+00958e10	MATCH_BALL	plot_bounce	function	user	0094cbb0
+0095ac70	MATCH_BALL	plot_kick	function	user	0094e980

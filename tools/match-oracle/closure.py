@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Static call closure of the match engine of cm0304.exe 4.1.0 (plan M0, section 3.4).
+"""Static call closure of the match engine of cm0304.exe (plan M0, section 3.4).
 
 Computes the set of functions the match engine needs, starting from the
-session entry points, and writes tools/match-oracle/closure.tsv: the
-denominator for the port ledger.
+session entry points, and writes the denominator for the port ledger:
+tools/match-oracle/closure.tsv for 4.1.0, closure-4.1.5.tsv for 4.1.5.
 
-    copy/venv-oracle/bin/python -I tools/match-oracle/closure.py [--unresolved]
+    copy/venv-oracle/bin/python -I tools/match-oracle/closure.py [--exe 4.1.5] [--unresolved]
+
+--exe picks the build (default 4.1.0; 4.1.5 is the port target, plan D3/M11).
+Each build has its own roots, address ranges and overrides below; the 4.1.5
+ones are the 4.1.0 ones moved through the 4.1.0 -> 4.1.5 pairing
+(pair_415.py: machine_415's map extended by hand, layout and call-site pairs).
+For 4.1.5 the ledger and the names file, both keyed by 4.1.0 addresses, are
+read through the same pairing.
 
 Inputs (all under copy/, gitignored): the Ghidra export (functions.tsv,
 calls.tsv, strings.tsv), the RTTI vtable dump, and the exe image itself
@@ -78,10 +85,13 @@ ROOTS = [
     0x008de690,  # static constructor of the position-history pool
 ]
 
+# ---- 4.1.0 (retail CD): reference build ----
 # Address ranges. The match modules are linked contiguously after the
 # tactics module (TACTIC_ROLES ends at 008b6cd0) and before the SI library
 # (thunk at 00966180, memory helpers from 00967420).
 ENGINE_RANGE = (0x008b7000, 0x00967420)
+SESSION_RANGE = (0x005a0000, 0x005b1000)     # MATCH_SESSION, MATCH_KEY_INCIDENT
+HELPER_RANGE = (0x00401000, 0x00402000)      # string / file helpers
 TACTICS_RANGE = (0x008b2000, 0x008b7000)   # TACTICS, PLAYER_TACTICS, TACTIC_ROLES
 LIB_RANGE = (0x00967420, 0x009a0000)       # STRING, DATA_STREAM, FOLDER, PROCESS, RANDOM, traits
 OS_UI_RANGE = (0x009a0000, 0x00a2fe00)     # widgets, OS detection, localisation
@@ -147,6 +157,120 @@ NOTES = {
     0x008cbdd0: '.mdt table loader', 0x008cbf40: '.mdt table loader', 0x008cc0b0: '.mdt table loader',
     0x008deb20: 'writes the packed match file',
 }
+
+# ---- 4.1.5 (Chinese edition 4.1.5.51, copy/CM0304-MC/cm0304.exe): plan D3, M11 ----
+# Every constant is the 4.1.0 one moved through the pairing; range bounds sit
+# in the same gap between the same neighbouring functions.
+EXPORT_415 = os.path.join(ROOT, 'copy', 're', 'cm0304-4.1.5-chs', 'export')
+RTTI_415 = os.path.join(ROOT, 'copy', 're', 'cm0304-4.1.5-chs', 'rtti', 'rtti_vtables.tsv')
+OUT_415 = os.path.join(HERE, 'closure-4.1.5.tsv')
+ROOTS_415 = [
+    0x005adf60,  # MATCH_SESSION::play_match_to_time      (4.1.0 005acb10)
+    0x008e3100,  # match driver                            (4.1.0 008d88f0)
+    0x005b0ac0,  # MATCH_SESSION::calculate_incidents      (4.1.0 005af600)
+    0x008e97c0,  # MATCH setup from a fixture              (4.1.0 008dee90)
+    0x008e8fb0,  # static constructor of the position-history pool (4.1.0 008de690)
+]
+RANGES_415 = dict(
+    ENGINE_RANGE=(0x008c1240, 0x00973fd0),   # after 008c0990 (4.1.0 008b6cf0); 00973fd0 = 4.1.0 00967420
+    TACTICS_RANGE=(0x008bbb70, 0x008c1240),  # 008bbb70 = 4.1.0 008b2000
+    LIB_RANGE=(0x00973fd0, 0x009ae9e0),      # 009ae9e0 = 4.1.0 009a0060, first function past 009a0000
+    OS_UI_RANGE=(0x009ae9e0, 0x00a3fed0),
+    CRT_START=0x00a3fed0,                    # = 4.1.0 00a2fe00
+    UNWIND_START=0x00a40690,                 # first Unwind@ funclet (4.1.0: 00a305b0; 00a30600 there)
+    RANDOM_RANGE=(0x00982670, 0x009829a0),   # = 4.1.0 009747a0, 00974af0
+    SESSION_RANGE=(0x005a1310, 0x005b2560),  # 4.1.0 005a0010 .. 005b1010
+    HELPER_RANGE=(0x00401000, 0x00402020),   # 4.1.0 up to 00402040 excluded
+)
+OVERRIDES_415 = {  # keys moved from OVERRIDES
+    # copies the linker placed inside the engine range in 4.1.5 (4.1.0 has
+    # them elsewhere, where the range rules class them as below)
+    0x008d6df0: ('crt', 'container method (4.1.0 copy 007b1440)'),
+    0x00964700: ('crt', 'container method (4.1.0 copy 004cb9b0)'),
+    0x00972ac0: ('crt', 'library thunk (4.1.0 00966180)'),
+    0x00982a20: ('engine', 'RANDOM dtor (placed past the RANDOM methods in 4.1.5)'),
+    # MATCH_SESSION driver (roots and their session-level callees)
+    0x005adf60: ('engine', 'session root'),
+    0x005b0ac0: ('engine', 'session root'),
+    0x005aec90: ('engine', 'session: run match, build key incidents'),
+    0x005ae540: ('engine', 'session: seeds error check'),
+    0x005ac750: ('engine', 'session: rebuild_match (allocates MATCH)'),
+    0x005a6c50: ('engine', 'MATCH_KEY_INCIDENT ctor'),
+    0x005a6290: ('engine', 'session: reset match clients'),
+    0x005ac620: ('engine', 'reads MATCH+0x423f8'),
+    0x005ac640: ('engine', 'wrapper on 008d3da0 (display_minute)'),
+    0x005ad4f0: ('ui', 'match-check diagnostics report (log file, OS info)'),
+    0x005ac800: ('crt', 'command-line switch -safe_match'),
+    0x00493d70: ('ui', 'progress dialog "Playing Matches"'),
+    # library helpers placed low in the image (COMDAT folded)
+    0x00401050: ('crt', 'realloc with out-of-memory retry'),
+    0x005df5a0: ('crt', 'malloc/calloc with out-of-memory retry'),
+    0x0050b1d0: ('crt', 'byte array get'),
+    0x0079b9d0: ('crt', 'shared scalar deleting destructor'),
+    0x004e55a0: ('crt', 'empty virtual (MATCH_BALL read/write)'),
+    0x0052b900: ('crt', 'pointer array push with realloc'),
+    0x00401270: ('crt', 'STRING ctor'),
+    0x00401290: ('crt', 'STRING dtor'),
+    0x0058c670: ('crt', 'STRING ctor'),
+    0x0045fb70: ('crt', 'empty function'),
+    0x004047b0: ('crt', 'container get through vtable'),
+    0x005b78e0: ('crt', 'lowest set bit of a 64-bit mask'),
+    0x005e37f0: ('crt', 'integer power as float'),
+    0x005e37b0: ('crt', 'integer power'),
+    0x007ffc20: ('crt', 'container clear'),
+    0x004384c0: ('crt', 'container bounds check'),
+    0x0043ab80: ('crt', 'container dtor'),
+    0x004014b0: ('world', 'TACTICS dtor'),
+    # game-world access (input boundary)
+    0x005950c0: ('world', 'flag on a game object (+0x882)'),
+    0x005950d0: ('world', 'flag on a game object (+0x6c8)'),
+    0x006a6660: ('world', 'load tactics from the game'),
+    0x0071edd0: ('world', 'player data bit set'),
+    0x0074d370: ('world', 'world container lookup'),
+    0x0074d390: ('world', 'world container lookup'),
+    0x007b1650: ('world', 'FIXTURE field reset'),
+    0x007b24f0: ('world', 'FIXTURE ctor'),
+    0x007b2120: ('world', 'competition type table'),
+}
+
+NOTES_415 = {
+    0x008ecb60: 'commentary text (key incidents)',
+    0x008ef950: 'commentary text files loader',
+    0x008f1380: 'MATCH_EVENT_HANDLER ctor (commentary; owns its own RANDOM)',
+    0x00969b70: 'formation names for commentary',
+    0x008d5e10: '.mdt table loader', 0x008d5f70: '.mdt table loader', 0x008d60c0: '.mdt table loader',
+    0x008d6490: '.mdt table loader', 0x008d6600: '.mdt table loader', 0x008d6770: '.mdt table loader',
+    0x008e9440: 'writes the packed match file',
+}
+
+
+def configure(version):
+    """Switch the module constants to one build: '4.1.0' (default) or '4.1.5'."""
+    global EXPORT, RTTI, OUT, ROOTS, OVERRIDES, NOTES, SPURIOUS, VERSION
+    VERSION = version
+    if version == '4.1.0':
+        return
+    if version != '4.1.5':
+        sys.exit(f'unknown --exe {version}')
+    EXPORT, RTTI, OUT, ROOTS = EXPORT_415, RTTI_415, OUT_415, ROOTS_415
+    OVERRIDES, NOTES = OVERRIDES_415, NOTES_415
+    sys.path.insert(0, HERE)
+    import pair_415
+    SPURIOUS = pair_415.SPURIOUS_415
+    globals().update(RANGES_415)
+
+
+SPURIOUS = set()
+VERSION = '4.1.0'
+
+
+def pairing_415():
+    """4.1.0 -> 4.1.5 address map (pair_415: machine_415's map, extended)."""
+    sys.path.insert(0, HERE)
+    import pair_415
+    return pair_415.address_map()
+
+
 VIA_NOTES = {'vcall0': 'virtual dtor', 'vcall1': 'virtual slot 1 (pack)', 'vcall2': 'virtual slot 2 (unpack)',
              'vcall3': 'virtual slot 3'}
 
@@ -185,7 +309,7 @@ class Program:
     def __init__(self):
         self.funcs = {}       # addr -> (ghidra name, bytes)
         for r in read_tsv(os.path.join(EXPORT, 'functions.tsv')):
-            if r['entry'].startswith('EXTERNAL'):
+            if r['entry'].startswith('EXTERNAL') or int(r['entry'], 16) in SPURIOUS:
                 continue
             self.funcs[int(r['entry'], 16)] = (r['name'], int(r['bytes'] or 0))
         self.entries = sorted(self.funcs)
@@ -195,13 +319,27 @@ class Program:
             if r['callee'].startswith('EXTERNAL'):
                 continue
             self.calls[int(r['caller'], 16)].add(int(r['callee'], 16))
+        # names file and ledger are keyed by 4.1.0 addresses: for another
+        # build, move them through the pairing (unpaired entries drop out)
+        move = pairing_415().get if VERSION == '4.1.5' else (lambda a: a)
+        self.unpaired = []
+        if VERSION == '4.1.5':
+            import pair_415
+            pair_415.sizes()
+            for a, n in pair_415.CUT_415.items():
+                self.funcs[a] = (self.funcs[a][0], n)
         self.names = {}
         for r in read_tsv(NAMES):
             ns = r.get('namespace') or ''
-            self.names[int(r['address'], 16)] = f"{ns}::{r['name']}" if ns else r['name']
+            a = move(int(r['address'], 16))
+            if a is not None:
+                self.names[a] = f"{ns}::{r['name']}" if ns else r['name']
         self.ledger = {}
         for r in read_tsv(LEDGER):
-            a = int(r['address'], 16)
+            a = move(int(r['address'], 16))
+            if a is None:
+                self.unpaired.append(r)
+                continue
             self.ledger[a] = r
             self.names.setdefault(a, r['name'])
         self.vtables = collections.defaultdict(dict)   # class -> slot -> target
@@ -239,11 +377,11 @@ def classify(p, a):
         return 'ui', 'by name'
     if ENGINE_RANGE[0] <= a < ENGINE_RANGE[1]:
         return 'engine', ''
-    if 0x005a0000 <= a < 0x005b1000 and n.startswith('MATCH_'):
+    if SESSION_RANGE[0] <= a < SESSION_RANGE[1] and n.startswith('MATCH_'):
         return 'engine', 'session / incidents'
     if owners and all(CONTAINER_CLASS.search(c) for c in owners):
         return 'crt', 'container method'
-    if 0x00401000 <= a < 0x00402000:
+    if HELPER_RANGE[0] <= a < HELPER_RANGE[1]:
         return 'crt', 'string / file helper'
     if TACTICS_RANGE[0] <= a < TACTICS_RANGE[1]:
         return 'engine', 'tactics module'
@@ -265,7 +403,10 @@ class Disasm:
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
         sys.path.insert(0, HERE)
         from pe import PE
-        from machine import EXE
+        if VERSION == '4.1.5':
+            from machine_415 import EXE_415 as EXE
+        else:
+            from machine import EXE
         self.pe = PE(EXE)
         self.img = self.pe.image()
         self.base = self.pe.image_base
@@ -316,6 +457,11 @@ class Disasm:
                             pc = t
                             continue
                         if t in self.p.funcs:
+                            edges.append((t, 'direct'))
+                        elif m == 'call' and 0x00401000 <= t < CRT_START and t % 16 == 0:
+                            # a call target Ghidra did not make a function
+                            # (callers it sized to 1 byte, e.g. MATCH::unpack)
+                            self.codeptrs.append(t)
                             edges.append((t, 'direct'))
                         if m == 'jmp':
                             break
@@ -446,8 +592,54 @@ class Disasm:
         return False
 
 
+_BACK = None
+
+
+_CALLS_410 = None
+
+
+def borrowed_calls(a):
+    """For code the 4.1.5 export lacks (no call references): the Ghidra
+    call references of its 4.1.0 partner, moved to 4.1.5. Ghidra lists
+    references the disassembly cannot see (calls through objects it typed)."""
+    global _CALLS_410, _BACK
+    import pair_415
+    if _CALLS_410 is None:
+        _CALLS_410 = collections.defaultdict(set)
+        for r in read_tsv(os.path.join(ROOT, 'copy', 're', 'cm0304-4.1.0', 'export', 'calls.tsv')):
+            if 'EXTERNAL' not in r['callee']:
+                _CALLS_410[int(r['caller'], 16)].add(int(r['callee'], 16))
+    if _BACK is None:
+        compare_410(None, None, None)
+    amap = pair_415.address_map()
+    old = _BACK.get(a)
+    return sorted(amap[t] for t in _CALLS_410.get(old, ()) if t in amap)
+
+
+def compare_410(p, dis, a):
+    """(4.1.0 partner, same | changed | new) for a 4.1.5 function."""
+    global _BACK
+    import pair_415
+    if _BACK is None:
+        _BACK = {y: x for x, y in pair_415.address_map().items()}
+        _BACK.update({b: x for x, (b, _) in pair_415.function_pairs().items()})
+    if a is None:
+        return None
+    old = _BACK.get(a)
+    if old is None:
+        return ('', 'new')
+    if a in dis.iat:
+        return (h(old), '')
+    n = None
+    if a in p.synthetic or a not in pair_415.sizes()[1] or old not in pair_415.sizes()[0]:
+        n = p.funcs[a][1]
+    return (h(old), 'same' if pair_415.same_code(old, a, n) else 'changed')
+
+
 def main(argv):
     show_unresolved = '--unresolved' in argv
+    if '--exe' in argv:
+        configure(argv[argv.index('--exe') + 1])
     p = Program()
     try:
         dis = Disasm(p)
@@ -482,6 +674,8 @@ def main(argv):
         if cls[a] != 'engine' and a not in ROOTS:
             continue
         edges = [(t, 'direct') for t in sorted(p.calls.get(a, ()))]
+        if VERSION == '4.1.5' and a in p.synthetic:
+            edges += [(t, 'direct') for t in borrowed_calls(a)]
         e2, ind = dis.scan(a)
         for t in dis.codeptrs:
             if t not in p.funcs:
@@ -520,14 +714,34 @@ def main(argv):
         led = p.ledger.get(a)
         rows.append((h(a), p.name(a), p.funcs[a][1], cls[a], depth[a], len(callers[a]),
                      led['status'] if led else '', via[a], note[a]))
+    extra = ''
+    if VERSION == '4.1.5':
+        rows = [r + compare_410(p, dis, int(r[0], 16)) for r in rows]
+        extra = '\ta410\tvs410'
     with open(OUT, 'w', encoding='utf-8') as f:
-        f.write('# Static call closure of the match engine, cm0304.exe 4.1.0. Generated by\n'
+        f.write(f'# Static call closure of the match engine, cm0304.exe {VERSION}. Generated by\n'
                 '# tools/match-oracle/closure.py; do not edit by hand. Addresses, names and sizes only.\n'
                 '# class: engine | crt | ui | world | unknown. Descent stops at crt, ui and world.\n'
                 '# status: from port-ledger.tsv (blank = not in the ledger yet).\n')
-        f.write('address\tname\tbytes\tclass\tdepth\tcallers\tstatus\tvia\tnote\n')
+        if extra:
+            f.write('# status is what the ledger records, checked against 4.1.0 (ledger column exe).\n'
+                    '# a410: the 4.1.0 partner. vs410: same (identical instructions, image addresses\n'
+                    '# masked) | changed | new (no 4.1.0 partner).\n')
+        f.write('address\tname\tbytes\tclass\tdepth\tcallers\tstatus\tvia\tnote' + extra + '\n')
         for r in rows:
             f.write('\t'.join(str(x) for x in r) + '\n')
+
+    if extra:
+        eng = [r for r in rows if r[3] == 'engine']
+        c = collections.Counter(r[10] for r in eng)
+        print('engine vs 4.1.0: ' + ', '.join(f'{k} {c[k]}' for k in ('same', 'changed', 'new')))
+        led = [r for r in eng if r[6]]
+        c = collections.Counter(r[10] for r in led)
+        print('ledger entries in the engine closure vs 4.1.0: '
+              + ', '.join(f'{k} {c[k]}' for k in ('same', 'changed', 'new')))
+        for r in led:
+            if r[10] != 'same':
+                print(f'  {r[10]:8} {r[0]} (4.1.0 {r[9] or "-"}) {r[1]}')
 
     # totals
     tot = collections.defaultdict(lambda: [0, 0])
@@ -547,6 +761,9 @@ def main(argv):
     missing = [a for a in p.ledger if a not in depth]
     if missing:
         print('ledger entries not in the closure: ' + ', '.join(h(a) for a in missing))
+    if p.unpaired:
+        print(f'ledger entries without a {VERSION} partner: '
+              + ', '.join(f"{r['address']} {r['name']}" for r in p.unpaired))
     vc = collections.Counter(r[7] for r in rows)
     print('reached via: ' + ', '.join(f'{k} {v}' for k, v in sorted(vc.items())))
     kinds = collections.Counter(u[2] for u in unresolved)

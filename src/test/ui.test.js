@@ -10,7 +10,7 @@ const L = require('../ui/layout.js');
 const C = require('../ui/commentary.js');
 const M = require('../ui/mock-driver.js');
 
-const DATA = process.env.CM0304_DATA || path.join(__dirname, '..', '..', 'copy', 'cm0304-4.1.0-from-iso', 'install', 'data');
+const DATA = process.env.CM0304_DATA || path.join(__dirname, '..', '..', 'copy', 'CM0304-MC', 'data');
 const haveData = fs.existsSync(path.join(DATA, 'screens', 'match.xml'));
 const read = rel => fs.readFileSync(path.join(DATA, rel), 'latin1');
 const box = n => [n.abs.x, n.abs.y, n.abs.w, n.abs.h];
@@ -112,7 +112,7 @@ test('attachments run in reverse XML order (head-inserted list, 009a8ed0)', () =
 
 // ------------------------------------------- against the original files ---
 
-const skip = haveData ? false : 'original data not found under copy/ (needs the 4.1.0 install); not counted as passed';
+const skip = haveData ? false : 'original data not found under copy/ (needs the 4.1.5 Chinese edition in copy/CM0304-MC); not counted as passed';
 
 test('original match screen at 1024x768 matches the reference screenshot geometry', { skip }, () => {
   // Expected boxes measured on docs/2d-match-reference/screenshots/05 (4.1.4
@@ -211,6 +211,18 @@ test('real events.cfg: 727 events, Chinese present', { skip }, () => {
   assert.strictEqual(ev.EVENT_GOAL_SCORED.importance, 2);
   assert.ok(ev.EVENT_GOAL_SCORED.langs.CHINESE_SIMPLIFIED[0].ingame.includes('<tc>'));
   assert.ok(ev.EVENT_YELLOW_CARD.langs.ENGLISH.some(v => v.ingame.startsWith('<Y>')));
+  // 4.1.5 Chinese edition: every event with text has Chinese lines. In the
+  // 4.1.0 file 24 events (EVENT_GOOD_BALL among them) were still English; the
+  // only Latin-only ones left are 11 silent/sound events: ten written "***"
+  // and EVENT_SILENT_MISSED_IN_35_YARD_SHOOTOUT, which is just "<p1>".
+  const hanzi = /[\u4e00-\u9fff]/;
+  const latinOnly = Object.keys(ev).filter(k => {
+    const zh = ev[k].langs.CHINESE_SIMPLIFIED || [];
+    return zh.length && zh.every(v => !hanzi.test(v.ingame || ''));
+  });
+  assert.strictEqual(latinOnly.length, 11, latinOnly.join(' '));
+  assert.ok(latinOnly.every(k => ev[k].langs.CHINESE_SIMPLIFIED.every(v => v.ingame === '***' || v.ingame === '<p1>')));
+  assert.ok(hanzi.test(ev.EVENT_GOOD_BALL.langs.CHINESE_SIMPLIFIED[0].ingame));
 });
 
 // ------------------------------------------------------------- driver ---

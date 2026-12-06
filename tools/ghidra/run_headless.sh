@@ -9,7 +9,10 @@
 # Environment: GHIDRA_HOME (default ~/tools/ghidra_12.2_PUBLIC),
 # JAVA_HOME (default: first JDK found in ~/tools/jdk-25*, Homebrew openjdk@25,
 # Homebrew openjdk), DECOMP_TIMEOUT (default 60 s),
-# GHIDRA_HEADLESS_MAXMEM (default 6G).
+# GHIDRA_HEADLESS_MAXMEM (default 6G), NAMES_TSV (hand names applied by
+# analyze; default names/<exe file name>.tsv, which holds 4.1.0 addresses: the
+# 4.1.5 Chinese exe is also called cm0304.exe, so pass
+# NAMES_TSV=tools/ghidra/names/cm0304-4.1.5-chs.tsv for it).
 set -eu
 mode=$1; exe=$2; out=$3; shift 3
 here=$(cd "$(dirname "$0")" && pwd)
@@ -40,8 +43,9 @@ analyze)
     # they print.
     python3 -I "$here/msvc_rtti.py" "$exe" "$out/rtti"
     set -- -postScript CmApplyNames.java "$out/rtti/names.tsv"
-    if [ -f "$here/names/$name.tsv" ]; then
-        set -- "$@" -postScript CmApplyNames.java "$here/names/$name.tsv"
+    : "${NAMES_TSV:=$here/names/$name.tsv}"
+    if [ -f "$NAMES_TSV" ]; then
+        set -- "$@" -postScript CmApplyNames.java "$(cd "$(dirname "$NAMES_TSV")" && pwd)/$(basename "$NAMES_TSV")"
     fi
     "$headless" "$out/project" cm -import "$exe" -overwrite \
         -scriptPath "$here" "$@" \

@@ -1,6 +1,7 @@
 // Pure parts of the 2D view (plan M7, T5): layout and unit -> pixel mapping,
 // pitch markings, icon size rules, test frames. Constants are the ones read
-// from cm0304.exe 4.1.0; see docs/render-notes.md.
+// from cm0304.exe 4.1.0 and re-checked on 4.1.5 (only the big-ball radius
+// changed); see docs/render-notes.md.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -131,7 +132,9 @@ test('ball: size step from height / 25, shadow trunc(height * 0.75) pixels', () 
     assert.strictEqual(I.ballShadowOffset(z), off, 'offset at ' + z);
     assert.strictEqual(I.ballRadius(L, level), r, 'radius at ' + z);
   }
-  assert.strictEqual(I.ballRadius(L, 0, true), 4);
+  // Big ball, 4.1.5 rule (009f8290): base + trunc(2 * step / 3). 4.1.0
+  // (009e8220) gave 2 * base + step, i.e. 4, 5, 6, 7, 8 here.
+  assert.deepStrictEqual([0, 1, 2, 3, 4].map(l => I.ballRadius(L, l, true)), [2, 2, 3, 4, 4]);
 });
 
 test('heading marks sit on the rim at +-20 degrees', () => {

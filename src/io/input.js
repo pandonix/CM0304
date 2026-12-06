@@ -26,7 +26,7 @@
   // [record key, offset, type, from, meaning, confidence]
   const INPUT = [
     // MATCH_PERSON::init_from_person (008c0020)
-    ['source', 0x7ac, 'ptr', 'the PERSON itself', 'database person; 0 means none (defaults apply)', 'high'],
+    ['source', 0x788, 'ptr', 'the PERSON itself (4.1.5; 4.1.0 +0x7ac)', 'database person; 0 means none (defaults apply)', 'high'],
     ['id', 0x0c, 'i32', 'PERSON vf+0x08', 'person id', 'high'],
     ['mental0', 0x354, 'i32', 'PERSON vf+0x174', 'person attribute', 'medium'],
     ['mental1', 0x358, 'i32', 'PERSON vf+0x16c', 'person attribute', 'medium'],

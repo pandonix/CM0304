@@ -57,14 +57,14 @@
   // keep their other bytes untouched (zero at startup).
   //   [global address, bytes per value, record stride, value offsets in record]
   const PLACEMENT = {
-    angle_lookup_table: [0x00daf2e0, 2, 2, [0]],
-    distance_lookup_table: [0x00de9c60, 4, 4, [0]],
-    ball_at_feet_offsets: [0x00da9e78, 4, 12, [0, 4]],
-    distance_angle_table: [0x00d406f0, 4, 12, [0, 4]],
-    si_sqrt_table: [0x00e5faa0, 4, 4, [0]],
-    direction_table: [0x00ed6ce8, 4, 4, [0]],
-    speed_direction_table: [0x00e5ef60, 4, 4, [0]],
-    speed_angle_table: [0x00e907e8, 4, 20, [0x10, 0, 4, 8, 0xc]],
+    angle_lookup_table: [0x00dc4588, 2, 2, [0]],  // 4.1.0 00daf2e0
+    distance_lookup_table: [0x00dfef08, 4, 4, [0]],  // 4.1.0 00de9c60
+    ball_at_feet_offsets: [0x00dbf120, 4, 12, [0, 4]],  // 4.1.0 00da9e78
+    distance_angle_table: [0x00d55998, 4, 12, [0, 4]],  // 4.1.0 00d406f0
+    si_sqrt_table: [0x00e74d48, 4, 4, [0]],  // 4.1.0 00e5faa0
+    direction_table: [0x00eebf90, 4, 4, [0]],  // 4.1.0 00ed6ce8
+    speed_direction_table: [0x00e74208, 4, 4, [0]],  // 4.1.0 00e5ef60
+    speed_angle_table: [0x00ea5a90, 4, 20, [0x10, 0, 4, 8, 0xc]],  // 4.1.0 00e907e8
   };
 
   // Write the payloads into the exe globals on memory `m`, as the
