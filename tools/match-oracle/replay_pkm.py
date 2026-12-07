@@ -15,6 +15,16 @@ Game state an archive or a match reads, and what stands in for it:
   * database lists the archive names by index (competition, fixture
     fields, nations of embedded clubs): logged stand-in records (Database);
     embedded people and clubs are built by the original from the archive;
+  * MATCH_TEAM +0x27 (away side), set by the game's match build but not
+    archived: set_is_away restores it before start, except for matches of a
+    human club, which the game plays rebuilt from the archive itself
+    (played_in_session);
+  * the one competition field the engine reads (u16 +0x60, at 00901f6c in
+    the kick-off reputation roll of 00901bc0): the game's match build
+    (008e97c0) copies it to MATCH +0x3e and MATCH::pack stores that, so the
+    stand-in gets the archive's value (set_competition_from_archive). The
+    save's own record (comp_values.py, game_db.dat) holds the value at save
+    time and is kept as a cross-check (--no-archive-competition uses it);
   * the match-event table (events.cfg): one commentary variant per event
     (install_events explains why this cannot change play);
   * the tactic library the AI managers switch to: read from the save's own
@@ -37,7 +47,7 @@ API (for M10-C's tracer and others):
   on the 4.1.0 engine.
 
   copy/venv-oracle/bin/python -I tools/match-oracle/replay_pkm.py <save members dir> [ids] \
-      [--exe 4.1.0|4.1.5] [--jobs N] [--stop-on-mismatch]
+      [--exe 4.1.0|4.1.5] [--jobs N] [--stop-on-mismatch] [--no-archive-competition]
   Results: <save>/replay-<exe>.json and one file per match in <save>/runs/<exe>/.
 """
 import argparse
@@ -52,8 +62,20 @@ import machine                                   # noqa: E402
 from machine import OracleError                  # noqa: E402
 from oracle_lib import install_tables            # noqa: E402
 import wholematch_probe as wp                    # noqa: E402
+import comp_values                               # noqa: E402
 
 PKM_HEADER = 12          # u8 compressed, ".pkm" UTF-16, u16 file version, u8 sub version
+
+
+def version_offset(mc, vtable):
+    """Where a FILE_STREAM keeps its file version: the field slot 4 returns
+    (`mov ax, word ptr [ecx + disp32]`): +0x426 in 4.1.0, +0x42a in 4.1.5.
+    Readers ask it (e.g. AWARD's reader skips a field below version 0x2d), so
+    a wrong offset silently reads version 0."""
+    code = mc.read(mc.u32(vtable + 4 * 4), 7)
+    if code[:3] != b'\x66\x8b\x81':
+        raise OracleError(f'FILE_STREAM slot 4 is not a version getter: {code.hex()}')
+    return struct.unpack_from('<I', code, 3)[0]
 
 
 class Stream:
@@ -77,7 +99,7 @@ class Stream:
         mc.w32(obj, vt)
         mc.w8(obj + 4, 1)                        # little-endian, no byte swap
         mc.w8(obj + 8, 1 if by_id else 0)        # reference-by-id mode
-        mc.w16(obj + 0x426, version)             # file version (FILE_STREAM slot 4)
+        mc.w16(obj + version_offset(mc, vtable), version)   # file version (FILE_STREAM slot 4)
 
     def _read(self, mc, this, buf, n, got):
         chunk = self.data[self.pos:self.pos + n]
@@ -391,12 +413,82 @@ POOL_VT = 0x00c31e0c        # T_DEL_STEP_ARRAY_PAVPERSON_POS_CONTAINER_F_0CI::vf
 RANDOM_INDEX = 0x4317c      # MATCH: index of the match RNG after the run (the game checks it)
 
 
+def set_is_away(mc, m):
+    """MATCH_TEAM +0x27 (is the away side) as MATCH_TEAM::create_squad
+    (00964720, from the game's match build 008e97c0) leaves it: MATCH::pack
+    does not store it, so after MATCH::unpack both teams hold 0 until
+    MATCH::start reaches each team's setup_for_kickoff (009640e0). start sets
+    the home team up first, and its players' and manager's kick-off code asks
+    the aggregate tests (008cd730 / 008cd830), whose away-goals count
+    (0095e530, file version >= 0xd1) reads the opponent's +0x27. With the
+    first leg level with goals the away side then counts its first-leg goals
+    (+4) instead of this leg's (+0x4ac) and the home side's kick-off rolls
+    differ from the game's. Not for matches the game itself played from the
+    archive (played_in_session): there the gap is the game's too."""
+    for slot in (0x88, 0x8c):
+        team = mc.u32(m + slot)
+        if team:
+            mc.w8(team + 0x27, int(team != mc.u32(m + 0x88)))
+
+
+def save_matches(save_dir):
+    """The save's decoded match records (copy/save-matches/<save>/matches.json,
+    tools/cm0304_matchstats.py), keyed by archive id, or None."""
+    import json
+    save = os.path.basename(os.path.dirname(os.path.abspath(save_dir)))
+    p = os.path.join(machine.ROOT, 'copy', 'save-matches', save, 'matches.json')
+    if not os.path.exists(p):
+        return None
+    return {m['archive_id']: m for m in json.load(open(p))['matches']}
+
+
+def human_clubs(matches):
+    """Clubs whose every archived record is in match_stats category 0 (at
+    least two records). MATCH_STATS_MANAGER::archive_category (007de3e0)
+    files every match of a club with a human manager (0074ecf0) there; other
+    category-0 matches (finals, top reputations) also involve AI clubs, which
+    then have records in other categories too. An inference from the save,
+    not a field of it: check it against the save when it matters."""
+    total, cat0 = {}, {}
+    for m in matches.values():
+        for c in (m['fixture']['home_club_id'], m['fixture']['away_club_id']):
+            total[c] = total.get(c, 0) + 1
+            cat0[c] = cat0.get(c, 0) + (m['category'] == 0)
+    return {c for c, n in total.items() if n >= 2 and cat0[c] == n}
+
+
+def played_in_session(save_dir, aid, _cache={}):
+    """True if the archived match involves a human club: the game defers
+    such a fixture to a MATCH_SESSION (play_fixture 0061a7e0 via 006172a0 /
+    00616b00), which plays a match rebuilt from the archive
+    (calculate_incidents 005b0ac0: rebuild_match 005ac750 = MATCH::unpack,
+    start(0,1)), so MATCH_TEAM +0x27 is unset at kick-off exactly as in a
+    plain replay. None when the save's records are not decoded."""
+    key = os.path.abspath(save_dir)
+    if key not in _cache:
+        ms = save_matches(save_dir)
+        _cache[key] = (ms, human_clubs(ms) if ms else None)
+    ms, humans = _cache[key]
+    if ms is None or aid not in ms:
+        return None
+    f = ms[aid]['fixture']
+    return bool({f['home_club_id'], f['away_club_id']} & humans)
+
+
 class Replay:
     """One machine set up to replay archives of one save: database stand-ins,
     event table and the save's tactic library. Build a new one per match."""
 
-    def __init__(self, save_dir, exe='4.1.0'):
+    def __init__(self, save_dir, exe='4.1.0', save_competitions=True, archive_competition=True,
+                 restore_is_away='auto'):
         self.exe = exe
+        self.restore_is_away = restore_is_away
+        self.archive_competition = archive_competition
+        # The save's competition records, read from its game_db.dat by the
+        # original reader (comp_values.py), or None. The stand-in's +0x60 is
+        # then overwritten by the archive's value unless archive_competition
+        # is False.
+        self.competitions = comp_values.load(save_dir) if save_competitions else None
         machine.HEAP_SIZE = max(machine.HEAP_SIZE, REPLAY_HEAP)
         if exe == '4.1.5':
             import machine_415
@@ -418,9 +510,41 @@ class Replay:
         mc.w8(A(wp.TABLES_LOADED), 0)
         self.db = db = Database(mc)
         for off, (name, kind, missing) in DB_LISTS.items():
-            (db.table_at if kind == 'table' else db.list_at)(A(DB) + off, name, missing=missing)
+            fill = self._fill_competition if name == 'competitions' and self.competitions else None
+            (db.table_at if kind == 'table' else db.list_at)(A(DB) + off, name, missing=missing, fill=fill)
         install_events(mc, db, A)
         self.library, _ = install_tactic_library(mc, db, os.path.join(save_dir, 'tactics_man.dat'), A)
+
+    def _fill_competition(self, o, i):
+        """A competition stand-in gets the scalar fields of the save's COMP
+        record with that index (COMP::vf3 0072af80; the match reads +0x60)."""
+        rec = self.competitions.get(i)
+        if rec is None:
+            raise OracleError(f'competition {i} is not in the save database')
+        for name, off, fmt in comp_values.COMP_FIELDS:
+            self.mc.write(o + off, struct.pack('<' + fmt, rec[name]))
+
+    def competition_check(self):
+        """[(index, uid in the archive, uid in the save database)] of every
+        competition the archive named: they must agree, or the index does not
+        mean the same record in the save."""
+        out = []
+        for kind, a in self.db.objects.items():
+            if kind[0] == 'competitions':
+                rec = (self.competitions or {}).get(kind[1])
+                out.append((kind[1], self.db.uids.get(a), rec and rec['uid']))
+        return out
+
+    def set_competition_from_archive(self, m):
+        """The competition's u16 +0x60 as it was at kick-off: the game's
+        match build (008e97c0) copies it to MATCH +0x3e, which MATCH::pack
+        stores, while the engine reads it from the competition record
+        (00901bc0 at 00901f6c). The save's database holds the value at save
+        time (comp_values.json), which can differ for older matches."""
+        comp = self.mc.u32(m + 0x18)
+        kind = self.db.kinds.get(comp)
+        if kind and kind[0] == 'competitions':
+            self.mc.w16(comp + 0x60, self.mc.u16(m + 0x3e))
 
     def set_competition_values(self, values):
         """Give competition stand-ins the u16 at +0x60 the real database
@@ -446,6 +570,17 @@ class Replay:
         if not ok & 0xff or st.pos != len(data):
             raise OracleError(f'{pkm_path}: MATCH::unpack failed at byte {st.pos} of {len(data)}')
         self.stream = st
+        self.match = m
+        aid = int(os.path.basename(pkm_path)[6:-4])
+        self.session = played_in_session(os.path.dirname(os.path.abspath(pkm_path)), aid)
+        restore = self.restore_is_away
+        if restore == 'auto':
+            restore = not self.session
+        if restore:
+            set_is_away(mc, m)
+        self.is_away_restored = bool(restore)
+        if self.archive_competition:
+            self.set_competition_from_archive(m)
         if competition_values:
             self.set_competition_values(competition_values)
         if start:
@@ -480,12 +615,14 @@ class Replay:
         }
 
 
-def build_match(mc_or_none, pkm_path, exe='4.1.0', save_dir=None, competition_values=None):
+def build_match(mc_or_none, pkm_path, exe='4.1.0', save_dir=None, competition_values=None,
+                save_competitions=True, archive_competition=True, restore_is_away='auto'):
     """Public API for other streams (M10-C). Returns (replay, MATCH address)
     after kick-off. mc_or_none is ignored (kept for the agreed signature):
     a replay needs its own machine with the save's database stand-ins."""
     save_dir = save_dir or os.path.dirname(pkm_path)
-    rp = Replay(save_dir, exe)
+    rp = Replay(save_dir, exe, save_competitions=save_competitions,
+                archive_competition=archive_competition, restore_is_away=restore_is_away)
     return rp, rp.build(pkm_path, competition_values=competition_values)
 
 
@@ -536,13 +673,29 @@ def ground_truth(save_dir):
 # -- batch ---------------------------------------------------------------------
 def replay_one(job):
     pkm, exe, out_dir = job[:3]
-    comp_values = job[3] if len(job) > 3 else None
+    manual_values = job[3] if len(job) > 3 else None
+    save_competitions = job[4] if len(job) > 4 else True
+    archive_competition = job[5] if len(job) > 5 else True
+    restore_is_away = job[6] if len(job) > 6 else 'auto'
     aid = int(os.path.basename(pkm)[6:-4])
     t0 = time.time()
     out = {'id': aid, 'exe': exe}
     try:
-        rp, m = build_match(None, pkm, exe, competition_values=comp_values)
+        rp, m = build_match(None, pkm, exe, competition_values=manual_values,
+                            save_competitions=save_competitions,
+                            archive_competition=archive_competition,
+                            restore_is_away=restore_is_away)
         out['built'] = True
+        out['competitions'] = [{'index': i, 'uid_archive': ua, 'uid_save': us,
+                                'x60_used': rp.mc.i16(rp.db.objects[('competitions', i)] + 0x60),
+                                'x60_archive': rp.mc.i16(m + 0x3e),
+                                'x60_save': (rp.competitions or {}).get(i, {}).get('x60')}
+                               for i, ua, us in rp.competition_check()]
+        out['session_match'] = rp.session
+        out['is_away_restored'] = rp.is_away_restored
+        out['competitions_source'] = ('archive MATCH+0x3e' if archive_competition else
+                                      'save game_db.dat' if rp.competitions else 'none (stand-in zeros)') \
+            + (' + manual' if manual_values else '')
         try:
             out['driver'] = rp.run(m)
         except OracleError as e:
@@ -584,9 +737,19 @@ def main():
     ap.add_argument('--stop-on-mismatch', action='store_true',
                     help='cancel the matches not yet started at the first one not reproduced')
     ap.add_argument('--competition-value', action='append', default=[], metavar='INDEX=VALUE',
-                    help='u16 at +0x60 of competition INDEX (default 0: the stand-in value)')
+                    help='u16 at +0x60 of competition INDEX, over the archive value')
+    ap.add_argument('--no-archive-competition', action='store_true',
+                    help="take the competition's +0x60 from the save's database "
+                         '(<save>/comp_values.json from comp_values.py) instead of the '
+                         "archive's MATCH +0x3e (the value at kick-off)")
+    ap.add_argument('--no-save-competitions', action='store_true',
+                    help="do not load the save's competition records (comp_values.json); "
+                         'with --no-archive-competition the stand-ins stay at zero')
     a = ap.parse_args()
-    comp_values = {int(k): int(v) for k, v in (x.split('=') for x in a.competition_value)}
+    manual = {int(k): int(v) for k, v in (x.split('=') for x in a.competition_value)}
+    if a.no_archive_competition and not a.no_save_competitions and comp_values.load(a.save_dir) is None:
+        raise SystemExit(f'no comp_values.json for {a.save_dir}: run comp_values.py on the save '
+                         'first, or pass --no-save-competitions')
     paths = sorted(glob.glob(os.path.join(a.save_dir, 'match_*.pkm')))
     if a.ids:
         paths = [p for p in paths if int(os.path.basename(p)[6:-4]) in a.ids]
@@ -598,7 +761,8 @@ def main():
     from concurrent.futures import as_completed
     with ProcessPoolExecutor(a.jobs) as ex:
         per_match = os.path.join(os.path.dirname(out_path), 'runs', a.exe)
-        futs = [ex.submit(replay_one, (p, a.exe, per_match, comp_values)) for p in paths]
+        futs = [ex.submit(replay_one, (p, a.exe, per_match, manual, not a.no_save_competitions,
+                                               not a.no_archive_competition)) for p in paths]
         for fut in as_completed(futs):
             if fut.cancelled():
                 continue
