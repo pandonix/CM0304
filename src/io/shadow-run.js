@@ -147,6 +147,28 @@ function sameReturn(kind, got, eax) {
   return g >= -0x80 && g < 0x100 && (g & 0xff) === (eax & 0xff);
 }
 
+// plan_path (008c6ef0) stores a 28-byte stack record into the person's
+// position history (array at [ecx+0x14], 0x10680 bytes) and never sets bytes
+// +9..+0xb and +0x12..+0x13 of it, so the original copies stack leftovers
+// there. Disassembly (only +8 byte and +0x10 word are written in that span)
+// and read hooks over whole matches show nothing ever reads those bytes, so
+// they are left out of the comparison for plan_path and judge_foul (which
+// calls it on the referee), and nowhere else.
+const PADDED_FNS = new Set(['008c6ef0', '00972f70']);
+const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
+function historyPadding(h, base) {
+  if (!PADDED_FNS.has(String(h.fn).toLowerCase().padStart(8, '0'))) return () => false;
+  const at = (h.ecx + 0x14) >>> 0;
+  const pg = base.get(at >>> 12);
+  if (!pg || (at & 0xfff) > PAGE - 4) return () => false;
+  const o = at & 0xfff;
+  const hist = (pg[o] | pg[o + 1] << 8 | pg[o + 2] << 16 | pg[o + 3] << 24) >>> 0;
+  return a => {
+    const d = (a - hist) >>> 0;
+    return d < 0x10680 && PAD_OFFSETS.has(d % 0x1c);
+  };
+}
+
 class Worker {
   constructor(out) {
     this.out = out;
@@ -214,6 +236,7 @@ class Worker {
     else {
       if (!sameReturn(h.kind, got, h.eax)) problems.push({ what: 'return', port: got, original: h.kind ? retValue(h.kind, h.eax) : h.eax >>> 0, kind: h.kind });
       const [xlo, xhi] = h.excl || [0, 0];
+      const padded = historyPadding(h, base);
       const pages = new Set([...m.dirty.keys(), ...expected.keys()]);
       let first = null, nbytes = 0;
       for (const p of [...pages].sort((a, b) => a - b)) {
@@ -229,6 +252,7 @@ class Worker {
           if (g[i] !== w[i]) {
             const a = p * PAGE + i;
             if (a >= xlo && a < xhi) continue;
+            if (padded(a)) continue;
             nbytes++;
             if (!first) first = { addr: hex(a), port: g[i], original: w[i] };
           }
