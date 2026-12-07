@@ -128,3 +128,44 @@ address	namespace	name	kind	source	addr_410
 00958740	MATCH_BALL	last_tick	function	user	0094c4e0
 00958e10	MATCH_BALL	plot_bounce	function	user	0094cbb0
 0095ac70	MATCH_BALL	plot_kick	function	user	0094e980
+008c5980	MATCH_PERSON	position_at	function	user	008bbac0
+008c5f90	MATCH_PERSON	spend_energy	function	user	008bc0d0
+008c6410	MATCH_PERSON	heading_to	function	user	008bc550
+008d1310	MATCH	ball_at_feet	function	user	008c6dc0
+00905270	MATCH_PLAYER	compute_pressure	function	user	008fa9d0
+008d1a70	MATCH	heading_bisect	function	user	008c7520
+008c4360	MATCH_STATS	MATCH_STATS	function	user	008ba650
+008c3ba0	MATCH_STATS	reset	function	user	008b9e90
+008c3870	MATCH_TEAM_STATS	reset	function	user	008b9b40
+008c2ec0	MATCH_PLAYER_STATS	reset	function	user	008b9190
+007b24f0	FIXTURE	FIXTURE	function	user	007ab0a0
+007b1650	FIXTURE	clear	function	user	007aa200
+007b4600	FIXTURE	unpack	function	user	
+007b4790	RESULT	unpack	function	user	
+008c55d0	MATCH_PERSON	MATCH_PERSON	function	user	008bb8b0
+008c5d20	MATCH_PERSON	unpack	function	user	
+00965930	MATCH_STADIUM	unpack	function	user	
+00964e10	MATCH_TEAM	unpack	function	user	
+009667d0	MATCH_MANAGER	unpack	function	user	
+008f5490	MATCH_PLAYER	unpack	function	user	
+008bfcf0	TACTIC_ROLES	unpack	function	user	
+008bfb50	TACTIC_ROLES	index_of	function	user	
+0096a6f0	MATCH_MANAGER	setup_for_kickoff	function	user	
+008c0990	TACTICS	build_formation_grid	function	user	
+009664c0	MATCH_MANAGER	set_nation_adjustments	function	user	
+00967290	MATCH_MANAGER	choose_captain	function	user	
+009614f0	MATCH_TEAM	place_for_kickoff	function	user	00955190
+00910860	MATCH_PLAYER	formation_point	function	user	00905710
+00911410	MATCH_PERSON	place_and_read	function	user	009062c0
+0090f700	MATCH_PERSON	read_position	function	user	00904640
+008f7170	MATCH_PERSON	face_goal	function	user	008ecab0
+00972800	MATCH_LINESMAN	setup	function	user	
+00973f60	MATCH_TEAM_PERSON	setup	function	user	
+0052b900	T_STEP_ARRAY	append	function	user	
+0061a7e0	MATCHDAY	play_fixture	function	user	
+00617380	MATCHDAY	pack_kickoff_archive	function	user	
+0061a120	MATCHDAY	record_match	function	user	
+0072af80	COMP	read	function	user	
+008cd730	MATCH	aggregate_test	function	user	
+0095e530	MATCH_TEAM	away_goals	function	user	
+0095e580	MATCH	away_goals_rule	function	user	

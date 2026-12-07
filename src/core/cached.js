@@ -204,7 +204,7 @@
       const so = m.i16(opp + 0x24), st = m.i16(team + 0x24);
       add(spread(rnd(m, p, div(so - st, 100)), st < so));
       const a81c = m.i32(p + 0x81c), m40 = m.i32(match + 0x40);
-      add(spread(rnd(m, p, m40 - a81c * 10), a81c * 10 < m40));
+      add(spread(rnd(m, p, m40 - Math.imul(a81c, 10)), Math.imul(a81c, 10) < m40));   // 32-bit products
       if (comp) add(-rnd(m, p, m.i8(p + 0x874)));
 
       if (m.u8(team + 0x630) !== 0) {
@@ -251,11 +251,11 @@
         const r10 = rnd(m, p, m.i32(p + 0xc3c));
         const r11 = rnd(m, p, m.i8(p + 0x7f6));
         const r12 = rnd(m, p, m.i8(p + 0x7da));
-        let big = m.i32(team + 0x420) * 2;
+        let big = Math.imul(m.i32(team + 0x420), 2);
         if (big <= m.i32(team + 0x428)) big = m.i32(team + 0x428);
         if (rnd(m, p, 4) + 2 < big && k < rnd(m, p, 15)) {
           const c40 = m.i32(p + 0xc40);
-          if (c40 - m.i32(team + 0x428) < rnd(m, p, 12)) add(-rnd(m, p, (20 - k) * 5));
+          if (((c40 - m.i32(team + 0x428)) | 0) < rnd(m, p, 12)) add(-rnd(m, p, (20 - k) * 5));
         }
         if ((f868 & 0x40000) !== 0 && r10 === 0) {
           for (const o of [0xb48, 0xb4c, 0xb50]) m.w32(p + o, m.i32(p + o) + rnd(m, p, 5));

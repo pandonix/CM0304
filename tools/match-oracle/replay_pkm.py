@@ -422,7 +422,16 @@ class Replay:
         install_events(mc, db, A)
         self.library, _ = install_tactic_library(mc, db, os.path.join(save_dir, 'tactics_man.dat'), A)
 
-    def build(self, pkm_path, start=True):
+    def set_competition_values(self, values):
+        """Give competition stand-ins the u16 at +0x60 the real database
+        record holds (COMP record reader 0072af80 reads it after the names and
+        nation; 00901bc0 compares it with player reputations at kick-off).
+        values: {competition index: value}. Call after unpack, before start."""
+        for kind, a in self.db.objects.items():
+            if kind[0] == 'competitions' and kind[1] in values:
+                self.mc.w16(a + 0x60, values[kind[1]])
+
+    def build(self, pkm_path, start=True, competition_values=None):
         """MATCH::unpack the archive (as rebuild_match 005ab360 does), then the
         match start the game uses for a replay (008d7b40(0, 1), see
         MATCH_SESSION::calculate_incidents). Returns the MATCH address."""
@@ -437,6 +446,8 @@ class Replay:
         if not ok & 0xff or st.pos != len(data):
             raise OracleError(f'{pkm_path}: MATCH::unpack failed at byte {st.pos} of {len(data)}')
         self.stream = st
+        if competition_values:
+            self.set_competition_values(competition_values)
         if start:
             mc.call(A(MATCH_START), [0, 1], ecx=m)
         return m
@@ -469,13 +480,13 @@ class Replay:
         }
 
 
-def build_match(mc_or_none, pkm_path, exe='4.1.0', save_dir=None):
+def build_match(mc_or_none, pkm_path, exe='4.1.0', save_dir=None, competition_values=None):
     """Public API for other streams (M10-C). Returns (replay, MATCH address)
     after kick-off. mc_or_none is ignored (kept for the agreed signature):
     a replay needs its own machine with the save's database stand-ins."""
     save_dir = save_dir or os.path.dirname(pkm_path)
     rp = Replay(save_dir, exe)
-    return rp, rp.build(pkm_path)
+    return rp, rp.build(pkm_path, competition_values=competition_values)
 
 
 # -- ground truth --------------------------------------------------------------
@@ -524,12 +535,13 @@ def ground_truth(save_dir):
 
 # -- batch ---------------------------------------------------------------------
 def replay_one(job):
-    pkm, exe, out_dir = job
+    pkm, exe, out_dir = job[:3]
+    comp_values = job[3] if len(job) > 3 else None
     aid = int(os.path.basename(pkm)[6:-4])
     t0 = time.time()
     out = {'id': aid, 'exe': exe}
     try:
-        rp, m = build_match(None, pkm, exe)
+        rp, m = build_match(None, pkm, exe, competition_values=comp_values)
         out['built'] = True
         try:
             out['driver'] = rp.run(m)
@@ -571,7 +583,10 @@ def main():
     ap.add_argument('--out', help='JSON results file (default: <save_dir>/../replay-<exe>.json)')
     ap.add_argument('--stop-on-mismatch', action='store_true',
                     help='cancel the matches not yet started at the first one not reproduced')
+    ap.add_argument('--competition-value', action='append', default=[], metavar='INDEX=VALUE',
+                    help='u16 at +0x60 of competition INDEX (default 0: the stand-in value)')
     a = ap.parse_args()
+    comp_values = {int(k): int(v) for k, v in (x.split('=') for x in a.competition_value)}
     paths = sorted(glob.glob(os.path.join(a.save_dir, 'match_*.pkm')))
     if a.ids:
         paths = [p for p in paths if int(os.path.basename(p)[6:-4]) in a.ids]
@@ -583,7 +598,7 @@ def main():
     from concurrent.futures import as_completed
     with ProcessPoolExecutor(a.jobs) as ex:
         per_match = os.path.join(os.path.dirname(out_path), 'runs', a.exe)
-        futs = [ex.submit(replay_one, (p, a.exe, per_match)) for p in paths]
+        futs = [ex.submit(replay_one, (p, a.exe, per_match, comp_values)) for p in paths]
         for fut in as_completed(futs):
             if fut.cancelled():
                 continue

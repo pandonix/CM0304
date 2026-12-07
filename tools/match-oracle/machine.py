@@ -167,22 +167,31 @@ class Machine:
     def w32(self, a, v): self.write(a, struct.pack('<I', v & 0xffffffff))
 
     # -- calls --------------------------------------------------------------
-    def call(self, addr, args=(), ecx=0, edx=0, limit=50_000_000):
-        """Call addr with stack args (cdecl/stdcall/thiscall). Returns (eax, edx)."""
+    def call(self, addr, args=(), ecx=0, edx=0, limit=50_000_000, sp=None, regs=None, align=True):
+        """Call addr with stack args (cdecl/stdcall/thiscall). Returns (eax, edx).
+        sp: the stack pointer before the arguments are pushed (default near
+        the top of the stack; lower when the caller's frame holds objects the
+        call points at, as in a replayed real-match sample). regs: entry
+        values of eax/ebx/esi/edi/ebp (default 0): a function that returns a
+        byte leaves the rest of eax as the caller had it."""
         uc = self.uc
         if self.cpu_dirty:
             # Clear the emulator's pending-exception state left by the last
             # CPU exception; otherwise the next one becomes a double fault.
             uc.context_restore(self.cpu_clean)
             self.cpu_dirty = False
-        sp = STACK + STACK_SIZE - 0x100
+        # align=False keeps sp exactly (a traced sample whose stack leftovers
+        # below esp were recorded must see them at the same offsets).
+        sp = STACK + STACK_SIZE - 0x100 if sp is None else (sp & ~0xf if align else sp)
         for a in reversed(args):
             sp -= 4
             uc.mem_write(sp, struct.pack('<I', a & 0xffffffff))
         sp -= 4
         uc.mem_write(sp, struct.pack('<I', SENTINEL))
-        for reg in (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP):
-            uc.reg_write(reg, 0)
+        regs = regs or {}
+        for name, reg in (('eax', UC_X86_REG_EAX), ('ebx', UC_X86_REG_EBX), ('esi', UC_X86_REG_ESI),
+                          ('edi', UC_X86_REG_EDI), ('ebp', UC_X86_REG_EBP)):
+            uc.reg_write(reg, regs.get(name, 0) & 0xffffffff)
         uc.reg_write(UC_X86_REG_ECX, ecx & 0xffffffff)
         uc.reg_write(UC_X86_REG_EDX, edx & 0xffffffff)
         # x87 as a Windows process has it: 53-bit precision, round to

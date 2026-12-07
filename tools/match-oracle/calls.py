@@ -5,20 +5,33 @@ The decompiler often loses the `this` of __thiscall calls. This shows, for
 each call, the last instruction before it that writes ecx (or "unchanged"
 back to the function entry, where ecx is the function's own `this`).
 
-Usage: calls.py <hex addr> [size]
+Usage: calls.py [--exe 4.1.5|4.1.0] <hex addr> [size]
+
+The address is one of the chosen exe (default 4.1.5, the port's target since
+plan D3); with --exe 4.1.5 a 4.1.0 address can be given as 410:<hex addr>
+and is mapped through oracle_lib.A().
 """
-import os, sys
+import argparse
+import os
+import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
-from machine import EXE
+import oracle_lib
 from pe import PE
 
-pe = PE(EXE)
+ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+ap.add_argument('--exe', choices=sorted(oracle_lib.EXES), default='4.1.5')
+ap.add_argument('addr')
+ap.add_argument('size', nargs='?', default='0x4000')
+a = ap.parse_args()
+oracle_lib.set_target(a.exe)
+pe = PE(oracle_lib.TARGET_EXE)
 img = pe.image()
-addr = int(sys.argv[1], 16)
-n = int(sys.argv[2], 0) if len(sys.argv) > 2 else 0x4000
+addr = oracle_lib.A(int(a.addr[4:], 16)) if a.addr.startswith('410:') else int(a.addr, 16)
+n = int(a.size, 0)
 code = bytes(img[addr - pe.image_base: addr - pe.image_base + n])
 last_ecx = 'entry this'
+print(f'# {oracle_lib.TARGET} {addr:08x}')
 for ins in Cs(CS_ARCH_X86, CS_MODE_32).disasm(code, addr):
     if ins.mnemonic == 'int3':
         break

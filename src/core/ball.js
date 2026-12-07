@@ -279,15 +279,25 @@
     return m.i32(b + PATH + 4 + pathIndex(m, b, t) * ENTRY);
   }
 
-  // 0094bf40 / 0094bdc0 without a ball player: the path point at tick t
-  // (0094bdc0 uses the current tick). With a ball player the original asks
-  // the player's own position history, which is not ported here.
-  function pointAt(m, b, t, out) {
-    if (ballPlayer(m, b) !== 0) throw new Error('MATCH_BALL: ball-player position not ported');
+  // 0094bf40 / 0094bdc0 (4.1.5 009581a0 / 00958020): the ball's point at
+  // tick t (0094bdc0 uses the current tick, `current`): from the path, or,
+  // when a player has the ball, from him (movement.js holderPoint; the two
+  // entry points differ there).
+  function pointValues(m, b, t, current = false) {
+    if (ballPlayer(m, b) !== 0) {
+      const Mv = node ? require('./movement.js') : root.CMMove;
+      return Mv.holderPoint(m, b, t, current);
+    }
     const e = b + PATH + pathIndex(m, b, t) * ENTRY;
-    m.w32(out.x, m.i32(e)); m.w32(out.y, m.i32(e + 4));
-    m.w32(out.h, m.i32(e + 8)); m.w32(out.tag, m.i32(e + 12));
+    return { x: m.i32(e), y: m.i32(e + 4), h: m.i32(e + 8), tag: m.i32(e + 12) };
   }
+  function pointAt(m, b, t, out, current = false) {
+    const v = pointValues(m, b, t, current);
+    m.w32(out.x, v.x); m.w32(out.y, v.y);
+    m.w32(out.h, v.h); m.w32(out.tag, v.tag);
+  }
+  // 0094bdc0 (4.1.5 00958020): the point at the current tick.
+  const pointNow = (m, b, out) => pointAt(m, b, m.i32(m.u32(b + 0x54) + 0xb0), out, true);
 
   // 0094c230: tick of the next bounce still to come, else the current tick.
   function nextBounceTick(m, b) {
@@ -1065,7 +1075,7 @@
     BALL_SIZE, PATH, ENTRY,
     otherTeam, randomLogged, spinDriftX, spinDriftY, distanceBetween, sqrtTable, tableDistance,
     headingDifference, redirect, straight, resume,
-    construct, initForMatch, clearPath, stampTick, placeAt, yAt, pointAt, nextBounceTick,
+    construct, initForMatch, clearPath, stampTick, placeAt, yAt, pointValues, pointAt, pointNow, nextBounceTick,
     keepInPlay, nearGoal, inOwnHalf, nearOwnLine, onWing, lastTick,
     plotBounce, plotPath,
   };

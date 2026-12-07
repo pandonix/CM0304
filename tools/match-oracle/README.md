@@ -36,7 +36,14 @@ cd src && node --test 'test/*.test.js'
 
 # When the decompiled C is in doubt
 copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py 008f88d0 0x4a0   # --exe 4.1.0 for the reference
-copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `this` of each call
+copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 00901bc0 0xe43   # `this` of each call (--exe 4.1.0, or 410:<addr>)
+
+# Real matches (4.1.5): coverage, real-call fixtures of the ports, call samples
+# of the functions not ported yet (copy/fixtures/match-samples/<batch>/)
+copy/venv-oracle/bin/python -I tools/match-oracle/trace_match.py \
+    --pkm copy/replay/222/members/match_1050.pkm --capture --samples
+copy/venv-oracle/bin/python -I tools/match-oracle/trace_match.py --merge t415-1050 t415-1051
+copy/venv-oracle/bin/python -I tools/match-oracle/check_samples.py   # samples replay in the original?
 ```
 
 ## Files
@@ -52,6 +59,8 @@ copy/venv-oracle/bin/python -I tools/match-oracle/calls.py 008f7410 0xe43   # `t
 | `calls.py` | Each call in a function with the instruction that last set ecx |
 | `port-ledger.tsv` | Every function in the port, its status and case count |
 | `closure.py` | Static call closure of the engine: `closure.tsv` (4.1.0), `--exe 4.1.5` writes `closure-4.1.5.tsv` with each function's 4.1.0 partner and same / changed / new |
+| `trace_match.py` | A whole real match (original `MATCH::unpack` of a `.pkm`, then `start` and the driver) under a block hook: coverage per closure function, `m10-trace-*` fixtures of the ported functions, call samples of the others filed by M4 batch (shared world per epoch, `world_ref`); arguments pointing into the caller's stack frame are kept as a stack segment. A sample also keeps its entry `esp` and the non-zero stack bytes below it (16 KB): the original reads leftovers of earlier calls there (uninitialised locals, e.g. `008c6ef0`), and without them some samples do not reproduce. A replayed match's worlds also carry the database stand-ins' memory and table (`standin`) and the archive they came from (`replay`) |
+| `check_samples.py` | Replays archived samples in the original: which ones reproduce (ready fixtures for their batch) and why the others do not. Samples of a replayed match run on the replay machine rebuilt from the same archive (its stand-in handlers), with the stand-in table restored; space above the world's heap is zeroed before each sample |
 | `pair_415.py` | Function pairing 4.1.0 -> 4.1.5 for the port (extends `machine_415`'s map by hand, layout and call-site pairs; `--check` prints the evidence) |
 
 ## How a case works

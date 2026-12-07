@@ -4,91 +4,152 @@
 # cases: 4.1.5 fixture cases that call the function directly; 0 with fn-verified means it is
 #   reached through callers whose fixtures pass (see note). exe: the build the status was earned on.
 address	name	bytes	js	status	exe	cases	note	addr_410
-00982670	RANDOM::mt_twist	168	src/core/random.js mtTwist	fn-verified	4.1.5	0	via mt_seed and get; reached via m1-attributes and others	009747a0
-009827c0	RANDOM::mt_seed	67	src/core/random.js mtSeed	fn-verified	4.1.5	22750		009748f0
-00982720	RANDOM::get	102	src/core/random.js get	fn-verified	4.1.5	250	first draw after a twist reads the index cell (624)	00974850
-00982790	random_below	8	src/core/random.js randomBelow	fn-verified	4.1.5	0	RANDOM object + 4; reached via m1-rand-logged and others	009748c0
+004368c0			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+004a30b0	T_DEL_STEP_ARRAY::get	50	src/core/person.js poolGet	fn-verified	4.1.5	0	via 008d6e40 (4.1.0 008cc730); reached via m2-angle and others	0050a9a0
+0071d620		70	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00717f50
+00787fa0		39	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00776260
+007b1650		75	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	007aa200
+007b24f0		142	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	007ab0a0
+007b4600			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+007b4790			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+008bc2d0	PLAYER_TACTICS::read	318		subsystem-verified		0	outside the engine closure (input boundary); P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b2760
+008bc720	PLAYER_TACTICS::copy	178	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	copy to a stack object; only used fields ported; reached via m2-kickoff and others	008b2bb0
+008bc7e0		62	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b2c70
+008bc8c0			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+008bc900	TACTICS::role_record	33	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	inlined in the port; reached via m2-kickoff and others	008b2d90
+008bcdc0	position_line_rank	61	src/core/positions.js lineRank	fn-verified	4.1.5	1254		008b3220
+008bce00		118	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b3260
+008be6c0	PLAYER_TACTICS::ctor	95	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	stack object; no lasting effect; reached via m2-kickoff and others	008b4b50
+008beab0	TACTICS::TACTICS	240	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b4f30
+008bf960			build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008bfa70		217	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b5ea0
+008bfb50		76	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b5f80
+008bfcf0			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+008c00b0			build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008c0270			build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008c0400			build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008c04e0			build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008c06e0		96	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b6a40
+008c0790	TACTICS::read	233		subsystem-verified		0	.tac reader; outside the engine closure (game load path, input boundary); P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b6af0
+008c0990		2217	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008b6cf0
+008c2ec0		143	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b9190
+008c34d0		29	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b97a0
+008c34f0	set_bytes8	59	src/core/person.js setBytes8	fn-verified	4.1.5	733		008b97c0
+008c3870		270	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b9b40
+008c3ba0		346	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008b9e90
+008c4360		230	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008ba650
+008c5490		33	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb770
+008c54c0		14	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb7a0
+008c54d0		14	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb7b0
+008c54e0		13	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb7c0
+008c54f0		25	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb7d0
+008c5510		21	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb7f0
+008c5530	MATCH::other_team	21	src/core/ball.js otherTeam	fn-verified	4.1.5	1497		008bb810
+008c5550	MATCH::random_below_logged	47	src/core/ball.js randomLogged	fn-verified	4.1.5	1498		008bb830
+008c5580		67	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bb860
+008c55d0		172	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008bb8b0
+008c58d0	MATCH_PERSON::place_at	176	src/core/person.js placeAt	fn-verified	4.1.5	2003		008bba10
+008c5980		246	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bbac0
+008c5a80		42	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bbbc0
+008c5ab0		124	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bbbf0
+008c5d20	MATCH_PERSON::vf2_008c5d20	492	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008bbe60
+008c5f10		75	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc050
+008c5f60		36	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc0a0
+008c5f90		395	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc0d0
+008c6120		18	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc260
+008c6140	MATCH_PERSON::relation_type1	77	src/core/cached.js personRelation	fn-verified	4.1.5	1878		008bc280
+008c6190	MATCH_PERSON::relation_type2	77	src/core/cached.js personRelation	fn-verified	4.1.5	1848		008bc2d0
+008c61e0		19	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc320
+008c6200		19	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc340
+008c6220		18	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc360
+008c6240		32	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc380
+008c6260		20	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc3a0
+008c6280		128	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc3c0
+008c6300		104	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc440
+008c6370		63	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc4b0
+008c63b0		87	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc4f0
+008c6410		467	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc550
+008c65f0		682	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bc730
 008c68e0	MATCH::rand_logged	48	src/core/random.js randLogged	fn-verified	4.1.5	1222	RANDOM at MATCH+0x427b8, logger at +0x427a8	008bca20
 008c6910	MATCH::rand_range_logged	68	src/core/random.js randRangeLogged	fn-verified	4.1.5	1228		008bca50
-008f8800	MATCH_PLAYER::effective_attribute	195	src/core/attributes.js effectiveAttribute	fn-verified	4.1.5	1774	4.1.5: new rules (version >= 0xdb, MATCH+8 clear): attribute doubled before the blend	008ee0b0
-008f88d0	MATCH_PLAYER::attribute_with_modifiers	1154	src/core/attributes.js attributeWithModifiers	fn-verified	4.1.5	2347	4.1.5: new rules: no consistency term, fatigue flag 0x4008 for /5000, 0x4000000 tested before 0x8; captain at manager+0x8e4; captain blend recurses on the captain, not this	008ee170
-008f86e0	MATCH_PLAYER::roll_by_rating	235	src/core/attributes.js rollByRating	fn-verified	4.1.5	2322		008edf90
+008c6960		66	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bcaa0
+008c69b0		89	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bcaf0
+008c6a10		7	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bcb50
+008c6b20		51	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008bcc60
+008c6b80	MATCH_PERSON::init_for_match	364	src/core/person.js initForMatch	fn-verified	4.1.5	968	4.1.5: shares-name byte cleared at +0x784 (4.1.0 +0x7a8)	008bccc0
+008cd600	MATCH_PLAYER::has_flag60	29	src/core/cached.js hasFlag60	fn-verified	4.1.5	1176		008c3380
+008cd6f0	MATCH_PLAYER::roll_reflexes	16	src/core/attributes.js rollReflexes	fn-verified	4.1.5	856		008c3470
+008cd730	MATCH_TEAM::is_ahead	138	src/core/cached.js teamCompare	fn-verified	4.1.5	1185	second tie score is the opponent's (decompiler shows this)	008c34b0
+008cd830	MATCH_TEAM::is_behind	138	src/core/cached.js teamCompare	fn-verified	4.1.5	1149	as 008cd730 (4.1.0 008c34b0)	008c35b0
+008cdaa0	spin_drift_x	63	src/core/ball.js spinDriftX	fn-verified	4.1.5	1427	distance_angle table, extrapolated from column 50 for amounts of 100 or more	008c3810
+008cdae0	spin_drift_y	63	src/core/ball.js spinDriftY	fn-verified	4.1.5	1413		008c3850
+008d05d0	angle_to	379	src/core/person.js angleTo	fn-verified	4.1.5	1250	40 calls per case; writes a debug global	008c6080
+008d0a20	vector_length	130	src/core/curve.js length	fn-verified	4.1.5	500		008c64d0
+008d0ab0	isqrt32	118	src/core/curve.js isqrt32	fn-verified	4.1.5	500		008c6560
+008d0b30	distance_between	28	src/core/ball.js distanceBetween	fn-verified	4.1.5	1499		008c65e0
+008d1310		680	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c6dc0
+008d17f0	MATCH::next_step_tick	335		todo		0		008c72a0
+008d1a70		231	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7520
+008d1b60	heading_difference	42	src/core/ball.js headingDifference	fn-verified	4.1.5	1495	writes debug global 0xe907e4	008c7610
+008d1b90		36	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7640
+008d1bc0		57	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7670
+008d1c00		64	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c76b0
+008d1c40		56	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c76f0
+008d1c80		41	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7730
+008d1cb0		37	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7760
+008d1ce0		57	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7790
+008d1d20		36	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c77d0
+008d1d50		67	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7800
+008d1da0		69	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7850
+008d1df0		58	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c78a0
+008d21d0	sqrt_by_table	54	src/core/ball.js sqrtTable	fn-verified	4.1.5	1498	out-of-range halving loop untested (the oracle stops on the error report)	008c7c80
+008d3da0	MATCH::display_minute	434		todo		0	4.1.5 differs from 4.1.0; clock*1.5/480+1, period caps	008c96e0
+008d3f60	table_distance	42	src/core/ball.js tableDistance	fn-verified	4.1.5	1498		008c98a0
+008d6e40	alloc_position_history	190	src/core/person.js allocPositionHistory	fn-verified	4.1.5	250	global pool at 0xed7834, grows by 40 via realloc	008cc730
+008daf30	MATCH::half_time	880		todo		0	4.1.5 differs from 4.1.0	008d0820
+008e01d0	MATCH::start	3376		subsystem-verified		0	4.1.5 differs from 4.1.0; runs team setup and setup_for_kickoff per player; P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008d7b40
+008e2610		556	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008d7050
+008e3100	MATCH::simulate	22154		todo		0	4.1.5 differs from 4.1.0; driver; a whole match runs in Unicorn (wholematch_probe.py)	008d88f0
+008e87c0	MATCH::unpack	1	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008dde10
+008e8fb0	position history pool ctor	22	src/core/person.js initPool	fn-verified	4.1.5	0	static, run by the world builder; reached via m2-angle and others	008de690
+008e9170	MATCH::MATCH	413	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008de850
+008f3db0	MATCH_PLAYER::second_or_main_position	20	src/core/positions.js secondOrMain	fn-verified	4.1.5	1254		008e96f0
+008f3e90		40	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008e97d0
 008f4020	MATCH_PLAYER::roll_finishing	16	src/core/attributes.js rollFinishing	fn-verified	4.1.5	847		008e9960
 008f4030	MATCH_PLAYER::roll_tackling	16	src/core/attributes.js rollTackling	fn-verified	4.1.5	891		008e9970
 008f4040	MATCH_PLAYER::roll_heading	16	src/core/attributes.js rollHeading	fn-verified	4.1.5	846		008e9980
 008f4090	MATCH_PLAYER::roll_long_shots	16	src/core/attributes.js rollLongShots	fn-verified	4.1.5	917		008e99d0
-008cd6f0	MATCH_PLAYER::roll_reflexes	16	src/core/attributes.js rollReflexes	fn-verified	4.1.5	856		008c3470
-008d0ab0	isqrt32	118	src/core/curve.js isqrt32	fn-verified	4.1.5	500		008c6560
-008d0a20	vector_length	130	src/core/curve.js length	fn-verified	4.1.5	500		008c64d0
-00958760	CURVE::init	286	src/core/curve.js init	fn-verified	4.1.5	20500		0094c500
-00957de0	CURVE::coefficients	224	src/core/curve.js coefficients	fn-verified	4.1.5	699		0094bb80
-00957ec0	CURVE::next_segment	259	src/core/curve.js nextSegment	fn-verified	4.1.5	699		0094bc60
-00958a10	CURVE::step	76	src/core/curve.js step	fn-verified	4.1.5	5276		0094c7b0
-00965ae0	MATCH::init_engine_constants	2057	src/core/constants.js initEngineConstants	fn-verified	4.1.5	10500	4.1.5: branches for versions 0xdb, >= 0xdc, >= 0xdd; f14/f18 fixed; f1c..f34 by version; block from +0xa0f2c moved by 8; all version branches (MATCH+6)	009598d0
-008e8fb0	position history pool ctor	22	src/core/person.js initPool	fn-verified	4.1.5	0	static, run by the world builder; reached via m2-angle and others	008de690
-004a30b0	T_DEL_STEP_ARRAY::get	50	src/core/person.js poolGet	fn-verified	4.1.5	0	via 008d6e40 (4.1.0 008cc730); reached via m2-angle and others	0050a9a0
-008d6e40	alloc_position_history	190	src/core/person.js allocPositionHistory	fn-verified	4.1.5	250	global pool at 0xed7834, grows by 40 via realloc	008cc730
-008d05d0	angle_to	379	src/core/person.js angleTo	fn-verified	4.1.5	1250	40 calls per case; writes a debug global	008c6080
-008c58d0	MATCH_PERSON::place_at	176	src/core/person.js placeAt	fn-verified	4.1.5	2003		008bba10
-008c6b80	MATCH_PERSON::init_for_match	364	src/core/person.js initForMatch	fn-verified	4.1.5	968	4.1.5: shares-name byte cleared at +0x784 (4.1.0 +0x7a8)	008bccc0
-008c34f0	set_bytes8	59	src/core/person.js setBytes8	fn-verified	4.1.5	733		008b97c0
-0095e2c0	MATCH_TEAM::relation_type1	62	src/core/person.js teamRelation	fn-verified	4.1.5	1248	this = a team	00951f90
-0095e300	MATCH_TEAM::relation_type2	62	src/core/person.js teamRelation	fn-verified	4.1.5	1246	this = a team	00951fd0
-00901550	MATCH_PLAYER::shares_name	111	src/core/person.js sharesName	fn-verified	4.1.5	1250	4.1.5: wide surname at +0x798 compared with wcscoll through 0097a7e0 (4.1.0 0096d4e0 used strcoll)	008f6da0
-0097a7e0	STRING::equals	36	src/core/crt.js strcoll	fn-verified	4.1.5	0	via 00901550 (4.1.0 008f6da0); reached via m2-kickoff and others	0096d4e0
-00901970	MATCH_PLAYER::spread_by_experience	135	src/core/person.js spreadByExperience	fn-verified	4.1.5	1250		008f71c0
-008c6140	MATCH_PERSON::relation_type1	77	src/core/cached.js personRelation	fn-verified	4.1.5	1878		008bc280
-008c6190	MATCH_PERSON::relation_type2	77	src/core/cached.js personRelation	fn-verified	4.1.5	1848		008bc2d0
-008cd600	MATCH_PLAYER::has_flag60	29	src/core/cached.js hasFlag60	fn-verified	4.1.5	1176		008c3380
-0095e580	MATCH_TEAM::match_flag	18	src/core/cached.js teamMatchFlag	fn-verified	4.1.5	1190		00952250
-0095e530	MATCH_TEAM::tie_score	69	src/core/cached.js teamTieScore	fn-verified	4.1.5	1116		00952200
-008cd730	MATCH_TEAM::is_ahead	138	src/core/cached.js teamCompare	fn-verified	4.1.5	1185	second tie score is the opponent's (decompiler shows this)	008c34b0
-008cd830	MATCH_TEAM::is_behind	138	src/core/cached.js teamCompare	fn-verified	4.1.5	1149	as 008cd730 (4.1.0 008c34b0)	008c35b0
-00968260	MATCH_MANAGER::value	67	src/core/cached.js managerValue	fn-verified	4.1.5	1216	this = team+0x444 (decompiler shows the player)	0095bd90
+008f44b0	MATCH_PLAYER::MATCH_PLAYER	134	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008e9df0
 008f46e0	MATCH_PLAYER::roll_b88	636	src/core/cached.js rollB88	fn-verified	4.1.5	986	writes global 0xda9e74	008ea020
-00901bc0	MATCH_PLAYER::roll_b40	3651	src/core/cached.js rollB40	fn-verified	4.1.5	2016	4.1.5: captain index at manager+0x8e4	008f7410
-00902b40	MATCH_PLAYER::refresh_cached_attributes	4256	src/core/cached.js refreshCachedAttributes	fn-verified	4.1.5	4488	4.1.5: flag words by version 0xdb/0xdc/0xdd/0xe0; +0xc00 from fatigue at 0xe0; manager+0x8e8; relation calls: player->captain, then captain->player	008f8390
-008bcdc0	position_line_rank	61	src/core/positions.js lineRank	fn-verified	4.1.5	1254		008b3220
 008f4960	MATCH_PLAYER::order_positions	229	src/core/positions.js orderPositions	fn-verified	4.1.5	1254	4.1.5: tactics at manager+0x8f0	008ea2a0
-008f3db0	MATCH_PLAYER::second_or_main_position	20	src/core/positions.js secondOrMain	fn-verified	4.1.5	1254		008e96f0
 008f4a50	MATCH_PLAYER::update_position_penalty	1580	src/core/positions.js updatePositionPenalty	fn-verified	4.1.5	1708	4.1.5: time scale at MATCH+0xa0f48; x87 at 53-bit precision; books time to +0xb70 twice for bit 4	008ea390
-00a40030	_ftol2	117	src/core/positions.js ftol	fn-verified	4.1.5	0	CRT; via 008f4a50 (4.1.0 008ea390); reached via m2-kickoff and others	00a2ff60
-008bc900	TACTICS::role_record	33	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	inlined in the port; reached via m2-kickoff and others	008b2d90
-008bc720	PLAYER_TACTICS::copy	178	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	copy to a stack object; only used fields ported; reached via m2-kickoff and others	008b2bb0
-008be6c0	PLAYER_TACTICS::ctor	95	src/core/positions.js applyTacticRole	fn-verified	4.1.5	0	stack object; no lasting effect; reached via m2-kickoff and others	008b4b50
+008f5490	MATCH_PLAYER::vf2_008f5490	1	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008eadd0
+008f6b80		106	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008ec4b0
+008f7170		220	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008ecab0
+008f86e0	MATCH_PLAYER::roll_by_rating	235	src/core/attributes.js rollByRating	fn-verified	4.1.5	2322		008edf90
+008f8800	MATCH_PLAYER::effective_attribute	195	src/core/attributes.js effectiveAttribute	fn-verified	4.1.5	1774	4.1.5: new rules (version >= 0xdb, MATCH+8 clear): attribute doubled before the blend	008ee0b0
+008f88d0	MATCH_PLAYER::attribute_with_modifiers	1154	src/core/attributes.js attributeWithModifiers	fn-verified	4.1.5	2347	4.1.5: new rules: no consistency term, fatigue flag 0x4008 for /5000, 0x4000000 tested before 0x8; captain at manager+0x8e4; captain blend recurses on the captain, not this	008ee170
+00901550	MATCH_PLAYER::shares_name	111	src/core/person.js sharesName	fn-verified	4.1.5	1250	4.1.5: wide surname at +0x798 compared with wcscoll through 0097a7e0 (4.1.0 0096d4e0 used strcoll)	008f6da0
+00901970	MATCH_PLAYER::spread_by_experience	135	src/core/person.js spreadByExperience	fn-verified	4.1.5	1250		008f71c0
+00901bc0	MATCH_PLAYER::roll_b40	3651	src/core/cached.js rollB40	fn-verified	4.1.5	2016	4.1.5: captain index at manager+0x8e4	008f7410
 00902a30	MATCH_PLAYER::apply_tactic_role	269	src/core/positions.js applyTacticRole	fn-verified	4.1.5	2038	4.1.5: tactics at manager+0x8f0; manager +0xcaa/+0xcae/+0xcb2	008f8280
-00907710	MATCH_PLAYER::setup_for_kickoff	3583	src/core/kickoff.js setupForKickoff	fn-verified	4.1.5	10008	4.1.5: version >= 0xdb: condition roll moved and fitness over 150, +0xb38 x3/2; version >= 0xdd: +0xbcc scale; +0x784/+0x788; relation calls on teams (decompiler shows none)	008fcd10
+00902b40	MATCH_PLAYER::refresh_cached_attributes	4256	src/core/cached.js refreshCachedAttributes	fn-verified	4.1.5	4488	4.1.5: flag words by version 0xdb/0xdc/0xdd/0xe0; +0xc00 from fatigue at 0xe0; manager+0x8e8; relation calls: player->captain, then captain->player	008f8390
+00905270		1618	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008fa9d0
 00907210	MATCH_PLAYER::init_from_player	1280	src/io/input.js (record)	todo		0	4.1.5 differs from 4.1.0; database boundary through virtual calls; replaced by the INPUT record	008fc810
-00958e10	MATCH_BALL::plot_bounce	7124	src/core/ball.js plotBounce	fn-verified	4.1.5	15000	4.1.5: version >= 0xdb: pull-back into the net carries the remainders of the tenths; 2132/2153 instructions covered; the rest is the error exit and padding. Near-goal post loop can hang in the original	0094cbb0
-008e3100	MATCH::simulate	22154		todo		0	4.1.5 differs from 4.1.0; driver; a whole match runs in Unicorn (wholematch_probe.py)	008d88f0
-008e01d0	MATCH::start	3376		todo		0	4.1.5 differs from 4.1.0; runs team setup and setup_for_kickoff per player	008d7b40
-009640e0	MATCH_TEAM::setup_for_kickoff	769		todo		0	4.1.5 differs from 4.1.0; calls 00907710 (4.1.0 008fcd10) per squad slot	00957d50
-00963090	MATCH_TEAM::pick_restart_taker	2313		todo		0	4.1.5 differs from 4.1.0; needs player +0x8a6==1 and +0x788 (4.1.0 +0x7ac)	00956d30
-008d3da0	MATCH::display_minute	434		todo		0	4.1.5 differs from 4.1.0; clock*1.5/480+1, period caps	008c96e0
-008d17f0	MATCH::next_step_tick	335		todo		0		008c72a0
-008daf30	MATCH::half_time	880		todo		0	4.1.5 differs from 4.1.0	008d0820
-00965520	MATCH_STADIUM::setup	460		todo		0	pitch size, crowd	00959310
-008c0790	TACTICS::read	233		todo		0	.tac reader; outside the engine closure (game load path, input boundary)	008b6af0
-008bc2d0	PLAYER_TACTICS::read	318		todo		0	outside the engine closure (input boundary)	008b2760
-008c5530	MATCH::other_team	21	src/core/ball.js otherTeam	fn-verified	4.1.5	1497		008bb810
-008c5550	MATCH::random_below_logged	47	src/core/ball.js randomLogged	fn-verified	4.1.5	1498		008bb830
-008cdaa0	spin_drift_x	63	src/core/ball.js spinDriftX	fn-verified	4.1.5	1427	distance_angle table, extrapolated from column 50 for amounts of 100 or more	008c3810
-008cdae0	spin_drift_y	63	src/core/ball.js spinDriftY	fn-verified	4.1.5	1413		008c3850
-008d0b30	distance_between	28	src/core/ball.js distanceBetween	fn-verified	4.1.5	1499		008c65e0
-008d21d0	sqrt_by_table	54	src/core/ball.js sqrtTable	fn-verified	4.1.5	1498	out-of-range halving loop untested (the oracle stops on the error report)	008c7c80
-008d3f60	table_distance	42	src/core/ball.js tableDistance	fn-verified	4.1.5	1498		008c98a0
-008d1b60	heading_difference	42	src/core/ball.js headingDifference	fn-verified	4.1.5	1495	writes debug global 0xe907e4	008c7610
+00907710	MATCH_PLAYER::setup_for_kickoff	3583	src/core/kickoff.js setupForKickoff	fn-verified	4.1.5	10008	4.1.5: version >= 0xdb: condition roll moved and fitness over 150, +0xb38 x3/2; version >= 0xdd: +0xbcc scale; +0x784/+0x788; relation calls on teams (decompiler shows none)	008fcd10
+0090f700		215	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00904640
+00910860		2990	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00905710
+00911410		36	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009062c0
 00957d20	CURVE::redirect	110	src/core/ball.js redirect	fn-verified	4.1.5	1816		0094bac0
 00957d90	CURVE::straight	72	src/core/ball.js straight	fn-verified	4.1.5	1824		0094bb30
-00958880	CURVE::resume	395	src/core/ball.js resume	fn-verified	4.1.5	1809		0094c620
-00958a60	MATCH_BALL::MATCH_BALL	58	src/core/ball.js construct	fn-verified	4.1.5	437		0094c800
-00958aa0	MATCH_BALL::init_for_match	867	src/core/ball.js initForMatch	fn-verified	4.1.5	2226		0094c840
+00957de0	CURVE::coefficients	224	src/core/curve.js coefficients	fn-verified	4.1.5	699		0094bb80
+00957ec0	CURVE::next_segment	259	src/core/curve.js nextSegment	fn-verified	4.1.5	699		0094bc60
 00957fd0	MATCH_BALL::clear_path	50	src/core/ball.js clearPath	fn-verified	4.1.5	1486		0094bd70
 00958010	MATCH_BALL::stamp_tick	16	src/core/ball.js stampTick	fn-verified	4.1.5	1498		0094bdb0
-00958330	MATCH_BALL::place_at	94	src/core/ball.js placeAt	fn-verified	4.1.5	1488		0094c0d0
-009582e0	MATCH_BALL::y_at	79	src/core/ball.js yAt	fn-verified	4.1.5	1502	no-ball-player branch only	0094c080
-009581a0	MATCH_BALL::point_at	306	src/core/ball.js pointAt	ported	4.1.5	0	no-ball-player branch verified; with a ball player it throws (needs 008c5980 (4.1.0 008bbac0) and 008d1310 (4.1.0 008c6dc0)); reached via m3-ball-state (no separate check)	0094bf40
 00958020	MATCH_BALL::point_now	375	src/core/ball.js pointAt	ported	4.1.5	0	as 009581a0 (4.1.0 0094bf40); reached via m3-ball-state (no separate check)	0094bdc0
+009581a0	MATCH_BALL::point_at	306	src/core/ball.js pointAt	ported	4.1.5	0	no-ball-player branch verified; with a ball player it throws (needs 008c5980 (4.1.0 008bbac0) and 008d1310 (4.1.0 008c6dc0)); reached via m3-ball-state (no separate check)	0094bf40
+009582e0	MATCH_BALL::y_at	79	src/core/ball.js yAt	fn-verified	4.1.5	1502	no-ball-player branch only	0094c080
+00958330	MATCH_BALL::place_at	94	src/core/ball.js placeAt	fn-verified	4.1.5	1488		0094c0d0
 00958490	MATCH_BALL::next_bounce_tick	85	src/core/ball.js nextBounceTick	fn-verified	4.1.5	1542		0094c230
 009584f0	MATCH_BALL::keep_in_play	238	src/core/ball.js keepInPlay	fn-verified	4.1.5	1488		0094c290
 009585e0	MATCH_BALL::near_own_goal	78	src/core/ball.js nearGoal	fn-verified	4.1.5	1519	byte return	0094c380
@@ -97,4 +158,51 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 009586b0	MATCH_BALL::near_own_line	51	src/core/ball.js nearOwnLine	fn-verified	4.1.5	1516	byte return	0094c450
 009586f0	MATCH_BALL::on_wing	72	src/core/ball.js onWing	fn-verified	4.1.5	1531	byte return	0094c490
 00958740	MATCH_BALL::last_tick	32	src/core/ball.js lastTick	ported	4.1.5	0	no-ball-player branch verified; reached via m3-ball-state (no separate check)	0094c4e0
+00958760	CURVE::init	286	src/core/curve.js init	fn-verified	4.1.5	20500		0094c500
+00958880	CURVE::resume	395	src/core/ball.js resume	fn-verified	4.1.5	1809		0094c620
+00958a10	CURVE::step	76	src/core/curve.js step	fn-verified	4.1.5	5276		0094c7b0
+00958a60	MATCH_BALL::MATCH_BALL	58	src/core/ball.js construct	fn-verified	4.1.5	437		0094c800
+00958aa0	MATCH_BALL::init_for_match	867	src/core/ball.js initForMatch	fn-verified	4.1.5	2226		0094c840
+00958e10	MATCH_BALL::plot_bounce	7124	src/core/ball.js plotBounce	fn-verified	4.1.5	15000	4.1.5: version >= 0xdb: pull-back into the net carries the remainders of the tenths; 2132/2153 instructions covered; the rest is the error exit and padding. Near-goal post loop can hang in the original	0094cbb0
+0095a9f0		189	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	0094e700
+0095aab0		189	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	0094e7c0
+0095ab70		124	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	0094e880
+0095abf0		124	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	0094e900
 0095ac70	MATCH_BALL::plot_kick	1480	src/core/ball.js plotPath	fn-verified	4.1.5	6000	only the logger call is uncovered	0094e980
+0095caf0	TACTIC_CHANGE::vf2_0095caf0	70	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009507c0
+0095ce30	MATCH_RELATIONSHIP::vf2_0095ce30	126	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00950b00
+0095cf10		36	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00950be0
+0095e2c0	MATCH_TEAM::relation_type1	62	src/core/person.js teamRelation	fn-verified	4.1.5	1248	this = a team	00951f90
+0095e300	MATCH_TEAM::relation_type2	62	src/core/person.js teamRelation	fn-verified	4.1.5	1246	this = a team	00951fd0
+0095e530	MATCH_TEAM::tie_score	69	src/core/cached.js teamTieScore	fn-verified	4.1.5	1116		00952200
+0095e580	MATCH_TEAM::match_flag	18	src/core/cached.js teamMatchFlag	fn-verified	4.1.5	1190		00952250
+0095e5a0		71	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00952270
+009614f0		2458	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	00955190
+00963090	MATCH_TEAM::pick_restart_taker	2313		todo		0	4.1.5 differs from 4.1.0; needs player +0x8a6==1 and +0x788 (4.1.0 +0x7ac)	00956d30
+009640e0	MATCH_TEAM::setup_for_kickoff	769		subsystem-verified		0	4.1.5 differs from 4.1.0; calls 00907710 (4.1.0 008fcd10) per squad slot; P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00957d50
+00964600	MATCH_MANAGER::MATCH_MANAGER	108	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00958410
+00964e10	MATCH_TEAM::vf2_00964e10	1190	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00958c00
+00965370	MATCH_TEAM::MATCH_TEAM	214	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00959160
+00965520	MATCH_STADIUM::setup	460		todo		0	pitch size, crowd	00959310
+009656f0	MATCH_STADIUM::set_weather_flags	179	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009594e0
+009657b0		15	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009595a0
+00965930	MATCH_STADIUM::vf2_00965930	271	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00959720
+00965ae0	MATCH::init_engine_constants	2057	src/core/constants.js initEngineConstants	fn-verified	4.1.5	10500	4.1.5: branches for versions 0xdb, >= 0xdc, >= 0xdd; f14/f18 fixed; f1c..f34 by version; block from +0xa0f2c moved by 8; all version branches (MATCH+6)	009598d0
+009664c0		213	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+009667d0	MATCH_MANAGER::vf2_009667d0	611	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	0095a3f0
+00967290		282	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	0095aeb0
+00968260	MATCH_MANAGER::value	67	src/core/cached.js managerValue	fn-verified	4.1.5	1216	this = team+0x444 (decompiler shows the player)	0095bd90
+0096a6f0		2122	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	0095e0c0
+00972800		52	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00965ec0
+00973f60		112	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009673b0
+009757f0			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+0097a7e0	STRING::equals	36	src/core/crt.js strcoll	fn-verified	4.1.5	0	via 00901550 (4.1.0 008f6da0); reached via m2-kickoff and others	0096d4e0
+00982670	RANDOM::mt_twist	168	src/core/random.js mtTwist	fn-verified	4.1.5	0	via mt_seed and get; reached via m1-attributes and others	009747a0
+00982720	RANDOM::get	102	src/core/random.js get	fn-verified	4.1.5	250	first draw after a twist reads the index cell (624)	00974850
+00982790	random_below	8	src/core/random.js randomBelow	fn-verified	4.1.5	0	RANDOM object + 4; reached via m1-rand-logged and others	009748c0
+009827c0	RANDOM::mt_seed	67	src/core/random.js mtSeed	fn-verified	4.1.5	22750		009748f0
+00982810	RANDOM::set_seeds	92	build.js/unpack.js/start.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	00974940
+00982870	RANDOM::RANDOM	116	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009749a0
+00995a30			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
+00a40030	_ftol2	117	src/core/positions.js ftol	fn-verified	4.1.5	0	CRT; via 008f4a50 (4.1.0 008ea390); reached via m2-kickoff and others	00a2ff60
+7c36695f			movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	

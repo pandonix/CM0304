@@ -1,0 +1,213 @@
+# Batch 4a call analysis (P1-M, 2026-12-05): MATCH_PLAYER::action (4.1.5 0093e8a0, 4.1.0 0092df20)
+# and every engine function it reaches that is not ported yet, on cm0304.exe 4.1.5. Generated from
+# copy/re/cm0304-4.1.5-chs/export/calls.tsv, tools/match-oracle/closure-4.1.5.tsv and the ported set
+# (port-ledger.tsv + src/test/ports*.js). Addresses, names and sizes only.
+# Descent stops at ported functions, non-engine classes and the roots of other batches
+# (4b 00933990, 4c 0094a690 / 00928d20, 4d 0091cd80, 00912020).
+# level: 0 = calls no unported engine function; n = 1 + the highest level among its unported callees
+#   (call cycles are cut where they close). Port in level order: a sub-batch only needs the ones before it.
+# sub: proposed sub-batch (4a-<level+1>, L = 2 KB or more, kept for a later pass of the same level; 4a-9 = action).
+# deps: unported callees (all in this file). ported: callees already ported (fixtures exist).
+# crt: CRT callees. shared: also reached from the roots of those batches. rand: draws random numbers
+#   (needs a seeded MATCH RANDOM in the fixture world).
+# this: the object the function works on: from its name, else a guess (?) from the largest field offset
+#   it reads through its first parameter in the 4.1.5 decompile (>= 0x40000 MATCH, >= 0x700 MATCH_PLAYER, else
+#   MATCH_PERSON). args: calling convention / stack arguments, from the same decompile.
+order	address	name	bytes	a410	vs410	level	sub	deps	ported	crt	shared	rand	this	args
+1	008f3d80		13	008e96c0	same	0	4a-1		008c68e0			rand	MATCH_PERSON?	fastcall/0
+2	008cd700		16	008c3480	same	0	4a-1		008c68e0			rand	MATCH_PLAYER?	fastcall/0
+3	008f3da0		16	008e96e0	same	0	4a-1		008c68e0		4b	rand	MATCH_PERSON?	fastcall/0
+4	008cd650		16	008c33d0	same	0	4a-1		008c68e0		4b,4c	rand	MATCH_PLAYER?	fastcall/0
+5	008f3f80		16	008e98c0	same	0	4a-1		008c68e0		4c,4c2	rand	MATCH_PLAYER?	fastcall/0
+6	008f3ff0		16	008e9930	same	0	4a-1		008c68e0		4b	rand		fastcall/0
+7	008cd670		16	008c33f0	same	0	4a-1		008c68e0		4c,big	rand	MATCH_PLAYER?	fastcall/0
+8	008cd6e0		16	008c3460	same	0	4a-1		008c68e0		4b,big	rand	MATCH_PLAYER?	fastcall/0
+9	008f4070		16	008e99b0	same	0	4a-1		008c68e0			rand	MATCH_PLAYER?	fastcall/0
+10	008cd660		16	008c33e0	same	0	4a-1		008c68e0		4c,4c2	rand	MATCH_PLAYER?	fastcall/0
+11	009663d0		17	0095a0b0	same	0	4a-1							cdecl/1
+12	008cd5e0		18	008c3360	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PLAYER?	fastcall/0
+13	008cd5c0		18	008c3340	same	0	4a-1				4b,4c,4c2		MATCH_PLAYER?	fastcall/0
+14	008f74b0		18	008ecdf0	same	0	4a-1				4b,4c		MATCH_PERSON?	fastcall/0
+15	008f6b60		21	008ec490	same	0	4a-1						MATCH_PERSON?	fastcall/0
+16	008f4440		21	008e9d80	same	0	4a-1				4c		MATCH?	fastcall/0
+17	0095dfd0		22	00951ca0	same	0	4a-1						MATCH_PERSON?	fastcall/0
+18	008d0b50		23	008c6600	same	0	4a-1						MATCH_PERSON?	fastcall/0
+19	008f4460		23	008e9da0	same	0	4a-1						MATCH?	thiscall/2
+20	008f3f10		25	008e9850	same	0	4a-1				4c2		MATCH_PLAYER?	fastcall/0
+21	008cd9c0		25	008c3730	same	0	4a-1						MATCH?	fastcall/0
+22	008f3e40		25	008e9780	same	0	4a-1				4c,4c2,big		MATCH_PLAYER?	fastcall/0
+23	008f3ec0		25	008e9800	same	0	4a-1				4c,4c2		MATCH_PLAYER?	fastcall/0
+24	008f4400		25	008e9d40	same	0	4a-1						MATCH?	thiscall/1
+25	008f3df0		25	008e9730	same	0	4a-1				4c,4c2		MATCH_PLAYER?	fastcall/0
+26	0095ddf0		26	00951ac0	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	thiscall/1
+27	008cd5a0		26	008c3320	same	0	4a-1		00905270		4b,4c,4c2,4d,big		MATCH_PLAYER?	fastcall/0
+28	00907120		26	008fc740	same	0	4a-1		00905270		4b,4c,4c2,4d,big		MATCH_PLAYER?	fastcall/0
+29	008cd580		26	008c3300	same	0	4a-1		00905270		4b,4c,4c2,4d,big		MATCH_PLAYER?	fastcall/0
+30	008d0240		28	008c5cf0	same	0	4a-1							cdecl/1
+31	008f3dd0		29	008e9710	same	0	4a-1				4c,4c2		MATCH_PLAYER?	fastcall/0
+32	008eace0		34	008e03d0	same	0	4a-1				4c			cdecl/2
+33	008f3f50		34	008e9890	same	0	4a-1		008c68e0		4b,4c,4d,big	rand	MATCH_PLAYER?	fastcall/0
+34	00904ec0		37	008fa630	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	fastcall/0
+35	00904ef0		37	008fa660	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+36	00901b30		40	008f7380	same	0	4a-1				4c,4c2		MATCH_PLAYER?	thiscall/1
+37	008f3e90		40	008e97d0	same	0	4a-1				4c,4c2		MATCH_PLAYER?	thiscall/1
+38	008f43d0		41	008e9d10	same	0	4a-1				4c		MATCH?	thiscall/2
+39	00904f80		43	008fa6f0	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+40	00904f20		43	008fa690	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+41	008d2500		43	008c7f60	changed	0	4a-1		00a40030	00a40030	4b,4c		MATCH_PERSON?	fastcall/0
+42	00904f50		43	008fa6c0	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+43	008f5b50		43	008eb490	same	0	4a-1						MATCH_PLAYER?	fastcall/0
+44	00904fb0		43	008fa720	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+45	008d21a0		44	008c7c50	same	0	4a-1						MATCH?	thiscall/2
+46	008f66f0		47	008ec000	same	0	4a-1				4c,4c2		MATCH_PLAYER?	fastcall/0
+47	008d2530		47	008c7f90	same	0	4a-1						MATCH?	thiscall/1
+48	008f4480		47	008e9dc0	same	0	4a-1						MATCH?	thiscall/2
+49	008f6ce0		48	008ec610	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+50	008f6d10		48	008ec640	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+51	00966430		50	0095a110	same	0	4a-1		00982790			rand	MATCH?	fastcall/0
+52	008f90f0		50	008ee940	same	0	4a-1		008c6280		4b		MATCH_PLAYER?	fastcall/0
+53	008f6e00		50	008ec730	same	0	4a-1				4c,4c2,big		MATCH_PERSON?	thiscall/2
+54	008f6d80		50	008ec6b0	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+55	008f6d40		50	008ec670	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+56	008f6dc0		50	008ec6f0	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+57	009663f0		50	0095a0d0	same	0	4a-1		00982790			rand	MATCH?	fastcall/0
+58	0095e340		52	00952010	same	0	4a-1						MATCH_PERSON?	fastcall/0
+59	009662f0		53	00959fd0	same	0	4a-1							thiscall/2
+60	0095dd70		54	00951a40	same	0	4a-1						MATCH_PERSON?	thiscall/1
+61	00967f80		55	0095bab0	changed	0	4a-1				4b		MATCH_PLAYER?	fastcall/0
+62	00905040		59	008fa7a0	same	0	4a-1		008d0b30		4b,4c,4d,big		MATCH_PERSON?	fastcall/0
+63	00905080		59	008fa7e0	same	0	4a-1		008d0b30		4b,4c,4c2,4d,big		MATCH_PERSON?	fastcall/0
+64	00901a80		63	008f72d0	same	0	4a-1				4c,big		MATCH_PERSON?	fastcall/0
+65	00901ac0		63	008f7310	same	0	4a-1				4c		MATCH_PERSON?	fastcall/0
+66	00904e80		64	008fa5f0	same	0	4a-1						MATCH_PERSON?	fastcall/0
+67	008cdb60		64	008c38d0	same	0	4a-1							cdecl/2
+68	008cdb20		64	008c3890	same	0	4a-1							cdecl/2
+69	00905170		67	008fa8d0	same	0	4a-1						MATCH_PERSON?	fastcall/0
+70	008ea2e0		67	008df9b0	same	0	4a-1							thiscall/2
+71	008f7010		68	008ec950	same	0	4a-1				4c,4c2		MATCH_PERSON?	thiscall/1
+72	008f93c0		68	008eec10	same	0	4a-1						MATCH_PERSON?	thiscall/1
+73	008f4110		69	008e9a50	same	0	4a-1				4b,4c,4c2,big		MATCH_PLAYER?	fastcall/0
+74	008f4160		69	008e9aa0	same	0	4a-1				4b,4c,4c2,big		MATCH_PLAYER?	fastcall/0
+75	008d0350		69	008c5e00	same	0	4a-1						MATCH_PERSON?	thiscall/3
+76	008f6c90		69	008ec5c0	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+77	008cd9e0		70	008c3750	same	0	4a-1				4c		MATCH?	thiscall/2
+78	008cd690		74	008c3410	same	0	4a-1		008c68e0		4c,4c2	rand	MATCH_PLAYER?	fastcall/0
+79	00904df0		76	008fa560	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	fastcall/0
+80	008d2340		80	008c7da0	same	0	4a-1						MATCH_PERSON?	fastcall/0
+81	008f6f00		80	008ec840	same	0	4a-1				4c,4c2		MATCH_PERSON?	thiscall/2
+82	008f6bf0		80	008ec520	same	0	4a-1				4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+83	008f6e40		83	008ec770	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	thiscall/2
+84	008ead10		85	008e0400	same	0	4a-1				4c			cdecl/2
+85	008fc2c0		88	008f1b10	same	0	4a-1				4b,4c,4c2,4d		MATCH_PLAYER?	fastcall/0
+86	008d2260		88	008c7d10	same	0	4a-1		00982790			rand	MATCH?	thiscall/2
+87	008c9930		89	008bfa00	same	0	4a-1		008c6410		4b,4c,4c2,4d,big			
+88	00966330		93	0095a010	same	0	4a-1							thiscall/2
+89	0095e380		93	00952050	same	0	4a-1						MATCH_PERSON?	thiscall/2
+90	008f9040		100	008ee890	same	0	4a-1						MATCH_PERSON?	thiscall/2
+91	008f6b80		106	008ec4b0	same	0	4a-1				4b,4c,4c2,4d,big		MATCH_PERSON?	thiscall/2
+92	008d68c0		111	008cc200	same	0	4a-1		008d1c40 008d1d20 008d1da0 008d1df0		4b,4c,4c2,4d,big		MATCH?	thiscall/1
+93	008f4600		113	008e9f40	same	0	4a-1						MATCH_PLAYER?	fastcall/0
+94	008f5860		113	008eb1a0	same	0	4a-1				4c,4c2			cdecl/0
+95	008d1940		115	008c73f0	same	0	4a-1				4b			thiscall/1
+96	008c9a20		116	008bfaf0	same	0	4a-1		008c5980 008d0a20					cdecl/3
+97	008f92c0		120	008eeb10	same	0	4a-1				4b,4c,4c2		MATCH_PLAYER?	fastcall/0
+98	008f9340		120	008eeb90	same	0	4a-1				4b,4c,4c2		MATCH_PLAYER?	fastcall/0
+99	008f4570		133	008e9eb0	same	0	4a-1				4c		MATCH_PLAYER?	thiscall/2
+100	008eabb0		139	008e02a0	same	0	4a-1				4c			cdecl/1
+101	008d0260		141	008c5d10	same	0	4a-1							cdecl/2
+102	008d6ce0		144	008cc620	same	0	4a-1			009740c0			MATCH_PERSON?	thiscall/1
+103	00967420		149	0095afe0	changed	0	4a-1				4c,4c2		MATCH_PLAYER?	fastcall/0
+104	008f9220		154	008eea70	same	0	4a-1		008d05d0		4b,4c,big			
+105	008ea850		158	008dff20	same	0	4a-1				4c			cdecl/1
+106	008c2520		165	008b87f0	same	0	4a-1							
+107	008fc210		166	008f1a60	same	0	4a-1				4b,4c,4c2,big		MATCH_PLAYER?	fastcall/0
+108	008f5ba0	MATCH::foul_type_severity	190	008eb4e0	same	0	4a-1						MATCH	
+109	008f9150		199	008ee9a0	same	0	4a-1		008c6410		4b,big			
+110	008f5c90		208	008eb5d0	changed	0	4a-1		008c68e0			rand	MATCH_PLAYER?	thiscall/1
+111	008d1fa0		218	008c7a50	same	0	4a-1				4b,4c		MATCH?	thiscall/3
+112	008c6e10		224	008bcf50	same	0	4a-1		008c6410 008d0a20 008d1b60		4b,4c,big		MATCH_PERSON?	thiscall/4
+113	008f5d60		234	008eb670	same	0	4a-1		008c68e0			rand	MATCH_PLAYER?	thiscall/2
+114	008f9410		245	008eec60	same	0	4a-1				big		MATCH_PLAYER?	thiscall/1
+115	00958390	MATCH_BALL::set_coords_to_ball_player	256	0094c130	same	0	4a-1		008c5980 008d1310	00981500			MATCH_BALL	
+116	009092d0		268	008fe770	same	0	4a-1		008c63b0 008d0b30 00905270		4b,4c,4d,big		MATCH_PLAYER?	thiscall/2
+117	008f8d60		313	008ee5b0	same	0	4a-1						MATCH_PERSON?	thiscall/1
+118	00908510		341	008fda10	changed	0	4a-1		008c68e0 008d0b30 00a40030	00a40030	4d	rand	MATCH_PLAYER?	thiscall/1
+119	008f7320		361	008ecc60	same	0	4a-1				4b,4c,4c2,big		MATCH_PLAYER?	fastcall/0
+120	008d0420		424	008c5ed0	changed	0	4a-1		00a40030	00a40030	4c,4c2,big		MATCH_PERSON?	thiscall/1
+121	008f6760		430	008ec070	same	0	4a-1						MATCH_PLAYER?	thiscall/3
+122	008f6930		485	008ec240	changed	0	4a-1		008c68e0			rand	MATCH_PLAYER?	fastcall/0
+123	008f5960		487	008eb2a0	same	0	4a-1						MATCH_PLAYER?	thiscall/1
+124	00905e40		644	008fb460	changed	0	4a-1		008c68e0 00901970 00902b40		4c,4d	rand	MATCH_PLAYER?	thiscall/1
+125	008d0750		654	008c6200	same	0	4a-1				4b,4c,4c2			cdecl/5
+126	008ea330		1244	008dfa00	changed	0	4a-1		00982790		4c	rand	MATCH_PLAYER?	thiscall/1
+127	008fb5a0		2424	008f0df0	same	0	4a-1L		008d05d0 008d1b60 00982790			rand	MATCH_PLAYER?	fastcall/0
+128	00904fe0		14	008ec7d0	same	1	4a-2	008f6e40			4b,4c		MATCH_PERSON?	fastcall/0
+129	00904de0		14	008fa550	same	1	4a-2	008f6b80			4b,4c,big		MATCH_PERSON?	fastcall/0
+130	008d2180		24	008c7c30	same	1	4a-2	008ea2e0					MATCH?	fastcall/0
+131	009050c0		46	008fa820	same	1	4a-2	008f6b80			4b,4c,4c2,big		MATCH_PERSON?	fastcall/0
+132	0095d3e0		50	009510b0	same	1	4a-2	008f7320			4b,4c,4c2,big		MATCH_PERSON?	fastcall/0
+133	008f6f50		52	008ec890	same	1	4a-2	008f6b80			4c		MATCH_PERSON?	thiscall/1
+134	008f6720		57	008ec030	changed	1	4a-2	008d0350					MATCH_PLAYER?	thiscall/2
+135	00905130		58	008fa890	same	1	4a-2	008f6b80			4c,4c2,big		MATCH_PERSON?	fastcall/0
+136	009050f0		58	008fa850	same	1	4a-2	008f6b80			4c,4c2,big		MATCH_PERSON?	fastcall/0
+137	008f6fd0		63	008ec910	same	1	4a-2	008f6b80			4c		MATCH_PERSON?	thiscall/1
+138	008f6f90		63	008ec8d0	same	1	4a-2	008f6b80			4c		MATCH_PERSON?	thiscall/1
+139	00904d70		82	008fa4e0	same	1	4a-2	008f7010			4c,4c2		MATCH_PLAYER?	fastcall/0
+140	008eb3f0		90	008e0b20	same	1	4a-2	008eabb0			4c			cdecl/2
+141	008f70b0		178	008ec9f0	same	1	4a-2	008f6b80 008f6bf0 008f6c90			4b,4c,4c2,big		MATCH_PERSON?	thiscall/2
+142	008c9860		197	008bf930	same	1	4a-2	008d6ce0	00982790			rand		
+143	008c6d20	MATCH_REFEREE::whistle	228	008bce60	same	1	4a-2	008d68c0					MATCH_REFEREE	
+144	00900270		302	008f5ac0	changed	1	4a-2	008d0420 008fc210	008c68e0 008cd830			rand	MATCH_PLAYER?	fastcall/0
+145	008f7a00		310	008ed340	same	1	4a-2	008cdb20 008cdb60 00958390	008c6410 008c68e0 008c6910 008d1a70 0095ac70			rand	MATCH_PLAYER?	fastcall/0
+146	00909760		419	008fec00	same	1	4a-2	008c9930 00905e40	008c6410 008c68e0 008d1b60			rand	MATCH_PLAYER?	fastcall/0
+147	00908a50		420	008fdf00	changed	1	4a-2	008fc2c0 00904ef0 00904f50 00904f80 0095ddf0			4c,4c2,4d		MATCH_PLAYER?	fastcall/0
+148	008d3da0	MATCH::display_minute	434	008c96e0	changed	1	4a-2	008d2340	00a40030	00a40030			MATCH	
+149	008fbf20		443	008f1770	same	1	4a-2	008f5ba0	008c68e0			rand		cdecl/3
+150	008d1060		687	008c6b10	same	1	4a-2	008cd9e0	008c63b0 008d0a20 00958330 0095ac70 00982790			rand	MATCH?	thiscall/3
+151	0090f190		860	00904210	changed	1	4a-2	008c9930 00905040 00905080 009092d0	008c63b0 008c6410 008d0b30 00905270		4b,4c,4d,big		MATCH_PLAYER?	thiscall/4
+152	009093f0		872	008fe890	same	1	4a-2	008f6b80	008c6410 008c68e0 008cdaa0 008cdae0 008d1b60		4b,4c,big	rand	MATCH_PLAYER?	thiscall/4
+153	008d4680		954	008c9fc0	same	1	4a-2	008cd9e0 008d2260	008c63b0 008d0a20 00958330 00958630 0095ac70 00982790			rand	MATCH?	thiscall/2
+154	008d0ca0		954	008c6750	same	1	4a-2	008cd9e0	008c63b0 008d0b30 00958330 0095aab0 0095ac70 00982790			rand	MATCH?	thiscall/2
+155	00908670		990	008fdb70	changed	1	4a-2	008c9930 008cd5a0 008d68c0 008f6b80 008f6e40 00904f20 00904f50 00904f80 00905040 0095ddf0	00905270		4b,4d,big		MATCH_PLAYER?	thiscall/1
+156	008f7b40		2539	008ed480	changed	1	4a-2L	008cdb20 008cdb60	008c34f0 008c68e0 008c6910 008c6960 008c69b0 008c6a10 008d05d0 008d1a70 008d1b60 00958330 00958490 0095ac70			rand	MATCH_PLAYER?	thiscall/1
+157	008fdcb0		2607	008f3500	same	1	4a-2L	008d2500	008cd830 00982790		4c	rand	MATCH_PLAYER?	thiscall/1
+158	008d2980		3910	008c83e0	changed	1	4a-2L	008d0750 008f6b80 008f74b0	008d0a20 008d0b30 008d1a70 008d1b60					
+159	008c6ef0		5199	008bd030	changed	1	4a-2L	008d0750 00904f20	008c5980 008c6280 008c6410 008c65f0 008cdaa0 008cdae0 008d05d0 008d0b30 008d1a70 008d1b60		4c			
+160	005ac640		13	005ab250	same	2	4a-3	008d3da0					MATCH_PERSON?	fastcall/0
+161	008f5b80		32	008eb4c0	same	2	4a-3	008c6ef0						cdecl/4
+162	0090f4f0		36	00904430	same	2	4a-3	0090f190			4d			thiscall/1
+163	008cdcc0		48	008c3a30	same	2	4a-3	0095d3e0			4b,4c,4c2,big		MATCH_PLAYER?	fastcall/0
+164	0090aeb0		180	00900350	same	2	4a-3	00908a50	008d0b30				MATCH_PLAYER?	thiscall/1
+165	0090cbf0		196	00901c70	same	2	4a-3	008f6b80 008fc2c0 00908a50	008d1cb0		4c,4d		MATCH_PLAYER?	thiscall/2
+166	00908ce0		858	008fe180	same	2	4a-3	008f6dc0 00904d70 00967420			4c,4c2		MATCH_PLAYER?	thiscall/2
+167	0091c940		1088	00911550	changed	2	4a-3	0090f190	00905270		4b,4c		MATCH_PLAYER?	fastcall/0
+168	00972f70		3773	009665f0	changed	2	4a-3L	008c6ef0 008d0240 008d0260 008f6b80 00904de0 00904df0 00904f20 00904f50 009050c0	008c6370 008c6410 008c68e0 008cdaa0 008cdae0			rand		
+169	008eb510		4877	008e0c70	same	2	4a-3L	008ea850 008eace0 008ead10 008eb3f0 008f6b80 00904df0	00982790		4c	rand	MATCH_PLAYER?	thiscall/2
+170	008cae40		8562	008c0f10	changed	2	4a-3L	008c9930 008c9a20 00904ec0 00904f50 00905080 009050c0	008c54f0 008c5530 008c63b0 008c6410 008c68e0 008c6910 008d0b30 008d1b60 009581a0 00958490 00982790			rand		
+171	0090f140		80	009041c0	same	3	4a-4	00908ce0			4c,4c2		MATCH_PLAYER?	thiscall/2
+172	0090f520		158	00904460	same	3	4a-4	008f9040 0090cbf0	008c63b0				MATCH_PLAYER?	fastcall/0
+173	008f6550		269	008ebe60	same	3	4a-4	008cdcc0	008cdaa0 008cdae0		4b,4c,big		MATCH_PERSON?	thiscall/1
+174	008f6010		487	008eb920	same	3	4a-4	008cdcc0			4c,big		MATCH_PLAYER?	thiscall/1
+175	008eecc0		1188	008e4420	same	3	4a-4	008ea330 008eb510 008ef170 008fdcb0	00982790		4c	rand		
+176	0090c6f0		1274	00901770	same	3	4a-4	008c6d20 008cae40 008cd9e0 008cdb20 008cdb60 008f5960 008f9150 00905e40 00958390 0095dfd0 009662f0 00966330	008c34f0 008c6910 008c69b0 008c6a10 008d0b30 00905270 00958490 0095ac70				MATCH_PLAYER?	fastcall/0
+177	008d3f90		1776	008c98d0	same	3	4a-4	008c6d20 008cae40 008cd9e0 0095dfd0	008c63b0 008d05d0 008d0b30 008d1a70 00958330 00958630 0095aab0 0095ac70 00982790			rand	MATCH?	thiscall/4
+178	008c8370	MATCH_REFEREE::judge_challenge	5076	008be440	same	3	4a-4L	008f6b80 00904de0 00908510 0090f4f0	008c68e0 00982790			rand	MATCH_REFEREE	
+179	0095e260		90	00951f30	same	4	4a-5	008eecc0					MATCH_PERSON?	thiscall/3
+180	008fe7c0		98	008f4010	same	4	4a-5	008eecc0			4c		MATCH_PLAYER?	thiscall/3
+181	008fe830		164	008f4080	same	4	4a-5	008eecc0						
+182	0090f700		215	00904640	same	4	4a-5	008fc2c0 00900270 0090aeb0 0090f520	008c5980				MATCH_PLAYER?	fastcall/0
+183	008ef170		239	008e48d0	same	4	4a-5	008d1fa0 008eecc0			4c		MATCH_PLAYER?	thiscall/1
+184	00910860		2990	00905710	changed	4	4a-5L	008d68c0 008f3e90 008f66f0 008f6ce0 008f6d80 008f92c0 008fc210 009050c0 009050f0 00905130 0090f140	008bc900 008be6c0 008cd730 008cd830 008d0b30 008d1cb0	00a40140	4c,4c2			
+185	00909a90		5146	008fef30	same	4	4a-5L	008c6e10 008c9930 008cdcc0 008f6550 008f6b80 008f6bf0 008f9220 00904df0 00904f50 00905080 009050c0 009093f0	008c5980 008c63b0 008c6410 008c68e0 008cdaa0 008cdae0 008d05d0 008d0b30 008d1b60 00905270		4b,4c,big	rand		
+186	0090ccc0		6852	00901d40	changed	4	4a-5L	008cd5a0 008cd5e0 008f6010 008f6b80 008f6bf0 008f6d10 008f6dc0 008f6f90 008f6fd0 008f7010 00904df0 00904f20 00904fb0 009050c0 009050f0 00905130 0095dd70	008c61e0 008c6200 008c63b0 008c6410				MATCH_PLAYER?	fastcall/0
+187	00911410		36	009062c0	same	5	4a-6	0090f700	008c58d0					cdecl/3
+188	00961390		348	00955030	same	5	4a-6	0095e260	009586b0 00982790			rand	MATCH_PERSON?	thiscall/1
+189	009058d0		1388	008faef0	changed	5	4a-6	008d2980 008fdcb0 008fe7c0 0095dd70 0095e260	008d05d0 008d1b60				MATCH_PLAYER?	thiscall/1
+190	00919f20		10783	0090eb30	changed	5	4a-6L	008cd5e0 008d0420 008d68c0 008f3dd0 008f3df0 008f3e40 008f3ec0 008f4110 008f4160 008f6ce0 008f6d40 008f6d80 008f6dc0 008f6e00 008f6e40 008f6f00 008f70b0 008f92c0 008f9340 008fc210 00901b30 00904ec0 00904ef0 00904f20 00904f80 009050c0 00910860	008c6200 008c6240 008c63b0 008c6410 008c68e0 008c6910 008c6a10 008cd600 008cd730 008cd830 008cdaa0 008cdae0 008d05d0 008d1b60 008d1c00 008d1ce0 008d1d50 008d1da0 008d1df0		4c,4c2	rand		
+191	009260a0		1408	00917400	same	6	4a-7	008cd5c0 008f6d10 008f6d80 008f6e00 008f92c0 008fc210 008fc2c0 00908a50 00919f20	009581a0		4c,4c2		MATCH_PLAYER?	thiscall/3
+192	0090e7c0		2003	00903840	same	6	4a-7L	008c6d20 008cae40 008d2180 008d2530 008d68c0 008f5960 008f6b80 008f6bf0 008f6d80 008f6dc0 008f9410 008fe830 0090ccc0 0095dfd0 00961390	008c68e0 008c6a10 008d0b30 00958010 00958330 00958490 0095ac70			rand	MATCH_PLAYER?	fastcall/0
+193	009274e0		5814	00918740	changed	6	4a-7L	008c9930 008cd5a0 008d0b50 008d1fa0 008d68c0 008f3f50 008f6b80 008f6bf0 008f6f50 008fc2c0 008fe7c0 008fe830 00904df0 00904ef0 00904f50 00904f80 00905040 00905080 009050c0 00905e40 009093f0 00909a90 0090cbf0 0090f190 0091c940 0095dd70 0095e340 00961390 00967f80	008c6280 008c63b0 008c6410 008c68e0 008cdaa0 008cdae0 008d1df0 00905270 00957fd0			rand	MATCH_PLAYER?	thiscall/2
+194	00927200		730	00918460	changed	7	4a-7	008cd5e0 008f3dd0 008f3df0 008f3f10 008f5860 008f5b50 008f6f50 009050c0 009260a0	008d0b30				MATCH_PLAYER?	fastcall/0
+195	00928c90		136	00919ef0	same	8	4a-7	0090f700 00927200	008c58d0				MATCH_PLAYER?	thiscall/2
+196	0093e250		1523	0092d8d0	changed	9	4a-7	008d68c0 008f6720 008f6760 00928c90 009663f0 00966430	008c5f90 008c68e0			rand		
+197	0093e8a0	MATCH_PLAYER::action	43386	0092df20	changed	10	4a-9	005ac640 008c2520 008c6d20 008c6ef0 008c8370 008c9860 008c9930 008cae40 008cd580 008cd5a0 008cd5c0 008cd5e0 008cd650 008cd660 008cd670 008cd690 008cd6e0 008cd700 008cd9c0 008cd9e0 008cdb20 008cdb60 008d0ca0 008d1060 008d1940 008d21a0 008d3f90 008d4680 008d68c0 008f3d80 008f3da0 008f3df0 008f3e40 008f3f50 008f3f80 008f3ff0 008f4070 008f43d0 008f4400 008f4440 008f4460 008f4480 008f4570 008f4600 008f5960 008f5b50 008f5b80 008f5ba0 008f5c90 008f5d60 008f6930 008f6b60 008f6b80 008f6bf0 008f6c90 008f6ce0 008f6d10 008f6d40 008f6f50 008f6f90 008f6fd0 008f74b0 008f7a00 008f7b40 008f8d60 008f90f0 008f9150 008f93c0 008fb5a0 008fbf20 008fc2c0 008fdcb0 008fe7c0 008fe830 00901a80 00901ac0 00904de0 00904df0 00904e80 00904ec0 00904f20 00904f50 00904f80 00904fb0 00904fe0 00905040 00905080 009050c0 009050f0 00905130 00905170 009058d0 00905e40 00907120 00908670 009093f0 00909760 00909a90 0090c6f0 0090cbf0 0090e7c0 00911410 0091c940 009274e0 00928c90 0093e250 00958390 0095dd70 0095dfd0 0095e380 009662f0 00966330 009663d0 00972f70	008c34f0 008c54c0 008c54d0 008c5f60 008c5f90 008c6280 008c6300 008c63b0 008c6410 008c68e0 008c6910 008c6a10 008c6b20 008cd600 008cd6f0 008cdaa0 008cdae0 008d05d0 008d0b30 008d1b60 008f4020 008f4030 009581a0 00958330 00958490 0095ac70 0095e2c0	0045fb70 00981500		rand	MATCH_PLAYER	

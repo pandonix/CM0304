@@ -35,6 +35,14 @@ function image(file) {
   return images.get(file);
 }
 
+// A doc may keep its world in a shared file (call samples of
+// tools/match-oracle/trace_match.py: one world per epoch, cases per batch).
+function resolve(doc, file) {
+  if (!doc.world_ref) return doc;
+  const w = JSON.parse(fs.readFileSync(path.resolve(path.dirname(file), '..', doc.world_ref), 'utf8'));
+  return { ...w, ...doc, world: w.world, group: doc.group };
+}
+
 function setup(doc) {
   const world = zlib.gunzipSync(Buffer.from(doc.world, 'base64'));
   const m = new TrackedMem(doc.heap_base, doc.heap_size);
@@ -45,6 +53,10 @@ function setup(doc) {
   const pristine = image(doc.image_file).slice();
   for (const [addr, hx] of doc.image_changes || []) pristine.set(Buffer.from(hx, 'hex'), addr - doc.image_base);
   const img = m.addSegment(doc.image_base, pristine.slice());
+  // Real-match traces keep calls whose arguments point into the caller's
+  // stack frame: the stack is a zeroed segment, each case writes the bytes
+  // it needs.
+  const stack = doc.stack ? m.addSegment(doc.stack[0], new Uint8Array(doc.stack[1])) : null;
   // The page as it is before any case runs.
   const reference = page => {
     const a = page * PAGE;
@@ -54,6 +66,7 @@ function setup(doc) {
       return out;
     }
     if (a >= img.base && a < img.end) return pristine.subarray(a - img.base, a - img.base + PAGE);
+    if (stack && a >= stack.base && a < stack.end) return new Uint8Array(PAGE);
     throw new Error('page outside tracked memory: ' + hex(a));
   };
   return { m, world, reference, worldSizes: new Map(doc.sizes) };
@@ -66,15 +79,18 @@ function pageView(m, page) {
 }
 
 function runGroup(file) {
-  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const doc = resolve(JSON.parse(fs.readFileSync(file, 'utf8')), file);
   assert.strictEqual(doc.format, 2, `${file}: regenerate fixtures (format ${doc.format})`);
   const { m, world, reference, worldSizes } = setup(doc);
   const stats = { cases: 0, calls: 0, fns: new Set() };
   doc.cases.forEach((c, ci) => {
     for (const p of m.dirty) pageView(m, p).set(reference(p));
     m.dirty.clear();
-    m.brk = doc.heap_base + world.length;
+    // Real-match traces: a case may start after allocations the world does
+    // not hold (its heap end and the new blocks' sizes come with the case).
+    m.brk = c.brk !== undefined ? c.brk : doc.heap_base + world.length;
     m.sizes = new Map(worldSizes);
+    for (const [a, n] of c.sizes || []) m.sizes.set(a, n);
     // Expected bytes per page: reference + writes + the original's changes.
     const expected = new Map();
     const touch = (addr, hx, isWrite) => {
@@ -125,3 +141,5 @@ for (const f of files) {
     assert.ok(st.cases > 0);
   });
 }
+
+module.exports = { runGroup };

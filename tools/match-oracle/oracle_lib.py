@@ -276,17 +276,24 @@ def merge(runs):
 
 
 def diff(a, b, base):
+    """Runs [address, hex of b] where a and b differ; a run goes on over a
+    single equal byte (two equal bytes end it). Equal 64-byte chunks are
+    skipped without a byte loop."""
+    a, b = bytes(a), bytes(b)
+    n = len(a)
+    idx = []
+    for c in range(0, n, 64):
+        if a[c:c + 64] != b[c:c + 64]:
+            idx += [k for k in range(c, min(c + 64, n)) if a[k] != b[k]]
     out = []
-    i, n = 0, len(a)
-    while i < n:
-        if a[i] != b[i]:
-            j = i
-            while j < n and (a[j] != b[j] or (j + 1 < n and a[j + 1] != b[j + 1])):
-                j += 1
-            out.append([base + i, b[i:j].hex()])
-            i = j
-        else:
-            i += 1
+    k = 0
+    while k < len(idx):
+        i = last = idx[k]
+        k += 1
+        while k < len(idx) and idx[k] - last <= 2:
+            last = idx[k]
+            k += 1
+        out.append([base + i, b[i:last + 1].hex()])
     return out
 
 
