@@ -67,13 +67,28 @@ if (meta.stage === 'start' || meta.stage.startsWith('start@')) {
       tp += 2 * info.length + 2;
     }
   }
+  // The competition record's u16 +0x60 as the game had it at kick-off: the
+  // game's match build (008e97c0) copied it to MATCH +0x3e, which the archive
+  // keeps (replay_pkm.Replay.set_competition_from_archive, the same step).
+  const comp = m.u32(match + 0x18);
+  if (comp !== 0) m.w16(comp + 0x60, m.u16(match + 0x3e));
+  const clubInfo = new Map(input.log.filter(([, kind]) => kind === 'club').map(([h, , info]) => [h, info]));
   const S = require('../core/start.js');
+  // MATCH_TEAM +0x27 as the game's build leaves it (see S.restoreIsAway);
+  // the caller passes whether this match gets it (replay_pkm's rule).
+  if (meta.restore_is_away) S.restoreIsAway(m, match);
   S.start(m, match, 0, 0, Object.assign({
-    // The oracle's clubs carry no kits (kit list count 0), so 0074d390 /
-    // 0074d370 give their defaults, two colour globals of the image.
+    // 0074d390 (which 0: a kit's second colour, 00752a60) / 0074d370
+    // (which 1: its first, 00752a00) of the club's kit `idx`, from the
+    // save's club record (meta.club_kits by uid, the kits the original was
+    // served); a club without that kit gives one of two colour globals.
     kitColour: (club, which, idx) => {
-      if (idx !== 0) throw new Error('kit colour index ' + idx);
-      return m.u32(which === 0 ? 0x00d4554c : 0x00d454fc);
+      const info = clubInfo.get(club);
+      const kits = (info && meta.club_kits && meta.club_kits[String(info.uid)]) || [];
+      const c = (idx << 24) >> 24;
+      if (c >= 0 && c < kits.length) return kits[c][which === 0 ? 1 : 0] >>> 0;
+      const first = c === 0 ? which === 0 : which !== 0;
+      return m.u32(first ? 0x00d4554c : 0x00d454fc);
     },
   }, input), meta.stage === 'start' ? null : meta.stage.slice(6));
 }

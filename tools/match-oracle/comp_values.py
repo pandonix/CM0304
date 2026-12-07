@@ -12,6 +12,26 @@ save's game_db.dat, as far as the competition table:
   DB+0x10  00743220   (11,351 records)
   DB+0x14  00742e10   (1,444 records)
   DB+0x18  00743620   competitions: COMP, read by COMP::vf3 0072af80
+  DB+0x1c  00743a20, DB+0x20 00743e20, DB+0x24 00744220, DB+0x28 00744620,
+  DB+0x2c  00744a20   nations (230 in save 222)
+
+A COMP holds three record references as indexes in the file, which the
+database's link pass (COMP::vf4 0072aa60) turns into pointers: +0x48 into
+DB+0x1c (00731830), +0x4c into the nations DB+0x2c (00731980), +0x50 into the
+clubs DB+0x14 (00731750); -1 becomes a null pointer. +0x10 goes to DB+0x6c
+(00731de0, a later table not read here). The match code compares such a
+record's uid (vtable slot 2) with people's and teams' nation uids (e.g. the
+post-match manager step 009675a0 asks the competition's nation), so the uids
+of the three tables are kept too ('refs': table offset -> uid by index).
+
+The club (DB+0x14, CLUB) and nation (DB+0x2c, NATION) tables also give,
+per record ('teams': table -> index -> {uid, x10, kits}), the byte +0x10
+(0 for a club, 1 for a nation; TEAM_BASE's constructor 0074d1a0 copies it to
++0x24) and the kits: a list at +0x40 (count +0x48, 8-byte entries read
+through the list's get, vtable +0x24). MATCH::start asks kit 0 of both
+teams (0074d390 / 0074d370 -> 00752a60 / 00752a00 on the archive club's
++0x1c, a record of one of these tables) for the team colours it stores in
+MATCH_STATS; replay_pkm gives its club and nation stand-ins these values.
 
 Each table is the original's polymorphic reader (u32 count, then per record
 a type byte, the record's own reader and DATABASE_RECORD's id and uid). The
@@ -51,8 +71,15 @@ from machine import OracleError                  # noqa: E402
 
 HEADER = 12              # game-file header (compression, ".dat", u16 version, u8)
 DB_HEADER = 25           # 0072be60: u32 +0xa4, SI_DATE +0xd0, +0xdc, u8 +0xe8, SI_DATE +0xb0, +0xbc
-TABLES = ((0x0c, 0x00742600), (0x10, 0x00743220), (0x14, 0x00742e10), (0x18, 0x00743620))
+TABLES = ((0x0c, 0x00742600), (0x10, 0x00743220), (0x14, 0x00742e10), (0x18, 0x00743620),
+          (0x1c, 0x00743a20), (0x20, 0x00743e20), (0x24, 0x00744220), (0x28, 0x00744620),
+          (0x2c, 0x00744a20))
 COMP_TABLE = 0x18
+# COMP field -> the DB table its index refers to (COMP::vf4 0072aa60)
+COMP_REFS = {0x48: 0x1c, 0x4c: 0x2c, 0x50: 0x14}
+REF_TABLES = sorted(set(COMP_REFS.values()))
+# Tables whose records an archive's TEAM_BASE points at (+0x1c): clubs and nations
+TEAM_TABLES = (0x14, 0x2c)
 # Scalar fields of a COMP record (COMP::vf3 0072af80, in read order).
 COMP_FIELDS = (('x60', 0x60, 'h'), ('x63', 0x63, 'B'), ('x64', 0x64, 'B'), ('x48', 0x48, 'i'),
                ('x4c', 0x4c, 'i'), ('x50', 0x50, 'i'), ('x10', 0x10, 'i'), ('x14', 0x14, 'i'),
@@ -107,6 +134,8 @@ def read_competitions(game_db):
     st.pos = DB_HEADER
     spans = {}
     for off, fn in TABLES:
+        if off == 0x24 and version < 0x25:      # DATABASE::load reads it from version 0x25
+            continue
         p0 = st.pos
         n, = struct.unpack_from('<i', body, p0)
         mc.fault = None
@@ -122,7 +151,23 @@ def read_competitions(game_db):
         for name, off, fmt in COMP_FIELDS:
             rec[name] = struct.unpack('<' + fmt, mc.read(o + off, struct.calcsize(fmt)))[0]
         comps[i] = rec
-    return header, comps, spans
+    refs = {f'{off:#x}': [mc.i32(o + 4) for _, o in sorted(db.stored[f'db+{off:#x}'].items())]
+            for off in REF_TABLES}
+    for off in REF_TABLES:
+        if sorted(db.stored[f'db+{off:#x}']) != list(range(len(refs[f'{off:#x}']))):
+            raise OracleError(f'{game_db}: table +{off:#x} indexes are not 0..n-1')
+    teams = {}
+    out = mc.alloc(16)
+    for off in TEAM_TABLES:
+        recs = teams[f'{off:#x}'] = {}
+        for i, o in sorted(db.stored[f'db+{off:#x}'].items()):
+            n = mc.i8(o + 0x48)
+            ks = []
+            for k in range(max(0, n)):
+                mc.call(mc.u32(mc.u32(o + 0x40) + 0x24), [out, k], ecx=o + 0x40)
+                ks.append([mc.u32(out), mc.u32(out + 4)])
+            recs[str(i)] = {'uid': mc.i32(o + 4), 'x10': mc.u8(o + 0x10), 'kits': ks}
+    return header, comps, spans, refs, teams
 
 
 def comp_values_path(save_dir):
@@ -140,13 +185,38 @@ def load(save_dir):
     return None
 
 
+def load_teams(save_dir):
+    """{table offset: {index: {'uid', 'x10', 'kits'}}} of the club (DB+0x14)
+    and nation (DB+0x2c) records, or None."""
+    for d in (save_dir, os.path.dirname(os.path.abspath(save_dir))):
+        p = comp_values_path(d)
+        if os.path.exists(p) and os.path.isdir(os.path.join(d, 'members')):
+            j = json.load(open(p))
+            if 'teams' not in j:
+                return None
+            return {int(t, 16): {int(k): v for k, v in recs.items()} for t, recs in j['teams'].items()}
+    return None
+
+
+def load_refs(save_dir):
+    """{table offset: [uid by index]} of the tables a COMP refers to, or None
+    (comp_values.json written before the references were kept)."""
+    for d in (save_dir, os.path.dirname(os.path.abspath(save_dir))):
+        p = comp_values_path(d)
+        if os.path.exists(p) and os.path.isdir(os.path.join(d, 'members')):
+            j = json.load(open(p))
+            return {int(k, 16): v for k, v in j['refs'].items()} if 'refs' in j else None
+    return None
+
+
 def run(save_dir):
     t0 = time.time()
     game_db = os.path.join(save_dir, 'members', 'game_db.dat')
-    header, comps, spans = read_competitions(game_db)
+    header, comps, spans, refs, teams = read_competitions(game_db)
     out = {'save': os.path.basename(os.path.abspath(save_dir)), 'game_db': os.path.relpath(game_db, ROOT),
            'source': 'original 4.1.5 table readers in Unicorn (tools/match-oracle/comp_values.py)',
-           'header': header, 'tables': spans, 'competitions': {str(k): v for k, v in comps.items()}}
+           'header': header, 'tables': spans, 'competitions': {str(k): v for k, v in comps.items()},
+           'refs': refs, 'teams': teams}
     p = comp_values_path(save_dir)
     json.dump(out, open(p + '.tmp', 'w'), indent=0)
     os.replace(p + '.tmp', p)

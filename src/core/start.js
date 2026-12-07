@@ -946,7 +946,25 @@
     m.w8(s + 0xe0, m.u8(match + 8) === 0 ? 1 : 0);
   }
 
-  const api = { start, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
+  // Input step, not a function of the original: MATCH_TEAM +0x27 (is the
+  // away side) as the game's own match build leaves it before start
+  // (MATCH_TEAM::create_squad 00964720, from the build 008e97c0). An archive
+  // does not carry the byte, so after unpack both teams hold 0 until start
+  // reaches each team's setup_for_kickoff, and the home side's kick-off code
+  // reads the opponent's byte (away goals in the aggregate tests 008cd730 /
+  // 008cd830) before the away team's setup has set it. The caller decides:
+  // a match the game itself played rebuilt from the archive (a human club's
+  // fixture, played through a MATCH_SESSION) keeps the zeros, as there;
+  // tools/match-oracle/replay_pkm.py set_is_away is the same step.
+  function restoreIsAway(m, match) {
+    const home = m.u32(match + 0x88);
+    for (const slot of [0x88, 0x8c]) {
+      const team = m.u32(match + slot);
+      if (team !== 0) m.w8(team + 0x27, team !== home ? 1 : 0);
+    }
+  }
+
+  const api = { start, restoreIsAway, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
     lineSlot, lineOf, NotReached };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMStart = api;

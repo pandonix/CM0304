@@ -78,14 +78,18 @@
   // that entry (the original stores 0 for an index past its list); without
   // it every index is taken to exist. Lists: competitions, people, clubs,
   // stadiums, fixture_refs.
+  // A competition handle has room for the record's scalar fields up to
+  // +0x66 (COMP::vf3 0072af80): the kick-off reputation roll (00901bc0)
+  // reads its u16 +0x60.
+  const HANDLE_SIZE = { competitions: 0x70 };
   function defaultInput(has = () => true) {
     let next = HANDLE_BASE;
     const log = [];
-    const handle = (kind, info) => { const h = next; next += 16; log.push([h, kind, info]); return h; };
+    const handle = (kind, info, size = 16) => { const h = next; next += size; log.push([h, kind, info]); return h; };
     return {
       log,
       range: () => [HANDLE_BASE, next],
-      ref: (list, index) => (has(list, index) ? handle('ref', { list, index }) : 0),
+      ref: (list, index) => (has(list, index) ? handle('ref', { list, index }, HANDLE_SIZE[list] || 16) : 0),
       person: p => handle('person', p),
       club: c => handle('club', c),
       string: t => handle('string', t),

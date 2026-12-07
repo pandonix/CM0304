@@ -162,7 +162,7 @@ class Original:
                 'image': mc.read(IMAGE_LO, IMAGE_HI - IMAGE_LO),
                 'sizes': sorted(mc.sizes.items())}
 
-    def build(self, pkm, stage):
+    def build(self, pkm, stage, restore_is_away=False):
         mc, A = self.mc, self.rp.A
         data, version = rp.read_pkm_file(pkm)
         st = rp.Stream(mc, data, version, A(rp.FILE_STREAM_VT))
@@ -191,6 +191,12 @@ class Original:
             ok, _ = mc.call(A(rp.MATCH_UNPACK), [st.obj], ecx=m)
             if not ok & 0xff or st.pos != len(data):
                 raise machine.OracleError(f'{pkm}: MATCH::unpack failed at {st.pos}')
+        if stage == 'start' or stage.startswith('start@'):
+            # The competition's +0x60 from the archive (MATCH +0x3e), as
+            # replay_pkm builds it; the port's runner does the same.
+            self.rp.set_competition_from_archive(m)
+        if restore_is_away and (stage == 'start' or stage.startswith('start@')):
+            rp.set_is_away(mc, m)             # MATCH_TEAM +0x27, replay_pkm's input step
         if stage == 'start':
             mc.call(A(rp.MATCH_START), [0, 0], ecx=m)
         elif stage.startswith('start@'):
@@ -214,10 +220,27 @@ class Original:
         return m, allocs
 
 
-def dump_original(save_dir, pkm, stage, pre_path=None):
+def restore_rule(save_dir, pkm, mode):
+    """Whether MATCH_TEAM +0x27 is restored before start: replay_pkm's rule
+    (not for a match of a human club, played_in_session) unless forced."""
+    if mode != 'auto':
+        return mode == 'on'
+    try:
+        aid = int(os.path.basename(pkm)[6:-4])
+    except ValueError:
+        return True
+    return not rp.played_in_session(save_dir, aid)
+
+
+def dump_original(save_dir, pkm, stage, pre_path=None, restore_is_away=False):
     o = Original(save_dir)
     pre = o.snapshot_pre()
-    m, allocs = o.build(pkm, stage)
+    pre['restore_is_away'] = restore_is_away
+    m, allocs = o.build(pkm, stage, restore_is_away)
+    # The save's kits of the club stand-ins (by uid; replay_pkm gives them
+    # to the CLUB records the archive's clubs point at); the port's runner
+    # answers its kit-colour input from the same records.
+    pre['club_kits'] = o.rp.kits_served()
     mc = o.mc
     eng = [(a, n) for a, n, k in allocs if k == 'engine']
     return {
@@ -237,7 +260,8 @@ def run_port(pre, pkm, stage, workdir):
     open(ip, 'wb').write(pre['image'])
     meta = {'heap_base': pre['heap_base'], 'brk': pre['brk'], 'image_base': IMAGE_LO,
             'sizes': pre['sizes'], 'heap': hp, 'image': ip, 'pkm': os.path.abspath(pkm),
-            'stage': stage, 'out': op}
+            'stage': stage, 'out': op, 'restore_is_away': bool(pre.get('restore_is_away')),
+            'club_kits': pre.get('club_kits', {})}
     mp = os.path.join(workdir, 'meta.json')
     json.dump(meta, open(mp, 'w'))
     runner = os.path.join(ROOT, 'src', 'io', 'kickoff-run.js')
@@ -375,11 +399,13 @@ def one(job):
     save_dir, aid, stage = job[:3]
     seed = job[3] if len(job) > 3 else None
     pkm = job[4] if len(job) > 4 else os.path.join(save_dir, f'match_{aid}.pkm')
+    mode = job[5] if len(job) > 5 else 'auto'
+    restore = restore_rule(save_dir, pkm, mode)
     if seed is not None:
         pwd = tempfile.mkdtemp()
         pkm = perturbed(pkm, seed, pwd)
         try:
-            orig = dump_original(save_dir, pkm, stage)
+            orig = dump_original(save_dir, pkm, stage, restore_is_away=restore)
         except Exception as e:                   # noqa: BLE001
             import shutil
             shutil.rmtree(pwd, ignore_errors=True)
@@ -399,7 +425,7 @@ def one(job):
     save = os.path.basename(os.path.dirname(os.path.abspath(save_dir))) \
         if os.path.basename(save_dir) == 'members' else os.path.basename(save_dir)
     try:
-        orig = dump_original(save_dir, pkm, stage)
+        orig = dump_original(save_dir, pkm, stage, restore_is_away=restore)
         with tempfile.TemporaryDirectory() as wd:
             port = run_port(orig['pre'], pkm, stage, wd)
             diffs = compare(orig, port, limit=LIMIT)
@@ -407,7 +433,8 @@ def one(job):
         return {'save': save, 'id': aid, 'stage': stage, 'error': str(e)[-1500:]}
     if stage == 'head' and port.get('pos') != orig['head_pos']:
         diffs.insert(0, {'what': 'stream position at the teams', 'original': orig['head_pos'], 'port': port.get('pos')})
-    res = {'save': save, 'id': aid, 'stage': stage, 'engine_allocations': len(orig['engine']),
+    res = {'save': save, 'id': aid, 'stage': stage, 'restore_is_away': restore,
+           'engine_allocations': len(orig['engine']),
            'ranges': ranges(diffs),
            'engine_bytes': sum(n for _, n, _ in orig['engine']),
            'db_allocations': len(orig['db']), 'differences': len(diffs), 'first': diffs[:40]}
@@ -427,14 +454,20 @@ def main():
                     help='instead of the archives, N perturbed copies of each (see perturbed())')
     ap.add_argument('--archive', action='append', default=[],
                     help='compare this archive (built for tests) with the save_dir database')
+    ap.add_argument('--restore-is-away', default='auto', choices=['auto', 'on', 'off'],
+                    help='MATCH_TEAM +0x27 before start on both sides: auto = replay_pkm rule '
+                         '(restored unless a human club plays), on, off')
     a = ap.parse_args()
     if a.archive:
         a.ids = [0]
     ids = a.ids or sorted(int(f[6:-4]) for f in os.listdir(a.save_dir)
                           if f.startswith('match_') and f.endswith('.pkm'))
-    jobs = [(a.save_dir, os.path.basename(f), a.stage, None, f) for f in a.archive] if a.archive else \
-        [(a.save_dir, i, a.stage) for i in ids] if not a.perturb else \
-        [(a.save_dir, i, a.stage, k) for i in ids for k in range(a.perturb)]
+    R = a.restore_is_away
+    jobs = [(a.save_dir, os.path.basename(f), a.stage, None, f, R) for f in a.archive] if a.archive else \
+        [(a.save_dir, i, a.stage, None, os.path.join(a.save_dir, f'match_{i}.pkm'), R) for i in ids] \
+        if not a.perturb else \
+        [(a.save_dir, i, a.stage, k, os.path.join(a.save_dir, f'match_{i}.pkm'), R)
+         for i in ids for k in range(a.perturb)]
     if a.jobs > 1:
         from multiprocessing import Pool
         with Pool(a.jobs) as p:
@@ -457,6 +490,7 @@ def main():
             if a.perturb and r['differences'] == 0:
                 continue
             print(r['id'], r['stage'], 'equal' if r['differences'] == 0 else f"{r['differences']}+ differences",
+                  '+0x27 restored' if r.get('restore_is_away') else '+0x27 as archived',
                   f"({r['engine_allocations']} engine allocations, {r['engine_bytes']} bytes)")
             if r['differences'] and os.environ.get('KC_VERBOSE'):
                 print('  ', r.get('ranges', [])[:8])

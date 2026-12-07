@@ -9,7 +9,9 @@ with the save's own record of the match (match_stats_dt.cmt).
 
 What it rebuilds the way the game does (rebuild_match 005ab360, then
 MATCH_SESSION::calculate_incidents): zeroed MATCH, MATCH::MATCH(0),
-MATCH::unpack, match start (0, 1), driver (5, -1, -1, -1, -1).
+MATCH::unpack, match start (0, 1), driver (5, -1, -1, -1, -1), then the
+post-match MATCH step the game runs before filing the record (0061a120:
+008ddb30, add_match's archive id).
 
 Game state an archive or a match reads, and what stands in for it:
   * database lists the archive names by index (competition, fixture
@@ -25,6 +27,14 @@ Game state an archive or a match reads, and what stands in for it:
     stand-in gets the archive's value (set_competition_from_archive). The
     save's own record (comp_values.py, game_db.dat) holds the value at save
     time and is kept as a cross-check (--no-archive-competition uses it);
+  * the competition's record references (+0x48, +0x4c nation, +0x50 club;
+    the post-match manager step asks the nation's uid) and the CLUB
+    records the archive's clubs point at (+0x1c), whose kit 0 MATCH::start
+    stores as the team colours in MATCH_STATS: from the save's game_db.dat
+    (comp_values.py 'refs', 'teams'); the nation records national teams
+    point at get the same (and their +0x10 = 1, which TEAM_BASE copies);
+  * the people table (DB+0x34) as a table, for the captain lookup of a
+    touchline roles change (process_tactical_change -> 004047b0);
   * the match-event table (events.cfg): one commentary variant per event
     (install_events explains why this cannot change play);
   * the tactic library the AI managers switch to: read from the save's own
@@ -39,8 +49,12 @@ API (for M10-C's tracer and others):
   rp.run(m)            original driver to full time (instruction limit 1e11:
                        a match that loops forever fails instead of hanging)
   rp.result(m)         score, half-time score, tick, clock, flags, seeds
+  rp.after_match(m, id) the game's post-match step before it files the
+                       statistics (reputations, team colours already set,
+                       archive id); replay_one runs it after the driver
   rp.stats_record(m)   MATCH_STATS packed by the original; compare with
                        stats_records(save_dir)[id] via compare_stats()
+                       (byte-exact after after_match)
 
   exe='4.1.5' (copy/CM0304-MC/cm0304.exe) is what the saves were played on;
   addresses are mapped by machine_415.py. exe='4.1.0' runs the same archive
@@ -183,6 +197,7 @@ class Database:
         self.stream = None                # set by the caller; uid answers use it
         self.uids = {}                    # stand-in -> uid it was given
         self.placeholders = set()         # stand-ins whose uid was never read
+        self.uid_unknown = set()          # stand-ins whose uid must not be asked
         # Slot 2 of a database record returns its uid (+4). A stand-in is a
         # record the archive names and the game's database holds; its uid is
         # the one the archive gives, read just before the check.
@@ -209,6 +224,12 @@ class Database:
         uc.emu_stop()
 
     def _uid(self, mc, this):
+        if this in self.uid_unknown:
+            # A record the save database names but whose uid was not read
+            # (comp_values.py keeps only some tables): stop, never guess.
+            mc.fault = f'uid of database record {self.kinds.get(this)} asked; not read from the save'
+            mc.uc.emu_stop()
+            return 0
         if this not in self.uids:
             if self.stream is None or not self.stream.log or self.stream.log[-1][1] != 4:
                 # Asked outside a read (e.g. while packing): a marked value.
@@ -314,13 +335,16 @@ class Database:
         self.mc.w32(holder, ref)
         return lst
 
-    def table_at(self, holder, name, **kw):
+    def table_at(self, holder, name, added_count=LIST_COUNT, **kw):
         """*holder -> table: +0 pointer to the main list, +0xc a second list
         embedded in the table (count at +0x14) where records read from an
-        archive are put (the club table, database +0x64)."""
+        archive are put (the club table, database +0x64). A lookup by index
+        (e.g. 004047b0 for the people table) asks the second list for indexes
+        below its count and the main list for the rest; added_count=0 sends
+        every index to the main list."""
         t = self.mc.alloc(0x20)
         self.mc.w32(t, self.list_obj(name, **kw))
-        self.list_obj(name + '.added', at=t + 0xc, **kw)
+        self.list_obj(name + '.added', at=t + 0xc, **dict(kw, count=added_count))
         self.mc.w32(holder, t)
         return t
 
@@ -398,10 +422,20 @@ def install_tactic_library(mc, db, path, A=lambda a: a):
 # -- the 4.1.0 line ----------------------------------------------------------
 DB = 0x00d3fcb0             # the game database object (list holders below)
 DB_LISTS = {                # holder offset -> (name, kind, missing)
-    0x14: ('nations', 'table', False),      # club records name their nation (kit colours)
+    # The CLUB table (comp_values.py reads it: RTTI CLUB records); the name
+    # is historical. An archive's embedded clubs (TEAM_BASE, DB+0x64) point
+    # here at +0x1c (national teams at the nations, DB+0x2c); MATCH::start
+    # asks that record's kit 0 for the team colours in MATCH_STATS, so these
+    # stand-ins get the save's kits (Replay._fill_team).
+    0x14: ('nations', 'table', False),
     0x18: ('competitions', 'list', False),  # FIXTURE competition, MATCH +0x18
-    0x2c: ('list2c', 'list', False),
-    0x34: ('people', 'list', True),         # embedded people: the archive's copy is used
+    0x2c: ('list2c', 'list', False),        # the NATION table (national teams' TEAM_BASE +0x1c)
+    # Embedded people: the archive's copy is used. A table, as in the game:
+    # the touchline tactic change (process_tactical_change 008df600 at
+    # 008df9d3) looks a captain up by index through 004047b0, which reads the
+    # table's added-record count (+0x14) and lists (+0xc, +0); the added list
+    # stays empty (count 0) so every index reaches the people the archive put.
+    0x34: ('people', 'table', True, 0),
     0x58: ('list58', 'list', False),        # FIXTURE +8
     0x60: ('list60', 'list', False),        # 00467fd0 references (MATCH +0x24..+0x2c)
     0x64: ('clubs', 'table', True),         # embedded clubs: the archive's copy is used
@@ -411,6 +445,15 @@ MATCH_CTOR, MATCH_UNPACK = 0x008de850, 0x008dde10
 MATCH_START, MATCH_DRIVER = 0x008d7b40, 0x008d88f0
 POOL_VT = 0x00c31e0c        # T_DEL_STEP_ARRAY_PAVPERSON_POS_CONTAINER_F_0CI::vftable (008de690)
 RANDOM_INDEX = 0x4317c      # MATCH: index of the match RNG after the run (the game checks it)
+# The game's post-match step (0061a120 in 4.1.5, called by play_fixture
+# 0061a7e0 after the driver) begins with this MATCH method (4.1.5 008ddb30):
+# per player 008fc320 (new reputations into MATCH_PLAYER_STATS +0x24/+0x26/
+# +0x28, the player's +0x818 into +0x1e, flags +0x2c; logged draws on the
+# match RNG), then per team 009675a0 / 009639e0 with the minutes-weighted
+# average rating (team stats +0xc0..+0xc6). MATCH_STATS_MANAGER::add_match
+# (007e04a0) then gives the record its archive id (+0x68 and +0x12b8).
+POST_MATCH = 0x008d3360
+STATIC_CTORS_415 = (0x00aa2c70, 0x00aa5140)
 
 
 def set_is_away(mc, m):
@@ -475,6 +518,34 @@ def played_in_session(save_dir, aid, _cache={}):
     return bool({f['home_club_id'], f['away_club_id']} & humans)
 
 
+def human_people(save_dir, _cache={}):
+    """Person indexes of the save's human managers: humans.dat, written by
+    HUMAN_NON_PLAYER_MANAGER::save (00607340): u16 count, then per human a
+    person reference by index (0072c4d0: i32 index, u8 mode 0). None if the
+    save has no humans.dat."""
+    key = os.path.abspath(save_dir)
+    if key not in _cache:
+        p = os.path.join(save_dir, 'humans.dat')
+        if not os.path.exists(p):
+            _cache[key] = None
+        else:
+            d = open(p, 'rb').read()[PKM_HEADER:]
+            n, = struct.unpack_from('<H', d, 0)
+            _cache[key] = {struct.unpack_from('<i', d, 2 + 5 * k)[0] for k in range(n)}
+    return _cache[key]
+
+
+def team_managers(mc, m):
+    """Person index of each team's manager in an unpacked MATCH (MATCH_TEAM
+    +0x444 -> MATCH_MANAGER, its person +0x788, the record's index +8)."""
+    out = []
+    for slot in (0x88, 0x8c):
+        mg = mc.u32(mc.u32(m + slot) + 0x444)
+        p = mc.u32(mg + 0x788) if mg else 0
+        out.append(mc.i32(p + 8) if p else None)
+    return out
+
+
 class Replay:
     """One machine set up to replay archives of one save: database stand-ins,
     event table and the save's tactic library. Build a new one per match."""
@@ -489,6 +560,7 @@ class Replay:
         # then overwritten by the archive's value unless archive_competition
         # is False.
         self.competitions = comp_values.load(save_dir) if save_competitions else None
+        self.comp_refs = comp_values.load_refs(save_dir) if save_competitions else None
         machine.HEAP_SIZE = max(machine.HEAP_SIZE, REPLAY_HEAP)
         if exe == '4.1.5':
             import machine_415
@@ -508,12 +580,75 @@ class Replay:
             mc.call(0x008de690, [], ecx=wp.POOL)    # position-history pool
         mc.sizes = {}
         mc.w8(A(wp.TABLES_LOADED), 0)
+        if exe == '4.1.5':
+            # Two of the game's static constructors (run by the CRT at
+            # start-up, never by the oracle): the cached RAW_STRINGs of the
+            # numbers -99..99 (00eed2d8, 12 bytes each) and of the years
+            # 1950..2010 (00eecff8). RAW_STRING from an int (0097d840) copies
+            # these, e.g. 008d3900 when an AI manager's two tactic numbers
+            # (+0xd2c, +0xd30) differ; unset they are null and the copy faults.
+            for ctor in STATIC_CTORS_415:
+                mc.call(ctor, [], limit=50_000_000)
         self.db = db = Database(mc)
-        for off, (name, kind, missing) in DB_LISTS.items():
+        self.teams = comp_values.load_teams(save_dir) if save_competitions else None
+        self.kit_lists = {}                  # team stand-in -> (uid, kits) given
+        self.kit_vt = None
+        for off, (name, kind, missing, *added) in DB_LISTS.items():
             fill = self._fill_competition if name == 'competitions' and self.competitions else None
-            (db.table_at if kind == 'table' else db.list_at)(A(DB) + off, name, missing=missing, fill=fill)
+            if off in comp_values.TEAM_TABLES and self.teams is not None:
+                fill = (lambda table: lambda o, i: self._fill_team(table, o, i))(off)
+            if kind == 'table':
+                db.table_at(A(DB) + off, name, missing=missing, fill=fill,
+                            **({'added_count': added[0]} if added else {}))
+            else:
+                db.list_at(A(DB) + off, name, missing=missing, fill=fill)
         install_events(mc, db, A)
         self.library, _ = install_tactic_library(mc, db, os.path.join(save_dir, 'tactics_man.dat'), A)
+
+    def _fill_team(self, table, o, i):
+        """A club (DB+0x14) or nation (DB+0x2c) stand-in gets from the save's
+        record with that index the byte +0x10 (1 for a nation; the archive's
+        TEAM_BASE copies it to +0x24 when it is built, 0074d1a0) and the
+        kits: a list at +0x40 whose get (vtable +0x24; 00752a60 / 00752a00
+        call it as get(&out, k)) copies the 8-byte kit (first, second
+        colour), and the kit count at +0x48. The record's uid is checked
+        against the save's when the archive gives it (kits_served)."""
+        rec = self.teams[table].get(i)
+        if rec is None:
+            return
+        mc = self.mc
+        if self.kit_vt is None:
+            self.kit_vt = self.db._vtable('kit list', 0x10)
+
+            def get(mc, this, out, k):
+                kits = self.kit_lists[this - 0x40][1]
+                if not 0 <= k < len(kits):
+                    mc.fault = f'kit {k} of a team with {len(kits)} kits asked'
+                    mc.uc.emu_stop()
+                    return 0
+                mc.w32(out, kits[k][0])
+                mc.w32(out + 4, kits[k][1])
+                return out
+            self.db.handle(self.kit_vt, 9, 8, get)
+        self.kit_lists[o] = (rec['uid'], rec['kits'])
+        mc.w8(o + 0x10, rec['x10'])
+        mc.w32(o + 0x40, self.kit_vt)
+        mc.w32(o + 0x48, len(rec['kits']))
+
+    def kits_served(self):
+        """{uid: kits} of the club and nation stand-ins given kits; raises if
+        the uid the archive gave a stand-in differs from the save's record."""
+        out = {}
+        for o, (uid, kits) in self.kit_lists.items():
+            got = self.db.uids.get(o)
+            if got is not None and got != uid:
+                raise OracleError(f'team stand-in {self.db.kinds.get(o)}: archive uid {got}, save uid {uid}')
+            # Club and nation uids are separate numberings; the port looks
+            # kits up by uid only, so a clash with other kits must not pass.
+            if str(uid) in out and out[str(uid)] != kits:
+                raise OracleError(f'club and nation uid {uid} both served, with different kits')
+            out[str(uid)] = kits
+        return out
 
     def _fill_competition(self, o, i):
         """A competition stand-in gets the scalar fields of the save's COMP
@@ -523,6 +658,29 @@ class Replay:
             raise OracleError(f'competition {i} is not in the save database')
         for name, off, fmt in comp_values.COMP_FIELDS:
             self.mc.write(o + off, struct.pack('<' + fmt, rec[name]))
+        # The record references the database's link pass turns into
+        # pointers (COMP::vf4 0072aa60): a stand-in record of that table with
+        # its uid from the save, or null for -1 / an index past the table.
+        db = self.db
+        for off, table in comp_values.COMP_REFS.items():
+            idx = rec[f'x{off:x}']
+            uids = (self.comp_refs or {}).get(table)
+            if uids is None:
+                raise OracleError('comp_values.json has no record references: run comp_values.py again')
+            ptr = 0
+            if 0 <= idx < len(uids):
+                ptr = db.obj((f'db+{table:#x}', idx))
+                db.uids[ptr] = uids[idx]
+                self.mc.w32(ptr + 4, uids[idx])
+            self.mc.w32(o + off, ptr)
+        # +0x10 links into DB+0x6c (00731de0), a table not read: a stand-in
+        # whose reads are logged and whose uid may not be asked.
+        idx = rec['x10']
+        ptr = 0
+        if idx != -1:
+            ptr = db.obj(('db+0x6c', idx))
+            db.uid_unknown.add(ptr)
+        self.mc.w32(o + 0x10, ptr)
 
     def competition_check(self):
         """[(index, uid in the archive, uid in the save database)] of every
@@ -573,6 +731,12 @@ class Replay:
         self.match = m
         aid = int(os.path.basename(pkm_path)[6:-4])
         self.session = played_in_session(os.path.dirname(os.path.abspath(pkm_path)), aid)
+        # The save's own record of who is human (humans.dat) against the
+        # archive's managers: whether a human managed a side at kick-off.
+        humans = human_people(os.path.dirname(os.path.abspath(pkm_path)))
+        self.managers = team_managers(mc, m)
+        self.human_side = None if humans is None else [p in humans for p in self.managers]
+        self.changes = mc.i16(m + 0x4276c + 8)       # touchline changes the archive carries
         restore = self.restore_is_away
         if restore == 'auto':
             restore = not self.session
@@ -591,6 +755,18 @@ class Replay:
         """The original driver to full time (or tick `ticks`)."""
         eax, _ = self.mc.call(self.A(MATCH_DRIVER), [5, -1, -1, -1, ticks], ecx=m, limit=100_000_000_000)
         return eax
+
+    def after_match(self, m, aid):
+        """What the game does to the match after the driver and before it
+        files the statistics (0061a120): the post-match MATCH method, then
+        add_match's archive id. The other calls there (00618f10, the
+        relationship changes into the database; 0060d050) do not touch
+        MATCH_STATS."""
+        mc = self.mc
+        mc.call(self.A(POST_MATCH), [], ecx=m, limit=1_000_000_000)
+        stats = mc.u32(m + 0x90)
+        mc.w32(stats + 0x68, aid)
+        mc.w32(stats + 0x12b8, aid)
 
     def stats_record(self, m, by_id=True):
         """MATCH_STATS (MATCH +0x90) packed by the original (vtable slot 1),
@@ -692,6 +868,8 @@ def replay_one(job):
                                 'x60_save': (rp.competitions or {}).get(i, {}).get('x60')}
                                for i, ua, us in rp.competition_check()]
         out['session_match'] = rp.session
+        out['human_side'] = rp.human_side
+        out['changes'] = rp.changes
         out['is_away_restored'] = rp.is_away_restored
         out['competitions_source'] = ('archive MATCH+0x3e' if archive_competition else
                                       'save game_db.dat' if rp.competitions else 'none (stand-in zeros)') \
@@ -703,11 +881,21 @@ def replay_one(job):
             out['stack'] = callers(rp.mc)
         out.update(rp.result(m))
         if 'error' not in out:
+            try:
+                rp.after_match(m, aid)
+                out['after_match'] = True
+            except OracleError as e:
+                out['error'] = 'after_match: ' + str(e)
+                out['stack'] = callers(rp.mc)
+        if 'error' not in out:
             saved = stats_records(os.path.dirname(pkm)).get(aid)
             if saved:
-                runs = compare_stats(rp.stats_record(m), saved)
+                rec = rp.stats_record(m)
+                runs = compare_stats(rec, saved)
+                out['stats_record'] = rec.hex()
                 out['stats_diff_runs'] = runs
                 out['stats_diff_bytes'] = sum(b - a + 1 for a, b in runs)
+        out['club_kits_served'] = rp.kits_served()
         out['db_reads'] = sorted({f'{k[0][0]}+{k[1]:#x}' for k in rp.db.reads
                                   if k[0][0] not in ('events', 'nations.added')})
     except OracleError as e:
@@ -745,8 +933,11 @@ def main():
     ap.add_argument('--no-save-competitions', action='store_true',
                     help="do not load the save's competition records (comp_values.json); "
                          'with --no-archive-competition the stand-ins stay at zero')
+    ap.add_argument('--restore-is-away', default='auto', choices=['auto', 'on', 'off'],
+                    help='MATCH_TEAM +0x27 before start: auto = not for a human club (played_in_session)')
     a = ap.parse_args()
     manual = {int(k): int(v) for k, v in (x.split('=') for x in a.competition_value)}
+    restore = {'auto': 'auto', 'on': True, 'off': False}[a.restore_is_away]
     if a.no_archive_competition and not a.no_save_competitions and comp_values.load(a.save_dir) is None:
         raise SystemExit(f'no comp_values.json for {a.save_dir}: run comp_values.py on the save '
                          'first, or pass --no-save-competitions')
@@ -762,7 +953,7 @@ def main():
     with ProcessPoolExecutor(a.jobs) as ex:
         per_match = os.path.join(os.path.dirname(out_path), 'runs', a.exe)
         futs = [ex.submit(replay_one, (p, a.exe, per_match, manual, not a.no_save_competitions,
-                                               not a.no_archive_competition)) for p in paths]
+                                               not a.no_archive_competition, restore)) for p in paths]
         for fut in as_completed(futs):
             if fut.cancelled():
                 continue
@@ -773,7 +964,8 @@ def main():
                                    and r.get('half_time') == t['half_time'])
             results[r['id']] = r
             print(f"{r['id']:5d} {'OK ' if r['reproduced'] else 'NO '} replay {r.get('score')} ht {r.get('half_time')}"
-                  f"  save {t and t['score']} ht {t and t['half_time']}  {r['seconds']}s"
+                  f"  save {t and t['score']} ht {t and t['half_time']}  stats diff {r.get('stats_diff_bytes')}"
+                  f"  {r['seconds']}s"
                   + (f"  ERROR {r['error']}" if 'error' in r else ''), flush=True)
             tmp = out_path + '.tmp'
             json.dump(sorted(results.values(), key=lambda x: x['id']), open(tmp, 'w'), indent=1)
@@ -782,7 +974,9 @@ def main():
                 n = sum(f.cancel() for f in futs)
                 print(f'stopping at the first mismatch ({r["id"]}); {n} matches not started', flush=True)
     done = [r for r in results.values() if r['id'] in {int(os.path.basename(p)[6:-4]) for p in paths}]
-    print(f'{sum(r["reproduced"] for r in done)} of {len(done)} reproduced; results in {out_path}')
+    exact = sum(r.get('stats_diff_bytes') == 0 for r in done)
+    print(f'{sum(r["reproduced"] for r in done)} of {len(done)} reproduced; results in {out_path}; '
+          f'statistics record byte-exact in {exact} of {len(done)}')
 
 
 if __name__ == '__main__':

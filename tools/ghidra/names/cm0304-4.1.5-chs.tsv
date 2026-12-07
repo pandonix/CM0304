@@ -352,3 +352,24 @@ address	namespace	name	kind	source	addr_410
 008f6010	MATCH_PLAYER	side_in_end	function	user	008eb920
 008cae40	MATCH_REFEREE	offside_player	function	user	008c0f10
 008f5b80	MATCH_PERSON	run_to	function	user	008eb4c0
+008ddb30	MATCH	post_match_ratings	function	user	008d3360
+008fc320	MATCH_PLAYER	post_match_reputation	function	user	008f1b70
+009675a0	MATCH_MANAGER	post_match_reputation	function	user	0095b160
+009639e0	MATCH_TEAM	post_match_reputation	function	user	00957680
+004047b0	DATABASE	person_by_index	function	user	00404950
+0072aa60	COMP	link_records	function	user	00725470
+00731980	DATABASE	link_nation_ref	function	user	0072be10
+00731830	DATABASE	link_ref_1c	function	user	0072bcc0
+00731750	DATABASE	link_club_ref	function	user	0072bbe0
+006172a0		fixture_plays_now	function	user	006152b0
+0074ecf0	CLUB	has_human_manager	function	user	00748680
+00616bd0		deferred_fixture_find	function	user	00614bc0
+00770460	HUMAN_NON_PLAYER	plays_team_matches	function	user	
+006168f0		fixture_has_human_team	function	user	
+00607340	HUMAN_NON_PLAYER_MANAGER	save	function	user	
+0074d1a0	TEAM_BASE	TEAM_BASE	function	user	
+00752a60	TEAM_BASE	kit_second_colour	function	user	0074c1f0
+00752a00	TEAM_BASE	kit_first_colour	function	user	0074c190
+0097d840	RAW_STRING	from_int	function	user	
+00aa2c70		static_init_number_strings	function	user	
+00aa5140		static_init_year_strings	function	user	
