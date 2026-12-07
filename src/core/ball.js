@@ -291,10 +291,19 @@
     const e = b + PATH + pathIndex(m, b, t) * ENTRY;
     return { x: m.i32(e), y: m.i32(e + 4), h: m.i32(e + 8), tag: m.i32(e + 12) };
   }
+  // Written through the out-pointers in the original's order: callers pass
+  // fields of the MATCH itself (e.g. +0x6d0..+0x6dc), so a value written
+  // early is what a later step reads (0094bdc0 writes the height, MATCH
+  // +0x6d8, before ball_at_feet reads +0x6d8).
   function pointAt(m, b, t, out, current = false) {
-    const v = pointValues(m, b, t, current);
-    m.w32(out.x, v.x); m.w32(out.y, v.y);
-    m.w32(out.h, v.h); m.w32(out.tag, v.tag);
+    if (ballPlayer(m, b) !== 0) {
+      const Mv = node ? require('./movement.js') : root.CMMove;
+      Mv.holderPointAt(m, b, t, out, current);
+      return;
+    }
+    const e = b + PATH + pathIndex(m, b, t) * ENTRY;
+    m.w32(out.x, m.i32(e)); m.w32(out.y, m.i32(e + 4));
+    m.w32(out.h, m.i32(e + 8)); m.w32(out.tag, m.i32(e + 12));
   }
   // 0094bdc0 (4.1.5 00958020): the point at the current tick.
   const pointNow = (m, b, out) => pointAt(m, b, m.i32(m.u32(b + 0x54) + 0xb0), out, true);
@@ -974,10 +983,11 @@
     if ((inAir & 0xff) === 0) {
       const cx = m.i32(b + 0x28);
       if (cx - 40 < x0 && x0 < cx + 40 && z0 < 27) {
-        const L = m.i32(b + 0x20), depth = m.i32(m.u32(match + 0x7c) + 0x20);
+        // The goal depth is read only on the side the ball is on (0095addd / 0095adfb).
+        const L = m.i32(b + 0x20), depth = () => m.i32(m.u32(match + 0x7c) + 0x20);
         let team = null;
-        if (y0 > L && y0 <= ((depth + L) | 0)) team = m.i32(match + 0x5ebc);
-        else if (y0 < 0 && y0 >= (-depth | 0)) team = otherTeam(m, match);
+        if (y0 > L && y0 <= ((depth() + L) | 0)) team = m.i32(match + 0x5ebc);
+        else if (y0 < 0 && y0 >= (-depth() | 0)) team = otherTeam(m, match);
         if (team !== null) { m.w32(b + 0x3ef0, team); m.w32(b + 0x3ef4, 10); }
       }
     }

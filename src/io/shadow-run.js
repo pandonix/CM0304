@@ -1,0 +1,373 @@
+// Shadow comparison worker for tools/match-oracle/shadow.py (plan phase P2-T).
+//
+// While the original engine plays a real match in Unicorn, shadow.py stops
+// at calls of functions that have a JS port, records the memory the
+// original call touched (each 4 KB page as it was at the call's entry) and
+// what the call changed, and streams that here. This worker runs the port
+// on exactly that memory and compares the return value, every byte written
+// and the heap end (allocations). Pages are cached between calls, so the
+// stream carries only what changed since the page was last sent.
+//
+// Memory the original call did not touch is not available to the port: a
+// port that reads such a page reports "untracked read" (it reads something
+// the original did not), and a port that writes one is compared against
+// nothing and reported as well.
+//
+//   node src/io/shadow-run.js <out dir>      (stdin: the stream; stdout: JSON lines)
+//   node src/io/shadow-run.js --repro <file> (rerun one dumped mismatch)
+//   node src/io/shadow-run.js --repro-dir <dir> (rerun captured samples whose function is ported)
+//
+// Stream: frames [u32 length][u8 type][payload], little-endian.
+//   'I' JSON {max_dumps?}                                     set-up
+//   'P' u32 page, 4096 bytes                                  page content
+//   'D' u32 page, then runs (u16 offset, u16 length, bytes)   page delta
+//   'C' u32 header length, JSON header, then runs (u32 addr, u32 length, bytes)
+//       the check: header {id, fn, ecx, args, kind, match, eax, brk,
+//       brk_after, sizes, pages, excl, ...}; the runs are the original's
+//       changes (post-call bytes). Every page in `pages` was sent before.
+//   'E' end: print the summary and exit
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { PORTS } = require('../test/ports.js');
+const START = require('../core/start.js');
+
+const PAGE = 4096;
+const hex = n => '0x' + (n >>> 0).toString(16).padStart(8, '0');
+
+class Untracked extends Error {
+  constructor(kind, addr) { super(`${kind} of untracked page at ${hex(addr)}`); this.kind = kind; this.addr = addr >>> 0; }
+}
+
+// Paged memory with the Mem API the ports use (src/core/mem.js). `base`
+// maps page number -> the page as the original saw it at the call's entry;
+// writes go to copies (`dirty`).
+class PagedMem {
+  constructor(base, brk, sizes) {
+    this.base = base;
+    this.dirty = new Map();
+    this.untrackedWrites = new Set();
+    this.brk = brk >>> 0;
+    this.sizes = new Map(sizes);
+    this.hooks = {};
+  }
+  rpage(p) {
+    const d = this.dirty.get(p);
+    if (d) return d;
+    const b = this.base.get(p);
+    if (b) return b;
+    throw new Untracked('read', p * PAGE);
+  }
+  wpage(p) {
+    let d = this.dirty.get(p);
+    if (d) return d;
+    const b = this.base.get(p);
+    if (b) d = Uint8Array.from(b);
+    else { d = new Uint8Array(PAGE); this.untrackedWrites.add(p); }
+    this.dirty.set(p, d);
+    return d;
+  }
+  u8(a) { a >>>= 0; return this.rpage(a >>> 12)[a & 0xfff]; }
+  i8(a) { return (this.u8(a) << 24) >> 24; }
+  u16(a) { a >>>= 0; return this.u8(a) | (this.u8(a + 1) << 8); }
+  i16(a) { return (this.u16(a) << 16) >> 16; }
+  u32(a) {
+    a >>>= 0;
+    const o = a & 0xfff;
+    if (o <= PAGE - 4) {
+      const pg = this.rpage(a >>> 12);
+      return (pg[o] | (pg[o + 1] << 8) | (pg[o + 2] << 16) | (pg[o + 3] << 24)) >>> 0;
+    }
+    return (this.u8(a) | (this.u8(a + 1) << 8) | (this.u8(a + 2) << 16) | (this.u8(a + 3) << 24)) >>> 0;
+  }
+  i32(a) { return this.u32(a) | 0; }
+  w8(a, v) { a >>>= 0; this.wpage(a >>> 12)[a & 0xfff] = v & 0xff; }
+  w16(a, v) { this.w8(a, v); this.w8(a + 1, v >>> 8); }
+  w32(a, v) {
+    a >>>= 0;
+    const o = a & 0xfff;
+    if (o <= PAGE - 4) {
+      const pg = this.wpage(a >>> 12);
+      pg[o] = v & 0xff; pg[o + 1] = (v >>> 8) & 0xff; pg[o + 2] = (v >>> 16) & 0xff; pg[o + 3] = (v >>> 24) & 0xff;
+      return;
+    }
+    this.w8(a, v); this.w8(a + 1, v >>> 8); this.w8(a + 2, v >>> 16); this.w8(a + 3, v >>> 24);
+  }
+  malloc(size) {
+    const addr = this.brk;
+    this.brk = (this.brk + ((Math.max(size, 1) + 15) & ~15)) >>> 0;
+    this.sizes.set(addr, size);
+    return addr;
+  }
+  alloc(size) { return this.malloc(size); }
+  realloc(p, size) {
+    if (p === 0) return this.malloc(size);
+    const q = this.malloc(size);
+    const k = Math.min(this.sizes.get(p >>> 0) || 0, size);
+    if (k) this.copy(q, p, k);
+    return q;
+  }
+  free() {}
+  copy(dst, src, n) {
+    const tmp = new Uint8Array(n);
+    for (let i = 0; i < n; i++) tmp[i] = this.u8(src + i);
+    for (let i = 0; i < n; i++) this.w8(dst + i, tmp[i]);
+  }
+  fill(a, n, v = 0) { for (let i = 0; i < n; i++) this.w8(a + i, v); }
+  seg() { throw new Error('seg() is not available in a shadow check'); }
+}
+
+// Return value as the original's callers see it (oracle_lib.ret_value).
+function retValue(kind, v) {
+  switch (kind) {
+    case 'i32': return v | 0;
+    case 'u32': return v >>> 0;
+    case 'i16': return (v << 16) >> 16;
+    case 'u16': return v & 0xffff;
+    case 'i8': return (v << 24) >> 24;
+    case 'u8': return v & 0xff;
+    default: return null;
+  }
+}
+
+function sameReturn(kind, got, eax) {
+  if (kind === null) return true;                   // void
+  if (kind !== undefined) {
+    if (typeof got !== 'number') return false;
+    return retValue(kind, got) === retValue(kind, eax);
+  }
+  // No return kind recorded by a fixture group: the port's value must equal
+  // eax, or its low 16 or 8 bits for a port that returns a short or a byte.
+  if (got === undefined || got === null) return true;
+  if (typeof got === 'boolean') got = got ? 1 : 0;
+  if (typeof got !== 'number') return false;
+  const g = got | 0;
+  if ((got >>> 0) === (eax >>> 0)) return true;
+  if (g >= -0x8000 && g < 0x10000 && (g & 0xffff) === (eax & 0xffff)) return true;
+  return g >= -0x80 && g < 0x100 && (g & 0xff) === (eax & 0xff);
+}
+
+class Worker {
+  constructor(out) {
+    this.out = out;
+    this.cache = new Map();         // page -> Uint8Array: the page as last sent
+    this.match = 0;
+    this.stats = { checks: 0, ok: 0, mismatches: 0, uncovered: 0, byFn: {} };
+    this.dumped = {};
+    this.maxDumps = 3;
+  }
+  emit(o) { process.stdout.write(JSON.stringify(o) + '\n'); }
+  fnStats(fn) {
+    return this.stats.byFn[fn] || (this.stats.byFn[fn] = { checks: 0, ok: 0, mismatches: 0, uncovered: 0 });
+  }
+
+  page(p) {
+    let pg = this.cache.get(p);
+    if (!pg) { pg = new Uint8Array(PAGE); this.cache.set(p, pg); }
+    return pg;
+  }
+
+  check(h, runs) {
+    const st = this.fnStats(h.fn);
+    st.checks++; this.stats.checks++;
+    const port = PORTS[h.fn];
+    const base = new Map();
+    for (const p of h.pages) base.set(p, this.cache.get(p) || this.page(p));
+    const m = new PagedMem(base, h.brk, h.sizes || []);
+    const match = (h.match || this.match) >>> 0;
+    if (match) m.hooks.randLog = v => START.stepArrayAppend(m, m.u32(match + 0x427a8), v);
+    let got, err = null;
+    try {
+      if (!port) throw new Error(`no port registered for ${h.fn}`);
+      got = port(m, h.ecx, h.args);
+    } catch (e) {
+      err = e;
+    }
+    // The original's post-call bytes, per page.
+    const expected = new Map();
+    const want = p => {
+      let e = expected.get(p);
+      if (!e) { e = Uint8Array.from(base.get(p) || new Uint8Array(PAGE)); expected.set(p, e); }
+      return e;
+    };
+    for (const [addr, bytes] of runs) {
+      for (let k = 0; k < bytes.length; k++) want((addr + k) >>> 12)[(addr + k) & 0xfff] = bytes[k];
+    }
+    const problems = [];
+    // A port that says it does not cover this input (e.g. qsort with a
+    // comparator not ported yet) is counted apart: neither a pass nor a
+    // wrong result.
+    if (err && !(err instanceof Untracked) && /not ported|unported/i.test(String(err.message))) {
+      st.uncovered++; this.stats.uncovered++;
+      const key = h.fn + ' ' + err.message;
+      if (!this.uncoveredSeen) this.uncoveredSeen = new Set();
+      if (!this.uncoveredSeen.has(key)) {
+        this.uncoveredSeen.add(key);
+        this.emit({ type: 'uncovered', id: h.id, fn: h.fn, name: h.name, detail: err.message, tick: h.tick, phase: h.phase });
+      }
+      for (const [p, e] of expected) this.cache.set(p, e);
+      return;
+    }
+    if (err) problems.push({ what: err instanceof Untracked ? `untracked ${err.kind}` : 'port error',
+      detail: String(err && err.message || err), addr: err instanceof Untracked ? hex(err.addr) : undefined,
+      at: String(err && err.stack || '').split('\n').slice(1, 6).map(l => l.trim().replace(/^at /, '').replace(/\(.*\/src\//, '(')) });
+    else {
+      if (!sameReturn(h.kind, got, h.eax)) problems.push({ what: 'return', port: got, original: h.kind ? retValue(h.kind, h.eax) : h.eax >>> 0, kind: h.kind });
+      const [xlo, xhi] = h.excl || [0, 0];
+      const pages = new Set([...m.dirty.keys(), ...expected.keys()]);
+      let first = null, nbytes = 0;
+      for (const p of [...pages].sort((a, b) => a - b)) {
+        const g = m.dirty.get(p) || base.get(p);
+        const w = expected.get(p) || base.get(p);
+        if (!g || !w) {
+          const a = p * PAGE;
+          if (a >= xlo && a + PAGE <= xhi) continue;
+          problems.push({ what: 'write of untracked page', addr: hex(a) });
+          continue;
+        }
+        for (let i = 0; i < PAGE; i++) {
+          if (g[i] !== w[i]) {
+            const a = p * PAGE + i;
+            if (a >= xlo && a < xhi) continue;
+            nbytes++;
+            if (!first) first = { addr: hex(a), port: g[i], original: w[i] };
+          }
+        }
+      }
+      if (first) problems.push({ what: 'memory', first, bytes: nbytes });
+      if (m.brk !== (h.brk_after >>> 0)) problems.push({ what: 'heap end', port: hex(m.brk), original: hex(h.brk_after) });
+    }
+    if (problems.length) {
+      st.mismatches++; this.stats.mismatches++;
+      const rep = { type: 'mismatch', id: h.id, fn: h.fn, name: h.name, ecx: hex(h.ecx), args: h.args.map(hex),
+        tick: h.tick, clock: h.clock, phase: h.phase, call: h.call, caller: h.caller, problems };
+      const n = this.dumped[h.fn] = (this.dumped[h.fn] || 0) + 1;
+      if (this.out && n <= this.maxDumps) {
+        const file = path.join(this.out, `mismatch-${h.fn}-${h.id}.json`);
+        const pages = {};
+        for (const [p, b] of base) pages[p] = Buffer.from(b).toString('base64');
+        fs.writeFileSync(file, JSON.stringify({ header: h, match: this.match, pages,
+          runs: runs.map(([a, b]) => [a, Buffer.from(b).toString('hex')]) }));
+        rep.repro = file;
+      }
+      this.emit(rep);
+    } else {
+      st.ok++; this.stats.ok++;
+    }
+    // The cache follows the original: post-call content.
+    for (const [p, e] of expected) this.cache.set(p, e);
+  }
+}
+
+function serve(outDir) {
+  if (outDir) fs.mkdirSync(outDir, { recursive: true });
+  const w = new Worker(outDir);
+  let buf = Buffer.alloc(0);
+  const fd = 0;
+  const chunk = Buffer.alloc(1 << 20);
+  for (;;) {
+    let n;
+    try { n = fs.readSync(fd, chunk, 0, chunk.length, null); } catch (e) {
+      if (e.code === 'EAGAIN') continue;
+      if (e.code === 'EOF') n = 0; else throw e;
+    }
+    if (n === 0) break;
+    buf = buf.length ? Buffer.concat([buf, chunk.subarray(0, n)]) : Buffer.from(chunk.subarray(0, n));
+    let off = 0;
+    while (buf.length - off >= 5) {
+      const len = buf.readUInt32LE(off);
+      if (buf.length - off - 4 < len) break;
+      const type = String.fromCharCode(buf[off + 4]);
+      const body = buf.subarray(off + 5, off + 4 + len);
+      off += 4 + len;
+      if (type === 'P') {
+        const p = body.readUInt32LE(0);
+        w.cache.set(p, Uint8Array.from(body.subarray(4, 4 + PAGE)));
+      } else if (type === 'D') {
+        const pg = w.page(body.readUInt32LE(0));
+        let o = 4;
+        while (o < body.length) {
+          const at = body.readUInt16LE(o), n2 = body.readUInt16LE(o + 2);
+          pg.set(body.subarray(o + 4, o + 4 + n2), at);
+          o += 4 + n2;
+        }
+      } else if (type === 'C') {
+        const hl = body.readUInt32LE(0);
+        const h = JSON.parse(body.subarray(4, 4 + hl).toString('utf8'));
+        const runs = [];
+        let o = 4 + hl;
+        while (o < body.length) {
+          const a = body.readUInt32LE(o), n2 = body.readUInt32LE(o + 4);
+          runs.push([a, Uint8Array.from(body.subarray(o + 8, o + 8 + n2))]);
+          o += 8 + n2;
+        }
+        w.check(h, runs);
+      } else if (type === 'I') {
+        const o = JSON.parse(body.toString('utf8'));
+        w.match = (o.match || 0) >>> 0;
+        if (o.max_dumps !== undefined) w.maxDumps = o.max_dumps;
+        w.emit({ type: 'ready', ports: Object.keys(PORTS).length });
+      } else if (type === 'E') {
+        w.emit({ type: 'summary', ...w.stats });
+        return;
+      } else {
+        throw new Error('bad frame type ' + type);
+      }
+    }
+    buf = buf.subarray(off);
+  }
+  w.emit({ type: 'summary', ...w.stats, eof: true });
+}
+
+// Rerun one dumped mismatch (written by the worker into the out dir).
+function repro(file) {
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const w = new Worker(null);
+  w.match = d.match;
+  for (const [p, b64] of Object.entries(d.pages)) w.cache.set(Number(p), new Uint8Array(Buffer.from(b64, 'base64')));
+  w.emit = o => console.log(JSON.stringify(o, null, 1));
+  w.check(d.header, d.runs.map(([a, hx]) => [a, new Uint8Array(Buffer.from(hx, 'hex'))]));
+  const st = w.stats;
+  console.log(st.mismatches ? 'MISMATCH' : 'OK');
+  process.exitCode = st.mismatches ? 1 : 0;
+}
+
+// Rerun every sample under a directory (tools/match-oracle/shadow.py
+// --capture writes copy/shadow/samples/<batch>/...) whose function has a
+// port now; the others are counted as waiting.
+function reproDir(dir) {
+  const files = [];
+  const walk = d => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(path.join(d, e.name));
+      else if (e.name.endsWith('.json')) files.push(path.join(d, e.name));
+    }
+  };
+  walk(dir);
+  const w = new Worker(null);
+  const bad = [];
+  w.emit = o => { if (o.type === 'mismatch') bad.push(o); };
+  let waiting = 0;
+  const fns = new Set();
+  for (const f of files.sort()) {
+    const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!d.header || !PORTS[d.header.fn]) { waiting++; continue; }
+    fns.add(d.header.fn);
+    w.cache = new Map(Object.entries(d.pages).map(([p, b]) => [Number(p), new Uint8Array(Buffer.from(b, 'base64'))]));
+    w.match = d.match;
+    w.check(d.header, d.runs.map(([a, hx]) => [a, new Uint8Array(Buffer.from(hx, 'hex'))]));
+  }
+  const st = w.stats;
+  console.log(JSON.stringify({ samples: files.length, ported_functions: fns.size, checked: st.checks, ok: st.ok,
+    mismatches: st.mismatches, uncovered: st.uncovered, waiting_for_a_port: waiting }));
+  for (const b of bad.slice(0, 20)) console.log(JSON.stringify(b));
+  process.exitCode = st.mismatches ? 1 : 0;
+}
+
+if (require.main === module) {
+  if (process.argv[2] === '--repro-dir') reproDir(process.argv[3]);
+  else if (process.argv[2] === '--repro') repro(process.argv[3]);
+  else serve(process.argv[2] || null);
+}
+
+module.exports = { PagedMem, Worker, sameReturn, retValue };

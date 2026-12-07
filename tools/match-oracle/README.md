@@ -44,7 +44,65 @@ copy/venv-oracle/bin/python -I tools/match-oracle/trace_match.py \
     --pkm copy/replay/222/members/match_1050.pkm --capture --samples
 copy/venv-oracle/bin/python -I tools/match-oracle/trace_match.py --merge t415-1050 t415-1051
 copy/venv-oracle/bin/python -I tools/match-oracle/check_samples.py   # samples replay in the original?
+
+# Archived real matches against the save's own results (4.1.5)
+copy/venv-oracle/bin/python -I tools/match-oracle/replay_pkm.py copy/replay/222/members --exe 4.1.5 --jobs 6
+#   competition +0x60 from the archive (MATCH +0x3e); --no-archive-competition takes
+#   the save's record (comp_values.json) instead; --competition-value I=V overrides
+# The save's competition records, read by the original table readers
+copy/venv-oracle/bin/python -I tools/match-oracle/comp_values.py --all            # <save>/comp_values.json
+copy/venv-oracle/bin/python -I tools/match-oracle/comp_values.py --all --archives # <save>/comp_archive.tsv
+# Rare-path coverage: real matches with rare events, traced (coverage only)
+copy/venv-oracle/bin/python -I tools/match-oracle/rare_paths.py select|run|first|report
 ```
+
+## Shadow comparison (whole real matches, plan phase P2-T)
+
+```sh
+# The whole-match metric: save 222, 10 matches (1050, 1051, 1463, 1464, ...; 441=20 by default for 222)
+copy/venv-oracle/bin/python -I tools/match-oracle/shadow.py --save 222 --matches 10 --jobs 4
+#   --ids 1050 1051 ...        chosen matches      --match 'AC Milan:1652'   a match of another save
+#   --competition-value 441=20 (repeatable)        --ticks N                 stop early (development)
+#   --full-minutes 2 --rare 2000 --stride 1000    what is checked (below)
+copy/venv-oracle/bin/python -I tools/match-oracle/shadow.py --report 222   # table of the last runs
+node src/io/shadow-run.js --repro copy/shadow/222/<id>/mismatch-<fn>-<n>.json   # rerun one mismatch
+# Exact-entry samples of functions not ported yet, for later batches; replay them once ported:
+copy/venv-oracle/bin/python -I tools/match-oracle/shadow.py --ids 1050 --capture 4b --capture 4d
+node src/io/shadow-run.js --repro-dir copy/shadow/samples/4b
+```
+
+The original replays the match (replay_pkm chain). At every call of a
+function that has a JS port (all entry points in `src/test/ports*.js` when the
+run starts), the main machine pauses and a second Unicorn machine (the
+checker) runs the same call from the same state, copying each 4 KB page from
+the paused machine on first touch: so the call's whole input (heap, globals,
+stack including leftovers below esp, stand-ins) and its output (return value,
+every byte written, allocations) are known exactly, while the main run has no
+memory hooks. A persistent node process (`src/io/shadow-run.js`) runs the port
+on those pages and compares return value, written bytes (the callee's own
+frame and argument slots excepted) and heap end. The main machine then runs
+the call itself and must agree with the checker (harness self-check).
+
+Which calls: a profiling pass first numbers every call and records its branch
+signature (the set of the function's own basic blocks); then a call is checked
+if it runs during the build or `MATCH::start`, in the first `--full-minutes`
+minutes, belongs to a function called at most `--rare` times in the match,
+has a (function, signature) not seen before in the match, or is a multiple of
+`--stride`. Both passes must see the same calls and final state
+(`det` column). Times are the incident minute from the original
+`MATCH::display_minute` at the step start.
+
+Output under `copy/shadow/<save>/<id>/`: `summary.json` (per function calls,
+checked, signatures, mismatches; the metric line), `profile.json` (pass-1
+cache, reused per function: only newly ported functions are profiled again), `worker.log`, and up to three
+`mismatch-*.json` dumps per function. Columns of the report: `mism` wrong
+results, `uncov` calls the port says it does not cover (e.g. qsort with a
+comparator not ported), `unchk` calls the checker cannot run alone (they call
+a database stand-in or another import), `harn` checker != main run (must be 0).
+
+A watchdog stops the node worker when a write to it blocks for more than
+300 s (a port stuck in a loop), writes `hang-report.json` with the JS stack
+and the tick, and fails the match.
 
 ## Files
 
@@ -61,6 +119,9 @@ copy/venv-oracle/bin/python -I tools/match-oracle/check_samples.py   # samples r
 | `closure.py` | Static call closure of the engine: `closure.tsv` (4.1.0), `--exe 4.1.5` writes `closure-4.1.5.tsv` with each function's 4.1.0 partner and same / changed / new |
 | `trace_match.py` | A whole real match (original `MATCH::unpack` of a `.pkm`, then `start` and the driver) under a block hook: coverage per closure function, `m10-trace-*` fixtures of the ported functions, call samples of the others filed by M4 batch (shared world per epoch, `world_ref`); arguments pointing into the caller's stack frame are kept as a stack segment. A sample also keeps its entry `esp` and the non-zero stack bytes below it (16 KB): the original reads leftovers of earlier calls there (uninitialised locals, e.g. `008c6ef0`), and without them some samples do not reproduce. A replayed match's worlds also carry the database stand-ins' memory and table (`standin`) and the archive they came from (`replay`) |
 | `check_samples.py` | Replays archived samples in the original: which ones reproduce (ready fixtures for their batch) and why the others do not. Samples of a replayed match run on the replay machine rebuilt from the same archive (its stand-in handlers), with the stand-in table restored; space above the world's heap is zeroed before each sample |
+| `replay_pkm.py` | Replays an archived real match (`match_<id>.pkm`): original `MATCH::unpack` over a Python FILE_STREAM, database stand-ins, the save's tactic library, then `start(0,1)` and the driver; compares with the save's `match_stats_dt.cmt`. Restores two things the archive does not carry the way the game has them: MATCH_TEAM +0x27 (away side, set by the game's build `create_squad` 00964720; without it second legs after a level first leg with goals diverge at kick-off) and the competition's u16 +0x60 (from MATCH +0x3e, which the build copies and `MATCH::pack` stores). A FILE_STREAM's version field is +0x42a in 4.1.5 (+0x426 in 4.1.0), found from vtable slot 4 (`version_offset`) |
+| `comp_values.py` | Runs the original `DATABASE::load` table readers (00742600, 00743220, 00742e10, 00743620 / `COMP::read` 0072af80) over a save's `game_db.dat` in Unicorn as far as the competition table: `<save>/comp_values.json`; `--archives` compares each archive's MATCH +0x3e with it (`comp_archive.tsv`) |
+| `rare_paths.py` | Picks real matches with rare events from the decoded statistics, traces them with `trace_match.py` (coverage), records where each of the 209 never-run engine functions is first called (unpack, start or tick) and writes `copy/trace/rare/rare-paths.tsv` with `rare_paths_notes.tsv` (static reasons for the unreachable ones) |
 | `pair_415.py` | Function pairing 4.1.0 -> 4.1.5 for the port (extends `machine_415`'s map by hand, layout and call-site pairs; `--check` prints the evidence) |
 
 ## How a case works

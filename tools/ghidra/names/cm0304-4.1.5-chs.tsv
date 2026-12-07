@@ -169,3 +169,27 @@ address	namespace	name	kind	source	addr_410
 008cd730	MATCH	aggregate_test	function	user	
 0095e530	MATCH_TEAM	away_goals	function	user	
 0095e580	MATCH	away_goals_rule	function	user	
+008fb5a0	MATCH_PLAYER	shot_commentary_line	function	P2-L analysis	008f0df0
+008fdcb0	MATCH_PLAYER	commentary_line_allowed	function	P2-L analysis	008f3500
+008f7b40	MATCH_PLAYER	kick_away	function	P2-L analysis	008ed480
+008cdb20	MATCH	kick_offset_x	function	P2-L analysis	008c3890
+008cdb60	MATCH	kick_offset_y	function	P2-L analysis	008c38d0
+008d2980	MATCH	chance_value	function	P2-L analysis	008c83e0
+008d0750	MATCH	angle_to_nudged	function	P2-L analysis	008c6200
+008f6b80	MATCH_PLAYER	in_attacked_box	function	P2-L analysis	008ec4b0
+0090f190	MATCH_PLAYER	clear_through	function	P2-L analysis	00904210
+0090f4f0	MATCH_PLAYER	clear_or_flagged	function	P2-L analysis	00904430
+00904de0	MATCH_PLAYER	in_attacked_box_here	function	P2-L analysis	008fa550
+008cd830	MATCH_TEAM	aggregate_behind	function	user	008c35b0
+00749ae0	DATABASE	load	function	user	00743c00
+0072be60	DATABASE	read_header	function	user	00726850
+00742600	DATABASE	read_awards_table	function	user	0073c720
+00743220	DATABASE	read_table_10	function	user	0073d340
+00742e10	DATABASE	read_table_14	function	user	0073cf30
+00743620	DATABASE	read_competitions	function	user	0073d740
+00401760	COMP	COMP	function	user	00401760
+008e97c0	MATCH	build_from_fixture	function	user	008dee90
+008ddcf0	MATCH	quick_result	function	user	008d3520
+008dbc20	MATCH	full_time_decision	function	user	008d1510
+006a6660	TACTIC_SERVER	load_library_tactic	function	user	006a2210
+006a7f40	TACTIC_SERVER	record_last_tactics	function	user	

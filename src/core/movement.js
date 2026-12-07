@@ -460,6 +460,38 @@
     return { x, y, h: height, tag: v.a };
   }
 
+  // holderPoint written through out-pointers in the original's order
+  // (009581a0 / 00958020): 1c2/1c3: x, y, height 0, tag 0. Otherwise
+  // 009581a0 first zeroes the height; position_at writes x, y and the tag
+  // (its other outputs go to the original's frame); then 00958020 writes
+  // the height (20, 10, or MATCH+0x6d8 / 2) and both call ball_at_feet on
+  // *x, *y, which reads the memory as it stands then.
+  function holderPointAt(m, b, tick, out, current) {
+    const match = m.u32(b + 0x54);
+    const act = m.i32(m.u32(match + 0x423f8) + 0x8f4);
+    if (act === 0x1c2 || act === 0x1c3) {
+      m.w32(out.x, m.i32(match + 0x6e0));
+      m.w32(out.y, m.i32(match + 0x6e4));
+      m.w32(out.h, 0);
+      m.w32(out.tag, 0);
+      return;
+    }
+    if (!current) m.w32(out.h, 0);
+    const v = positionValues(m, m.u32(match + 0x423f8), tick);
+    m.w32(out.x, v.x);
+    m.w32(out.y, v.y);
+    m.w32(out.tag, v.a);
+    const holder = m.u32(match + 0x423f8);
+    if (current) {
+      if ((m.u32(holder + 0x9c4) & 0x100) !== 0) { m.w32(out.h, 20); return; }
+      if (m.u8(holder + 0x8ad) !== 0) { m.w32(out.h, 10); return; }
+      m.w32(out.h, div(m.i32(match + 0x6d8), 2));
+    } else if (m.u8(holder + 0x8ad) !== 0) {
+      return;
+    }
+    ballAtFeet(m, match, out.x, out.y, v.h, 0);
+  }
+
   // 00905270 (008fa9d0): pressure on a player (MATCH_PLAYER method): how
   // many opponents (team +0x70, list +0x534, count +0x568) are close, the
   // nearest one, those in front of him, and a pressure figure at +0x8b0
@@ -586,7 +618,7 @@
     touchlineX, behindEndY, insideEndY, match78, paceA, paceB, paceC,
     matchRandRange, randHundredths, randRangeHundredths, randBa8,
     positionValues, positionAt, target, recentLoad, extendHistory, setByte40, spendEnergy, ftol,
-    distanceTo, headingTo, headingToNudged, ballAtFeetValues, ballAtFeet, holderPoint, pressure,
+    distanceTo, headingTo, headingToNudged, ballAtFeetValues, ballAtFeet, holderPoint, holderPointAt, pressure,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMMove = api;

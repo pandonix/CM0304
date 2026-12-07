@@ -198,10 +198,10 @@
   // at +4; count at +0x2d). Type 1 and type 2 respectively; 0 if none.
   function teamRelation(m, team, player, type) {
     const n = m.i8(team + 0x2d);
-    const id = m.i32(player + 0xc);
     for (let i = 0; i < n; i++) {
       const e = team + 0x34 + i * 0x14;
-      if (m.i8(e) === type && m.i32(e + 4) === id) return m.i8(e + 2);
+      // The player's id is read only at an entry of the type (0095e2da).
+      if (m.i8(e) === type && m.i32(player + 0xc) === m.i32(e + 4)) return m.i8(e + 2);
     }
     return 0;
   }
