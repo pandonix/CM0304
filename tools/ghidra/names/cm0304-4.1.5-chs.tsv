@@ -193,3 +193,162 @@ address	namespace	name	kind	source	addr_410
 008dbc20	MATCH	full_time_decision	function	user	008d1510
 006a6660	TACTIC_SERVER	load_library_tactic	function	user	006a2210
 006a7f40	TACTIC_SERVER	record_last_tactics	function	user	
+008c6ef0	MATCH_PERSON	plan_path	function	P2-L2 analysis	008bd030
+00972f70	MATCH_REFEREE	judge_foul	function	P2-L2 analysis	009665f0
+008f3d80	MATCH_PERSON	roll_008f3d80	function	user	008e96c0
+008cd700	MATCH_PLAYER	roll_008cd700	function	user	008c3480
+008f3da0	MATCH_PERSON	roll_008f3da0	function	user	008e96e0
+008cd650	MATCH_PLAYER	roll_008cd650	function	user	008c33d0
+008f3f80	MATCH_PLAYER	roll_008f3f80	function	user	008e98c0
+008f3ff0		roll_008f3ff0	function	user	008e9930
+008cd670	MATCH_PLAYER	roll_008cd670	function	user	008c33f0
+008cd6e0	MATCH_PLAYER	roll_008cd6e0	function	user	008c3460
+008f4070	MATCH_PLAYER	roll_008f4070	function	user	008e99b0
+008cd660	MATCH_PLAYER	roll_008cd660	function	user	008c33e0
+009663d0		minus4x25	function	user	0095a0b0
+008cd5e0	MATCH_PLAYER	flag882_any_008cd5e0	function	user	008c3360
+008cd5c0	MATCH_PLAYER	flag882_any_008cd5c0	function	user	008c3340
+008f74b0	MATCH_PERSON	side_player	function	user	008ecdf0
+008f6b60	MATCH_PERSON	is_match42424	function	user	008ec490
+008f4440	MATCH	reset_restart	function	user	008e9d80
+0095dfd0	MATCH_PERSON	team_person	function	user	00951ca0
+008d0b50	MATCH_PERSON	set_flag200	function	user	008c6600
+008f4460	MATCH	set_restart	function	user	008e9da0
+008f3f10	MATCH_PLAYER	flag_with_line_008f3f10	function	user	008e9850
+008cd9c0	MATCH	clear_holder	function	user	008c3730
+008f3e40	MATCH_PLAYER	flag_with_line_008f3e40	function	user	008e9780
+008f3ec0	MATCH_PLAYER	flag_with_line_008f3ec0	function	user	008e9800
+008f4400	MATCH	stamp_restart	function	user	008e9d40
+008f3df0	MATCH_PLAYER	flag_with_line_008f3df0	function	user	008e9730
+0095ddf0	MATCH_PERSON	team_list	function	user	00951ac0
+008cd5a0	MATCH_PLAYER	pressure_field_008cd5a0	function	user	008c3320
+00907120	MATCH_PLAYER	pressure_field_00907120	function	user	008fc740
+008cd580	MATCH_PLAYER	pressure_field_008cd580	function	user	008c3300
+008d0240		severe_foul	function	user	008c5cf0
+008f3dd0	MATCH_PLAYER	flag882_wide	function	user	008e9710
+008eace0		same_kind	function	user	008e03d0
+008f3f50	MATCH_PLAYER	roll_ba0	function	user	008e9890
+00904ec0	MATCH_PERSON	short_of84_00904ec0	function	user	008fa630
+00904ef0	MATCH_PERSON	past_of84_00904ef0	function	user	008fa660
+00901b30	MATCH_PLAYER	flag882_low	function	user	008f7380
+008f3e90	MATCH_PLAYER	flag882_high	function	user	008e97d0
+008f43d0	MATCH	set_last_touch	function	user	008e9d10
+00904f80	MATCH_PERSON	near_far_end_00904f80	function	user	008fa6f0
+00904f20	MATCH_PERSON	near_own_end_00904f20	function	user	008fa690
+008d2500	MATCH_PERSON	minute_byte	function	user	008c7f60
+00904f50	MATCH_PERSON	near_far_end_00904f50	function	user	008fa6c0
+008f5b50	MATCH_PLAYER	ticks_until	function	user	008eb490
+00904fb0	MATCH_PERSON	near_own_end_00904fb0	function	user	008fa720
+008d21a0	MATCH	recent_event	function	user	008c7c50
+008f66f0	MATCH_PLAYER	drop_link	function	user	008ec000
+008d2530	MATCH	note_possession	function	user	008c7f90
+008f4480	MATCH	count_range	function	user	008e9dc0
+008f6ce0	MATCH_PERSON	short_of84_008f6ce0	function	user	008ec610
+008f6d10	MATCH_PERSON	past_of84_008f6d10	function	user	008ec640
+00966430	MATCH	key_low	function	user	0095a110
+008f90f0	MATCH_PLAYER	pace_bonus	function	user	008ee940
+008f6e00	MATCH_PERSON	near_own_end_008f6e00	function	user	008ec730
+008f6d80	MATCH_PERSON	near_far_end_008f6d80	function	user	008ec6b0
+008f6d40	MATCH_PERSON	near_own_end_008f6d40	function	user	008ec670
+008f6dc0	MATCH_PERSON	near_far_end_008f6dc0	function	user	008ec6f0
+009663f0	MATCH	key_lower	function	user	0095a0d0
+0095e340	MATCH_PERSON	clear_team_sum	function	user	00952010
+009662f0		offset_capped	function	user	00959fd0
+0095dd70	MATCH_PERSON	add_team598	function	user	00951a40
+00967f80	MATCH_PLAYER	man_difference	function	user	0095bab0
+00905040	MATCH_PERSON	to_goal_00905040	function	user	008fa7a0
+00905080	MATCH_PERSON	to_goal_00905080	function	user	008fa7e0
+00901a80	MATCH_PERSON	wide_attacking_00901a80	function	user	008f72d0
+00901ac0	MATCH_PERSON	wide_defending	function	user	008f7310
+00904e80	MATCH_PERSON	far_box_00904e80	function	user	008fa5f0
+00905170	MATCH_PERSON	outside_middle_third	function	user	008fa8d0
+008ea2e0		recode	function	user	008df9b0
+008f7010	MATCH_PERSON	wide_attacking_008f7010	function	user	008ec950
+008f93c0	MATCH_PERSON	near_team52c	function	user	008eec10
+008f4110	MATCH_PLAYER	instruction_008f4110	function	user	008e9a50
+008f4160	MATCH_PLAYER	instruction_008f4160	function	user	008e9aa0
+008d0350	MATCH_PERSON	append_record	function	user	008c5e00
+008f6c90	MATCH_PERSON	far_box_008f6c90	function	user	008ec5c0
+008cd9e0	MATCH	set_marked	function	user	008c3750
+008cd690	MATCH_PLAYER	roll_bac	function	user	008c3410
+00904df0	MATCH_PERSON	far_box_00904df0	function	user	008fa560
+008d2340	MATCH_PERSON	restart_code	function	user	008c7da0
+008f6f00	MATCH_PERSON	own_end_wide	function	user	008ec840
+008f6bf0	MATCH_PERSON	far_box_008f6bf0	function	user	008ec520
+008f6e40	MATCH_PERSON	far_corner	function	user	008ec770
+008ead10		same_event	function	user	008e0400
+008fc2c0	MATCH_PLAYER	winning_ball	function	user	008f1b10
+008d2260	MATCH	rand_between	function	user	008c7d10
+008c9930		facing	function	user	008bfa00
+00966330		half_plus_capped	function	user	0095a010
+0095e380	MATCH_PERSON	add_team_sum	function	user	00952050
+008f9040	MATCH_PERSON	range_to	function	user	008ee890
+008d68c0	MATCH	restart_pending	function	user	008cc200
+008f4600	MATCH_PLAYER	clear_marks	function	user	008e9f40
+008f5860		action_in_set	function	user	008eb1a0
+008d1940		stops_play	function	user	008c73f0
+008c9a20		ball_distance_at	function	user	008bfaf0
+008f92c0	MATCH_PLAYER	manager_instruction_008f92c0	function	user	008eeb10
+008f9340	MATCH_PLAYER	manager_instruction_008f9340	function	user	008eeb90
+008f4570	MATCH_PLAYER	set_marks	function	user	008e9eb0
+008eabb0		code_class	function	user	008e02a0
+008d0260		worse_foul	function	user	008c5d10
+008d6ce0	MATCH_PERSON	add_relationship	function	user	008cc620
+00967420	MATCH_PLAYER	restart_target	function	user	0095afe0
+008f9220		view_turn	function	user	008eea70
+008ea850		main_code	function	user	008dff20
+008c2520		append_record18	function	user	008b87f0
+008fc210	MATCH_PLAYER	closing_distance	function	user	008f1a60
+008f9150		can_see	function	user	008ee9a0
+008f5c90	MATCH_PLAYER	scale_bcc	function	user	008eb5d0
+008d1fa0	MATCH	queue_event	function	user	008c7a50
+008c6e10	MATCH_PERSON	reachable	function	user	008bcf50
+008f5d60	MATCH_PLAYER	bcc_test	function	user	008eb670
+008f9410	MATCH_PLAYER	rank_contacts	function	user	008eec60
+00958390	MATCH_BALL	set_coords_to_ball_player	function	user	0094c130
+009092d0	MATCH_PLAYER	no_opponent_ahead	function	user	008fe770
+008f8d60	MATCH_PERSON	move_to_spot	function	user	008ee5b0
+00908510	MATCH_PLAYER	stop_figure	function	user	008fda10
+008f7320	MATCH_PLAYER	update_zone	function	user	008ecc60
+008d0420	MATCH_PERSON	minutes_left	function	user	008c5ed0
+008f6760	MATCH_PLAYER	zone_allowed	function	user	008ec070
+008f6930	MATCH_PLAYER	foul_injury	function	user	008ec240
+008f5960	MATCH_PLAYER	copy_ball	function	user	008eb2a0
+00905e40	MATCH_PLAYER	morale_change	function	user	008fb460
+008ea330	MATCH_PLAYER	vary_code	function	user	008dfa00
+00904fe0	MATCH_PERSON	in_far_corner	function	user	008ec7d0
+008d2180	MATCH	recode_event	function	user	008c7c30
+009050c0	MATCH_PERSON	not_in_own_end_box	function	user	008fa820
+0095d3e0	MATCH_PERSON	update_team_zones	function	user	009510b0
+008f6f50	MATCH_PERSON	x_not_in_own_end_box	function	user	008ec890
+008f6720	MATCH_PLAYER	note_action	function	user	008ec030
+00905130	MATCH_PERSON	beside_post_00905130	function	user	008fa890
+009050f0	MATCH_PERSON	beside_post_009050f0	function	user	008fa850
+008f6fd0	MATCH_PERSON	beside_post_008f6fd0	function	user	008ec910
+008f6f90	MATCH_PERSON	beside_post_008f6f90	function	user	008ec8d0
+00904d70	MATCH_PLAYER	restart_mark_target	function	user	008fa4e0
+008eb3f0		merge_events	function	user	008e0b20
+008f70b0	MATCH_PERSON	crossing_point	function	user	008ec9f0
+008c9860		maybe_relate	function	user	008bf930
+00900270	MATCH_PLAYER	presses_now	function	user	008f5ac0
+008f7a00	MATCH_PLAYER	punt	function	user	008ed340
+00909760	MATCH_PLAYER	stun_opponents	function	user	008fec00
+00908a50	MATCH_PLAYER	watch_target	function	user	008fdf00
+008fbf20		foul_code	function	user	008f1770
+008d1060	MATCH	long_restart	function	user	008c6b10
+009093f0	MATCH_PLAYER	reach_landing	function	user	008fe890
+008d4680	MATCH	goal_kick	function	user	008c9fc0
+008d0ca0	MATCH	short_restart	function	user	008c6750
+00908670	MATCH_PLAYER	closes_down	function	user	008fdb70
+005ac640	MATCH_PERSON	period_minute_now	function	user	005ab250
+008cdcc0	MATCH_PLAYER	refresh_zones	function	user	008c3a30
+0090aeb0	MATCH_PLAYER	ahead_of_spot	function	user	00900350
+0090cbf0	MATCH_PLAYER	may_attack_box	function	user	00901c70
+00908ce0	MATCH_PLAYER	set_play_taker	function	user	008fe180
+0091c940	MATCH_PLAYER	keeper_clears	function	user	00911550
+0090f140	MATCH_PLAYER	link_taker	function	user	009041c0
+0090f520	MATCH_PLAYER	spot_distance	function	user	00904460
+008f6550	MATCH_PERSON	cells_ahead	function	user	008ebe60
+008f6010	MATCH_PLAYER	side_in_end	function	user	008eb920
+008cae40	MATCH_REFEREE	offside_player	function	user	008c0f10
+008f5b80	MATCH_PERSON	run_to	function	user	008eb4c0

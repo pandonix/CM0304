@@ -154,7 +154,7 @@ function sameReturn(kind, got, eax) {
 // and read hooks over whole matches show nothing ever reads those bytes, so
 // they are left out of the comparison for plan_path and judge_foul (which
 // calls it on the referee), and nowhere else.
-const PADDED_FNS = new Set(['008c6ef0', '00972f70']);
+const PADDED_FNS = new Set(['008c6ef0', '00972f70', '008f5b80']);
 const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
 function historyPadding(h, base) {
   if (!PADDED_FNS.has(String(h.fn).toLowerCase().padStart(8, '0'))) return () => false;

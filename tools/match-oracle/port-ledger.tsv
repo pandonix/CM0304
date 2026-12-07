@@ -103,7 +103,7 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008d1da0		69	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c7850
 008d1df0		58	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008c78a0
 008d21d0	sqrt_by_table	54	src/core/ball.js sqrtTable	fn-verified	4.1.5	1498	out-of-range halving loop untested (the oracle stops on the error report)	008c7c80
-008d3da0	MATCH::display_minute	434		todo		0	4.1.5 differs from 4.1.0; clock*1.5/480+1, period caps	008c96e0
+008d3da0	MATCH::display_minute	434	src/core/act-player.js periodMinute	fn-verified	4.1.5	1000	P2-A 4a-2: m4-p2a groups + real samples	008c96e0
 008d3f60	table_distance	42	src/core/ball.js tableDistance	fn-verified	4.1.5	1498		008c98a0
 008d6e40	alloc_position_history	190	src/core/person.js allocPositionHistory	fn-verified	4.1.5	250	global pool at 0xed7834, grows by 40 via realloc	008cc730
 008daf30	MATCH::half_time	880		todo		0	4.1.5 differs from 4.1.0	008d0820
@@ -114,7 +114,7 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008e8fb0	position history pool ctor	22	src/core/person.js initPool	fn-verified	4.1.5	0	static, run by the world builder; reached via m2-angle and others	008de690
 008e9170	MATCH::MATCH	413	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008de850
 008f3db0	MATCH_PLAYER::second_or_main_position	20	src/core/positions.js secondOrMain	fn-verified	4.1.5	1254		008e96f0
-008f3e90		40	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008e97d0
+008f3e90	MATCH_PLAYER::flag882_high	40	src/core/act-common.js flag882High	fn-verified	4.1.5	1033	P2-A 4a-1: m4-p2a groups + real samples; also in the P1-B kick-off chain	008e97d0
 008f4020	MATCH_PLAYER::roll_finishing	16	src/core/attributes.js rollFinishing	fn-verified	4.1.5	847		008e9960
 008f4030	MATCH_PLAYER::roll_tackling	16	src/core/attributes.js rollTackling	fn-verified	4.1.5	891		008e9970
 008f4040	MATCH_PLAYER::roll_heading	16	src/core/attributes.js rollHeading	fn-verified	4.1.5	846		008e9980
@@ -124,7 +124,7 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008f4960	MATCH_PLAYER::order_positions	229	src/core/positions.js orderPositions	fn-verified	4.1.5	1254	4.1.5: tactics at manager+0x8f0	008ea2a0
 008f4a50	MATCH_PLAYER::update_position_penalty	1580	src/core/positions.js updatePositionPenalty	fn-verified	4.1.5	1708	4.1.5: time scale at MATCH+0xa0f48; x87 at 53-bit precision; books time to +0xb70 twice for bit 4	008ea390
 008f5490	MATCH_PLAYER::vf2_008f5490	1	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008eadd0
-008f6b80		106	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008ec4b0
+008f6b80	MATCH_PLAYER::in_attacked_box	106	src/core/geometry.js inAttackedBox; also build.js/unpack.js/start.js	fn-verified	4.1.5	9040	also in the P1-B kick-off chain (subsystem-verified)	008ec4b0
 008f7170		220	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	008ecab0
 008f86e0	MATCH_PLAYER::roll_by_rating	235	src/core/attributes.js rollByRating	fn-verified	4.1.5	2322		008edf90
 008f8800	MATCH_PLAYER::effective_attribute	195	src/core/attributes.js effectiveAttribute	fn-verified	4.1.5	1774	4.1.5: new rules (version >= 0xdb, MATCH+8 clear): attribute doubled before the blend	008ee0b0
@@ -137,9 +137,9 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 00905270		1618	movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	008fa9d0
 00907210	MATCH_PLAYER::init_from_player	1280	src/io/input.js (record)	todo		0	4.1.5 differs from 4.1.0; database boundary through virtual calls; replaced by the INPUT record	008fc810
 00907710	MATCH_PLAYER::setup_for_kickoff	3583	src/core/kickoff.js setupForKickoff	fn-verified	4.1.5	10008	4.1.5: version >= 0xdb: condition roll moved and fitness over 150, +0xb38 x3/2; version >= 0xdd: +0xbcc scale; +0x784/+0x788; relation calls on teams (decompiler shows none)	008fcd10
-0090f700		215	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00904640
-00910860		2990	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	00905710
-00911410		36	build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	009062c0
+0090f700	MATCH_PERSON::read_position	215	src/core/act-player.js updateRunner	fn-verified	4.1.5	1000	P2-A 4a-5: m4-p2a groups + real samples; also in the P1-B kick-off chain	00904640
+00910860	MATCH_PLAYER::formation_point	2990	src/core/positioning.js formationPoint	fn-verified	4.1.5	10000+40real	static-init path untestable (__dllonexit import); mutation weak 887/1043; shadow 0/2 matches; also in the P1-B kick-off chain	00905710
+00911410	MATCH_PERSON::place_and_read	36	src/core/act-player.js placeRunner	fn-verified	4.1.5	1000	P2-A 4a-6: m4-p2a groups + real samples; also in the P1-B kick-off chain	009062c0
 00957d20	CURVE::redirect	110	src/core/ball.js redirect	fn-verified	4.1.5	1816		0094bac0
 00957d90	CURVE::straight	72	src/core/ball.js straight	fn-verified	4.1.5	1824		0094bb30
 00957de0	CURVE::coefficients	224	src/core/curve.js coefficients	fn-verified	4.1.5	699		0094bb80
@@ -206,3 +206,174 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 00995a30			build.js/unpack.js/start.js	subsystem-verified	4.1.5		P1-B kick-off build: kickoff_compare stage start equal on 222 47/47, 139 other-save matches, 95 perturbed, 52 targeted archives	
 00a40030	_ftol2	117	src/core/positions.js ftol	fn-verified	4.1.5	0	CRT; via 008f4a50 (4.1.0 008ea390); reached via m2-kickoff and others	00a2ff60
 7c36695f			movement.js/query.js/qsort.js	fn-verified	4.1.5		P1 fixtures (ports-p1m/p1b), 4.1.5	
+008fb5a0	MATCH_PLAYER::shot_commentary_line	2424	src/core/commentary.js shotLine	fn-verified	4.1.5	5012	commentary RANDOM +0x413d4; 156/156 branches	008f0df0
+008fdcb0	MATCH_PLAYER::commentary_line_allowed	2607	src/core/commentary.js lineAllowed	fn-verified	4.1.5	13013	253/254 (1 dead)	008f3500
+008f7b40	MATCH_PLAYER::kick_away	2539	src/core/kickout.js kickAway	fn-verified	4.1.5	3008	119/124, rest dead; 3ef0==0 tail dead	008ed480
+008cdb20	MATCH::kick_offset_x	64	src/core/kickout.js offsetX	fn-verified	4.1.5	4041	speed/angle table	008c3890
+008cdb60	MATCH::kick_offset_y	64	src/core/kickout.js offsetY	fn-verified	4.1.5	3979	speed/angle table	008c38d0
+008d2980	MATCH::chance_value	3910	src/core/chance.js chanceValue	fn-verified	4.1.5	7012	256/258	008c83e0
+008d0750	MATCH::angle_to_nudged	654	src/core/geometry.js angleToNudged	fn-verified	4.1.5	12031	out untouched when points equal	008c6200
+0090f190	MATCH_PLAYER::clear_through	860	src/core/challenge.js clearThrough	fn-verified	4.1.5	5228	81/82 (1 dead)	00904210
+0090f4f0	MATCH_PLAYER::clear_or_flagged	36	src/core/challenge.js clearOrFlagged	fn-verified	4.1.5	1160		00904430
+00904de0	MATCH_PLAYER::in_attacked_box_here	14	src/core/challenge.js inAttackedBoxHere	fn-verified	4.1.5	703		008fa550
+008c6ef0	MATCH_PERSON::plan_path	5199	src/core/pathing.js planPath	fn-verified	4.1.5	2000+40real	history padding (+9..b, +0x12..13) masked: uninitialised in the original, proven unread; mutation run incomplete	008bd030
+00972f70	MATCH_REFEREE::judge_foul	3773	src/core/referee.js judgeFoul	fn-verified	4.1.5	19238 incl. 38 real	calls plan_path (referee history padding masked); mutation 1168/1201, 32 equivalent, L199 left	009665f0
+008c8370	MATCH_REFEREE::judge_challenge	5076	src/core/referee.js judgeChallenge	fn-verified	4.1.5	88000	generated only; 328/330 branches (2 left are network-logger only); mutation 1411/1450, draw-size survivors deep in rand chains	008be440
+008f3d80	MATCH_PERSON::roll_008f3d80	13	src/core/act-common.js roll	fn-verified	4.1.5	1015	P2-A 4a-1: m4-p2a groups + real samples	008e96c0
+008cd700	MATCH_PLAYER::roll_008cd700	16	src/core/act-common.js roll	fn-verified	4.1.5	1026	P2-A 4a-1: m4-p2a groups + real samples	008c3480
+008f3da0	MATCH_PERSON::roll_008f3da0	16	src/core/act-common.js roll	fn-verified	4.1.5	1019	P2-A 4a-1: m4-p2a groups + real samples	008e96e0
+008cd650	MATCH_PLAYER::roll_008cd650	16	src/core/act-common.js roll	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008c33d0
+008f3f80	MATCH_PLAYER::roll_008f3f80	16	src/core/act-common.js roll	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008e98c0
+008f3ff0	roll_008f3ff0	16	src/core/act-common.js roll	fn-verified	4.1.5	1021	P2-A 4a-1: m4-p2a groups + real samples	008e9930
+008cd670	MATCH_PLAYER::roll_008cd670	16	src/core/act-common.js roll	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008c33f0
+008cd6e0	MATCH_PLAYER::roll_008cd6e0	16	src/core/act-common.js roll	fn-verified	4.1.5	1034	P2-A 4a-1: m4-p2a groups + real samples	008c3460
+008f4070	MATCH_PLAYER::roll_008f4070	16	src/core/act-common.js roll	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008e99b0
+008cd660	MATCH_PLAYER::roll_008cd660	16	src/core/act-common.js roll	fn-verified	4.1.5	1032	P2-A 4a-1: m4-p2a groups + real samples	008c33e0
+009663d0	minus4x25	17	src/core/act-common.js minus4x25	fn-verified	4.1.5	1031	P2-A 4a-1: m4-p2a groups + real samples	0095a0b0
+008cd5e0	MATCH_PLAYER::flag882_any_008cd5e0	18	src/core/act-common.js flag882Any	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008c3360
+008cd5c0	MATCH_PLAYER::flag882_any_008cd5c0	18	src/core/act-common.js flag882Any	fn-verified	4.1.5	1038	P2-A 4a-1: m4-p2a groups + real samples	008c3340
+008f74b0	MATCH_PERSON::side_player	18	src/core/act-common.js sidePlayer	fn-verified	4.1.5	1033	P2-A 4a-1: m4-p2a groups + real samples	008ecdf0
+008f6b60	MATCH_PERSON::is_match42424	21	src/core/act-common.js isMatch42424	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec490
+008f4440	MATCH::reset_restart	21	src/core/act-common.js resetRestart	fn-verified	4.1.5	1011	P2-A 4a-1: m4-p2a groups + real samples	008e9d80
+0095dfd0	MATCH_PERSON::team_person	22	src/core/act-common.js teamPerson	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	00951ca0
+008d0b50	MATCH_PERSON::set_flag200	23	src/core/act-common.js setFlag200	fn-verified	4.1.5	1036	P2-A 4a-1: m4-p2a groups + real samples	008c6600
+008f4460	MATCH::set_restart	23	src/core/act-common.js setRestart	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	008e9da0
+008f3f10	MATCH_PLAYER::flag_with_line_008f3f10	25	src/core/act-common.js flagWithLine	fn-verified	4.1.5	1014	P2-A 4a-1: m4-p2a groups + real samples	008e9850
+008cd9c0	MATCH::clear_holder	25	src/core/act-common.js clearHolder	fn-verified	4.1.5	1027	P2-A 4a-1: m4-p2a groups + real samples	008c3730
+008f3e40	MATCH_PLAYER::flag_with_line_008f3e40	25	src/core/act-common.js flagWithLine	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008e9780
+008f3ec0	MATCH_PLAYER::flag_with_line_008f3ec0	25	src/core/act-common.js flagWithLine	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008e9800
+008f4400	MATCH::stamp_restart	25	src/core/act-common.js stampRestart	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	008e9d40
+008f3df0	MATCH_PLAYER::flag_with_line_008f3df0	25	src/core/act-common.js flagWithLine	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008e9730
+0095ddf0	MATCH_PERSON::team_list	26	src/core/act-common.js teamList	fn-verified	4.1.5	1039	P2-A 4a-1: m4-p2a groups + real samples	00951ac0
+008cd5a0	MATCH_PLAYER::pressure_field_008cd5a0	26	src/core/act-common.js pressureField	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008c3320
+00907120	MATCH_PLAYER::pressure_field_00907120	26	src/core/act-common.js pressureField	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008fc740
+008cd580	MATCH_PLAYER::pressure_field_008cd580	26	src/core/act-common.js pressureField	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008c3300
+008d0240	severe_foul	28	src/core/act-common.js severeFoul	fn-verified	4.1.5	1010	P2-A 4a-1: m4-p2a groups + real samples	008c5cf0
+008f3dd0	MATCH_PLAYER::flag882_wide	29	src/core/act-common.js flag882Wide	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008e9710
+008eace0	same_kind	34	src/core/act-text.js sameKind	fn-verified	4.1.5	1010	P2-A 4a-1: m4-p2a groups + real samples	008e03d0
+008f3f50	MATCH_PLAYER::roll_ba0	34	src/core/act-common.js rollBa0	fn-verified	4.1.5	1032	P2-A 4a-1: m4-p2a groups + real samples	008e9890
+00904ec0	MATCH_PERSON::short_of84_00904ec0	37	src/core/act-common.js shortOf84	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa630
+00904ef0	MATCH_PERSON::past_of84_00904ef0	37	src/core/act-common.js pastOf84	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008fa660
+00901b30	MATCH_PLAYER::flag882_low	40	src/core/act-common.js flag882Low	fn-verified	4.1.5	1038	P2-A 4a-1: m4-p2a groups + real samples	008f7380
+008f43d0	MATCH::set_last_touch	41	src/core/act-common.js setLastTouch	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	008e9d10
+00904f80	MATCH_PERSON::near_far_end_00904f80	43	src/core/act-common.js nearFarEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa6f0
+00904f20	MATCH_PERSON::near_own_end_00904f20	43	src/core/act-common.js nearOwnEnd	fn-verified	4.1.5	1037	P2-A 4a-1: m4-p2a groups + real samples	008fa690
+008d2500	MATCH_PERSON::minute_byte	43	src/core/act-common.js minuteByte	fn-verified	4.1.5	1016	P2-A 4a-1: m4-p2a groups + real samples	008c7f60
+00904f50	MATCH_PERSON::near_far_end_00904f50	43	src/core/act-common.js nearFarEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa6c0
+008f5b50	MATCH_PLAYER::ticks_until	43	src/core/act-common.js ticksUntil	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008eb490
+00904fb0	MATCH_PERSON::near_own_end_00904fb0	43	src/core/act-common.js nearOwnEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa720
+008d21a0	MATCH::recent_event	44	src/core/act-common.js recentEvent	fn-verified	4.1.5	1015	P2-A 4a-1: m4-p2a groups + real samples	008c7c50
+008f66f0	MATCH_PLAYER::drop_link	47	src/core/act-common.js dropLink	fn-verified	4.1.5	1018	P2-A 4a-1: m4-p2a groups + real samples	008ec000
+008d2530	MATCH::note_possession	47	src/core/act-common.js notePossession	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	008c7f90
+008f4480	MATCH::count_range	47	src/core/act-common.js countRange	fn-verified	4.1.5	1027	P2-A 4a-1: m4-p2a groups + real samples	008e9dc0
+008f6ce0	MATCH_PERSON::short_of84_008f6ce0	48	src/core/act-common.js shortOf84	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec610
+008f6d10	MATCH_PERSON::past_of84_008f6d10	48	src/core/act-common.js pastOf84	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008ec640
+00966430	MATCH::key_low	50	src/core/act-common.js keyLow	fn-verified	4.1.5	1010	P2-A 4a-1: m4-p2a groups + real samples	0095a110
+008f90f0	MATCH_PLAYER::pace_bonus	50	src/core/act-common.js paceBonus	fn-verified	4.1.5	1024	P2-A 4a-1: m4-p2a groups + real samples	008ee940
+008f6e00	MATCH_PERSON::near_own_end_008f6e00	50	src/core/act-common.js nearOwnEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec730
+008f6d80	MATCH_PERSON::near_far_end_008f6d80	50	src/core/act-common.js nearFarEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec6b0
+008f6d40	MATCH_PERSON::near_own_end_008f6d40	50	src/core/act-common.js nearOwnEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec670
+008f6dc0	MATCH_PERSON::near_far_end_008f6dc0	50	src/core/act-common.js nearFarEnd	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec6f0
+009663f0	MATCH::key_lower	50	src/core/act-common.js keyLower	fn-verified	4.1.5	1006	P2-A 4a-1: m4-p2a groups + real samples	0095a0d0
+0095e340	MATCH_PERSON::clear_team_sum	52	src/core/act-common.js clearTeamSum	fn-verified	4.1.5	1036	P2-A 4a-1: m4-p2a groups + real samples	00952010
+009662f0	offset_capped	53	src/core/act-common.js offsetCapped	fn-verified	4.1.5	1011	P2-A 4a-1: m4-p2a groups + real samples	00959fd0
+0095dd70	MATCH_PERSON::add_team598	54	src/core/act-common.js addTeam598	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	00951a40
+00967f80	MATCH_PLAYER::man_difference	55	src/core/act-common.js manDifference	fn-verified	4.1.5	1028	P2-A 4a-1: m4-p2a groups + real samples	0095bab0
+00905040	MATCH_PERSON::to_goal_00905040	59	src/core/act-common.js toGoal	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa7a0
+00905080	MATCH_PERSON::to_goal_00905080	59	src/core/act-common.js toGoal	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008fa7e0
+00901a80	MATCH_PERSON::wide_attacking_00901a80	63	src/core/act-common.js wideAttacking	fn-verified	4.1.5	1022	P2-A 4a-1: m4-p2a groups + real samples	008f72d0
+00901ac0	MATCH_PERSON::wide_defending	63	src/core/act-common.js wideDefending	fn-verified	4.1.5	1023	P2-A 4a-1: m4-p2a groups + real samples	008f7310
+00904e80	MATCH_PERSON::far_box_00904e80	64	src/core/act-common.js farBox	fn-verified	4.1.5	1011	P2-A 4a-1: m4-p2a groups + real samples	008fa5f0
+00905170	MATCH_PERSON::outside_middle_third	67	src/core/act-common.js outsideMiddleThird	fn-verified	4.1.5	1013	P2-A 4a-1: m4-p2a groups + real samples	008fa8d0
+008ea2e0	recode	67	src/core/act-text.js recode	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008df9b0
+008f7010	MATCH_PERSON::wide_attacking_008f7010	68	src/core/act-common.js wideAttacking	fn-verified	4.1.5	1026	P2-A 4a-1: m4-p2a groups + real samples	008ec950
+008f93c0	MATCH_PERSON::near_team52c	68	src/core/act-common.js nearTeam52c	fn-verified	4.1.5	1014	P2-A 4a-1: m4-p2a groups + real samples	008eec10
+008f4110	MATCH_PLAYER::instruction_008f4110	69	src/core/act-common.js instruction	fn-verified	4.1.5	1034	P2-A 4a-1: m4-p2a groups + real samples	008e9a50
+008f4160	MATCH_PLAYER::instruction_008f4160	69	src/core/act-common.js instruction	fn-verified	4.1.5	1030	P2-A 4a-1: m4-p2a groups + real samples	008e9aa0
+008d0350	MATCH_PERSON::append_record	69	src/core/act-common.js appendRecord	fn-verified	4.1.5	1007	P2-A 4a-1: m4-p2a groups + real samples	008c5e00
+008f6c90	MATCH_PERSON::far_box_008f6c90	69	src/core/act-common.js farBox	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008ec5c0
+008cd9e0	MATCH::set_marked	70	src/core/act-common.js setMarked	fn-verified	4.1.5	1033	P2-A 4a-1: m4-p2a groups + real samples	008c3750
+008cd690	MATCH_PLAYER::roll_bac	74	src/core/act-common.js rollBac	fn-verified	4.1.5	1039	P2-A 4a-1: m4-p2a groups + real samples	008c3410
+00904df0	MATCH_PERSON::far_box_00904df0	76	src/core/act-common.js farBox	fn-verified	4.1.5	1038	P2-A 4a-1: m4-p2a groups + real samples	008fa560
+008d2340	MATCH_PERSON::restart_code	80	src/core/act-common.js restartCode	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008c7da0
+008f6f00	MATCH_PERSON::own_end_wide	80	src/core/act-common.js ownEndWide	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec840
+008f6bf0	MATCH_PERSON::far_box_008f6bf0	80	src/core/act-common.js farBox	fn-verified	4.1.5	1037	P2-A 4a-1: m4-p2a groups + real samples	008ec520
+008f6e40	MATCH_PERSON::far_corner	83	src/core/act-common.js farCorner	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008ec770
+008ead10	same_event	85	src/core/act-text.js sameEvent	fn-verified	4.1.5	1011	P2-A 4a-1: m4-p2a groups + real samples	008e0400
+008fc2c0	MATCH_PLAYER::winning_ball	88	src/core/act-common.js winningBall	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008f1b10
+008d2260	MATCH::rand_between	88	src/core/act-common.js randBetween	fn-verified	4.1.5	1010	P2-A 4a-1: m4-p2a groups + real samples	008c7d10
+008c9930	facing	89	src/core/act-common.js facing	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008bfa00
+00966330	half_plus_capped	93	src/core/act-common.js halfPlusCapped	fn-verified	4.1.5	1011	P2-A 4a-1: m4-p2a groups + real samples	0095a010
+0095e380	MATCH_PERSON::add_team_sum	93	src/core/act-common.js addTeamSum	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	00952050
+008f9040	MATCH_PERSON::range_to	100	src/core/act-common.js rangeTo	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008ee890
+008d68c0	MATCH::restart_pending	111	src/core/act-common.js restartPending	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008cc200
+008f4600	MATCH_PLAYER::clear_marks	113	src/core/act-common.js clearMarks	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008e9f40
+008f5860	action_in_set	113	src/core/act-common.js actionInSet	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008eb1a0
+008d1940	stops_play	115	src/core/act-common.js stopsPlay	fn-verified	4.1.5	1021	P2-A 4a-1: m4-p2a groups + real samples	008c73f0
+008c9a20	ball_distance_at	116	src/core/act-common.js ballDistanceAt	fn-verified	4.1.5	1008	P2-A 4a-1: m4-p2a groups + real samples	008bfaf0
+008f92c0	MATCH_PLAYER::manager_instruction_008f92c0	120	src/core/act-common.js managerInstruction	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008eeb10
+008f9340	MATCH_PLAYER::manager_instruction_008f9340	120	src/core/act-common.js managerInstruction	fn-verified	4.1.5	1036	P2-A 4a-1: m4-p2a groups + real samples	008eeb90
+008f4570	MATCH_PLAYER::set_marks	133	src/core/act-common.js setMarks	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008e9eb0
+008eabb0	code_class	139	src/core/act-text.js codeClass	fn-verified	4.1.5	1525	P2-A 4a-1: m4-p2a groups + real samples	008e02a0
+008d0260	worse_foul	141	src/core/act-common.js worseFoul	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008c5d10
+008d6ce0	MATCH_PERSON::add_relationship	144	src/core/act-common.js addRelationship	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008cc620
+00967420	MATCH_PLAYER::restart_target	149	src/core/act-common.js restartTarget	fn-verified	4.1.5	1002	P2-A 4a-1: m4-p2a groups + real samples	0095afe0
+008f9220	view_turn	154	src/core/act-common.js viewTurn	fn-verified	4.1.5	1029	P2-A 4a-1: m4-p2a groups + real samples	008eea70
+008ea850	main_code	158	src/core/act-text.js mainCode	fn-verified	4.1.5	1531	P2-A 4a-1: m4-p2a groups + real samples	008dff20
+008c2520	append_record18	165	src/core/act-common.js appendRecord18	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008b87f0
+008fc210	MATCH_PLAYER::closing_distance	166	src/core/act-common.js closingDistance	fn-verified	4.1.5	1040	P2-A 4a-1: m4-p2a groups + real samples	008f1a60
+008f5ba0	MATCH::foul_type_severity	190	src/core/act-common.js foulSeverity	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	008eb4e0
+008f9150	can_see	199	src/core/act-common.js canSee	fn-verified	4.1.5	1035	P2-A 4a-1: m4-p2a groups + real samples	008ee9a0
+008f5c90	MATCH_PLAYER::scale_bcc	208	src/core/act-common.js scaleBcc	fn-verified	4.1.5	1014	P2-A 4a-1: m4-p2a groups + real samples	008eb5d0
+008d1fa0	MATCH::queue_event	218	src/core/act-common.js queueEvent	fn-verified	4.1.5	1013	P2-A 4a-1: m4-p2a groups + real samples	008c7a50
+008c6e10	MATCH_PERSON::reachable	224	src/core/act-common.js reachable	fn-verified	4.1.5	1034	P2-A 4a-1: m4-p2a groups + real samples	008bcf50
+008f5d60	MATCH_PLAYER::bcc_test	234	src/core/act-common.js bccTest	fn-verified	4.1.5	3035	P2-A 4a-1: m4-p2a groups + real samples	008eb670
+008f9410	MATCH_PLAYER::rank_contacts	245	src/core/act-common.js rankContacts	fn-verified	4.1.5	1019	P2-A 4a-1: m4-p2a groups + real samples	008eec60
+00958390	MATCH_BALL::set_coords_to_ball_player	256	src/core/act-common.js setCoordsToBallPlayer	fn-verified	4.1.5	1000	P2-A 4a-1: m4-p2a groups + real samples	0094c130
+009092d0	MATCH_PLAYER::no_opponent_ahead	268	src/core/act-common.js noOpponentAhead	fn-verified	4.1.5	1031	P2-A 4a-1: m4-p2a groups + real samples	008fe770
+008f8d60	MATCH_PERSON::move_to_spot	313	src/core/act-common.js moveToSpot	fn-verified	4.1.5	1022	P2-A 4a-1: m4-p2a groups + real samples	008ee5b0
+00908510	MATCH_PLAYER::stop_figure	341	src/core/act-common.js stopFigure	fn-verified	4.1.5	1012	P2-A 4a-1: m4-p2a groups + real samples	008fda10
+008f7320	MATCH_PLAYER::update_zone	361	src/core/act-common.js updateZone	fn-verified	4.1.5	1037	P2-A 4a-1: m4-p2a groups + real samples	008ecc60
+008d0420	MATCH_PERSON::minutes_left	424	src/core/act-common.js minutesLeft	fn-verified	4.1.5	1021	P2-A 4a-1: m4-p2a groups + real samples	008c5ed0
+008f6760	MATCH_PLAYER::zone_allowed	430	src/core/act-common.js zoneAllowed	fn-verified	4.1.5	1010	P2-A 4a-1: m4-p2a groups + real samples	008ec070
+008f6930	MATCH_PLAYER::foul_injury	485	src/core/act-common.js foulInjury	fn-verified	4.1.5	3035	P2-A 4a-1: m4-p2a groups + real samples	008ec240
+008f5960	MATCH_PLAYER::copy_ball	487	src/core/act-common.js copyBall	fn-verified	4.1.5	1028	P2-A 4a-1: m4-p2a groups + real samples	008eb2a0
+00905e40	MATCH_PLAYER::morale_change	644	src/core/act-common.js moraleChange	fn-verified	4.1.5	3033	P2-A 4a-1: m4-p2a groups + real samples	008fb460
+008ea330	MATCH_PLAYER::vary_code	1244	src/core/act-text.js varyCode	fn-verified	4.1.5	6028	P2-A 4a-1: m4-p2a groups + real samples	008dfa00
+00904fe0	MATCH_PERSON::in_far_corner	14	src/core/act-player.js inFarCorner	fn-verified	4.1.5	1032	P2-A 4a-2: m4-p2a groups + real samples	008ec7d0
+008d2180	MATCH::recode_event	24	src/core/act-player.js recodeEvent	fn-verified	4.1.5	1000	P2-A 4a-2: m4-p2a groups + real samples	008c7c30
+009050c0	MATCH_PERSON::not_in_own_end_box	46	src/core/act-player.js notInOwnEndBox	fn-verified	4.1.5	1040	P2-A 4a-2: m4-p2a groups + real samples	008fa820
+0095d3e0	MATCH_PERSON::update_team_zones	50	src/core/act-player.js updateTeamZones	fn-verified	4.1.5	1037	P2-A 4a-2: m4-p2a groups + real samples	009510b0
+008f6f50	MATCH_PERSON::x_not_in_own_end_box	52	src/core/act-player.js xNotInOwnEndBox	fn-verified	4.1.5	1035	P2-A 4a-2: m4-p2a groups + real samples	008ec890
+008f6720	MATCH_PLAYER::note_action	57	src/core/act-player.js noteAction	fn-verified	4.1.5	1007	P2-A 4a-2: m4-p2a groups + real samples	008ec030
+00905130	MATCH_PERSON::beside_post_00905130	58	src/core/act-player.js besidePost	fn-verified	4.1.5	1037	P2-A 4a-2: m4-p2a groups + real samples	008fa890
+009050f0	MATCH_PERSON::beside_post_009050f0	58	src/core/act-player.js besidePost	fn-verified	4.1.5	1038	P2-A 4a-2: m4-p2a groups + real samples	008fa850
+008f6fd0	MATCH_PERSON::beside_post_008f6fd0	63	src/core/act-player.js besidePost	fn-verified	4.1.5	1028	P2-A 4a-2: m4-p2a groups + real samples	008ec910
+008f6f90	MATCH_PERSON::beside_post_008f6f90	63	src/core/act-player.js besidePost	fn-verified	4.1.5	1031	P2-A 4a-2: m4-p2a groups + real samples	008ec8d0
+00904d70	MATCH_PLAYER::restart_mark_target	82	src/core/act-player.js restartMarkTarget	fn-verified	4.1.5	1037	P2-A 4a-2: m4-p2a groups + real samples	008fa4e0
+008eb3f0	merge_events	90	src/core/act-player.js mergeEvents	fn-verified	4.1.5	1025	P2-A 4a-2: m4-p2a groups + real samples	008e0b20
+008f70b0	MATCH_PERSON::crossing_point	178	src/core/act-player.js crossingPoint	fn-verified	4.1.5	1035	P2-A 4a-2: m4-p2a groups + real samples	008ec9f0
+008c9860	maybe_relate	197	src/core/act-player.js maybeRelate	fn-verified	4.1.5	1000	P2-A 4a-2: m4-p2a groups + real samples	008bf930
+008c6d20	MATCH_REFEREE::whistle	228	src/core/act-player.js noteFoul	fn-verified	4.1.5	1010	P2-A 4a-2: m4-p2a groups + real samples	008bce60
+00900270	MATCH_PLAYER::presses_now	302	src/core/act-player.js pressesNow	fn-verified	4.1.5	1000	P2-A 4a-2: m4-p2a groups + real samples	008f5ac0
+008f7a00	MATCH_PLAYER::punt	310	src/core/act-player.js punt	fn-verified	4.1.5	402	P2-A 4a-2: m4-p2a groups + real samples	008ed340
+00909760	MATCH_PLAYER::stun_opponents	419	src/core/act-player.js stunOpponents	fn-verified	4.1.5	1027	P2-A 4a-2: m4-p2a groups + real samples	008fec00
+00908a50	MATCH_PLAYER::watch_target	420	src/core/act-player.js watchTarget	fn-verified	4.1.5	1040	P2-A 4a-2: m4-p2a groups + real samples	008fdf00
+008fbf20	foul_code	443	src/core/act-player.js foulCode	fn-verified	4.1.5	1010	P2-A 4a-2: m4-p2a groups + real samples	008f1770
+008d1060	MATCH::long_restart	687	src/core/act-player.js longRestart	fn-verified	4.1.5	400	P2-A 4a-2: m4-p2a groups + real samples	008c6b10
+009093f0	MATCH_PLAYER::reach_landing	872	src/core/act-player.js reachLanding	fn-verified	4.1.5	1034	P2-A 4a-2: m4-p2a groups + real samples	008fe890
+008d4680	MATCH::goal_kick	954	src/core/act-player.js goalKick	fn-verified	4.1.5	401	P2-A 4a-2: m4-p2a groups + real samples	008c9fc0
+008d0ca0	MATCH::short_restart	954	src/core/act-player.js shortRestart	fn-verified	4.1.5	405	P2-A 4a-2: m4-p2a groups + real samples	008c6750
+00908670	MATCH_PLAYER::closes_down	990	src/core/act-player.js closesDown	fn-verified	4.1.5	1038	P2-A 4a-2: m4-p2a groups + real samples	008fdb70
+005ac640	MATCH_PERSON::period_minute_now	13	src/core/act-player.js periodMinuteNow	fn-verified	4.1.5	1000	P2-A 4a-3: m4-p2a groups + real samples	005ab250
+008cdcc0	MATCH_PLAYER::refresh_zones	48	src/core/act-player.js refreshZones	fn-verified	4.1.5	1037	P2-A 4a-3: m4-p2a groups + real samples	008c3a30
+0090aeb0	MATCH_PLAYER::ahead_of_spot	180	src/core/act-player.js aheadOfSpot	fn-verified	4.1.5	1000	P2-A 4a-3: m4-p2a groups + real samples	00900350
+0090cbf0	MATCH_PLAYER::may_attack_box	196	src/core/act-player.js mayAttackBox	fn-verified	4.1.5	1036	P2-A 4a-3: m4-p2a groups + real samples	00901c70
+00908ce0	MATCH_PLAYER::set_play_taker	858	src/core/act-player.js setPlayTaker	fn-verified	4.1.5	1012	P2-A 4a-3: m4-p2a groups + real samples	008fe180
+0091c940	MATCH_PLAYER::keeper_clears	1088	src/core/act-player.js keeperClears	fn-verified	4.1.5	1037	P2-A 4a-3: m4-p2a groups + real samples	00911550
+0090f140	MATCH_PLAYER::link_taker	80	src/core/act-player.js linkTaker	fn-verified	4.1.5	1012	P2-A 4a-4: m4-p2a groups + real samples	009041c0
+0090f520	MATCH_PLAYER::spot_distance	158	src/core/act-player.js spotDistance	fn-verified	4.1.5	1000	P2-A 4a-4: m4-p2a groups + real samples	00904460
+008f6550	MATCH_PERSON::cells_ahead	269	src/core/act-player.js cellsAhead	fn-verified	4.1.5	1033	P2-A 4a-4: m4-p2a groups + real samples	008ebe60
+008f6010	MATCH_PLAYER::side_in_end	487	src/core/act-player.js sideInEnd	fn-verified	4.1.5	1030	P2-A 4a-4: m4-p2a groups + real samples	008eb920
+008cae40	MATCH_REFEREE::offside_player	8562	src/core/offside.js offsidePlayer	fn-verified	4.1.5	26000+29real	7 dead branches proven; mutation 532/617 (distance thresholds survive); shadow 0/2 matches	008c0f10
+008f5b80	MATCH_PERSON::run_to	32	src/core/pathing.js runTo	fn-verified	4.1.5	1000	thiscall (batch-4a says cdecl), disassembly checked; forwards to plan_path(x,y,sp,fl,-1,0); shadow padding masked as plan_path	008eb4c0
