@@ -352,7 +352,9 @@
     if (kind === 5) return blockK5(m, p, F, mt);
     if (kind === 6) return blockK6(m, p, F, mt);
     if (kind === 15) return blockK15(m, p, F, mt);
-    throw new NotPorted(TABLE[k]);
+    // the other kinds: restart-kinds.js (loaded here, it needs the tail)
+    const RK = node ? require('./restart-kinds.js') : root.CMRestartKinds;
+    if (!RK.runKind(m, p, mt, kind)) throw new NotPorted(TABLE[k]);
   }
 
   const api = { restartMove, blockB0, ownTarget, tail, NotPorted, SWITCH, TAIL };
