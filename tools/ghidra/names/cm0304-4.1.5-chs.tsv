@@ -386,3 +386,4 @@ address	namespace	name	kind	source	addr_410
 00909a90	MATCH_PLAYER	best_open_cell	function	user	008fef30
 0090ccc0	MATCH_PLAYER	kick_event_code	function	user	00901d40
 00919f20	MATCH_PLAYER	position_target	function	user	0090eb30
+009274e0	MATCH_PLAYER	take_ball	function	user	00918740
