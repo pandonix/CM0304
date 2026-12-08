@@ -1,8 +1,9 @@
 // The restart kinds of 00928d20 (4.1.0 00919f80), the switch on MATCH+0x5ec4
 // at 00928fff (P3-G3). fourc-root.js holds the prologue (B0), the common
 // tail (00931d51) and the three small kinds (5, 6, 15); this file holds the
-// other case blocks (kinds 2, 3 and 4 not ported yet: NotPorted). Ported from cm0304.exe 4.1.5 (the target, plan
-// D3) and compared with the original kind by kind (groups_p3g3.py).
+// other case blocks (kinds 2, 3 and 4: P3-G4). Ported from cm0304.exe 4.1.5
+// (the target, plan D3) and compared with the original kind by kind
+// (groups_p3g3.py, groups_p3g4.py).
 //
 // The compiler merged equal code across the case blocks, so a block often
 // finishes in another block's code: kinds 1 / 10 and 9 share most of their
@@ -32,6 +33,10 @@
   const G = node ? require('./geometry.js') : root.CMGeometry;
   const Q = node ? require('./query.js') : root.CMQuery;
   const Q8 = node ? require('./cached.js') : root.CMCached;
+  const PT = node ? require('./position-target.js') : root.CMPositionTarget;
+  const RT = node ? require('./run-target.js') : root.CMRunTarget;
+  const S = node ? require('./shared-leaves.js') : root.CMSharedLeaves;
+  const SK = node ? require('./sort-keys.js') : root.CMSortKeys;
   const { div } = node ? require('./cint.js') : root.CInt;
 
   const ABS_SCRATCH = 0x00ea5a8c;
@@ -1120,6 +1125,801 @@
     return c.tail();
   }
 
+  // --- kinds 2, 3 and 4 -------------------------------------------------------
+  //
+  // Kinds 2 and 3 share their structure: a man of the other side to follow
+  // (+0xaa8, on action 0x19b or set to run, 0x197 / 0x199), the spot shot for
+  // the manager's two set-piece men (+0x8dc / +0x8e0 of the manager, 0x1b1),
+  // a man picked up (0x197), else p's target point moved by the +0x882 role
+  // bits; then (0092a521 / 0092bb07) runs of p's own side on 0x19b. Their
+  // runs end in kind 4's code (0092d696, 0092d854, 0092dcd3).
+
+  const SCRATCH_B = 0x00dbf11c;      // a second global the original keeps draws in
+  const F1C = FRAME + 0x1c, F2C = FRAME + 0x2c, F30 = FRAME + 0x30;
+  const RUN = 0x19b;
+
+  // Which side of the goal centre (+0x80) the spot is, as seen from p's end
+  // (the byte the original keeps in bl / esp+0x13).
+  function spotSide(c) {
+    const { m, p } = c;
+    if (m.u8(p + 0x5b) !== 0) return m.i32(c.mt + 0x6e0) < m.i32(p + 0x80);
+    return m.i32(c.mt + 0x6e0) > m.i32(p + 0x80);
+  }
+
+  // p on action 0x19b less than halfway through it (+0x24 start, +0x34 end).
+  function midRun(c) {
+    const { m, p } = c;
+    if (m.i32(p + 0x8f4) !== RUN) return false;
+    const t0 = m.i32(p + 0x24);
+    const half = div((m.i32(p + 0x34) - t0) | 0, 2);
+    return ((m.i32(m.u32(p + 0x68) + 0xb0) - t0) | 0) < half;
+  }
+
+  // 0092d696: p keeps his plan: the ten dwords from +0x8e4 back over
+  // +0x8bc; the function returns without the tail.
+  function keepPlan(c) {
+    const { m, p } = c;
+    for (let i = 0; i < 0x28; i += 4) m.w32(p + 0x8bc + i, m.u32(p + 0x8e4 + i));
+  }
+
+  // The man at MATCH+0x423f8 (the one who has the ball's run): from version
+  // 0xd2 while his +0x988 is more than 16 ticks old the distance and the
+  // angle get a further draw, else his action 0xcc takes up to 100 off the
+  // distance; from 0xd2 the distance is at least 60.
+  function chaserAdjust(c, d, a) {
+    const { m, p } = c;
+    const mt = m.u32(p + 0x68);
+    const r = m.u32(mt + 0x423f8);
+    if (r === 0) return [d, a];
+    let fresh = false;
+    if (m.u16(mt + 6) >= 0xd2) {
+      const now = m.i32(mt + 0xb0);
+      fresh = m.i32(r + 0x988) < ((now - 0x10) | 0);
+    }
+    if (fresh) {
+      d = (d + rr(c, -0x64, 0x64)) | 0;
+      a = wrapAngle((a + rr(c, -0x14, 0x14)) | 0);
+    } else if (m.i32(r + 0x8f4) === 0xcc) d = (d - R.randLogged(m, p, 0x64)) | 0;
+    if (m.u16(m.u32(p + 0x68) + 6) >= 0xd2 && d <= 0x3c) d = 0x3c;
+    return [d, a];
+  }
+
+  // p's own target point (+0x8bc / +0x8c0) `d` along angle a from the spot,
+  // y kept `margin` inside both ends; beyond 200 a run at paceA (state
+  // 0x10), else 40 and 0x20000; action `code`. No tail.
+  function runTo(c, a, d, margin, code) {
+    const { m, p } = c;
+    m.w32(p + 0x8bc, (B.spinDriftX(m, a, d) + m.i32(m.u32(p + 0x68) + 0x6e0)) | 0);
+    let y = (B.spinDriftY(m, a, d) + m.i32(m.u32(p + 0x68) + 0x6e4)) | 0;
+    m.w32(p + 0x8c0, y);
+    if (y < margin) y = margin;
+    else {
+      const l = (m.i32(p + 0x78) - margin) | 0;
+      if (y > l) y = l;
+    }
+    m.w32(p + 0x8c0, y);
+    if (Mv.distanceTo(m, p, m.i32(p + 0x8bc), y, 1) > 0xc8) {
+      m.w32(p + 0x8c4, Mv.paceA(m, p));
+      m.w32(p + 0x8d8, 0x10);
+    } else {
+      m.w32(p + 0x8c4, 0x28);
+      m.w32(p + 0x8d8, 0x20000);
+    }
+    m.w32(p + 0x8cc, code);
+  }
+
+  // The spot shot of a manager's set-piece man (0x1b1): `base` turned by a
+  // draw of 10, 80..120 from the spot.
+  function spotShot(c, base, margin) {
+    const a = wrapAngle((base + rr(c, -0xa, 0xa)) | 0);
+    const d = rr(c, 0x50, 0x78);
+    return runTo(c, a, d, margin, 0x1b1);
+  }
+
+  // The cap of a wide run: half the watched man's +0xc08 (1 with none) plus
+  // 9, in tens.
+  function capC08(c, d) {
+    const { m, p } = c;
+    const w = m.u32(p + 0xac4);
+    const lim = () => Math.imul((div(w !== 0 ? m.i32(w + 0xc08) : 1, 2) + 9) | 0, 10);
+    return d < lim() ? d : lim();
+  }
+
+  // A run of p's own side for kinds 2 and 3: the angle (`up` / `down` by
+  // p's end) turned by a draw of `spread`, the distance drawn lo..hi
+  // (capped, `cap`), the 0x423f8 man's adjustments (`adjust`); 0x19b.
+  function sideShot(c, up, down, spread, lo, hi, cap, adjust = true) {
+    const base = c.m.u8(c.p + 0x5b) !== 0 ? up : down;
+    let a = wrapAngle((base + rr(c, -spread, spread)) | 0);
+    let d = rr(c, lo, hi);
+    if (cap) d = capC08(c, d);
+    if (adjust) [d, a] = chaserAdjust(c, d, a);
+    return runTo(c, a, d, 0, RUN);
+  }
+
+  // The man w's position two ticks ahead (008c6af0) into the frame, and the
+  // angle from there to the goal centre at p's own end.
+  function runnerAngle(c, w) {
+    const { m, p } = c;
+    const t = (m.i32(m.u32(p + 0x68) + 0xb0) + 2) | 0;
+    S.positionNoByte(m, w, FX, FY, F1C, F30, F2C, t);
+    const cx = m.i32(p + 0x80);
+    const e = Mv.endYUnflipped(m, p);
+    return P.angleTo(m, c.x, c.y, cx, e);
+  }
+
+  function driftBy(c, a, amount) {
+    c.x = (c.x + B.spinDriftX(c.m, a, amount)) | 0;
+    c.y = (c.y + B.spinDriftY(c.m, a, amount)) | 0;
+  }
+
+  // The follower's step towards his goal: a third of +0xaa8's distance to
+  // goal (00905080, kept in SCRATCH_B) below 180, else 60.
+  function goalDrift(c, a) {
+    const { m, p } = c;
+    const tg = A.toGoal(m, m.u32(p + 0xaa8), false);
+    m.w32(SCRATCH_B, tg);
+    if (tg < 0xb4) {
+      c.x = (c.x + B.spinDriftX(m, a, div(Math.imul(tg, 20), 60))) | 0;
+      c.y = (c.y + B.spinDriftY(m, a, div(Math.imul(m.i32(SCRATCH_B), 20), 60))) | 0;
+    } else driftBy(c, a, 0x3c);
+  }
+
+  // p follows +0xaa8 (`code`): his side byte, and he becomes the man picked up.
+  function markRunner(c, code) {
+    const { m, p } = c;
+    c.act(code);
+    m.w8(p + 0x8de, m.u8(m.u32(p + 0xaa8) + 0x830));
+    m.w32(p + 0xaac, m.u32(p + 0xaa8));
+  }
+
+  // The manager's two counts +0x8c4 / +0x8c8 out of order.
+  function managerBusy(c) {
+    const g = c.m.u32(c.m.u32(c.p + 0x6c) + 0x444);
+    return c.m.i32(g + 0x8c4) > c.m.i32(g + 0x8c8);
+  }
+
+  // A man picked up (00926620) when the period is more than 16 ticks old and
+  // p's side does not take the kick (`pre`), not newer than the period and
+  // passing `post`: p goes 40 goalwards of him (0x197).
+  function pickBeside(c, pre, post) {
+    const { m, p } = c;
+    const per = Mv.match78(m, p);
+    const lim = (m.i32(per + 0xa0) + 0x10) | 0;
+    if (!(m.i32(m.u32(p + 0x68) + 0xb0) > lim) || m.u8(p + 0xaa7) !== 0 || !pre()) return false;
+    const q = H.pickMan(m, p, 1);
+    m.w32(p + 0xaac, q);
+    if (q === 0) return false;
+    const per2 = Mv.match78(m, p);
+    if (m.i32(q + 0x24) < m.i32(per2 + 0xa0) || !post(q)) return false;
+    besideMan(c, q, 0x28);
+    c.act(0x197);
+    return true;
+  }
+
+  // 0092a423 / 0092b86f / 0092e2d1: with the period more than 16 ticks old
+  // and p wide (008f3dd0), +0xaa8 absent or more than 200 off the point, and
+  // the man p presses (+0x8b4) more than 150 off: y moved 200 towards p's
+  // end but not past 150 short of the spot nor 60 short of +0xaa8, and not
+  // back past where it was. False when it does not apply.
+  function wideClamp(c) {
+    const { m, p } = c;
+    const per = Mv.match78(m, p);
+    const lim = (m.i32(per + 0xa0) + 0x10) | 0;
+    if (!(m.i32(m.u32(p + 0x68) + 0xb0) > lim)) return false;
+    if (!(A.flag882Wide(m, p) & 0xffff)) return false;
+    const w = m.u32(p + 0xaa8);
+    if (w !== 0) {
+      const wy = m.i32(w + 0x4c), wx = m.i32(w + 0x48);
+      if (B.distanceBetween(c.x, c.y, wx, wy) <= 0xc8) return false;
+    }
+    const py = m.i32((A.pressureField(m, p, 0x8b4, false) + 0x4c) >>> 0);
+    const px = m.i32((A.pressureField(m, p, 0x8b4, false) + 0x48) >>> 0);
+    if (B.distanceBetween(c.x, c.y, px, py) <= 0x96) return false;
+    const y0 = c.y;
+    if (m.u8(p + 0x5b) !== 0) {
+      let y = (y0 + 0xc8) | 0;
+      c.y = y;
+      const s = (m.i32(m.u32(p + 0x68) + 0x6e4) - 0x96) | 0;
+      if (y0 > (y < s ? y : s)) { y = y0; c.y = y; } else if (y >= s) { y = s; c.y = y; }
+      const q = m.u32(p + 0xaa8);
+      if (q === 0) return true;
+      const s2 = (m.i32(q + 0x4c) - 0x3c) | 0;
+      if (y0 > (y < s2 ? y : s2)) c.y = y0;
+      else if (y >= s2) c.y = s2;
+    } else {
+      let y = (y0 - 0xc8) | 0;
+      c.y = y;
+      const s = (m.i32(m.u32(p + 0x68) + 0x6e4) + 0x96) | 0;
+      if (y0 < (y > s ? y : s)) { y = y0; c.y = y; } else if (!(y > s)) { y = s; c.y = y; }
+      const q = m.u32(p + 0xaa8);
+      if (q === 0) return true;
+      const s2 = (m.i32(q + 0x4c) + 0x3c) | 0;
+      if (y0 < (y > s2 ? y : s2)) c.y = y0;
+      else if (!(y > s2)) c.y = s2;
+    }
+    return true;
+  }
+
+  // The run target's y kept at least 180 from the end p faces: from y 0
+  // up when +0x5b is set, else from the length (+0x78) down.
+  function farInside(c) {
+    const { m, p } = c;
+    if (m.u8(p + 0x5b) !== 0) {
+      if (c.y < 0xb4) c.y = 0xb4;
+    } else {
+      const l = (m.i32(p + 0x78) - 0xb4) | 0;
+      if (l < c.y) c.y = l;
+    }
+  }
+
+  // x and y each moved by a draw of 20, x kept 60 inside the touchlines
+  // (+0x7c), y on the pitch.
+  function jitter(c) {
+    const { m, p } = c;
+    c.x = (c.x + rr(c, -0x14, 0x14)) | 0;
+    const y = (c.y + rr(c, -0x14, 0x14)) | 0;
+    c.y = y;
+    const x = c.x;
+    if (x < 0x3c) c.x = 0x3c;
+    else {
+      const l = (m.i32(p + 0x7c) - 0x3c) | 0;
+      if (x > l) c.x = l;
+    }
+    if (y < 0) c.y = 0;
+    else if (y > m.i32(p + 0x78)) c.y = m.i32(p + 0x78);
+  }
+
+  // 0092a521 / 0092bb07, the start: x pulled a third of the way to the spot
+  // for p with the +0x882 high bit of his side (008f3e90); the tail unless
+  // his side takes it; his plan kept in the middle of a 0x19b run. True
+  // when the block is over.
+  function runPrefix(c, bl) {
+    const { m, p } = c;
+    if (A.flag882High(m, p, bl ? 0x100 : 0x400) & 0xffff) {
+      if (m.u8(p + 0xaa7) === 0) { c.tail(); return true; }
+      c.x = div((m.i32(m.u32(p + 0x68) + 0x6e0) + Math.imul(c.x, 2)) | 0, 3);
+    }
+    if (m.u8(p + 0xaa7) === 0) { c.tail(); return true; }
+    if (midRun(c)) { keepPlan(c); return true; }
+    return false;
+  }
+
+  // 0092a521 (kind 2): p's run on his side's restart: wide (008f3e10 for
+  // his side, or the watched man's with 0x200) a long run, else for the
+  // manager's man of that side (or the watched man who is, with 008f3e60)
+  // a run near the spot.
+  function after2(c, bl) {
+    const { m, p } = c;
+    if (runPrefix(c, bl)) return;
+    const mask = bl ? 0x100 : 0x400;
+    const wide = () => (bl ? sideShot(c, 0x5a, 0x10e, 0x1e, 0x78, 0xc8, true)
+                           : sideShot(c, 0x10e, 0x5a, 0x1e, 0x78, 0xc8, true));
+    if (H.wideLineMask(m, p, mask) & 0xffff) return wide();
+    const w = m.u32(p + 0xac4);
+    if (w !== 0 && (H.wideLineMask(m, w, mask) & 0xffff) && (H.wideLineMask(m, p, 0x200) & 0xffff)) return wide();
+    const g = m.u32(m.u32(p + 0x6c) + 0x444);
+    const v = m.u32(g + (bl ? 0x8dc : 0x8e0));
+    if (v !== p) {
+      if (w !== v) return c.tail();
+      if (!(SK.flag38Line(m, p, mask) & 0xffff)) return c.tail();
+    }
+    return bl ? sideShot(c, 0x0a, 0xbe, 0xa, 0x96, 0xb4, false, false)
+              : sideShot(c, 0x15e, 0xaa, 0xa, 0x96, 0xb4, false, false);
+  }
+
+  // K2 (00929bc1): kind 2.
+  function kind2(c) {
+    const { m, p } = c;
+    const mt = c.mt;
+    if (m.u8(mt + 0x1fc) !== 0) {
+      // p's own target point straight into +0x8bc / +0x8c0, no tail: for
+      // the other side's kick near p's own end, for the spot's x at his
+      // end's y as the side taking it
+      if (m.u8(p + 0xaa7) === 0) {
+        const sy = m.i32(mt + 0x6e4), sx = m.i32(mt + 0x6e0);
+        if (b8(A.nearOwnEnd(m, p, sy, 300))) {
+          PT.positionTarget(m, p, sx, Mv.endYUnflipped(m, p), p + 0x8bc, p + 0x8c0, 1, 0);
+          return;
+        }
+      }
+      const sy = m.i32(mt + 0x6e4), sx = m.i32(mt + 0x6e0);
+      PT.positionTarget(m, p, sx, sy, p + 0x8bc, p + 0x8c0, 0, 0);
+      return;
+    }
+    const bl = spotSide(c);
+    const up = () => m.u8(p + 0x5b) !== 0;
+    const w = m.u32(p + 0xaa8);
+    if (w !== 0 && m.u32(w + 0xac0) === 0 && m.i32(w + 0x8f4) === RUN) {
+      let go = true;
+      if ((A.flagWithLine(m, p, 0x882, 6) & 0xffff) || b8(A.nearFarEnd(m, p, m.i32(mt + 0x6e4), 300))) {
+        const sy = m.i32(mt + 0x6e4), sx = m.i32(mt + 0x6e0);
+        go = GT.distanceToTarget(m, p, m.i32(w + 0x48), m.i32(w + 0x4c), sx, sy) <= 0xfa;
+      }
+      if (go) {
+        driftBy(c, runnerAngle(c, m.u32(p + 0xaa8)), 0x14);
+        markRunner(c, 0x197);
+        return after2(c, bl);
+      }
+    }
+    if (m.u8(p + 0xaa7) === 0 && b8(Q.queryDA0(m, m.u32(p + 0x68)))) {
+      const g = m.u32(m.u32(p + 0x6c) + 0x444);
+      if (m.u32(g + (bl ? 0x8dc : 0x8e0)) === p) {
+        // the base angle by whether the other manager's man of that side
+        // is p's watched man
+        const u = up();
+        const g2 = m.u32(m.u32(p + 0x70) + 0x444);
+        const w2 = m.u32(p + 0xac4);
+        const same = m.u32(g2 + (bl ? 0x8e0 : 0x8dc)) === w2;
+        const base = bl ? (u ? (same ? 0x78 : 0xa0) : (same ? 0x12c : 0x154))
+                        : (u ? (same ? 0xf0 : 0xc8) : (same ? 0x3c : 0x14));
+        return spotShot(c, base, 0);
+      }
+    }
+    {
+      const q = m.u32(p + 0xaa8);
+      if (q !== 0 && m.u32(q + 0xac0) === 0) {
+        const per = Mv.match78(m, p);
+        if (m.i32(q + 0x24) >= m.i32(per + 0xa0) && m.u8(q + 0x8a6) === 1 && m.i32(q + 0x8f4) !== RUN &&
+            q !== m.u32(p + 0xac4) && !managerBusy(c) &&
+            (m.u8(p + 0xaa7) === 0 ||
+             ((A.flagWithLine(m, p, 0x882, 6) & 0xffff) && b8(A.nearFarEnd(m, q, m.i32(q + 0x4c), 0x1c2))))) {
+          goalDrift(c, runnerAngle(c, q));
+          markRunner(c, 0x199);
+          if (m.u8(p + 0xaa7) !== 0) farInside(c);
+          else if (up()) {
+            const l = (m.i32(p + 0x78) - 0x190) | 0;
+            if (l < c.y) c.y = l;
+          } else if (c.y < 0x190) c.y = 0x190;
+          return after2(c, bl);
+        }
+      }
+    }
+    if (pickBeside(c, () => !(A.flagWithLine(m, p, 0x882, 6) & 0xffff), () => true)) {
+      c.state(0x20000);
+      takeSide(c);
+      return after2(c, bl);
+    }
+    const mt2 = m.u32(p + 0x68);
+    PT.positionTarget(m, p, m.i32(mt2 + 0x6e0), m.i32(mt2 + 0x6e4), FX, FY, 0, 0);
+    const sy = () => m.i32(m.u32(p + 0x68) + 0x6e4);
+    if (m.u8(p + 0xaa7) !== 0) {
+      // the depth by p's role bits, then out of the box in front of the
+      // goal he attacks (008f6b80)
+      if (A.flag882Any(m, p, 6) & 0xffff) c.y = sy();
+      else if ((Q8.hasFlag60(m, p) & 0xffff) && !(Mv.flag882(m, p) & 0xffff)) c.y = ((up() ? 0xc8 : -0xc8) + sy()) | 0;
+      else if (Mv.flag882(m, p) & 0xffff) c.y = ((up() ? 0xfa : -0xfa) + sy()) | 0;
+      else {
+        const f = m.u16(p + 0x882);
+        if (f & 8) c.y = ((up() ? 0x50 : -0x96) + sy()) | 0;
+        else if (f & 0x38) c.y = ((up() ? 0x96 : -0x96) + sy()) | 0;
+      }
+      const s = sy();
+      if (b8(G.inAttackedBox(m, p, m.i32(p + 0x80), s))) {
+        if (up()) c.y = (c.y + ((0xb4 - s) | 0)) | 0;
+        else c.y = (c.y + ((m.i32(p + 0x78) - s) | 0) - 0xb4) | 0;
+      }
+      jitter(c);
+      return after2(c, bl);
+    }
+    if (wideClamp(c)) return after2(c, bl);
+    const any = A.flag882Any(m, p, 6) & 0xffff;
+    const u = up();
+    if (any) {
+      // within the team's line (+0x578), 250 off the spot and 30 off p's
+      // line, all towards p's end
+      const y = c.y;
+      const s0 = sy();
+      if (u) {
+        const v = (s0 - 0xfa) | 0, l = (m.i32(p + 0x84) - 0x1e) | 0;
+        let mn = v < y ? v : y;
+        if (l < mn) mn = l;
+        const t = m.i32(m.u32(p + 0x6c) + 0x578);
+        c.y = t > mn ? t : mn;
+      } else {
+        const v = (s0 + 0xfa) | 0, l = (m.i32(p + 0x84) + 0x1e) | 0;
+        let mx = v > y ? v : y;
+        if (l > mx) mx = l;
+        const t = m.i32(m.u32(p + 0x6c) + 0x578);
+        c.y = t < mx ? t : mx;
+      }
+    } else {
+      const t = m.i32(m.u32(p + 0x6c) + 0x578);
+      if (u) {
+        const v = (sy() - 0x12c) | 0, k = (t + 0x78) | 0;
+        const mx = v > k ? v : k;
+        if (mx > c.y) c.y = mx;
+      } else {
+        const v = (sy() + 0x12c) | 0, k = (t - 0x78) | 0;
+        const mn = v < k ? v : k;
+        if (mn < c.y) c.y = mn;
+      }
+    }
+    return after2(c, bl);
+  }
+
+  // 0092bb07 (kind 3): p's run on his side's restart by the first of his
+  // role tests that holds (008f3e10, 008f3e60, 008f3ee0, 008f3e90 for his
+  // side of the spot).
+  function after3(c, bl) {
+    const { m, p } = c;
+    if (runPrefix(c, bl)) return;
+    if (bl) {
+      if (H.wideLineMask(m, p, 0x100) & 0xffff) return sideShot(c, 0x7d, 0x131, 0xa, 0x78, 0xb4, true);
+      if (SK.flag38Line(m, p, 0x100) & 0xffff) return sideShot(c, 0x5a, 0x10e, 0xa, 0x96, 0xc8, false);
+      if (SK.flag30(m, p, 0x80) & 0xffff) return sideShot(c, 0x14, 0xc8, 0xa, 0x96, 0xc8, false);
+      if (A.flag882High(m, p, 0x100) & 0xffff) return sideShot(c, 0x37, 0xeb, 0xa, 0x96, 0xc8, false);
+    } else {
+      if (H.wideLineMask(m, p, 0x400) & 0xffff) return sideShot(c, 0xeb, 0x37, 0xa, 0x78, 0xb4, true);
+      if (SK.flag38Line(m, p, 0x400) & 0xffff) return sideShot(c, 0x10e, 0x5a, 0xa, 0x96, 0xc8, false);
+      if (SK.flag30(m, p, 0x800) & 0xffff) return sideShot(c, 0x154, 0xa0, 0xa, 0x96, 0xc8, false);
+      if (A.flag882High(m, p, 0x400) & 0xffff) return sideShot(c, 0x131, 0x7d, 0xa, 0x96, 0xc8, false);
+    }
+    return c.tail();
+  }
+
+  // Kind 3's y for a wide player of the other side's restart: not beyond
+  // p's line less 30, the point (min / max by end) or the farther of 250
+  // short of the spot and 200 from p's own end.
+  function clampEnds3(c) {
+    const { m, p } = c;
+    const E = () => Mv.endYUnflipped(m, p);
+    const y0 = c.y;
+    if (m.u8(p + 0x5b) !== 0) {
+      const s = (m.i32(m.u32(p + 0x68) + 0x6e4) - 0xfa) | 0;
+      const e = (E() + 0xc8) | 0;
+      const a = s > e ? s : e;
+      let v = a < y0 ? a : y0;
+      const l = (m.i32(p + 0x84) - 0x1e) | 0;
+      if (l < v) v = l;
+      c.y = v;
+    } else {
+      const s = (m.i32(m.u32(p + 0x68) + 0x6e4) + 0xfa) | 0;
+      const e = (E() - 0xc8) | 0;
+      const a = s < e ? s : e;
+      let v = a > y0 ? a : y0;
+      const l = (m.i32(p + 0x84) + 0x1e) | 0;
+      if (l > v) v = l;
+      c.y = v;
+    }
+  }
+
+  // K3 (0092ae0a): kind 3.
+  function kind3(c) {
+    const { m, p } = c;
+    const mt = c.mt;
+    const bl = spotSide(c);
+    const up = () => m.u8(p + 0x5b) !== 0;
+    const w = m.u32(p + 0xaa8);
+    if (w !== 0 && m.u32(w + 0xac0) === 0 && m.i32(w + 0x8f4) === RUN) {
+      let go = true;
+      if ((A.flagWithLine(m, p, 0x882, 6) & 0xffff) && !b8(A.nearFarEnd(m, w, m.i32(w + 0x4c), 300)) &&
+          !((Mv.flag882(m, w) & 0xffff) && b8(A.nearFarEnd(m, w, m.i32(w + 0x4c), 0x1c2)))) {
+        const mt2 = m.u32(p + 0x68);
+        const sy = m.i32(mt2 + 0x6e4), sx = m.i32(mt2 + 0x6e0);
+        const d = GT.distanceToTarget(m, p, m.i32(w + 0x48), m.i32(w + 0x4c), sx, sy);
+        // the original hands 008f6e00 the spot's x where it takes a y
+        const lim = b8(A.nearOwnEnd(m, p, sx, 0x1c2)) ? 0x96 : 0x3c;
+        go = !(d > lim);
+      }
+      if (go) {
+        const a = runnerAngle(c, m.u32(p + 0xaa8));
+        let amt = 0x14;
+        if (A.flag882Any(m, p, 6) & 0xffff) {
+          // half the distance to the own side's back man (+0x52c) in y, 20
+          // at least, 40 at most with a draw on +0xba4
+          const y = c.y;
+          const back = () => m.i32(m.u32(m.u32(p + 0x6c) + 0x52c) + 0x4c);
+          const t = back();
+          if (up() ? y > t : y < t) {
+            const d1 = (y - t) | 0;
+            m.w32(ABS_SCRATCH, d1);
+            if (div(abs(d1), 2) < 0x14) m.w32(SCRATCH_B, 0x14);
+            else {
+              const d2 = (y - back()) | 0;
+              m.w32(ABS_SCRATCH, d2);
+              m.w32(SCRATCH_B, div(abs(d2), 2));
+            }
+            if (A.roll(m, p, 0xba4, 10) !== 0 && m.i32(SCRATCH_B) >= 0x28) m.w32(SCRATCH_B, 0x28);
+            amt = -1;
+          }
+        }
+        if (amt < 0) {
+          c.x = (c.x + B.spinDriftX(m, a, m.i32(SCRATCH_B))) | 0;
+          c.y = (c.y + B.spinDriftY(m, a, m.i32(SCRATCH_B))) | 0;
+        } else driftBy(c, a, amt);
+        markRunner(c, 0x197);
+        return after3(c, bl);
+      }
+    }
+    if (m.u8(p + 0xaa7) === 0 && b8(Q.queryDA0(m, mt))) {
+      const g = m.u32(m.u32(p + 0x6c) + 0x444);
+      if (m.u32(g + (bl ? 0x8dc : 0x8e0)) === p) {
+        const cx = m.i32(p + 0x80);
+        const mt2 = m.u32(p + 0x68);
+        const e = Mv.endYUnflipped(m, p);
+        return spotShot(c, P.angleTo(m, m.i32(mt2 + 0x6e0), m.i32(mt2 + 0x6e4), cx, e), 0);
+      }
+    }
+    {
+      const q = m.u32(p + 0xaa8);
+      if (q !== 0 && m.u32(q + 0xac0) === 0) {
+        const per = Mv.match78(m, p);
+        if (m.i32(q + 0x24) >= m.i32(per + 0xa0) && m.u8(q + 0x8a6) === 1 && m.i32(q + 0x8f4) !== RUN &&
+            q !== m.u32(p + 0xac4) && !b8(A.nearOwnEnd(m, q, m.i32(q + 0x4c), 0x1c2)) && !managerBusy(c)) {
+          const mt2 = m.u32(p + 0x68);
+          const sy = m.i32(mt2 + 0x6e4), sx = m.i32(mt2 + 0x6e0);
+          if (GT.distanceToTarget(m, p, m.i32(q + 0x48), m.i32(q + 0x4c), sx, sy) < 0xc8) {
+            goalDrift(c, runnerAngle(c, m.u32(p + 0xaa8)));
+            markRunner(c, 0x199);
+            if (m.u8(p + 0xaa7) !== 0) farInside(c);
+            else if (A.flag882Any(m, p, 6) & 0xffff) clampEnds3(c);
+            return after3(c, bl);
+          }
+        }
+      }
+    }
+    if (pickBeside(c, () => (m.u8(p + 0x882) & 0x38) !== 0, () => true)) {
+      c.state(0x20000);
+      takeSide(c);
+      return after3(c, bl);
+    }
+    {
+      const mt2 = m.u32(p + 0x68);
+      const kick = m.u8(p + 0xaa7);
+      PT.positionTarget(m, p, m.i32(mt2 + 0x6e0), m.i32(mt2 + 0x6e4), FX, FY, kick, 0);
+    }
+    if (m.u8(p + 0xaa7) !== 0) {
+      if (m.u8(p + 0x882) & 0x38) {
+        // the original points this call's y at the second point's slot
+        const mt2 = m.u32(p + 0x68);
+        PT.positionTarget(m, p, m.i32(mt2 + 0x6e0), m.i32(mt2 + 0x6e4), FX, FY2, 1, 0);
+      }
+      const mt2 = m.u32(p + 0x68);
+      const sx = m.i32(mt2 + 0x6e0), sy = m.i32(mt2 + 0x6e4);
+      const spotY = () => m.i32(m.u32(p + 0x68) + 0x6e4);
+      const far = () => {
+        const d = (c.x - sx) | 0;
+        m.w32(ABS_SCRATCH, d);
+        return abs(d) > 0xc8;
+      };
+      const roles = (n8, n38) => {
+        const f = m.u16(p + 0x882);
+        if (f & 8) c.y = (n8 + spotY()) | 0;
+        else if (f & 0x38) c.y = (n38 + spotY()) | 0;
+      };
+      if (b8(A.nearFarEnd(m, p, sy, 0x1c2)) && !(Mv.flag882(m, p) & 0xffff)) {
+        if ((A.flag882Wide(m, p) & 0xffff) && far()) c.y = ((up() ? -0x64 : 0x64) + spotY()) | 0;
+        else if (Q8.hasFlag60(m, p) & 0xffff) c.y = ((up() ? 0x32 : -0x32) + spotY()) | 0;
+        else roles(up() ? -0x78 : -0x96, up() ? -0x50 : 0x50);
+      } else if ((A.flag882Wide(m, p) & 0xffff) && far()) c.y = ((up() ? 0x50 : -0x50) + spotY()) | 0;
+      else if (A.flag882Any(m, p, 6) & 0xffff) c.y = spotY();
+      else if (Q8.hasFlag60(m, p) & 0xffff) c.y = ((up() ? 0xc8 : -0xc8) + spotY()) | 0;
+      else roles(up() ? 0x50 : -0x96, up() ? 0x96 : -0x96);
+      if (m.u8(m.u32(m.u32(p + 0x6c) + 0x444) + 0x880) !== 0) c.y = (c.y + (up() ? -0x78 : 0x78)) | 0;
+      jitter(c);
+      return after3(c, bl);
+    }
+    if (wideClamp(c)) return after3(c, bl);
+    if (A.flag882Any(m, p, 6) & 0xffff) clampEnds3(c);
+    return after3(c, bl);
+  }
+
+  // Kind 4's orders of p's side (+0xc74), for the spot on his side of the
+  // goal centre (bl, first) or the other: [up, down, lo, hi] runs by
+  // +0xb10 / +0xb14.
+  const OWN4 = [
+    { b1: 0x80, a1: 0x6a6, b2: 0x100, a2: 0x6a7, link: 0x20, code: 0x6a8, chase: 0x6aa, b3: 0x220, a3: 0x6a9,
+      b4: 0x40, sel: 0xb10, shots: { 1: [0x32, 0xe6, 0x78, 0x96], 2: [0x96, 0x14a, 0x96, 0xc8], 3: [0x50, 0x104, 0x78, 0xb4] } },
+    { b1: 0x4000, a1: 0x70a, b2: 0x8000, a2: 0x70b, link: 0x1000, code: 0x70c, chase: 0x70e, b3: 0x11000, a3: 0x70d,
+      b4: 0x2000, sel: 0xb14, shots: { 1: [0x136, 0x82, 0x78, 0xb4], 2: [0xd2, 0x1e, 0x78, 0x96], 3: [0x118, 0x64, 0x96, 0xc8] } },
+  ];
+
+  // A kind 4 run of p's side: the distance drawn, the 0x423f8 man's
+  // adjustments, the angle turned by a draw of 10; 0x19b.
+  function ownShot(c, s) {
+    const up = c.m.u8(c.p + 0x5b) !== 0;
+    let a = up ? s[0] : s[1];
+    let d = rr(c, s[2], s[3]);
+    [d, a] = chaserAdjust(c, d, a);
+    a = wrapAngle((a + rr(c, -0xa, 0xa)) | 0);
+    return runTo(c, a, d, 0x28, RUN);
+  }
+
+  // Kind 4 with p's side taking it.
+  function ownOrders4(c, team, o) {
+    const { m, p } = c;
+    const c74 = m.u32(p + 0xc74);
+    if (c74 & o.b1) {
+      const cx = m.i32(p + 0x80);
+      c.x = (rr(c, -0x3c, 0x3c) + cx) | 0;
+      const up = m.u8(p + 0x5b) !== 0;
+      const r = rr(c, 0x16, 0x1e);
+      c.y = up ? (m.i32(p + 0x78) - Math.imul(r, 10)) | 0 : Math.imul(r, 10);
+      c.state(2);
+      c.act(o.a1);
+      return c.tail();
+    }
+    if (c74 & o.b2) {
+      const sx = m.i32(m.u32(p + 0x68) + 0x6e0);
+      c.x = sx > m.i32(p + 0x48) ? (m.i32(p + 0x80) + 0x3c) | 0 : (m.i32(p + 0x80) - 0x3c) | 0;
+      c.y = m.u8(p + 0x5b) !== 0 ? (m.i32(p + 0x78) - 0x28) | 0 : 0x28;
+      c.state(2);
+      c.act(o.a2);
+      return c.tail();
+    }
+    const mark = () => AP.restartMarkTarget(m, p) | 0;
+    let orders;
+    if (mark() > 0 && mark() <= m.i32(team + 0x57c)) orders = true;
+    else orders = (c74 & o.link) !== 0 && mark() <= m.i32(team + 0x57c);
+    if (orders) {
+      if (m.u32(p + 0x890) === 0) {
+        AP.linkTaker(m, p, 0, o.link);
+        const q = m.u32(p + 0x890);
+        if (q !== 0 && m.u32(p + 0x894) === 0) H.pairWith(m, q, p);
+      }
+      if (mark() === 1 && m.i32(m.u32(p + 0x6c) + 0x57c) > 1) {
+        // the opponents' mean x; y a quarter of the way from their back
+        // man (at most 120 past p's line) to p's far end
+        c.x = H.meanX(m, m.u32(p + 0x70));
+        const up = m.u8(p + 0x5b) !== 0;
+        const line = m.i32(p + 0x84);
+        let t = m.i32(m.u32(m.u32(p + 0x70) + 0x530) + 0x4c);
+        if (up) {
+          const l = (line + 0x78) | 0;
+          if (!(t < l)) t = l;
+        } else {
+          const l = (line - 0x78) | 0;
+          if (!(t > l)) t = l;
+        }
+        c.y = div((Mv.endYFlipped(m, p) + Math.imul(t, 3)) | 0, 4);
+        c.state(0x800);
+        c.act(o.code);
+        return c.tail();
+      }
+      c.state(0x20000);
+      c.act(o.code);
+      const mt = m.u32(p + 0x68);
+      PO.formationPoint(m, p, m.i32(mt + 0x6e0), m.i32(mt + 0x6e4), FX, FY, 1, 0);
+      c.x = div((m.i32(p + 0x80) + Math.imul(c.x, 2)) | 0, 3);
+      return pickChaser(c, o.chase, false);
+    }
+    if (c74 & o.b3) {
+      const cx = m.i32(p + 0x80);
+      c.x = (rr(c, -0x3c, 0x3c) + cx) | 0;
+      c.y = m.u8(p + 0x5b) !== 0 ? (m.i32(p + 0x78) - 0xb4) | 0 : 0xb4;
+      c.state(2);
+      c.act(o.a3);
+      return c.tail();
+    }
+    if (!b8(Q.queryDA0(m, m.u32(p + 0x68)))) return c.tail();
+    if ((m.u32(p + 0xc74) & o.b4) === 0) return c.tail();
+    if (midRun(c)) return keepPlan(c);
+    const s = o.shots[m.i32(p + o.sel)];
+    if (!s) return c.tail();
+    return ownShot(c, s);
+  }
+
+  // Kind 4 with the other side taking it.
+  function otherSide4(c, bl, team) {
+    const { m, p } = c;
+    const g = m.u32(team + 0x444);
+    if (m.u32(g + (bl ? 0x8dc : 0x8e0)) === p && b8(Q.queryDA0(m, m.u32(p + 0x68)))) {
+      const up = m.u8(p + 0x5b) !== 0;
+      return spotShot(c, bl ? (up ? 0x73 : 0x127) : (up ? 0xf5 : 0x41), 0x28);
+    }
+    // the team's set-piece runner (+0x59c) with no partner becomes p's
+    // partner when p is within 250 (350 for a p with 008cd5c0 and a runner
+    // with 008f3f10) of the runner's target point; p then takes his place
+    {
+      const q = m.u32(m.u32(p + 0x6c) + 0x59c);
+      if (q !== 0 && m.u32(p + 0x890) === 0 && q !== p && m.u32(q + 0x894) === 0) {
+        const f4 = m.i32(p + 0x8f4);
+        if (f4 !== RUN && f4 !== 0x19c && A.roll(m, p, 0xbf4, 2) !== 0) {
+          RT.targetPoint(m, m.u32(m.u32(p + 0x6c) + 0x59c), FX, FY, 1);
+          const d = Mv.distanceTo(m, p, c.x, c.y, 1);
+          let lim = 0xfa;
+          if ((A.flag882Any(m, p, 0xf) & 0xffff) &&
+              (A.flagWithLine(m, m.u32(m.u32(p + 0x6c) + 0x59c), 0x898, 6) & 0xffff)) lim = 0x15e;
+          m.w32(SCRATCH_B, lim);
+          if (d < lim) {
+            H.pairWith(m, p, m.u32(m.u32(p + 0x6c) + 0x59c));
+            m.w8(p + 0xa95, 0);
+            m.w32(p + 0xaac, 0);
+            if (A.flag882Any(m, p, 0xf) & 0xffff) m.w32(m.u32(p + 0x6c) + 0x59c, p);
+          }
+        }
+      }
+    }
+    const boxed = w => b8(A.farBox(m, w, m.i32(p + 0x80), m.i32(w + 0x3c), 0xb4, 0xdc));
+    if (m.u32(p + 0xaa8) !== 0) {
+      // follow +0xaa8 on his 0x19b run (0x197)
+      const per = Mv.match78(m, p);
+      if (m.i32(m.u32(p + 0xaa8) + 0x24) >= m.i32(per + 0xa0) && b8(Q.queryDA0(m, m.u32(p + 0x68)))) {
+        const w = m.u32(p + 0xaa8);
+        if (m.i32(w + 0x8f4) === RUN && boxed(w) && m.u32(w + 0xac0) === 0) {
+          let go = true;
+          if (A.flagWithLine(m, p, 0x882, 6) & 0xffff) {
+            const mt = m.u32(p + 0x68);
+            const sy = m.i32(mt + 0x6e4), sx = m.i32(mt + 0x6e0);
+            go = GT.distanceToTarget(m, p, m.i32(w + 0x48), m.i32(w + 0x4c), sx, sy) < 0xc8;
+          }
+          if (go) {
+            driftBy(c, runnerAngle(c, m.u32(p + 0xaa8)), 0x14);
+            markRunner(c, 0x197);
+            return c.tail();
+          }
+        }
+      }
+    }
+    if (m.u32(p + 0xaa8) !== 0) {
+      // or stay with him goalwards (0x199)
+      const per = Mv.match78(m, p);
+      if (m.i32(m.u32(p + 0xaa8) + 0x24) >= m.i32(per + 0xa0) && b8(Q.queryDA0(m, m.u32(p + 0x68)))) {
+        const w = m.u32(p + 0xaa8);
+        if (m.u8(w + 0x8a6) === 1 && m.i32(w + 0x8f4) !== RUN && w !== m.u32(p + 0xac4) && boxed(w) &&
+            m.u32(w + 0xac0) === 0 && !b8(A.nearOwnEnd(m, w, m.i32(w + 0x4c), 0x1c2)) && !managerBusy(c) &&
+            (A.flag882Any(m, p, 6) & 0xffff)) {
+          goalDrift(c, runnerAngle(c, w));
+          markRunner(c, 0x199);
+          if (m.u8(p + 0x5b) !== 0) {
+            const s = (c.spotY() - 0xfa) | 0, l = (m.i32(p + 0x84) - 0x1e) | 0;
+            const lo = s < l ? s : l;
+            if (lo > c.y) c.y = lo;
+          } else {
+            const s = (c.spotY() + 0xfa) | 0, l = (m.i32(p + 0x84) + 0x1e) | 0;
+            const hi = s > l ? s : l;
+            if (hi < c.y) c.y = hi;
+          }
+          if (m.u8(p + 0xaa7) !== 0) farInside(c);
+          return c.tail();
+        }
+      }
+    }
+    if (pickBeside(c, () => true, q => {
+      if (!(A.flagWithLine(m, p, 0x882, 6) & 0xffff)) return true;
+      const f = m.i32(q + 0x8f4);
+      return f === 0x70d || f === 0x6a9;
+    })) {
+      c.state(b8(Q.queryDA0(m, m.u32(p + 0x68))) ? 0x10 : 0x20000);
+      takeSide(c);
+      return c.tail();
+    }
+    if (wideClamp(c)) return c.tail();
+    if (!(H.wideNoLine(m, p) & 0xffff)) return c.tail();
+    // a wide man stays 250 off the spot and 300 off p's own end
+    if (m.u8(p + 0x5b) !== 0) {
+      const v = (c.spotY() - 0xfa) | 0;
+      const mn = v < 0x12c ? v : 0x12c;
+      if (mn > c.y) c.y = mn;
+    } else {
+      const v = (c.spotY() + 0xfa) | 0;
+      const l = (m.i32(p + 0x78) - 0x12c) | 0;
+      const mx = v > l ? v : l;
+      if (mx < c.y) c.y = mx;
+    }
+    return c.tail();
+  }
+
+  // K4 (0092c91a): kind 4.
+  function kind4(c) {
+    const { m, p } = c;
+    const bl = spotSide(c);
+    const kick = m.u8(p + 0xaa7);
+    PT.positionTarget(m, p, m.i32(c.mt + 0x6e0), m.i32(c.mt + 0x6e4), FX, FY, kick, 0);
+    // a sixth of the way to the spot, a third with the +0x882 high bit of
+    // his side when his side takes it
+    const x = div((Math.imul(c.x, 5) + c.spotX()) | 0, 6);
+    c.x = x;
+    if ((A.flag882High(m, p, bl ? 0x100 : 0x400) & 0xffff) && m.u8(p + 0xaa7) !== 0) {
+      c.x = div((c.spotX() + Math.imul(x, 2)) | 0, 3);
+    }
+    const taker = m.u32(m.u32(p + 0x68) + 0x5ec0);
+    const team = m.u32(p + 0x6c);
+    if (taker === team) return ownOrders4(c, team, OWN4[bl ? 0 : 1]);
+    return otherSide4(c, bl, team);
+  }
+
   // The case block for `kind` (1..15 but 5, 6, 15), from the switch; false
   // for a kind not ported yet.
   function runKind(m0, p, mt, kind) {
@@ -1133,6 +1933,9 @@
       case 11: kind11(c); return true;
       case 13: kindMark(c, false); return true;
       case 14: kindMark(c, true); return true;
+      case 2: kind2(c); return true;
+      case 3: kind3(c); return true;
+      case 4: kind4(c); return true;
       default: return false;
     }
   }
