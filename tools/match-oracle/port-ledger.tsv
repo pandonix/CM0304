@@ -574,3 +574,13 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 00968f30	MATCH_MANAGER::load_tactics	3122	src/core/load-tactics.js load	fn-verified	4.1.5	4500+12real	P3-E4: 258/272 directions (10 dead, 4 in the unported error-log/retry path); mutation 934/1008; read check clean; shadow 1058 33/33 0 mismatches	0095ca60
 006a6660	TACTIC_SERVER::load_library_tactic	342	src/core/load-tactics.js fromLibrary	fn-verified	4.1.5	1500	P3-E4: library branch exact; registry and list gets through tactic-library.js (save-game world data); disk branch unported (probed, never reached at 0xe0); 18/22 (4 in disk I/O); shadow 33/33	006a2210
 008bd120	TACTICS::operator=	138	src/core/load-tactics.js assign	fn-verified	4.1.5	750	P3-E4: 2/2; shadow 33/33	008b35b0
+008f40b0	MATCH_PLAYER::roll_c18	13	src/core/fourc-leaves.js rollC18	fn-verified	4.1.5	1500+35real	P3-C1: shadow 0 mismatches (1056)	008e99f0
+008f40c0	MATCH_PLAYER::roll_c20	13	src/core/fourc-leaves.js rollC20	fn-verified	4.1.5	1500+12real	P3-C1: shadow 0 mismatches (1056)	008e9a00
+008f4420	MATCH::is_pending_pick	20	src/core/fourc-leaves.js isPending	fn-verified	4.1.5	1500+11real	P3-C1: shadow 0 mismatches (1056)	008e9d60
+008cda60	MATCH::clear_pending_pick	21	src/core/fourc-leaves.js clearPending	fn-verified	4.1.5	1000+11real	P3-C1: shadow 0 mismatches (1056)	008c37d0
+008ca350	MATCH_PERSON::arrival_tick	35	src/core/fourc-leaves.js arrivalTick	fn-verified	4.1.5	2500+36real	P3-C1: shadow 0 mismatches (1056)	008c0420
+008cda30	MATCH::forget_last_man	35	src/core/fourc-leaves.js forgetLastMan	fn-verified	4.1.5	1500+15real	P3-C1: 2/2 directions; shadow 0 mismatches (1056)	008c37a0
+008f8f30	MATCH_PLAYER::ball_past_line	270	src/core/fourc-leaves.js ballPastLine	fn-verified	4.1.5	3000+35real	P3-C1: 20/20 directions; mutation 96/98 (2 equivalent); shadow 0 mismatches (1056)	008ee780
+008f7250	MATCH_PLAYER::nearest_to_ball	149	src/core/ball-nearest.js nearestToBall	fn-verified	4.1.5	2500+35real	P3-C1: 2/2 directions; mutation 74/77 (3 equivalent); shadow 0 mismatches (1056)	008ecb90
+0090f5c0	MATCH_PLAYER::feet_distance	311	src/core/feet-distance.js feetDistance	fn-verified	4.1.5	3000+32real	P3-C1: 18/18 directions; mutation 108/118 (10 equivalent); shadow 0 mismatches (1056)	00904500
+0090f900	MATCH_PLAYER::intercept_point	3931	src/core/intercept-point.js interceptPoint	fn-verified	4.1.5	15000+36real	P3-C1: 340/344 directions (4 dead); mutation 856/950, 62 equivalent, 32 rare boundaries open; read check clean; shadow 1056 11450 calls 0 mismatches	00904840

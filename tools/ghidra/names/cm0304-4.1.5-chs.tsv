@@ -569,3 +569,13 @@ address	namespace	name	kind	source	addr_410
 00968f30	MATCH_MANAGER	load_tactics	function	user	0095ca60
 008bd120	TACTICS	operator_assign	function	user	008b35b0
 009824d0	PROCESS_REGISTRY	get_process	function	user	00974600
+008f40b0	MATCH_PLAYER	roll_c18	function	user	008e99f0
+008f40c0	MATCH_PLAYER	roll_c20	function	user	008e9a00
+008f4420	MATCH	is_pending_pick	function	user	008e9d60
+008cda60	MATCH	clear_pending_pick	function	user	008c37d0
+008ca350	MATCH_PERSON	arrival_tick	function	user	008c0420
+008cda30	MATCH	forget_last_man	function	user	008c37a0
+008f8f30	MATCH_PLAYER	ball_past_line	function	user	008ee780
+008f7250	MATCH_PLAYER	nearest_to_ball	function	user	008ecb90
+0090f5c0	MATCH_PLAYER	feet_distance	function	user	00904500
+0090f900	MATCH_PLAYER	intercept_point	function	user	00904840
