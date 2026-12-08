@@ -391,3 +391,4 @@ address	namespace	name	kind	source	addr_410
 00927200	MATCH_PLAYER	claim_run	function	user	00918460
 00928c90	MATCH_PLAYER	schedule_decision	function	user	00919ef0
 0093e250	MATCH_PLAYER	go_down	function	user	0092d8d0
+0090e7c0	MATCH_PLAYER	take_kick	function	user	00903840
