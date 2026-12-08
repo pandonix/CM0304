@@ -146,14 +146,16 @@
     const n = m.i8(p + 0x388);
     for (let i = 0; i < n; i++) {
       const e = p + 0x390 + i * 0x14;
-      const id = m.i32(e + 4), v = m.u8(e + 2);
+      // the type first; the id (+4) only for types 1..4, the value (+2) only on a match
       const t = m.i8(e);
+      if (t < 1 || t > 4) continue;
+      const id = m.i32(e + 4), v = () => m.u8(e + 2);
       if (t === 3 || t === 4) {
-        if (m.i32(m.u32(p + 0x6c) + 0x440) === id) m.w8(p + (t === 3 ? 0x774 : 0x775), v);
-        else if (m.i32(m.u32(p + 0x70) + 0x440) === id) m.w8(p + (t === 3 ? 0x776 : 0x777), v);
+        if (m.i32(m.u32(p + 0x6c) + 0x440) === id) m.w8(p + (t === 3 ? 0x774 : 0x775), v());
+        else if (m.i32(m.u32(p + 0x70) + 0x440) === id) m.w8(p + (t === 3 ? 0x776 : 0x777), v());
       } else if (t === 1 || t === 2) {
-        if (m.i32(m.u32(m.u32(p + 0x6c) + 0x444) + 0xc) === id) m.w8(p + (t === 1 ? 0x778 : 0x779), v);
-        else if (m.i32(m.u32(m.u32(p + 0x70) + 0x444) + 0xc) === id) m.w8(p + (t === 1 ? 0x77a : 0x77b), v);
+        if (m.i32(m.u32(m.u32(p + 0x6c) + 0x444) + 0xc) === id) m.w8(p + (t === 1 ? 0x778 : 0x779), v());
+        else if (m.i32(m.u32(m.u32(p + 0x70) + 0x444) + 0xc) === id) m.w8(p + (t === 1 ? 0x77a : 0x77b), v());
       }
     }
     const big = m.u8(m.u32(p + 0x68) + 0x94) !== 0;

@@ -93,8 +93,8 @@
       if (code === 0x25c) {
         const r = rand(odds);
         m.w32(TEMP_A, r);
-        const q = m.u32(mt + 0x423e4);
-        if (r !== 0 || m.u8(pl + 0x8af) !== 0 || (q !== 0 && m.u32(q + 0x6c) === m.u32(pl + 0x6c)) || op === 0) {
+        const q = () => m.u32(mt + 0x423e4);   // read only past the first two tests
+        if (r !== 0 || m.u8(pl + 0x8af) !== 0 || (q() !== 0 && m.u32(q() + 0x6c) === m.u32(pl + 0x6c)) || op === 0) {
           return 0x25c;
         }
         code = 0x1f8;
@@ -312,9 +312,10 @@
         if (m.u32(mt + INC_P + i * 4) !== (pl >>> 0)) continue;
         m.w8(mt + INC_TEXT + i, m.u8(text));
         const c = m.i32(card);
-        const s = m.i32(mt + INC_CARD + i * 4);
-        if (c !== 2 && c !== 3 && s !== 3 && s !== 2) {
-          if (s === 1) {
+        // the incident's card only once *card is neither 2 nor 3
+        const s = () => m.i32(mt + INC_CARD + i * 4);
+        if (c !== 2 && c !== 3 && s() !== 3 && s() !== 2) {
+          if (s() === 1) {
             m.w32(mt + INC_CARD + i * 4, c);
             m.w32(mt + INC_CODE + i * 4, code);
           }
@@ -361,7 +362,7 @@
   // +0xaa1 for a caution). Returns the code that stands.
   function judgeChallenge(m, p, pl, card, other, biased) {
     biased &= 0xff;
-    const mt = m.u32(p + 0x68);
+    const mt_ = () => m.u32(p + 0x68);   // read only where the original uses it
     const rand = n => R.randLogged(m, p, n | 0);
     const code = () => m.i32(pl + 0x8cc);
     const yc = () => (m.u8(pl + 0xaa1) !== 0 ? 1 : 0) + 1;
@@ -369,14 +370,14 @@
     const give = (c, ret) => { m.w32(card, c); return ret; };
     const giveYc = ret => give(yc(), ret);
     const ret8cc = c => give(c, code());          // labels that set *card and return +0x8cc
-    const big = () => m.i32(mt + 0x6d8) > 15;
+    const big = () => m.i32(mt_() + 0x6d8) > 15;
     let b = 0;
     if (biased !== 0) {
       const r = rand(m.i32(p + 0x35c));
       b = m.u32(pl + 0x6c) === m.u32(p + 0x6c) ? (5 - div(r, 4)) | 0 : (div(r, 4) - 5) | 0;
     }
     if (other === 0) {
-      const h = m.u32(mt + 0x423f8);
+      const h = m.u32(mt_() + 0x423f8);
       if ((pl >>> 0) !== h) other = h;
     }
     const inBox = () => JC.inAttackedBoxHere(m, pl);
@@ -421,7 +422,7 @@
     if (c > 0x25c) {
       switch (c) {
         case 0x2bd: case 0x2bf: case 0x2c0:
-          if (other !== 0 && rand(b + 10) === 0 && m.i32(mt + 0x6d8) > 10 && m.i32(other + 0x64) < m.i32(pl + 0x64)) {
+          if (other !== 0 && rand(b + 10) === 0 && m.i32(mt_() + 0x6d8) > 10 && m.i32(other + 0x64) < m.i32(pl + 0x64)) {
             return 0x201;
           }
           return code();
@@ -465,7 +466,7 @@
           return 0x1fa;
         }
         case 800: case 0x321: case 0x322: case 0x323: case 0x324: case 0x325:
-          if (G.inAttackedBox(m, pl, m.i32(mt + 0x6d0), m.i32(mt + 0x6d4)) === 0) {
+          if (G.inAttackedBox(m, pl, m.i32(mt_() + 0x6d0), m.i32(mt_() + 0x6d4)) === 0) {
             if (rand((10 - b) | 0) !== 0) return give(3, 500);
             if (rand(mul((10 - b) | 0, 10)) !== 0) return give(2, 500);
             if (rand(100) !== 0) giveYc(0);
@@ -528,7 +529,7 @@
       if (other === 0) return code();
       const cf = flagged();
       if (cf) w = (w + 0x32 + mul(b, 8)) | 0;
-      const q = m.u32(mt + 0x423e4);
+      const q = m.u32(mt_() + 0x423e4);
       if (q !== 0 && q !== (pl >>> 0) && m.u32(q + 0x6c) === m.u32(pl + 0x6c)) return code();
       if (diving()) w = div(w, 2);
       if (rand(w) !== 0) return code();
@@ -542,7 +543,7 @@
       case 500: {
         const k = (10 - b) | 0;
         if (rand(k) === 0) return big() ? 0x2be : 0x2bd;
-        if (m.u32(m.u32(mt + 0x68) + 0x3ef0) !== m.u32(pl + 0x70) && (m.u8(pl + 0x882) & 1) === 0) {
+        if (m.u32(m.u32(mt_() + 0x68) + 0x3ef0) !== m.u32(pl + 0x70) && (m.u8(pl + 0x882) & 1) === 0) {
           if (rand(mul((b + 10) | 0, 1000)) === 0) return ret8cc(3);
           if (rand(mul((b + mul((disc() + 1) | 0, 10)) | 0, 2)) === 0) return ret8cc(2);
           return tail8820((mul(disc(), -3) + 5) | 0);
@@ -594,9 +595,9 @@
         return in1f8();
       case 0x1f9: {
         let n = (7 - div(b, 2)) | 0;
-        if (other === 0) return m.i32(mt + 0x6d8) > 1 ? 0x2be : 0x2bd;
+        if (other === 0) return m.i32(mt_() + 0x6d8) > 1 ? 0x2be : 0x2bd;
         if (diving()) n = mul((10 - b) | 0, 2);
-        if (rand(n) === 0) return m.i32(mt + 0x6d8) <= 15 ? 0x387 : 0x2be;
+        if (rand(n) === 0) return m.i32(mt_() + 0x6d8) <= 15 ? 0x387 : 0x2be;
         if (rand((mul(b, 0x5dc) + 10000) | 0) === 0) return ret8cc(3);
         if (rand(mul((b + mul((disc() + 1) | 0, 10)) | 0, 5)) === 0) return ret8cc(2);
         return tail8820(mul((2 - disc()) | 0, 5));

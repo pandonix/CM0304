@@ -352,8 +352,8 @@
   // line, 220 of the goal centre) defended (own) or attacked by `team`.
   function nearGoal(m, b, team, x, y, own) {
     const attacking = m.i32(m.u32(b + 0x54) + 0x5ebc) === team;
-    const L = m.i32(b + 0x20);
-    const nearEnd = own === attacking ? y <= 0xb3 : y > L - 0xb4;
+    // the pitch length (+0x20) is read only for the far end
+    const nearEnd = own === attacking ? y <= 0xb3 : y > m.i32(b + 0x20) - 0xb4;
     if (!nearEnd) return 0;
     const cx = m.i32(b + 0x28);
     return (cx - 0xdc < x && x < cx + 0xdc) ? 1 : 0;
@@ -400,8 +400,12 @@
   //   80 beyond the pitch; kickKind: -1 lets spin act; pace: cleared (*pace = 0)
   //   when the ball hits the frame or the net.
   function plotBounce(m, b, c, z0, z1, n, outX, outY, kp, tag, vzp, dist, inAir, kickKind, pace) {
-    const match = m.u32(b + 0x54);
-    const L = m.i32(b + 0x20), W = m.i32(b + 0x24), CX = m.i32(b + 0x28);
+    // read on first use only: the original reads these on some paths only
+    let match_, L_, W_, CX_;
+    const MATCH = () => (match_ === undefined ? (match_ = m.u32(b + 0x54)) : match_);
+    const PL = () => (L_ === undefined ? (L_ = m.i32(b + 0x20)) : L_);
+    const PW = () => (W_ === undefined ? (W_ = m.i32(b + 0x24)) : W_);
+    const PCX = () => (CX_ === undefined ? (CX_ = m.i32(b + 0x28)) : CX_);
     const at = (k, f) => b + PATH + k * ENTRY + f;       // f: 0 x, 4 y, 8 height, 12 tag
     const prev = (k, f) => m.i32(at((k - 1) | 0, f));
     const kick = () => m.i32(b + 4);
@@ -431,8 +435,8 @@
     let xc = 0, zc = 0, frameSet = false;
 
     const outOfPlay = () => { m.w8(b + 0x3f06, 1); m.w32(b + 0x10, kick() + kNow()); };
-    const isPost = v => v === CX - 40 || v === CX - 41 || v === CX + 40 || v === CX + 41;
-    const between = v => CX - 40 < v && v < CX + 40;
+    const isPost = v => v === PCX() - 40 || v === PCX() - 41 || v === PCX() + 40 || v === PCX() + 41;
+    const between = v => PCX() - 40 < v && v < PCX() + 40;
 
     // A point that crossed a goal line on a post or the bar: step back one
     // point if the crossing is nearer the previous point than this one.
@@ -446,7 +450,7 @@
 
     function nearFrame() {
       if (zc < 47) {
-        const d = (xc - CX) | 0;
+        const d = (xc - PCX()) | 0;
         m.w32(DEBUG, d);
         const a = d > 0 ? d : -d | 0;
         const byX = (40 - a) | 0, byZ = mul((27 - zc) | 0, 6);
@@ -486,14 +490,14 @@
       let j = (kNow() - 1) | 0;
       if (j < 0) return false;
       for (;;) {
-        if (far ? y <= L : y >= 0) return false;
+        if (far ? y <= PL() : y >= 0) return false;
         const yj = m.i32(at(j, 4));
-        if (far ? yj <= L : yj >= 0) break;
+        if (far ? yj <= PL() : yj >= 0) break;
         j = (j - 1) | 0;
         if (j < 0) return false;
       }
       const yj = m.i32(at(j, 4)), xj = m.i32(at(j, 0)), zj = m.i32(at(j, 8));
-      const t = far ? (L - yj) | 0 : yj, d = far ? (yj - y) | 0 : (y - yj) | 0;
+      const t = far ? (PL() - yj) | 0 : yj, d = far ? (yj - y) | 0 : (y - yj) | 0;
       xc = (div(mul((xj - x) | 0, t), d) + xj) | 0;
       zc = (div(mul((zj - z) | 0, t), d) + zj) | 0;
       nearFrame();
@@ -505,29 +509,29 @@
     // goal and from the way it came; some of them still go in.
     function farPostHeading() {
       for (;;) {
-        const r = i16(randomLogged(m, match, 360));
+        const r = i16(randomLogged(m, MATCH(), 360));
         m.w16(b + 0x3f04, r);
         if (r > 340 || r < 20) continue;
         if (headingDifference(m, m.u16(b + 0x3eec), r) < 25) continue;
         const h = m.i16(b + 0x3f04);
         if (h === 90) continue;
-        const ver = m.u16(match + 6), a = m.i16(b + 0x3eec);
-        if (ver >= 0xcf && xc < CX && a < 90 && h < a + 20) continue;
-        if (ver === 0xce && xc < CX && a > 0 && h < a + 20) continue;
-        if (ver >= 0xce && xc > CX && a > 270 && h > a - 20) continue;
+        const ver = m.u16(MATCH() + 6), a = m.i16(b + 0x3eec);
+        if (ver >= 0xcf && xc < PCX() && a < 90 && h < a + 20) continue;
+        if (ver === 0xce && xc < PCX() && a > 0 && h < a + 20) continue;
+        if (ver >= 0xce && xc > PCX() && a > 270 && h > a - 20) continue;
         if (h === 270) continue;
         break;
       }
       const h = m.i16(b + 0x3f04);
-      if (xc > CX) {
+      if (xc > PCX()) {
         if (h >= 0x10f && h <= 0x154) {
-          m.w32(b + 0x3ef0, m.i32(match + 0x5ebc));
+          m.w32(b + 0x3ef0, m.i32(MATCH() + 0x5ebc));
           m.w32(b + 0x10, kick() + kNow());
           m.w16(b + 0x3f04, h < 0x113 ? 0x113 : h);
         }
-      } else if (xc < CX) {
+      } else if (xc < PCX()) {
         if (h >= 0x14 && h <= 0x59) {
-          m.w32(b + 0x3ef0, m.i32(match + 0x5ebc));
+          m.w32(b + 0x3ef0, m.i32(MATCH() + 0x5ebc));
           m.w16(b + 0x3f04, h > 0x55 ? 0x55 : h);
           m.w32(b + 0x10, kick() + kNow());
         }
@@ -536,29 +540,29 @@
 
     function nearPostHeading() {
       for (;;) {
-        const r = i16(randomLogged(m, match, 360));
+        const r = i16(randomLogged(m, MATCH(), 360));
         m.w16(b + 0x3f04, r);
         if (r > 160 && r < 200) continue;
         if (r === 90) continue;
-        if (m.u16(match + 6) >= 0xce) {
+        if (m.u16(MATCH() + 6) >= 0xce) {
           const a = m.i16(b + 0x3eec);
-          if (xc < CX && a < 180 && r > a - 20) continue;
-          if (xc > CX && a > 180 && r < a + 20) continue;
+          if (xc < PCX() && a < 180 && r > a - 20) continue;
+          if (xc > PCX() && a > 180 && r < a + 20) continue;
         }
         if (headingDifference(m, m.u16(b + 0x3eec), r) < 25) continue;
         if (m.i16(b + 0x3f04) === 270) continue;
         break;
       }
       const h = m.i16(b + 0x3f04);
-      if (xc > CX) {
+      if (xc > PCX()) {
         if (h >= 200 && h <= 0x10d) {
-          m.w32(b + 0x3ef0, otherTeam(m, match));
+          m.w32(b + 0x3ef0, otherTeam(m, MATCH()));
           m.w32(b + 0x10, kick() + kNow());
           m.w16(b + 0x3f04, h > 0x109 ? 0x109 : h);
         }
-      } else if (xc < CX) {
+      } else if (xc < PCX()) {
         if (h >= 0x5b && h <= 0xa0) {
-          m.w32(b + 0x3ef0, otherTeam(m, match));
+          m.w32(b + 0x3ef0, otherTeam(m, MATCH()));
           m.w32(b + 0x10, kick() + kNow());
           m.w16(b + 0x3f04, h < 0x5f ? 0x5f : h);
         }
@@ -581,8 +585,8 @@
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); y = (py - div(mul((y - py) | 0, (px + 80) | 0), (x - px) | 0)) | 0; }
           x = -80;
-        } else if (x > W + 80) {
-          const lim = (W + 80) | 0;
+        } else if (x > PW() + 80) {
+          const lim = (PW() + 80) | 0;
           m.w8(b + 0x3f07, 1);
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); y = (div(mul((y - py) | 0, (lim - px) | 0), (x - px) | 0) + py) | 0; }
@@ -593,8 +597,8 @@
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); x = (px - div(mul((x - px) | 0, (py + 80) | 0), (y - py) | 0)) | 0; }
           y = -80;
-        } else if (y > L + 80) {
-          const lim = (L + 80) | 0;
+        } else if (y > PL() + 80) {
+          const lim = (PL() + 80) | 0;
           m.w8(b + 0x3f07, 1);
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); x = (div(mul((x - px) | 0, (lim - py) | 0), (y - py) | 0) + px) | 0; }
@@ -609,8 +613,8 @@
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); y = (py - div(mul((y - py) | 0, (px + 80) | 0), (x - px) | 0)) | 0; }
           x = -80;
-        } else if (x > W + 80) {
-          const lim = (W + 80) | 0;
+        } else if (x > PW() + 80) {
+          const lim = (PW() + 80) | 0;
           m.w8(b + 0x3f07, 1);
           const k = kNow();
           if (k !== 0) { const px = prev(k, 0), py = prev(k, 4); y = (div(mul((y - py) | 0, (lim - px) | 0), (x - px) | 0) + py) | 0; }
@@ -618,22 +622,22 @@
         }
         return 'post';
       }
-      if (x < 0 || x > W) { outOfPlay(); return 'post'; }
-      if (x < CX - 100 || x > CX + 100 || z > 100) return 'post';
-      if (y > L) {
-        if (y < L + lane && z < 27) snap(L);
+      if (x < 0 || x > PW()) { outOfPlay(); return 'post'; }
+      if (x < PCX() - 100 || x > PCX() + 100 || z > 100) return 'post';
+      if (y > PL()) {
+        if (y < PL() + lane && z < 27) snap(PL());
         const hitBefore = m.i32(b + 0x3ef8) > -1;
-        if (!crossing(L, true)) return 'post';
+        if (!crossing(PL(), true)) return 'post';
         if (zc < 27) {
           if (between(xc)) {
-            m.w32(b + 0x3ef0, m.i32(match + 0x5ebc));
+            m.w32(b + 0x3ef0, m.i32(MATCH() + 0x5ebc));
             m.w32(b + 0x10, kick() + kNow());
             return hitBefore ? 'post' : 'far';
           }
           if (hitBefore) return 'post';
           if (isPost(xc)) {
-            backUp(L);
-            m.w32(b + 0x3f00, m.i32(match + 0x5ebc));
+            backUp(PL());
+            m.w32(b + 0x3f00, m.i32(MATCH() + 0x5ebc));
             m.w32(b + 0x3ef8, kick() + kNow());
             lane = 0;
             farPostHeading();
@@ -643,15 +647,15 @@
         if (hitBefore) return 'post';
         if (zc !== 27) return 'far';
         if (between(xc)) {
-          backUp(L);
-          m.w32(b + 0x3efc, m.i32(match + 0x5ebc));
+          backUp(PL());
+          m.w32(b + 0x3efc, m.i32(MATCH() + 0x5ebc));
           m.w32(b + 0x3ef8, kick() + kNow());
           lane = 0;
           barHeading(true);
         } else if (isPost(xc)) {
-          backUp(L);
-          m.w32(b + 0x3efc, m.i32(match + 0x5ebc));
-          m.w32(b + 0x3f00, m.i32(match + 0x5ebc));
+          backUp(PL());
+          m.w32(b + 0x3efc, m.i32(MATCH() + 0x5ebc));
+          m.w32(b + 0x3f00, m.i32(MATCH() + 0x5ebc));
           m.w32(b + 0x3ef8, kick() + kNow());
           lane = 0;
           barHeading(true);
@@ -664,14 +668,14 @@
         if (!crossing(0, false)) return 'post';
         if (zc < 27) {
           if (between(xc)) {
-            m.w32(b + 0x3ef0, otherTeam(m, match));
+            m.w32(b + 0x3ef0, otherTeam(m, MATCH()));
             m.w32(b + 0x10, kick() + kNow());
             return hitBefore ? 'post' : 'near';
           }
           if (hitBefore) return 'post';
           if (isPost(xc)) {
             backUp(0);
-            m.w32(b + 0x3f00, otherTeam(m, match));
+            m.w32(b + 0x3f00, otherTeam(m, MATCH()));
             m.w32(b + 0x3ef8, kick() + kNow());
             lane = 0;
             nearPostHeading();
@@ -682,14 +686,14 @@
         if (zc !== 27) return 'near';
         if (between(xc)) {
           backUp(0);
-          m.w32(b + 0x3efc, otherTeam(m, match));
+          m.w32(b + 0x3efc, otherTeam(m, MATCH()));
           m.w32(b + 0x3ef8, kick() + kNow());
           lane = 0;
           barHeading(false);
         } else if (isPost(xc)) {
           backUp(0);
-          m.w32(b + 0x3efc, otherTeam(m, match));
-          m.w32(b + 0x3f00, otherTeam(m, match));
+          m.w32(b + 0x3efc, otherTeam(m, MATCH()));
+          m.w32(b + 0x3f00, otherTeam(m, MATCH()));
           m.w32(b + 0x3ef8, kick() + kNow());
           lane = 0;
           barHeading(false);
@@ -710,7 +714,7 @@
       redirect(m, c, xc, lineY, m.u16(b + 0x3f04));
       damp(m, c, 2);
       m.w32(pace, 0);
-      if (m.u16(match + 6) >= 0xd2) { spinY = 0; spinX = 0; }
+      if (m.u16(MATCH() + 6) >= 0xd2) { spinY = 0; spinX = 0; }
     }
 
     // Walk a point that went through the back of the net back along the
@@ -720,10 +724,10 @@
     // point; below that a step can round to nothing, which ends the walk at
     // the clamp below.
     function intoNet(far, lim) {
-      const ver = m.u16(match + 6);
+      const ver = m.u16(MATCH() + 6);
       let rx = 0, ry = 0;
       for (;;) {
-        const inside = (far ? y <= lim : y >= lim) && x <= CX + 40 && x >= CX - 40;
+        const inside = (far ? y <= lim : y >= lim) && x <= PCX() + 40 && x >= PCX() - 40;
         if (inside) break;
         const k = kNow();
         const px = prev(k, 0), py = prev(k, 4);
@@ -744,8 +748,8 @@
           ny = (y - div((y - py) | 0, 10)) | 0;
         }
         if (nx === x && ny === y) {
-          if (x < CX - 40) x = CX - 40;
-          else if (x > CX + 40) x = CX + 40;
+          if (x < PCX() - 40) x = PCX() - 40;
+          else if (x > PCX() + 40) x = PCX() + 40;
           if (far ? y >= lim : y <= lim) y = lim;
           break;
         }
@@ -772,17 +776,19 @@
     function sideNetting() {
       const k = kNow();
       if (k === 0 || m.i32(b + 0x3ef8) !== -1 || m.i32(b + 0x3f0c) !== -1) return;
-      const px = prev(k, 0), py = prev(k, 4), pz = prev(k, 8);
+      const px = prev(k, 0);   // the previous point's y and height only once x crossed
       let t, hitX;
-      if (px < CX - 40 && x > CX - 40) { t = (CX - px - 40) | 0; hitX = (CX - 41) | 0; }
-      else if (px > CX + 40 && x < CX + 40) { t = (CX - px + 40) | 0; hitX = (CX + 41) | 0; }
+      if (px < PCX() - 40 && x > PCX() - 40) { t = (PCX() - px - 40) | 0; hitX = (PCX() - 41) | 0; }
+      else if (px > PCX() + 40 && x < PCX() + 40) { t = (PCX() - px + 40) | 0; hitX = (PCX() + 41) | 0; }
       else return;
       const d = (x - px) | 0;
+      const py = prev(k, 4);
       const yh = (py - div(mul((py - y) | 0, t), d)) | 0;
+      const pz = prev(k, 8);
       const zh = (pz - div(mul((pz - z) | 0, t), d)) | 0;
       if (zh > 27) return;
-      const depth = m.i32(m.u32(match + 0x7c) + 0x20);
-      if (!((yh >= -depth && yh <= 0) || (yh >= L && yh <= L + depth))) return;
+      const depth = m.i32(m.u32(MATCH() + 0x7c) + 0x20);
+      if (!((yh >= -depth && yh <= 0) || (yh >= PL() && yh <= PL() + depth))) return;
       z = zh;
       m.w32(b + 0x3f0c, hitX);
       y = yh; x = hitX;
@@ -795,25 +801,26 @@
     function afterPoint() {
       if (m.i32(b + 0x3ef0) !== 0) {
         m.w8(b + 0x3f06, 1);
-        if (y < -11 || y > L + 11) { damp(m, c, 4); m.w32(pace, 0); }
-        const depth = m.i32(m.u32(match + 0x7c) + 0x20);
-        const walk = m.u16(match + 6) >= 0xd1 && kNow() !== 0;
+        if (y < -11 || y > PL() + 11) { damp(m, c, 4); m.w32(pace, 0); }
+        // the net depth and the version only for a ball beyond a goal line
+        const depth = () => m.i32(m.u32(MATCH() + 0x7c) + 0x20);
+        const walk = () => m.u16(MATCH() + 6) >= 0xd1 && kNow() !== 0;
         if (y < 0) {
-          const lim = -depth | 0;
-          if (walk) intoNet(false, lim);
+          const lim = -depth() | 0;
+          if (walk()) intoNet(false, lim);
           else if (y < lim) stopAt(lim);
-        } else if (y > L) {
-          const lim = (L + depth) | 0;
-          if (walk) intoNet(true, lim);
+        } else if (y > PL()) {
+          const lim = (PL() + depth()) | 0;
+          if (walk()) intoNet(true, lim);
           else if (y > lim) stopAt(lim);
         }
-        if (x >= CX + 40) x = CX + 39;
-        else if (x <= CX - 40) x = CX - 39;
+        if (x >= PCX() + 40) x = PCX() + 39;
+        else if (x <= PCX() - 40) x = PCX() - 39;
         return;
       }
       if (inAir !== 0 || kNow() === 0) return;
       if (m.u8(b + 0x3f06) === 0) {
-        if (y < 0 || y > L) outOfPlay();
+        if (y < 0 || y > PL()) outOfPlay();
       } else if (y < -80) {
         m.w8(b + 0x3f07, 1);
         const k = kNow();
@@ -824,8 +831,8 @@
             : (px - div(mul((x - px) | 0, (py + 80) | 0), (y - py) | 0)) | 0;
         }
         y = -80;
-      } else if (y > L + 80) {
-        stopAt((L + 80) | 0);
+      } else if (y > PL() + 80) {
+        stopAt((PL() + 80) | 0);
       }
       sideNetting();
     }
@@ -834,15 +841,15 @@
       if (m.u8(b + 0x3f07) !== 0 || !more || kNow() >= PATH_LEN) break;
       const k = kNow();
       if (k > k0) {
-        const strength = m.i8(match + 0x58);
-        if (strength !== 0 && kickKind === -1 && (m.u16(match + 6) < 0xd2 || m.i32(b + 0x3ef8) === -1)) {
+        const strength = m.i8(MATCH() + 0x58);
+        if (strength !== 0 && kickKind === -1 && (m.u16(MATCH() + 6) < 0xd2 || m.i32(b + 0x3ef8) === -1)) {
           let s = div(mul(mul(z < 1 ? 0 : z, (k - k0) | 0), strength), 100);
           if (s !== 0) {
             if (s > 20) s = 20;
             const cap = div(dist, mul(n, 2));
             if (s > cap) s = cap;
             if (s !== 0) {
-              const kind = m.i16(match + 0x5c);
+              const kind = m.i16(MATCH() + 0x5c);
               spinX = (spinX + spinDriftX(m, kind, s)) | 0;
               spinY = (spinY + spinDriftY(m, kind, s)) | 0;
               if (spinX > 10) spinX = (div((spinX - 10) | 0, 2) + 10) | 0;
@@ -860,7 +867,7 @@
       offY = div(offY, 2);
 
       const where = stepPoint();
-      if (where === 'far') offFrame(L);
+      if (where === 'far') offFrame(PL());
       else if (where === 'near') offFrame(0);
       afterPoint();
 

@@ -450,13 +450,13 @@
       }
     }
     if ((m.u8(mt() + 0x42680) & 2) === 0) return;
-    const up = m.u8(p + 0x5b) !== 0;
+    const up = () => m.u8(p + 0x5b) !== 0;   // read only after the box tests
     const sy = m.i32(p + 0x8c0);
     if (sy === -1) {
       const x = m.i32(p + 0x48), y = m.i32(p + 0x4c);
       let near0;                       // the box at y = 0's end
-      if (A.farBox(m, p, x, y, 0xb4, 0xdc)) near0 = !up;
-      else if (G.inAttackedBox(m, p, x, y)) near0 = up;
+      if (A.farBox(m, p, x, y, 0xb4, 0xdc)) near0 = !up();
+      else if (G.inAttackedBox(m, p, x, y)) near0 = up();
       else return;
       m.w32(p + 0x8c0, near0 ? 0xc8 : (m.i32(p + 0x78) - 0xc8) | 0);
       setRun(0x192);
@@ -464,9 +464,9 @@
     }
     const x = m.i32(p + 0x8bc);
     if (A.farBox(m, p, x, sy, 0xb4, 0xdc)) {
-      m.w32(p + 0x8c0, up ? (m.i32(p + 0x78) - 0xc8) | 0 : 0xc8);
+      m.w32(p + 0x8c0, up() ? (m.i32(p + 0x78) - 0xc8) | 0 : 0xc8);
     } else if (G.inAttackedBox(m, p, x, sy)) {
-      m.w32(p + 0x8c0, up ? 0xc8 : (m.i32(p + 0x78) - 0xc8) | 0);
+      m.w32(p + 0x8c0, up() ? 0xc8 : (m.i32(p + 0x78) - 0xc8) | 0);
     }
   }
 
@@ -762,14 +762,14 @@
     m.w32(SCRATCH_A, draw);
     const c68 = m.u32(p + 0xc68);
     const pick = () => pickMan(m, p, fresh);
-    const aa8 = m.u32(p + 0xaa8);
+    const aa8 = () => m.u32(p + 0xaa8);   // read only where the tests reach it
     let unsettled;
     if (c68 & 0x10000) unsettled = true;
-    else if ((c68 & 0x20000) && aa8 === 0) unsettled = true;
+    else if ((c68 & 0x20000) && aa8() === 0) unsettled = true;
     else if (m.u8(m.u32(p + 0x70) + 0x570) !== 0 || m.u32(p + 0x890) !== 0) unsettled = true;
-    else if (m.u32(p + 0xaac) !== 0 && m.u32(p + 0xaac) !== aa8) unsettled = true;
-    else if (aa8 === 0) unsettled = false;
-    else unsettled = m.u32(m.u32(aa8 + 0x68) + 0x42410) === aa8 || m.u8(aa8 + 0x8a2) !== 0;
+    else if (m.u32(p + 0xaac) !== 0 && m.u32(p + 0xaac) !== aa8()) unsettled = true;
+    else if (aa8() === 0) unsettled = false;
+    else unsettled = m.u32(m.u32(aa8() + 0x68) + 0x42410) === aa8() || m.u8(aa8() + 0x8a2) !== 0;
     if (unsettled && m.u8(p + 0xaa7) === 0 && (m.u32(p + 0xaac) !== 0 || draw !== 0)) return pick();
     if (m.u32(m.u32(p + 0x68) + 0x5ec0) !== 0) {
       const a = m.i32(p + 0x8f4);

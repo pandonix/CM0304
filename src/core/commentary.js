@@ -30,8 +30,8 @@
   function shotLine(m, p) {
     const match = m.u32(p + 0x68);
     if (m.u8(match + 0x41da8) === 0) return -1;
-    const side = m.u8(p + 0x5b) !== 0;
     const away = () => {
+      const side = m.u8(p + 0x5b) !== 0;
       const a = P.angleTo(m, m.i32(p + 0x48), m.i32(p + 0x4c), m.i32(p + 0x80), side ? m.i32(p + 0x78) : 0);
       return B.headingDifference(m, side ? 0 : 0xb4, a) > 0x2d;
     };

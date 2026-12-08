@@ -28,7 +28,7 @@
   // read and write the line's combined flags (a u16 the original reaches
   // through a pointer); `mark` is called where the original sets its
   // "changed" byte. n is the original's u16 argument.
-  function balanceLine(m, g, get, set, n, pos, mark) {
+  function balanceLine(m, g, get, set, n, pos, mark, get200 = () => get() & 0x200) {
     const t = g + TACTICS;
     n = w16(n);
     pos >>>= 0;
@@ -41,7 +41,7 @@
       mark();
     };
     if (n === 4) {
-      if (!(get() & 0x200)) return;
+      if (!get200()) return;
       for (let i = 0; i < 11; i++) {
         if (!used(m, g, i)) continue;
         const f = TS.mainFlags(m, t, i);
@@ -86,12 +86,12 @@
                 break;
               }
             }
-            if (f === w16(pos | 0x400) && !(get() & 0x200)) {
+            if (f === w16(pos | 0x400) && !get200()) {
               move(f, 0x200, 0x400, 0x200);
               pass = 1;
               break;
             }
-            if (f === w16(pos | 0x100) && !(get() & 0x200)) {
+            if (f === w16(pos | 0x100) && !get200()) {
               move(f, 0x200, 0x100, 0x200);
               pass = 1;
               break;
@@ -119,7 +119,7 @@
       return;
     }
     if (n === 1) {
-      if (get() & 0x200) return;
+      if (get200()) return;
       for (let i = 0; i < 11; i++) {
         if (!used(m, g, i)) continue;
         const f = TS.mainFlags(m, t, i);
@@ -135,7 +135,9 @@
   // The same with the line flags and the changed byte in memory, as the
   // original's arguments (p, n, pos, changed).
   function balanceLineAt(m, g, p, n, pos, changed) {
-    balanceLine(m, g, () => m.u16(p), v => m.w16(p, v), n, pos, () => m.w8(changed, 1));
+    // a test of 0x200 alone reads the high byte only (test byte [p + 1], 2)
+    balanceLine(m, g, () => m.u16(p), v => m.w16(p, v), n, pos, () => m.w8(changed, 1),
+      () => (m.u8(p + 1) & 2) << 8);
   }
 
   // 0096bcc0 (0095f560), thiscall on a MATCH_MANAGER g: unless the low two

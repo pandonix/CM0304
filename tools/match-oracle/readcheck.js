@@ -23,15 +23,25 @@ const { Mem } = require(path.join(SRC, 'core/mem.js'));
 // -- instrumentation of Mem ---------------------------------------------------------
 const st = { on: false, ok: null, written: null, lo: [], hi: [], extra: null };
 const inRange = a => { for (let i = 0; i < st.lo.length; i++) if (a >= st.lo[i] && a < st.hi[i]) return true; return false; };
-// The innermost two src/core frames (the first may be a memory wrapper).
+// The innermost three src/core frames, memory-view wrappers (mm.i32,
+// fm.u32, Frame.i32 ...) skipped. null for a read made by the test harness
+// itself (src/test, e.g. a probe port reading its stop address from an
+// argument): not the port's read. null too for a read inside the C runtime
+// calls the oracle machine runs as Python stubs (realloc, memmove, strcoll,
+// wcscoll: machine.py CRT), whose reads its hook never sees.
+const CRT_STUB = /at (?:Mem\.realloc \(|Object\.(?:realloc|memmove|strcoll|wcscoll) \(.*crt\.js:)/;
 function where() {
   const lines = new Error().stack.split('\n').slice(3);
+  const first = lines.find(x => !x.includes('mem.js') && !x.includes(__filename));
+  if (first && first.includes(path.join(SRC, 'test'))) return null;
+  if (lines.some(l => CRT_STUB.test(l))) return null;
   const out = [];
   for (const l of lines) {
     if (l.includes(path.join(SRC, 'core')) && !l.includes('mem.js')) {
       const m = /at (?:([\w.$<> ]+) )?\(?(.*?):(\d+):\d+\)?$/.exec(l.trim());
+      if (m && /^(?:Object\.)?(mm|fm|Frame|view|sm|vm)\.(u8|i8|u16|i16|u32|i32)$/.test(m[1] || '')) continue;
       if (m) out.push(`${m[1] || '?'} (${path.basename(m[2])}:${m[3]})`);
-      if (out.length === 2) break;
+      if (out.length === 3) break;
     }
   }
   if (out.length) return out.join(' <- ');
@@ -47,7 +57,9 @@ function noteRead(a, n, kind) {
     if (st.ok.has(b) || st.written.has(b) || !inRange(b)) continue;
     (bad = bad || []).push(b);
   }
-  if (bad) st.extra.push({ at: where(), kind, addr: a, bytes: bad });
+  if (!bad) return;
+  const at = where();
+  if (at !== null) st.extra.push({ at, kind, addr: a, bytes: bad });
 }
 for (const [k, n] of [['u8', 1], ['u16', 2], ['i16', 2], ['u32', 4], ['i32', 4]]) {
   const f = Mem.prototype[k];

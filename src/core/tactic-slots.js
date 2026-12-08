@@ -138,8 +138,9 @@
   function findSlot(m, t, f) {
     const [line, side] = split(f);
     for (let i = 0; i < 11; i++) {
-      const v = m.u16((t + Math.imul(i, SLOT) + MAIN) >>> 0);
-      if ((line & 1) && (v & 1)) return i;
+      const a = (t + Math.imul(i, SLOT) + MAIN) >>> 0;
+      if ((line & 1) && (m.u8(a) & 1)) return i;   // the keeper test reads the low byte only
+      const v = m.u16(a);
       if ((v & line) && (v & side)) return i;
     }
     return -1;

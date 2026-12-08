@@ -670,8 +670,10 @@
   // both; the first of equal scores wins.
   function setPlayTaker(m, p, lo, hi) {
     const own = lo & 0x20004;
-    const pf = m.u16(p + 0x882);
-    if (own === 0 && (pf & 6) !== 0 && (pf & 0x700) !== 0) return p;
+    if (own === 0) {   // +0x882 read only with no 0x20004 kinds asked
+      const pf = m.u16(p + 0x882);
+      if ((pf & 6) !== 0 && (pf & 0x700) !== 0) return p;
+    }
     const t = m.u32(p + 0x6c);
     const first = t + 0x534, end = (first + Math.imul(m.i32(t + 0x568), 4)) >>> 0;
     let best = 0, top = 0;
@@ -700,16 +702,16 @@
           if (q !== m.u32(mt + 0x42424)) continue;
           if (!A.nearFarEnd(m, q, m.i32(mt + 0x6e4), 0x1c2)) continue;
         }
-        const g = m.u16(p + 0x882);
+        const g = () => m.u16(p + 0x882);   // only for a keeper or defender (f & 6)
         const mgr = () => (A.restartTarget(m, m.u32(m.u32(p + 0x6c) + 0x444)) === 1 ? 0x96 : 0x32);
         if ((f & 6) && ((f & 0x100) || (f & 0x600))) {
           const f100 = f & 0x100;
-          if (g & 0x180) score = f100 ? 100 : (f & 0x200 ? mgr() : 10);
-          else if (g & 0x200) score = f100 ? 0x32 : (f & 0x200 ? 100 : 0x32);
+          if (g() & 0x180) score = f100 ? 100 : (f & 0x200 ? mgr() : 10);
+          else if (g() & 0x200) score = f100 ? 0x32 : (f & 0x200 ? 100 : 0x32);
           else score = f100 ? 10 : (f & 0x200 ? mgr() : 100);
         } else if (f & 6) {
-          if (g & 0x180) score = f & 0x80 ? 5 : 2;
-          else if (g & 0x200) score = 2;
+          if (g() & 0x180) score = f & 0x80 ? 5 : 2;
+          else if (g() & 0x200) score = 2;
           else score = f & 0x800 ? 5 : 2;
         } else {
           if (!(f & 8)) continue;
@@ -815,8 +817,8 @@
   function spotDistance(m, p) {
     const mt = match(m, p);
     if (m.u8(p + 0x882) & 1) {
-      const a = m.i32(p + 0x8f4);
-      const held = m.u8(p + 0x8a2) !== 0 || a === 0x1c4 || a === 0x19e || a === 0x19f || a === 0x190 || a === 0x191;
+      // +0x8f4 is read only when not held by +0x8a2
+      const held = m.u8(p + 0x8a2) !== 0 || [0x1c4, 0x19e, 0x19f, 0x190, 0x191].includes(m.i32(p + 0x8f4));
       if (!held || mayAttackBox(m, p, m.u32(mt + 0x6d0), m.u32(mt + 0x6d4))) {
         return A.rangeTo(m, p, m.i32(mt + 0x6d0), m.i32(mt + 0x6d4));
       }

@@ -75,6 +75,13 @@
   // and bit 0 of +0xc6c. The port returns the low half (eax); the high half
   // (edx) is +0xc6c & 1. A JS caller testing the whole value tests both.
   const instruction20 = (m, p) => (m.u32(p + 0xc68) & 0x20000000) >>> 0;
+  // The whole 64-bit answer (edx:eax), as the callers that test it need:
+  // both words are read, as the original's 8-byte load does.
+  const instruction20Wide = (m, p) => {
+    const lo = m.u32(p + 0xc68) & 0x20000000;
+    const hi = m.u32(p + 0xc6c) & 1;
+    return (lo | hi) !== 0;
+  };
 
   // 008f6b40 (008ec470): is the person the MATCH's +0x42410?
   const isMatch42410 = (m, p) => b(m.u32(match(m, p) + 0x42410) === p);
@@ -326,7 +333,7 @@
   }
 
   const api = {
-    bb0Third, ba8Product, instruction20, isMatch42410, ownBox, ownCorner,
+    bb0Third, ba8Product, instruction20, instruction20Wide, isMatch42410, ownBox, ownCorner,
     headingToPerson, distanceToPerson, positionNoByte, wingCount, cornerCount, offsideLine, judgeOffside,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

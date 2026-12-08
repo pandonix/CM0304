@@ -794,7 +794,7 @@
               esi = R.randRangeLogged(m, p, -0x1e, 0x1e);
               F.w32(0x38, (esi + Mv.goalSideFar(m, p)) | 0);
             } else {
-              const i20 = S.instruction20(m, p);
+              const i20 = S.instruction20Wide(m, p);
               esi = m.i32(p + 0x80);
               const r = i20 ? R.randRangeLogged(m, p, -0x1e, 0x1e) : R.randRangeLogged(m, p, -0x46, 0x46);
               F.w32(0x38, (r + esi) | 0);
@@ -2007,7 +2007,7 @@
               const x = m.i32(p + 0x80);
               if (m.i32(p + 0x48) < x) add = m.i32(q + 0x48) < ((x - 0x14) | 0);
               else add = m.i32(q + 0x48) > ((x + 0x14) | 0);
-            } else if (S.instruction20(m, p)) {
+            } else if (S.instruction20Wide(m, p)) {
               let d = (m.i32(q + 0x48) - m.i32(p + 0x80)) | 0;
               m.w32(DEBUG, d);
               if (!(d > 0)) d = -d | 0;

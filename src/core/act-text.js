@@ -82,7 +82,8 @@
     if (R.randomBelow(m, rnd, 10) !== 0) return m.i16(p);
     const v = m.i16(p);
     const src = () => m.u32(t + 0x3b4e4);
-    const flags = () => m.u16(m.u32(src() + 0x7c) + 0x1e);
+    // a single test reads the low byte only, a chain of tests the word
+    const flags = (word) => (word ? m.u16 : m.u8).call(m, m.u32(src() + 0x7c) + 0x1e);
     if (DRAWN[v] !== undefined) {
       const k = m.i8(src() + 0x58);
       if (k > 1 && R.randomBelow(m, rnd, k) !== 0) { m.w16(p, DRAWN[v]); return m.i16(p); }
@@ -92,7 +93,7 @@
     }
     const list = VARIANTS[v];
     if (list) {
-      const f = flags();
+      const f = flags(list.length > 1);
       for (const [mask, code] of list) {
         if (f & mask) { m.w16(p, code); break; }
       }

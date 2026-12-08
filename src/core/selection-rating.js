@@ -267,8 +267,8 @@
       if (why !== 3 && why !== 4 && why !== 0) return OUT;
     }
     const md = b8(A.minuteByte(m, mt) - m.u8(m.u32(p + 0xc60) + 0x1f));
-    const team = m.u32(p + 0x6c);
-    if (md >= 45 && m.u8(team + 0x630) !== 0) {
+    const team_ = () => m.u32(p + 0x6c);   // read only where used (not before minute 45)
+    if (md >= 45 && m.u8(team_() + 0x630) !== 0) {
       const f = m.u32(mt + 0x6c8);
       if ((f & 0x20) || !(f & 0x40)) {
         const n = m.i8(p + 0x388);
@@ -304,8 +304,8 @@
     if (opt & 1) {
       let f = m.u32(mt + 0x6c8);
       let x = 0;
-      if (!(f & 0x20) && (f & 0x40) && m.i8(p + 0x830) < 11 && (r >= 0 || m.i32(team + 0x568) >= 11)) x = -2000;
-      const mg = m.u32(team + 0x444);
+      if (!(f & 0x20) && (f & 0x40) && m.i8(p + 0x830) < 11 && (r >= 0 || m.i32(team_() + 0x568) >= 11)) x = -2000;
+      const mg = m.u32(team_() + 0x444);
       let y = m.i32(mt + 0x44) !== 3 ? 85 : 55;
       y = (y - 2 * Q.managerValue(m, mg, 0x13)) | 0;
       if (y < 55) y = 55;
@@ -319,7 +319,7 @@
         if (m.i8(p + 0x7bc) > 1) x = (x + 3500) | 0;
         else if (x < -2000) x = -2000;
       } else if (st === 1) {
-        if (!(r < 0 && m.i32(team + 0x568) < 11)) {
+        if (!(r < 0 && m.i32(team_() + 0x568) < 11)) {
           if (md < y) x = (x + (md * 5 - 400) * 8) | 0;
           if (x < 0 && m.u16(p + 0x882) === (pos & 0xffff)) {
             x = Math.imul(x, 3);

@@ -298,15 +298,16 @@
       }
       if (me === 0x204) return two && c === 0x220 ? true : null;
       if (flag && (me & 4)) return NONE;
-      const plain = m.u8(m.u32(team + 0x444) + 0x880) === 0 && !flag;
+      // +0x880 is read only for these four lines (0x8f7621 / 0x8f76bd)
+      const plainOf = () => m.u8(m.u32(team + 0x444) + 0x880) === 0 && !flag;
       const tail = (first, second, last) => {
         if (has(c, ...first)) return true;
         if (!two) return null;
         if (has(c, ...second)) return true;
         return (me & 0x10) && c === last ? true : null;
       };
-      if (has(me, 0x90, 0xa0)) return plain ? tail([0x804, 0x808], [0x810, 0x410], 0x840) : tail([0x810, 0x820], [0x410], 0x840);
-      if (has(me, 0x810, 0x820)) return plain ? tail([0x84, 0x88], [0x90, 0x110], 0xc0) : tail([0x90, 0xa0], [0x110], 0xc0);
+      if (has(me, 0x90, 0xa0)) return plainOf() ? tail([0x804, 0x808], [0x810, 0x410], 0x840) : tail([0x810, 0x820], [0x410], 0x840);
+      if (has(me, 0x810, 0x820)) return plainOf() ? tail([0x84, 0x88], [0x90, 0x110], 0xc0) : tail([0x90, 0xa0], [0x110], 0xc0);
       return null;
     }
     // the general rule: his line in front of mine, then a side opposite mine
