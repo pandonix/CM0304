@@ -42,7 +42,12 @@
       m.w32(pool + 0x501c, m.i32(pool + 0x501c) + 1);
       m.w32(pool + 0x5024, m.i32(pool + 0x5024) + size);
     },
+    // a text block (P3-H's string-alloc.js, 009c62c0): counts the units as
+    // freed and no longer in use; the text stays where it is. Loaded at call
+    // time, as string-alloc.js itself requires this file.
+    0x009c62c0: (m, pool, buf, size) => alloc().blockGiveBack(m, pool, buf, size),
   };
+  const alloc = () => (node ? require('./string-alloc.js') : root.CMStringAlloc);
 
   // Take node n out of its pool's list (+0xc next, +0x10 the link that
   // points at n; the pool's +8 is the link when n is last).

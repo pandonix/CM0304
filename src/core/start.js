@@ -964,7 +964,7 @@
     }
   }
 
-  const api = { start, restoreIsAway, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
+  const api = { chooseCaptain, start, restoreIsAway, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
     lineSlot, lineOf, NotReached, posFlag, kickoffWeight };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMStart = api;
