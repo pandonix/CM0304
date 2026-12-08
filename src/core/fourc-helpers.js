@@ -266,19 +266,22 @@
     const mt = match(m, p);
     const ball = m.u32(mt + 0x68);
     const attack = m.u32(mt + 0x5ebc);
-    const far = B.otherTeam(m, mt);
+    // far team and ball spot read where the original reads them (not before
+    // the early returns, and the far team not at all on the defending side).
+    const far = () => B.otherTeam(m, mt);
     const L = () => m.i32(line);
     const flying = m.i32(ball + 8) > m.i32(ball + 0x3f20);
-    const spot = m.i32(mt + 0x6d4);
+    const spot = () => m.i32(mt + 0x6d4);
     let edge;
     if (team === attack) {
       if (flying && m.i32(ball + 0x34) >= L()) return -100;
-      const ky = m.i32(m.u32(far + 0x52c) + 0x4c);
-      edge = ky > spot ? m.i32(m.u32(B.otherTeam(m, mt) + 0x52c) + 0x4c) : spot;
+      const ky = m.i32(m.u32(far() + 0x52c) + 0x4c);
+      const sp = spot();
+      edge = ky > sp ? m.i32(m.u32(B.otherTeam(m, mt) + 0x52c) + 0x4c) : sp;
     } else {
       if (flying && m.i32(ball + 0x34) <= L()) return -100;
       const ky = m.i32(m.u32(m.u32(m.u32(p + 0x68) + 0x5ebc) + 0x52c) + 0x4c);
-      edge = ky < m.i32(m.u32(p + 0x68) + 0x6d4) ? m.i32(m.u32(attack + 0x52c) + 0x4c) : spot;
+      edge = ky < m.i32(m.u32(p + 0x68) + 0x6d4) ? m.i32(m.u32(attack + 0x52c) + 0x4c) : spot();
     }
     // The misjudgement of an official standing `d` from the keeper.
     const misjudge = (keeper, clamp) => {
@@ -300,11 +303,11 @@
     }
     if (p === m.u32(mt + 0x78)) {
       if (team !== attack) return before(misjudge(m.u32(attack + 0x52c), true));
-      return beyond(misjudge(m.u32(far + 0x52c), true));
+      return beyond(misjudge(m.u32(far() + 0x52c), true));
     }
     if (p === m.u32(mt + 0x74)) {
-      if (team === far) return -100;
-      return beyond(misjudge(m.u32(far + 0x52c), true));
+      if (team === far()) return -100;
+      return beyond(misjudge(m.u32(far() + 0x52c), true));
     }
     if (team === attack) {
       let r = 0;
@@ -382,10 +385,11 @@
 
     const q = m.u32(p + 0xac4);
     const mt0 = mt();
-    const ball = m.u32(mt0 + 0x68);
-    const act = m.i32(p + 0x8cc);
+    // the ball and +0x8cc read only once the tests before them pass (as the original)
+    let ball = 0, act = 0;
     if (q !== 0 && q !== p && m.u32(p + 0x6c) !== m.u32(q + 0x6c) &&
-        m.i32(ball + 8) <= m.i32(ball + 0x3f20) && act !== 0x57b && act !== 0x646) {
+        (ball = m.u32(mt0 + 0x68), m.i32(ball + 8) <= m.i32(ball + 0x3f20)) &&
+        (act = m.i32(p + 0x8cc), act !== 0x57b && act !== 0x646)) {
       const how = m.u32(mt0 + 0x42680);
       const unset = m.i32(p + 0x8c0) === -1;
       if (how & 1) {
@@ -421,8 +425,9 @@
       }
     } else if (Q.queryCB0(m, mt0) && m.u8(p + 0xaa7) !== 0) {
       const kind = m.i32(mt0 + 0x5ec4);
-      const a8f4 = m.i32(p + 0x8f4);
-      if ((kind === 7 || kind === 8 || kind === 9) && a8f4 !== 0x519 && a8f4 !== 0x51a) {
+      // +0x8f4 read only for kinds 7 / 8 / 9 (as the original)
+      let a8f4 = 0;
+      if ((kind === 7 || kind === 8 || kind === 9) && (a8f4 = m.i32(p + 0x8f4)) !== 0x519 && a8f4 !== 0x51a) {
         const unset = m.i32(p + 0x8c0) === -1;
         const sx = unset ? m.i32(p + 0x48) : m.i32(p + 0x8bc);
         const sy = unset ? m.i32(p + 0x4c) : m.i32(p + 0x8c0);
@@ -487,10 +492,11 @@
     const inBox = G.inAttackedBox(m, p, m.i32(mt + 0x6d0), m.i32(mt + 0x6d4)) !== 0;
     const f = m.u16(p + 0x882);
     const qual = (((f & 2) || (f & 4)) && !(f & 0x700)) || ((f & 8) && (f & 0x880));
-    const up = m.u8(p + 0x5b) !== 0;
-    const t570 = m.u8(m.u32(p + 0x70) + 0x570) !== 0;
-    const upLine = qual && up && !t570;
-    const downLine = qual && !up && !t570;
+    // +0x5b and the opponent's +0x570 are read only for a qualifying +0x882 (as the original)
+    const up = () => m.u8(p + 0x5b) !== 0;
+    const t570 = () => m.u8(m.u32(p + 0x70) + 0x570) !== 0;
+    const upLine = qual && up() && !t570();
+    const downLine = !upLine && qual && !up() && !t570();
     const ownEnd = m.u32(mt + 0x5ebc) === team;
     const sy = m.i32(mt + 0x6d4);
     let ballDeep = inBox || (ownEnd ? sy < 0x12c : sy > ((m.i32(p + 0x78) - 0x12c) | 0));

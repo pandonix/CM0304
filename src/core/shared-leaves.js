@@ -159,12 +159,13 @@
   function cornerCount(m, p, whole, far) {
     const mt = match(m, p);
     AP.refreshZones(m, mt);
-    const W = m.i32(p + 0x7c), L = m.i32(p + 0x78);
+    // the pitch size read only for the corner that needs it (as the original)
+    const W = () => m.i32(p + 0x7c), L = () => m.i32(p + 0x78);
     const flip = m.u8(p + 0x5b) !== 0;
     let x, y, row0, col0;
     if (!far) {
-      if (flip) { x = 0; y = L; row0 = 0; col0 = 12; } else { x = W; y = 0; row0 = 8; col0 = 0; }
-    } else if (flip) { x = W; y = L; row0 = 8; col0 = 12; } else { x = 0; y = 0; row0 = 0; col0 = 0; }
+      if (flip) { x = 0; y = L(); row0 = 0; col0 = 12; } else { x = W(); y = 0; row0 = 8; col0 = 0; }
+    } else if (flip) { x = W(); y = L(); row0 = 8; col0 = 12; } else { x = 0; y = 0; row0 = 0; col0 = 0; }
     const d = div(Mv.distanceTo(m, p, x, y, 1), (whole & 0xff) === 0 ? 2 : 1);
     let n = 0;
     for (let row = row0; row < row0 + 4; row++) {

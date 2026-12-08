@@ -304,10 +304,11 @@
       const s = steps;
       if (s > 0x28) steps = (s - 0x50) > 0x27 ? (s - 0x50) | 0 : 0x28;
     }
-    const ball = m.u32(mt + 0x68);
+    // The ball (MATCH+0x68) is read only once the earlier tests pass, as the original does.
+    let ball = 0;
     const fl = m.u32(mt + 0x6c8);
     const meet = (fl & 0x200) !== 0 && (fl & 1) === 0 && record && m.i32(mt + 0x1f8) === 0 &&
-      m.i32(ball + 0x3ef0) === 0 && m.i32(ball + 0x3ef8) === -1 && m.i32(ball + 0x10) >= 0 &&
+      (ball = m.u32(mt + 0x68), m.i32(ball + 0x3ef0) === 0) && m.i32(ball + 0x3ef8) === -1 && m.i32(ball + 0x10) >= 0 &&
       m.i32(ball + 0x10) > now;
     const near4 = (dist - 4) | 0;
     const close = mul(near4 < 1 ? 0 : near4, near4 < 1 ? 0 : near4);

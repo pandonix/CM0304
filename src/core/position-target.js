@@ -69,20 +69,20 @@
     if (free) {
       let roam = true;
       if (Q.queryC00(m, mt) === 0) {
+        // each field read only once the tests before it pass (as the original)
         const h = m.u32(mt + 0x423f8);
-        const ac4 = m.u32(p + 0xac4);
-        const m68 = m.u32(mt + 0x68);
+        let ac4 = 0, m68 = 0;
         if ((h === 0 || m.u8(h + 0x8ad) === 0) &&
-            (ac4 === 0 || (m.u8(ac4 + 0x882) & 1) === 0 || A.nearOwnEnd(m, ac4, m.i32(ac4 + 0x4c), 300) === 0) &&
-            (m.i32(m68 + 8) <= m.i32(m68 + 0x3f20) ||
+            ((ac4 = m.u32(p + 0xac4)) === 0 || (m.u8(ac4 + 0x882) & 1) === 0 ||
+             A.nearOwnEnd(m, ac4, m.i32(ac4 + 0x4c), 300) === 0) &&
+            (m68 = m.u32(mt + 0x68), m.i32(m68 + 8) <= m.i32(m68 + 0x3f20) ||
              m.u32(mt + 0x42410) === 0 || m.u32(mt + 0x42410) !== m.u32(mt + 0x42420) ||
              m.i32(mt + 0x118) !== 0x74 || m.i32(m68 + 4) <= ((m.i32(mt + 0xb0) - 8) | 0))) roam = false;
       }
       if (roam) {
-        let v;
-        const h = m.u32(mt + 0x423f8);
+        let v, h;
         if (kick === 0) {
-          if (m.u16(mt + 6) < 0xd3 && h !== 0 && m.u8(h + 0x8ad) !== 0) {
+          if (m.u16(mt + 6) < 0xd3 && (h = m.u32(mt + 0x423f8)) !== 0 && m.u8(h + 0x8ad) !== 0) {
             formation(m.i32(mt + 0x6d0), (div(m.i32(mt + 0x6d4), 2) + div(m.i32(p + 0x84), 2)) | 0, 1, 0);
           } else {
             formation(m.i32(mt + 0x6e0), m.i32(p + 0x84), 1, 0);
@@ -109,7 +109,7 @@
           else v = max(Y(), min(by, 0x15e));
           setY(v);
         } else {
-          if ((h === 0 || m.u8(h + 0x8ad) === 0) && m.u16(mt + 6) < 0xda) {
+          if (((h = m.u32(mt + 0x423f8)) === 0 || m.u8(h + 0x8ad) === 0) && m.u16(mt + 6) < 0xda) {
             formation(m.i32(mt + 0x6e0), m.i32(p + 0x84), 1, 0);
           } else {
             formation(m.i32(mt + 0x6d0), (div(m.i32(mt + 0x6d4), 2) + div(m.i32(p + 0x84), 2)) | 0, 1, 0);
@@ -365,11 +365,11 @@
       }
       return roll();
     };
-    const marking = () => {
-      const c = (m.u8(p + 0xb28) !== 0 && A.shortOf84(m, p, m.i32(p + 0x4c)) !== 0) ||
-        (m.u32(p + 0xc6c) & 0x20) === 0;
-      return (m.u8(p + 0x882) & 0x38) !== 0 && c && m.u32(mt + 0x5ec0) === 0 && lines() === 0;
-    };
+    // +0x882 first: the original reads +0xb28 / +0xc6c only when it has bits 0x38.
+    const marking = () => (m.u8(p + 0x882) & 0x38) !== 0 &&
+      ((m.u8(p + 0xb28) !== 0 && A.shortOf84(m, p, m.i32(p + 0x4c)) !== 0) ||
+       (m.u32(p + 0xc6c) & 0x20) === 0) &&
+      m.u32(mt + 0x5ec0) === 0 && lines() === 0;
     // between the two defensive lines (+0x886 bits 0x10 / 8 / else)
     const betweenLines = () => {
       if (m.u8(team() + 0x570) !== 0 || local19 !== 0 || A.nearFarEnd(m, p, by, 300) !== 0) return;

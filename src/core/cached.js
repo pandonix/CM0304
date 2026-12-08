@@ -101,8 +101,8 @@
         m.w32(0x00dbf11c, q);  // 4.1.0 00da9e74
         v += rnd(m, p, q > 99 ? 100 : q);
       }
-      const c = m.i8(p + 0x833);
-      if (m.u8(team + 0x630) === 0 && c >= 0) {
+      const c = m.u8(team + 0x630) === 0 ? m.i8(p + 0x833) : -1;   // +0x833 read only then
+      if (c >= 0) {
         let n = null;
         if (c === 5) n = 10 - div(rnd(m, p, m.i32(p + 0xc3c)), 2);
         else if (c === 6) n = 20 - rnd(m, p, m.i32(p + 0xc3c));
@@ -123,7 +123,8 @@
 
   // 008f7410: roll +0xb44 (only when `full`) and from it +0xb40 (-100..100).
   function rollB40(m, p, full) {
-    const match = m.u32(p + 0x68), team = m.u32(p + 0x6c), opp = m.u32(p + 0x70);
+    // team and opponent read where used: the original reads +0x70 only on some paths.
+    const match = m.u32(p + 0x68), team = () => m.u32(p + 0x6c), opp = () => m.u32(p + 0x70);
     const comp = competitive(m, match);
     const add = d => m.w32(p + 0xb44, (m.i32(p + 0xb44) + d) | 0);
     const r3c = rnd(m, p, m.i32(p + 0xc3c));
@@ -134,18 +135,18 @@
     if (full) m.w32(p + 0xb98, attr(m, p, 0x40, 0x100001));
     const r98 = rnd(m, p, m.i32(p + 0xb98) + 2);
     if (full) {
-      const base = rnd(m, p, (managerValue(m, m.u32(team + 0x444), 0x19) - 10) * 10);   // this = manager
+      const base = rnd(m, p, (managerValue(m, m.u32(team() + 0x444), 0x19) - 10) * 10);   // this = manager
       m.w32(p + 0xb44, base - div(m.i8(p + 0x775), k + 1));
       add(rnd(m, p, m.i8(p + 0x774)) - div(m.i8(p + 0x779), k + 1));
       add(rnd(m, p, m.i8(p + 0x778)));
       add(rnd(m, p, m.i8(p + 0x777)) - div(m.i8(p + 0x776), k + 5));
       add(rnd(m, p, m.i8(p + 0x77b)) - div(m.i8(p + 0x77a), k + 5));
-      const t2c = m.i8(team + 0x2c);
+      const t2c = m.i8(team() + 0x2c);
       if (t2c !== 0 && r98 !== 0) add(rnd(m, p, t2c));
       let skipToSpread = false;
       if (!comp) {
         m.w32(p + 0xb44, div(m.i32(p + 0xb44), 3));
-      } else if (m.u8(team + 0x630) !== 0) {
+      } else if (m.u8(team() + 0x630) !== 0) {
         if (m.i32(p + 0x848) === 0) add(rnd(m, p, 20));
       } else {
         const s870 = m.i16(p + 0x870), s872 = m.i16(p + 0x872);
@@ -180,7 +181,7 @@
             const x = m.u32(match + 0x18);
             if (x !== 0 && m.i16(p + 0x808) < 0x2134) {
               const g = m.i16(x + 0x60);
-              if (m.i16(p + 0x808) < g * 500 && m.i8(p + 0x818) + m.i32(p + 0xc3c) < m.i8(team + 0x43f) + g) {
+              if (m.i16(p + 0x808) < g * 500 && m.i8(p + 0x818) + m.i32(p + 0xc3c) < m.i8(team() + 0x43f) + g) {
                 add(-rnd(m, p, 30));
               }
             }
@@ -199,15 +200,15 @@
 
       // Spread the team-level differences by k.
       const spread = (r, up) => up ? div(Math.imul(r, r98), 8) : div(r << 3, k + 1);
-      const t43f = m.i8(team + 0x43f);
+      const t43f = m.i8(team() + 0x43f);
       add(spread(rnd(m, p, t43f * 4 - 40), t43f >= 11));
-      const so = m.i16(opp + 0x24), st = m.i16(team + 0x24);
+      const so = m.i16(opp() + 0x24), st = m.i16(team() + 0x24);
       add(spread(rnd(m, p, div(so - st, 100)), st < so));
       const a81c = m.i32(p + 0x81c), m40 = m.i32(match + 0x40);
       add(spread(rnd(m, p, m40 - Math.imul(a81c, 10)), Math.imul(a81c, 10) < m40));   // 32-bit products
       if (comp) add(-rnd(m, p, m.i8(p + 0x874)));
 
-      if (m.u8(team + 0x630) !== 0) {
+      if (m.u8(team() + 0x630) !== 0) {
         add(rnd(m, p, 40));
       } else {
         const c = m.i8(p + 0x833);
@@ -228,7 +229,7 @@
         }
         const f868 = m.u32(p + 0x868);
         if (((f868 & 3) !== 0 || (m.u32(p + 0x86c) & 2) !== 0) && rnd(m, p, comp ? 20 : 100) < r98) {
-          let n = div(m.i16(opp + 0x24), 500);
+          let n = div(m.i16(opp() + 0x24), 500);
           if (n < k) n = k;
           add(rnd(m, p, n * 5));
         }
@@ -251,11 +252,11 @@
         const r10 = rnd(m, p, m.i32(p + 0xc3c));
         const r11 = rnd(m, p, m.i8(p + 0x7f6));
         const r12 = rnd(m, p, m.i8(p + 0x7da));
-        let big = Math.imul(m.i32(team + 0x420), 2);
-        if (big <= m.i32(team + 0x428)) big = m.i32(team + 0x428);
+        let big = Math.imul(m.i32(team() + 0x420), 2);
+        if (big <= m.i32(team() + 0x428)) big = m.i32(team() + 0x428);
         if (rnd(m, p, 4) + 2 < big && k < rnd(m, p, 15)) {
           const c40 = m.i32(p + 0xc40);
-          if (((c40 - m.i32(team + 0x428)) | 0) < rnd(m, p, 12)) add(-rnd(m, p, (20 - k) * 5));
+          if (((c40 - m.i32(team() + 0x428)) | 0) < rnd(m, p, 12)) add(-rnd(m, p, (20 - k) * 5));
         }
         if ((f868 & 0x40000) !== 0 && r10 === 0) {
           for (const o of [0xb48, 0xb4c, 0xb50]) m.w32(p + o, m.i32(p + o) + rnd(m, p, 5));
@@ -298,7 +299,7 @@
     m.w32(p + 0xb40, m.i32(p + 0xb44));
     const c60 = m.u32(p + 0xc60);
     if (m.u8(c60 + 0xe) === 2) add40(rnd(m, p, m.i32(p + 0x368)));
-    if (captain(m, team) === p) add40(div(rnd(m, p, m.i32(p + 0x368)), 2));
+    if (captain(m, team()) === p) add40(div(rnd(m, p, m.i32(p + 0x368)), 2));
     if (m.u8(match + 0x3d) === 0 && m.i32(match + 0x44) !== 3) {
       const f = m.u16(p + 0x882);
       const e = m.u8(c60 + 0xe);
@@ -309,11 +310,11 @@
         add40(rnd(m, p, m.i32(p + 0x368)));
       }
     }
-    if (teamCompare(m, team, 0, true)) {
+    if (teamCompare(m, team(), 0, true)) {
       let skip;
       const f = m.u16(p + 0x882);
       if ((f & 0x40) === 0 || (f & 0x700) === 0) {
-        skip = (m.i16(team + 0x24) <= m.i16(opp + 0x24) + 750 && m.i32(p + 0xc40) > 5) || k !== 0;
+        skip = (m.i16(team() + 0x24) <= m.i16(opp() + 0x24) + 750 && m.i32(p + 0xc40) > 5) || k !== 0;
       } else {
         const c40 = m.i32(p + 0xc40);
         const pass = (c40 > 9 || m.i32(p + 0xbac) > 5) &&
@@ -321,7 +322,7 @@
         skip = pass && k !== 0;
       }
       if (!skip) add40(-rnd(m, p, 50));
-    } else if (!teamCompare(m, team, 0, false)) {
+    } else if (!teamCompare(m, team(), 0, false)) {
       if (k !== 0) {
         if (r98 > rnd(m, p, 100)) add40(rnd(m, p, 25));
       } else {
@@ -428,12 +429,10 @@
     const ver = () => m.u16(m.u32(p + 0x68) + 6);
     set(0xb8c, 0x1d, 0x504029);
     const finish = () => {
-      const s = m.i16(p + 0x60);
       const t = Math.imul(div(Math.imul(m.i32(p + 0x344) - 10, 3), 2) + 30, 15);
       let h = C.i16(div(t, 16));
       if (h < 11) h = 10;
       m.w16(p + 0x60, h);
-      return s;
     };
     const lastBlock = b0 => {
       for (const [o, i] of [[0xc18, 0x2d], [0xc1c, 0x18], [0xc20, 0x19], [0xc24, 0x1a], [0xc28, 0x1b],

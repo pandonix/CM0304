@@ -26,11 +26,15 @@
   // wcscoll in the "C" locale: comparison by UTF-16 code unit, -1 / 0 / 1.
   // The 4.1.5 Chinese exe keeps names as wide strings; its callers in the
   // match code only test the result for 0.
+  // msvcr71 runs wcscmp here: both strings in step, one unit of each per
+  // step, stopping at the first difference or the end of b; the port reads
+  // no further than that either.
   function wcscoll(m, a, b) {
-    const x = wstr(m, a), y = wstr(m, b);
-    const n = Math.min(x.length, y.length);
-    for (let i = 0; i < n; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-    return x.length === y.length ? 0 : (x.length < y.length ? -1 : 1);
+    for (;; a += 2, b += 2) {
+      const x = m.u16(a), y = m.u16(b);
+      if (x !== y) return x < y ? -1 : 1;
+      if (y === 0) return 0;
+    }
   }
 
   const api = {

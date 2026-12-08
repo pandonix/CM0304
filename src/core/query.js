@@ -15,16 +15,17 @@
 
   const DEBUG = 0x00ea5a8c;   // (4.1.0 00e907e4)
 
-  // The holder's action flags (+0x9c4), 0 without a holder.
-  const holderFlags = (m, match) => {
+  // The holder's action flags (+0x9c4), null without a holder. byte: read
+  // only the low byte, as the queries testing bits below 0x100 do.
+  const holderFlags = (m, match, byte) => {
     const h = m.u32(match + 0x423f8);
-    return h === 0 ? null : m.u32(h + 0x9c4);
+    return h === 0 ? null : byte ? m.u8(h + 0x9c4) : m.u32(h + 0x9c4);
   };
   // "The restart is under way": MATCH+0x42424 set, or the holder's action
   // has one of `bits`.
-  function restartWith(m, match, bits) {
+  function restartWith(m, match, bits, byte) {
     if (m.u32(match + 0x42424) !== 0) return true;
-    const f = holderFlags(m, match);
+    const f = holderFlags(m, match, byte);
     return f !== null && (f & bits) !== 0;
   }
   const kind = (m, match) => m.u32(match + 0x5ec4);
@@ -50,25 +51,25 @@
   // 008d1cb0 (008c7760): flag 0x1000, or the holder's action has bit 0x80.
   function queryCB0(m, match) {
     if ((m.u32(match + 0x6c8) & 0x1000) !== 0) return 1;
-    const f = holderFlags(m, match);
+    const f = holderFlags(m, match, true);
     return f !== null && (f & 0x80) !== 0 ? 1 : 0;
   }
   // 008d1ce0 (008c7790): kind 7, 8 or 9 under way (0x80).
   function queryCE0(m, match) {
     const k = kind(m, match);
-    return (k === 7 || k === 8 || k === 9) && restartWith(m, match, 0x80) ? 1 : 0;
+    return (k === 7 || k === 8 || k === 9) && restartWith(m, match, 0x80, true) ? 1 : 0;
   }
   // 008d1d20 (008c77d0): flag 0x2000, or the holder's action has bit 0x40.
   function queryD20(m, match) {
     if ((m.u32(match + 0x6c8) & 0x2000) !== 0) return 1;
-    const f = holderFlags(m, match);
+    const f = holderFlags(m, match, true);
     return f !== null && (f & 0x40) !== 0 ? 1 : 0;
   }
   // 008d1d50 (008c7800): flag 0x2000, or kind 1, 9 or 10 under way (0xc0).
   function queryD50(m, match) {
     if ((m.u32(match + 0x6c8) & 0x2000) !== 0) return 1;
     const k = kind(m, match);
-    return (k === 1 || k === 9 || k === 10) && restartWith(m, match, 0xc0) ? 1 : 0;
+    return (k === 1 || k === 9 || k === 10) && restartWith(m, match, 0xc0, true) ? 1 : 0;
   }
   // 008d1da0 (008c7850): flag 0x4000, or kind 2, 3 or 4 under way (0x100).
   function queryDA0(m, match) {

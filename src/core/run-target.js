@@ -119,16 +119,20 @@
             y = a >= c ? c : a;
           }
         } else {
+          // MATCH +0x1ec, +0x423e0 and +0xb0 are read only on the paths that
+          // test them, as the original does.
           const pass = m.u32(mt + 0x42408);
-          const e = m.i32(mt + 0x1ec);
-          const d = m.i32(mt + 0x423e0);
           let aim = false;      // the pass of +0x42408 is the reference
-          if (pass !== 0 && e > -1) {
-            if (e < d && m.i32(pass + 0x34) <= e) aim = true;
-            else if (d === -1) aim = true;
-            else if (!(m.i32(pass + 0x34) > d) && ((e - 4) | 0) < d) aim = true;
+          if (pass !== 0) {
+            const e = m.i32(mt + 0x1ec);
+            if (e > -1) {
+              const d = m.i32(mt + 0x423e0);
+              if (e < d && m.i32(pass + 0x34) <= e) aim = true;
+              else if (d === -1) aim = true;
+              else if (!(m.i32(pass + 0x34) > d) && ((e - 4) | 0) < d) aim = true;
+            }
           }
-          const now = m.i32(mt + 0xb0);
+          const now = () => m.i32(mt + 0xb0);
           // the tail of both pass cases: the player of our side on the ball
           // and our first player (+0x534) not well past the pass, with
           // +0x6dc under 100: the flag is set unless he is near his own end
@@ -143,7 +147,7 @@
             if (!A.nearOwnEnd(m, p, y, 0x1c2)) setAa7(1);
           };
           if (aim) {
-            const t34 = m.i32(pass + 0x34), t = (now + 0x10) | 0;
+            const t34 = m.i32(pass + 0x34), t = (now() + 0x10) | 0;
             B.pointAt(m, ball, t34 < t ? t34 : t, out);
             const pass2 = m.u32(mt + 0x42408);
             const same = m.u32(pass2 + 0x6c) === m.u32(p + 0x6c);
@@ -152,10 +156,19 @@
             if (!same) tail(0x42408);
           } else {
             const g = m.u32(mt + 0x423dc);
-            const f = m.i32(mt + 0x1ec);
-            if (g !== 0 && d > -1 && d >= now && d <= ((now + 7) | 0) &&
-                (f === -1 || (d < f && !(m.i32(g + 0x34) > d)))) {
-              const t = (now + 0x10) | 0;
+            let d = -1, nw = 0, ok = false;
+            if (g !== 0) {
+              d = m.i32(mt + 0x423e0);
+              if (d > -1) {
+                nw = now();
+                if (d >= nw && d <= ((nw + 7) | 0)) {
+                  const f = m.i32(mt + 0x1ec);
+                  ok = f === -1 || (d < f && !(m.i32(g + 0x34) > d));
+                }
+              }
+            }
+            if (ok) {
+              const t = (nw + 0x10) | 0;
               B.pointAt(m, ball, d < t ? d : t, out);
               const g2 = m.u32(mt + 0x423dc);
               const team = m.u32(p + 0x6c);
@@ -174,7 +187,7 @@
               if (v === 0) tail(0x423dc);
             } else {
               ball = m.u32(mt + 0x68);
-              const t = (now + 8) | 0, bt = m.i32(ball + 0xc);
+              const t = (now() + 8) | 0, bt = m.i32(ball + 0xc);
               B.pointAt(m, ball, t > bt ? t : bt, out);
               x = m.i32(lx); y = m.i32(ly);
             }

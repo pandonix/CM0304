@@ -604,10 +604,23 @@ class Shadow:
             return 'stride'
         return None
 
+    def real_ret(self, ret):
+        """The return address an unhooked run has in place of ret. A checked
+        call's return slot holds a trampoline address until it returns; a
+        ported function it tail-jumps to (009c6530 ends in jmp [vtable+0x24]
+        to 009c5440) enters with that address as its own return address. Pass
+        1 sees the real one, so the call is judged (genuine call, argument
+        count, caller) by the real one here too, or pass 2 counts fewer calls
+        than pass 1 although the original ran the same."""
+        while TRAMP <= ret < TRAMP + TRAMP_SLOTS and ret - TRAMP in self.pending:
+            ret = self.pending[ret - TRAMP][0]
+        return ret
+
     def _entry(self, uc, addr, size, _):
         esp = uc.reg_read(X.UC_X86_REG_ESP)
         ret = int.from_bytes(uc.mem_read(esp, 4), 'little')
-        if not self.sites._called_from(ret, addr):
+        real = self.real_ret(ret)
+        if not self.sites._called_from(real, addr):
             return
         i = self.count[addr]
         self.count[addr] = i + 1
@@ -616,13 +629,13 @@ class Shadow:
             return
         t0 = time.time()
         try:
-            self.check(addr, i, esp, ret, why)
+            self.check(addr, i, esp, ret, why, real)
         finally:
             self.t_check += time.time() - t0
 
     def _capture_entry(self, uc, addr, size, _):
         esp = uc.reg_read(X.UC_X86_REG_ESP)
-        ret = int.from_bytes(uc.mem_read(esp, 4), 'little')
+        ret = self.real_ret(int.from_bytes(uc.mem_read(esp, 4), 'little'))
         if not self.sites._called_from(ret, addr):
             return
         i = self.cap_count[addr]
@@ -660,10 +673,13 @@ class Shadow:
         with open(os.path.join(d, f'{addr:08x}-{i}.json'), 'w') as f:
             json.dump(doc, f, separators=(',', ':'))
 
-    def check(self, fn, i, esp, ret, why):
+    def check(self, fn, i, esp, ret, why, real=None):
+        # ret: the word in the return slot (restored after validation);
+        # real: the return address an unhooked run has there (real_ret).
+        real = ret if real is None else real
         mc, ck = self.mc, self.ck
         name, _, kind = self.table[fn]
-        n = self.sites.args_of(fn, ret)
+        n = self.sites.args_of(fn, real)
         args = list(struct.unpack(f'<{n}I', mc.read(esp + 4, 4 * n))) if n else []
         ecx = mc.uc.reg_read(X.UC_X86_REG_ECX)
         brk = mc.brk
@@ -707,7 +723,7 @@ class Shadow:
              'sizes': [[a, s] for a, s in ck.reallocs.items()],
              'pages': sorted(touched), 'excl': [STACK, esp + 4 + 4 * n],
              'tick': self.tick if self.mt.phase == 'match' else None, 'clock': self.clock if self.mt.phase == 'match' else None,
-             'phase': self.mt.phase, 'call': i, 'caller': f'{ret:08x}', 'why': why}
+             'phase': self.mt.phase, 'call': i, 'caller': f'{real:08x}', 'why': why}
         if kind == 'unknown':
             h.pop('kind')                            # worker: compare loosely
         hb = json.dumps(h, separators=(',', ':')).encode()
