@@ -142,6 +142,56 @@ def set_common(rec, r, w, mc, m, p, team, mates, opp):
         rec.i32(mc.u32(team + 0x52c) + 0x4c, mc.i32(m + 0x6e4) + r.choice([-300, -100, -41, -40, 0, 40, 41, 100, 300]))
 
 
+def own_end(mc, m, q):
+    """True when q's side is MATCH+0x5ebc (the own-end tests of act-common)."""
+    return mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+
+
+def goal_180(rec, r, mc, p):
+    """The followed man about 180 from the goal line of 00905080 (the
+    step of goalDrift switches at 180), on the goal centre's x."""
+    w = mc.u32(p + 0xaa8)
+    if not w:
+        return
+    L_ = mc.i32(w + 0x78)
+    d = r.choice([179, 180, 180, 181])
+    rec.i32(w + 0x48, mc.i32(w + 0x80))
+    rec.i32(w + 0x4c, L_ - d if mc.u8(w + 0x5b) else d)
+
+
+def follow_199(rec, r, mc, m, p, team, opp):
+    """Kind 4: p staying with the man he follows (0x199): the man on the
+    pitch, not on the 0x19b run, not watched, in his far box and not near
+    his own end; the manager's counts in order, a role bit 6 for p."""
+    w = r.choice(opp)
+    rec.i32(p + 0xaa8, w)
+    rec.i32(p + 0xac4, 0)
+    rec.i8(w + 0x8a6, 1)
+    rec.i32(w + 0x8f4, r.choice([0x197, 0x70d, 0x6a9, 0x1c4]))
+    rec.i32(w + 0xac0, 0)
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x4000)
+    per = mc.u32(m + 0x78)
+    if per:
+        rec.i32(w + 0x24, mc.i32(per + 0xa0) + r.choice([0, 0, 1, 5]))
+    rec.i16(p + 0x882, roles(r) | r.choice([2, 4, 6]))
+    g = mc.u32(team + 0x444)
+    if g:
+        n = r.choice([0, 1, 2])
+        rec.i32(g + 0x8c4, n)
+        rec.i32(g + 0x8c8, n + r.choice([0, 1]))
+    L_ = mc.i32(w + 0x78)
+    d = r.randint(0, 179)
+    y = L_ - d if own_end(mc, m, w) else d
+    rec.i32(w + 0x3c, y)
+    rec.i32(w + 0x4c, y + r.randint(-20, 20))
+    rec.i32(w + 0x48, mc.i32(w + 0x80) + r.randint(-200, 200))
+    if r.random() < 0.3:
+        goal_180(rec, r, mc, p)
+    # the clamps after the step: p's +0x84 line and the spot either side
+    if r.random() < 0.5:
+        rec.i32(p + 0x84, mc.i32(m + 0x6e4) + r.choice([-300, -250, -220, -200, 200, 220, 250, 300]))
+
+
 def gen_kind(kinds):
     def gen(rec, r):
         calls, w, mc, m, p, team, mates, opp = G3.setup(rec, r)
@@ -173,6 +223,8 @@ def gen_kind(kinds):
                     if tgt:
                         rec.i32(tgt, r.choice([1, 1, 0]))
             rec.i32(p + 0xc74, r.choice([0, 0x20, 0x1000]))
+        elif kinds == [4] and x < 0.25:
+            follow_199(rec, r, mc, m, p, team, opp)
         elif kinds == [4] and x < 0.4:
             # kind 4's runs of p's side: the side, the flag of 008d1da0, the
             # order bit of the run and its selector
@@ -184,6 +236,8 @@ def gen_kind(kinds):
             rec.i32(team + 0x57c, r.choice([-1, 0]))
             if r.random() < 0.5:
                 rec.i32(p + 0x8f4, 0x1c4)
+        if r.random() < 0.15:
+            goal_180(rec, r, mc, p)
         return calls
     gen.__doc__ = f'restart kind {kinds[0]}'
     return gen

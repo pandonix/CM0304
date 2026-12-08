@@ -973,7 +973,10 @@ def gen_root_b0(rec, r):
     if mc.u32(p + 0xaf8) == 0 and r.random() < 0.5:
         rec.i32(m + 0x423f8, r.choice(w.players))
         rec.i32(m + 0x42424, r.choice(w.players))
-    return out + [(F410[ROOT415], p, [PROBE, SWITCH])]
+    # P3-G4: every kind is ported now, so the case runs the whole function
+    # (stop 0) instead of stopping at the switch; it then also replays on
+    # a plain machine (readcheck), which has no probe hook.
+    return out + [(F410[ROOT415], p, [PROBE, 0])]
 
 
 def gen_root_tail(rec, r):
