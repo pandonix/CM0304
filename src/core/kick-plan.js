@@ -32,11 +32,13 @@
   const JC = node ? require('./challenge.js') : root.CMChallenge;
   const OC = node ? require('./open-cell.js') : root.CMOpenCell;
   const QC = node ? require('./cached.js') : root.CMCached;
+  const AT = node ? require('./attributes.js') : root.CMAttributes;
 
   const DEBUG = 0x00ea5a8c;   // the original's abs() scratch global (4.1.0 00e907e4)
   const TEMP_A = 0x00dbf118;  // scratch globals the engine leaves draws in
   const TEMP_B = 0x00dbf11c;
-  const FRONTIER = 0xffffffff; // probe.at: stop at the first label not ported yet
+  const FRONTIER = 0xffffffff;
+  const RESUME = 0xfffffffe;
   const i8 = v => (v << 24) >> 24;
   const i16 = v => (v << 16) >> 16;
   const u16 = v => v & 0xffff;
@@ -216,6 +218,7 @@
   function kickPlan(m, p, arg, probe) {
     const F = new Frame();
     F.w32(0xd8, arg);
+    if (probe && (probe.at >>> 0) === RESUME) return resumePlan(m, p, arg, probe);
     if (blockP0(m, p, F)) return;
     if (probe && probe.at === 0x933c3d) return stop(m, F, probe, { ebx: 0 });
     const front = probe && (probe.at >>> 0) === FRONTIER;
@@ -225,17 +228,31 @@
     throw new NotPorted(at);
   }
 
+  // A resume probe (test harness only): enter at the label in dump+0xe0
+  // with the frame (0x10..0xd3) and ebx, ebp, edi, eax, ecx from the dump,
+  // skipping everything before; then run to the frontier.
+  function resumePlan(m, p, arg, probe) {
+    const F = new Frame();
+    for (let o = 0x10; o < 0xd4; o++) F.b.setUint8(o, m.u8((probe.dump + o) >>> 0));
+    F.b.setInt32(0xd8, arg | 0, true);
+    const r = k => m.i32((probe.dump + 0xe4 + 4 * k) >>> 0);
+    const at = run(m, p, F, m.u32((probe.dump + 0xe0) >>> 0), { ebx: r(0), ebp: r(1), edi: r(2), eax: r(3), ecx: r(4) });
+    if (at === 0) return;
+    return frontierStop(m, F, probe, at);
+  }
+
   // The code after P0 as a loop over labels (original addresses); a label
   // without code is not ported yet: run returns it (0 when the function
   // returned).
-  function run(m, p, F) {
+  function run(m, p, F, start, regs) {
     const mt = () => m.u32(p + 0x68);
     const fl = () => m.u8(p + 0x5b) !== 0;
     const L = () => m.i32(p + 0x78);
     const side = () => A.sidePlayer(m, p);
     const ver = () => m.u16(mt() + 6);
     const absd = v => { m.w32(DEBUG, v | 0); return v > 0 ? v | 0 : -v | 0; };
-    let ebx = 0, ebp = 0, edi = 0, eax = 0;
+    let ebx = 0, ebp = 0, edi = 0, eax = 0, ecx = 0;
+    if (regs) ({ ebx, ebp, edi, eax, ecx } = regs);
     const fm = frameMem(m, F);
     // The order to hold the ball up: towards (+0x80, y) at the pace
     // 008c6370 gives, kept 0x30 ticks from MATCH+0x423d8.
@@ -249,20 +266,23 @@
       return 0;
     };
     // The heading of a one-two (into F+0x18) from base heading h0 (also
-    // in F+0x18): towards the wide team-mate q, turned by his pace edge
+    // in F+0x18): towards the wide team-mate +0xac8, turned by his pace edge
     // over the player (ebx, 16-bit with the instruction or the pressure)
     // to the side his position and the footedness favour; edi gets +-30.
-    const oneTwoAngle = (h0, q) => {
+    const oneTwoAngle = h0 => {
       edi = 0x1e;
+      let q;
       if (m.u16(mt() + 6) >= 0xd2) {
         ebp = A.roll(m, p, 0xbf4, 2);
         F.w32(0xc4, ebp);
         ebx = A.rollBa0(m, p);
         const wide = !(i8(A.pressureField(m, p, 0x8b8, true)) >= 2 && ebx <= ebp) &&
           (F.i32(0x40) > 0x14 || KH.instrHigh80(m, p) !== 0);
+        q = m.u32(p + 0xac8);           // read again: the pressure above may move it
         if (wide) ebx = (Math.imul(u16(m.u16(q + 0x348) - m.u16(p + 0x348)), 2) + 0x4b) | 0;
         else ebx = (div(Math.imul((m.i32(q + 0x348) - m.i32(p + 0x348)) | 0, 3), 2) + 0x5a) | 0;
       } else {
+        q = m.u32(p + 0xac8);
         ebx = (div(Math.imul((m.i32(q + 0x348) - m.i32(p + 0x348)) | 0, 3), 2) + 0x5a) | 0;
       }
       let e = (S.headingToPerson(m, p, q) - h0) | 0;
@@ -283,7 +303,76 @@
       if (F.u8(0x21) !== 0 && !(A.nearOwnEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) && (QC.hasFlag60(m, p) & 0xffff)) return 1;
       return v > m.i32(TEMP_A) ? 1 : 0;
     };
-    let at = 0x933c3d;
+    // The tail of a one-two, after oneTwoAngle: with pace to spare (F+0x40
+    // > 5) the ball into the mate's path (narrowed by bisecting towards
+    // F+0x18 while he faces it), else the plain pass point F+0x38/F+0x88;
+    // either needs sight (or a nerve roll), the pitch and 009093f0 to
+    // fail. x and y go to ebx/ebp, or ebp/ebx when swap.
+    const oneTwoTail = (failAt, swap) => {
+      const r = oneTwoBody(failAt, swap);
+      if (swap) { const t = ebx; ebx = ebp; ebp = t; }
+      return r;
+    };
+    const oneTwoBody = (failAt, swap) => {
+      if (F.i32(0x40) > 5) {
+        edi = (edi + S.headingToPerson(m, p, m.u32(p + 0xac8))) | 0;
+        if (i16(edi) > 0x167) edi = (edi - 0x168) | 0;
+        if (i16(edi) < 0) edi = (edi + 0x168) | 0;
+        ebx = (B.spinDriftX(m, edi, 0x4b) + m.i32(p + 0x48)) | 0;
+        ebp = (B.spinDriftY(m, edi, 0x4b) + m.i32(p + 0x4c)) | 0;
+        if (i16(B.headingDifference(m, edi, F.i32(0x18))) > 0xa) {
+          for (;;) {
+            const qq = m.u32(p + 0xac8);
+            let x, y;
+            if (m.u16(mt() + 6) >= 0xd2) { x = ebx; y = ebp; } else { x = F.i32(0x38); y = F.i32(0x88); }
+            if (!(A.facing(m, qq, x, y, 0xb4, 0) & 0xff)) break;
+            edi = Q.bisect(m, edi, F.i32(0x18), 0);
+            ebx = (B.spinDriftX(m, edi, 0x4b) + m.i32(p + 0x48)) | 0;
+            ebp = (B.spinDriftY(m, edi, 0x4b) + m.i32(p + 0x4c)) | 0;
+            if (!(i16(B.headingDifference(m, edi, F.i32(0x18))) > 0xa)) break;
+          }
+        }
+        let ok = true;
+        if (!(A.canSee(m, p, ebx, ebp, 0) & 0xff)) {
+          m.w32(TEMP_A, R.randLogged(m, p, (0x14 - m.i32(p + 0xc54)) | 0));
+          if (i8(KH.rollByte818(m, p)) < m.i32(p + 0xc54)) ok = false;
+        }
+        if (ok && !(ebp > ((L() - 0x14) | 0)) && !(ebp < 0x14) && !(ebx > ((m.i32(p + 0x7c) - 0xa) | 0)) && !(ebx < 0xa)) {
+          F.w32(0xa0, KH.driveFigure(m, p));
+          const fast = fastRun(F.i32(0xa0));
+          if (!(P.reachLanding(m, p, edi, m.u32(p + 0xac8), fast, 0x3c) & 0xff)) {
+            const qq = m.u32(p + 0xac8);
+            const v = F.i32(0xb0);
+            F.w8(0x49, 1);
+            m.w8(p + 0x8de, m.u8(qq + 0x830));
+            F.w32(0x10, v);
+            if (!(v > 0x1f4)) F.w32(0x10, 0x1f4);
+            F.w32(0x50, ebx);
+            F.w32(0x4c, ebp);
+            return 0x935af4;
+          }
+        }
+      }
+      {
+        let ok = true;
+        if (!(A.canSee(m, p, F.i32(0x38), F.i32(0x88), 0) & 0xff)) {
+          const c = m.i32(p + 0xc54);
+          if (swap) ebp = c; else ebx = c;
+          m.w32(TEMP_A, R.randLogged(m, p, (0x14 - c) | 0));
+          if (i8(KH.rollByte818(m, p)) < m.i32(p + 0xc54)) ok = false;
+        }
+        if (ok) {
+          const y = F.i32(0x88), x = F.i32(0x38);
+          if (!(y > ((L() - 0x14) | 0)) && !(y < 0x14) && !(x > ((m.i32(p + 0x7c) - 0xa) | 0)) && !(x < 0xa)) {
+            edi = KH.driveFigure(m, p);
+            const fast = fastRun(edi);
+            if (!(P.reachLanding(m, p, F.i32(0x18), m.u32(p + 0xac8), fast, 0x3c) & 0xff)) return 0x935ab0;
+          }
+        }
+      }
+      return failAt;
+    };
+    let at = start || 0x933c3d;
     for (;;) {
       switch (at) {
         // Block P1 (00933c3d-0093465d): the keeper's clearance check, the
@@ -887,65 +976,675 @@
             const hd = i16(B.headingDifference(m, m.u16(p + 0x50), F.i32(0x18)));
             if (hd >= ((m.i32(p + 0x350) + m.i32(p + 0x344) + 0x1e) | 0)) { at = 0x935694; continue; }
           }
-          oneTwoAngle(F.i32(0x18), m.u32(p + 0xac8));
+          oneTwoAngle(F.i32(0x18));
           F.w32(0x38, (B.spinDriftX(m, F.i32(0x18), 0x4b) + m.i32(p + 0x48)) | 0);
           F.w32(0x88, (B.spinDriftY(m, F.i32(0x18), 0x4b) + m.i32(p + 0x4c)) | 0);
-          if (F.i32(0x40) > 5) {
-            edi = (edi + S.headingToPerson(m, p, m.u32(p + 0xac8))) | 0;
-            if (i16(edi) > 0x167) edi = (edi - 0x168) | 0;
-            if (i16(edi) < 0) edi = (edi + 0x168) | 0;
-            ebx = (B.spinDriftX(m, edi, 0x4b) + m.i32(p + 0x48)) | 0;
-            ebp = (B.spinDriftY(m, edi, 0x4b) + m.i32(p + 0x4c)) | 0;
-            if (i16(B.headingDifference(m, edi, F.i32(0x18))) > 0xa) {
-              for (;;) {
-                const qq = m.u32(p + 0xac8);
-                let x, y;
-                if (m.u16(mt() + 6) >= 0xd2) { x = ebx; y = ebp; } else { x = F.i32(0x38); y = F.i32(0x88); }
-                if (!(A.facing(m, qq, x, y, 0xb4, 0) & 0xff)) break;
-                edi = Q.bisect(m, edi, F.i32(0x18), 0);
-                ebx = (B.spinDriftX(m, edi, 0x4b) + m.i32(p + 0x48)) | 0;
-                ebp = (B.spinDriftY(m, edi, 0x4b) + m.i32(p + 0x4c)) | 0;
-                if (!(i16(B.headingDifference(m, edi, F.i32(0x18))) > 0xa)) break;
-              }
-            }
-            let ok = true;
-            if (!(A.canSee(m, p, ebx, ebp, 0) & 0xff)) {
-              m.w32(TEMP_A, R.randLogged(m, p, (0x14 - m.i32(p + 0xc54)) | 0));
-              if (i8(KH.rollByte818(m, p)) < m.i32(p + 0xc54)) ok = false;
-            }
-            if (ok && !(ebp > ((L() - 0x14) | 0)) && !(ebp < 0x14) && !(ebx > ((m.i32(p + 0x7c) - 0xa) | 0)) && !(ebx < 0xa)) {
-              F.w32(0xa0, KH.driveFigure(m, p));
-              const fast = fastRun(F.i32(0xa0));
-              if (!(P.reachLanding(m, p, edi, m.u32(p + 0xac8), fast, 0x3c) & 0xff)) {
-                const qq = m.u32(p + 0xac8);
-                const v = F.i32(0xb0);
-                F.w8(0x49, 1);
-                m.w8(p + 0x8de, m.u8(qq + 0x830));
-                F.w32(0x10, v);
-                if (!(v > 0x1f4)) F.w32(0x10, 0x1f4);
-                F.w32(0x50, ebx);
-                F.w32(0x4c, ebp);
-                at = 0x935af4; continue;
-              }
+          at = oneTwoTail(0x935694, false); continue;
+        }
+        // 00935694-00935ab0: the same one-two from the player's own
+        // heading (no facing test first).
+        case 0x935694: {
+          F.w32(0x18, m.u16(p + 0x50));
+          oneTwoAngle(F.i32(0x18));
+          F.w32(0x38, (B.spinDriftX(m, F.i32(0x18), 0x4b) + m.i32(p + 0x48)) | 0);
+          F.w32(0x88, (B.spinDriftY(m, F.i32(0x18), 0x4b) + m.i32(p + 0x4c)) | 0);
+          at = oneTwoTail(0x935af4, true); continue;
+        }
+        case 0x935ab0: {
+          m.w8(p + 0x8de, m.u8(m.u32(p + 0xac8) + 0x830));
+          const v = F.i32(0xb0);
+          F.w8(0x49, 1);
+          F.w32(0x10, v);
+          if (!(v > 0x1f4)) F.w32(0x10, 0x1f4);
+          F.w32(0x50, F.i32(0x38));
+          F.w32(0x4c, F.i32(0x88));
+          at = 0x935af4; continue;
+        }
+        // 00935af4-00935c3f: when the ball is won and the player is not in
+        // the far box, cap the figure by how far the target turns away from
+        // the line forward (ebp) and from the goal (edi).
+        case 0x935af4: {
+          if (!(A.winningBall(m, p) & 0xff)) { at = 0x935c3f; continue; }
+          if (A.farBox(m, p, m.i32(p + 0x80), m.i32(p + 0x4c), 0xb4, 0xdc) & 0xff) { at = 0x935c3f; continue; }
+          ebx = F.i32(0x4c);
+          edi = F.i32(0x50);
+          const toT = Mv.headingTo(m, p, edi, ebx);
+          ebp = B.headingDifference(m, toT, fl() ? 0 : 0xb4);
+          const toG = Mv.headingTo(m, p, m.i32(p + 0x80), Mv.endYFlipped(m, p));
+          edi = B.headingDifference(m, Mv.headingTo(m, p, F.i32(0x50), ebx), toG);
+          const bp = i16(ebp), di = i16(edi);
+          let cap = 0;
+          if (m.u16(mt() + 6) >= 0xd4 && F.u8(0x21) !== 0 && F.i32(0x54) !== 0) cap = 1;
+          else {
+            let wide;
+            if (bp > 0x5a && di > 0x5a) wide = true;
+            else wide = !(A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) && bp > 0x3c && di > 0x3c && (di + bp) >= 0xb4;
+            if (wide) cap = KH.instrHigh80(m, p) !== 0 ? 0x64 : 1;
+            else if (KH.instrHigh80(m, p) === 0 && bp > 0x3c && di > 0x3c) cap = 0x64;
+            else if (KH.instrHigh80(m, p) === 0 && !(A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) &&
+                     bp > 0x2d && di > 0x2d && (di + bp) >= 0x78) cap = 0x64;
+          }
+          if (cap !== 0 && !(F.i32(0x10) < cap)) F.w32(0x10, cap);
+          at = 0x935c3f; continue;
+        }
+        // 00935c3f-00935f64: halve the figure for F+0x23, cap it by the
+        // +0xc30 draw and the instruction mix; without the 0x3025 bits of
+        // +0x9c4 go on at 00937705. Then decide whether a long ball over
+        // the top (F+0x17/F+0x22, to 00936245) or the shot rating (from
+        // 00935f00) follows; else to 00936240 with ebp = F+0x30.
+        case 0x935c3f: {
+          ebx = F.u8(0x23);
+          if (ebx !== 0) {
+            const v = div(F.i32(0x10), 2);
+            F.w32(0x10, v);
+            if (!(v < 0x3e8)) F.w32(0x10, 0x3e8);
+          }
+          edi = F.i32(0x10);
+          if (m.u8(p + 0x882) & 1) {
+            m.w32(TEMP_A, R.randLogged(m, p, m.i32(p + 0xc30)));
+            const r = R.randLogged(m, p, 0x14);
+            const t = m.i32(TEMP_A);
+            if (t < r) {
+              const c = Math.imul(t, 10);
+              if (!(edi < c)) { edi = c; F.w32(0x10, edi); }
             }
           }
+          if ((m.u16(mt() + 6) < 0xd1 || (A.managerInstruction(m, p, 0x40000, 0x400000) & 0xff)) &&
+              m.u8(p + 0xb28) !== 0 && m.u8(p + 0x9c1) === 0 && edi > 0 &&
+              KH.instrHigh80(m, p) === 0 && F.i32(0x1c) !== 0) {
+            m.w32(TEMP_A, A.rollBa0(m, p));
+            const c = (A.roll(m, p, 0xbf4, 2) + 2) | 0;
+            const q = div(edi, c);
+            m.w32(TEMP_B, c);
+            let sq = Math.imul(m.i32(TEMP_A), m.i32(TEMP_A));
+            if (q < sq) sq = q;
+            F.w32(0x10, (div(edi, 3) + sq) | 0);
+          }
+          if ((m.u32(p + 0x9c4) & 0x3025) === 0) { at = 0x937705; continue; }
+          if (m.u16(mt() + 6) >= 0xd5) {
+            const q = m.u32((mt() + Math.imul((0x108fb - m.i8(p + 0x74)) | 0, 4)) >>> 0);
+            edi = A.toGoal(m, q, true);
+            const e = A.toGoal(m, p, false);
+            if (edi > 0x78 && e < ((edi - 0x1e) | 0)) F.w8(0x22, 1);
+          }
+          ebp = F.i32(0x30);
+          if (F.u8(0x48) !== 0 || (ebx & 0xff) !== 0 || (m.u32(p + 0x9c4) & 0x1000)) { at = 0x936240; continue; }
+          if (F.u8(0x5e) !== 0 && ebp < 0xfa) { at = 0x936240; continue; }
+          if (m.u8(p + 0x8af) === 0 && ebp <= 0xb4) { at = 0x936240; continue; }
+          if ((m.u32(p + 0x9c4) & 0x80) && m.i32(mt() + 0x5ec4) === 7) { at = 0x936240; continue; }
+          if (A.toGoal(m, A.sidePlayer(m, p), true) > 0x78 && ebp < 0xfa) { at = 0x935edc; continue; }
+          if (m.u8(p + 0x8af) !== 0) { at = 0x93621e; continue; }
           {
-            let ok = true;
-            if (!(A.canSee(m, p, F.i32(0x38), F.i32(0x88), 0) & 0xff)) {
-              ebx = m.i32(p + 0xc54);
-              m.w32(TEMP_A, R.randLogged(m, p, (0x14 - ebx) | 0));
-              if (i8(KH.rollByte818(m, p)) < m.i32(p + 0xc54)) ok = false;
+            const c = Mv.randBa8(m, p);
+            ebx = F.i32(0x6c);
+            m.w32(TEMP_A, c);
+            const a = (div(i16(ebx), 10) + c + 0x23) | 0;
+            if (ebp < Math.imul(a, 10)) {
+              const d = div(Math.imul(ebp, 2), 5);
+              edi = d < 0x78 ? 0x78 : d;
+              if (A.toGoal(m, A.sidePlayer(m, p), true) > edi) { at = 0x935edc; continue; }
+              if (m.u8(A.sidePlayer(m, p) + 0x8a6) !== 1) { at = 0x935edc; continue; }
             }
-            if (ok) {
-              const y = F.i32(0x88), x = F.i32(0x38);
-              if (!(y > ((L() - 0x14) | 0)) && !(y < 0x14) && !(x > ((m.i32(p + 0x7c) - 0xa) | 0)) && !(x < 0xa)) {
-                edi = KH.driveFigure(m, p);
-                const fast = fastRun(edi);
-                if (!(P.reachLanding(m, p, F.i32(0x18), m.u32(p + 0xac8), fast, 0x3c) & 0xff)) { at = 0x935ab0; continue; }
+          }
+          if (ebp < Math.imul((m.i32(p + 0xba8) + 0x28) | 0, 10)) {
+            const d = div(Math.imul(ebp, 2), 5);
+            edi = d < 0x78 ? 0x78 : d;
+            if (A.toGoal(m, A.sidePlayer(m, p), true) > edi && i16(ebx) > 0x14) { at = 0x935edc; continue; }
+          }
+          if (ebp < ((0xc8 - A.pressureField(m, p, 0x8b0, false)) | 0)) { at = 0x936240; continue; }
+          m.w32(TEMP_B, KH.rating(m, p, ebp, 1));
+          edi = (m.i32(TEMP_B) + R.randLogged(m, p, m.i8(p + 0x818))) | 0;
+          m.w32(TEMP_B, edi);
+          m.w32(TEMP_B, (m.i32(TEMP_B) - A.roll(m, p, 0xbf4, 2)) | 0);
+          m.w32(TEMP_B, (m.i32(TEMP_B) + A.rollBa0(m, p)) | 0);
+          at = 0x935f64; continue;
+        }
+        case 0x935edc: {
+          F.w8(0x17, 1);
+          F.w8(0x22, 1);
+          if (F.i32(0x10) > 0x3e8) F.w32(0x10, 0x3e8);
+          at = 0x936245; continue;
+        }
+        // 00935f64-00936240: the shot rating in TEMP_B, moved by the role
+        // (+0x9c0 / +0x9c1), the distance and the instructions, then turned
+        // into a range: beyond it a long ball (F+0x17).
+        case 0x935f64: {
+          const addB = v => m.w32(TEMP_B, (m.i32(TEMP_B) + v) | 0);
+          if (m.u8(p + 0x9c0) !== 0) {
+            addB((-0x14 - R.randLogged(m, p, 0xa)) | 0);
+          } else if (m.u8(p + 0x9c1) !== 0) {
+            addB((-0xa - R.randLogged(m, p, 0x14)) | 0);
+            ebx = m.i32(TEMP_B);
+            if (m.u32(p + 0xc68) & 0x40) addB(R.randLogged(m, p, 0xa));
+            else if (m.i32(p + 0x948) > ((m.i32(mt() + 0xb0) - 0x10) | 0)) addB(R.randLogged(m, p, 0xa));
+          } else {
+            ebx = mt();
+            edi = m.u16(mt() + 6);
+            let far = (edi < 0xd1 || (A.managerInstruction(m, p, 0x40000, 0x400000) & 0xff)) && m.u8(p + 0xb28) !== 0;
+            if (!far) {
+              const k = edi >= 0xd2 ? m.i8(p + 0x818) : 0x14;
+              far = ebp > Math.imul((div(m.i32(p + 0xc0c), 2) + k) | 0, 10);
+            }
+            if (!far) {
+              const sq = Math.imul(ebp, ebp);
+              const a = (0x32 - div(sq, 2500)) | 0;
+              edi = a < 0 ? 0 : a;
+              const r = R.randLogged(m, p, (m.i32(p + 0xba0) + m.i32(p + 0xb98) + m.i8(p + 0x818) + 0xa) | 0);
+              addB((r + edi) | 0);
+              m.w32(TEMP_A, R.randLogged(m, p, 0x64));
+              if (A.rollBa0(m, p) < m.i32(TEMP_A) && F.i16(0x90) > 0) {
+                const v = F.i16(0x90);
+                addB(div(Math.imul(v, v), -20));
+              }
+            } else if ((m.u32(p + 0xc68) & 0x40) ||
+                       ((edi & 0xffff) >= 0xdb && (A.managerInstruction(m, p, 0x400000, 0x2000000) & 0xff))) {
+              addB(R.randLogged(m, p, 0x14));
+            } else if (m.i32(p + 0x948) > ((m.i32(ebx + 0xb0) - 0x10) | 0)) {
+              addB(R.randLogged(m, p, 0x14));
+            } else {
+              addB(-R.randLogged(m, p, 0x14) | 0);
+            }
+          }
+          ebx = m.i32(TEMP_B);
+          let c = (0x23 - ebx) | 0;
+          m.w32(TEMP_B, c);
+          const n = -div(m.i32(p + 0xba0), 2) | 0;
+          if (n > c) { c = n; m.w32(TEMP_B, c); }
+          let lim;
+          const ver = m.u16(mt() + 6);
+          if (ver >= 0xd5) {
+            edi = (m.u32(p + 0xc68) & 0x40) ? 0x1c : 0x19;
+            edi = (edi - R.randLogged(m, p, c)) | 0;
+            lim = Math.imul(edi, 10);
+          } else {
+            const r = R.randLogged(m, p, c);
+            lim = Math.imul(((ver >= 0xd2 ? 0x1c : 0x1e) - r) | 0, 10);
+          }
+          if (ebp < lim) { at = 0x936240; continue; }
+          if (!(m.u8(p + 0x9c4) & 0x80)) { at = 0x936245; continue; }
+          if (ebp > ((Math.imul(m.i32(p + 0xc10), 2) + 0xfa) | 0)) { at = 0x936245; continue; }
+          at = 0x936240; continue;
+        }
+        // 0093621e: the keeper's range.
+        case 0x93621e: {
+          m.w32(TEMP_A, AT.rollHeading(m, p));
+          const e = A.roll(m, p, 0xbb0, 2);
+          if (ebp >= ((e + m.i32(TEMP_A) + 0xc8) | 0)) { at = 0x936245; continue; }
+          at = 0x936240; continue;
+        }
+        case 0x936240:
+          F.w8(0x17, 1);
+          at = 0x936245; continue;
+        // 00936245-00936327: the distance to the mate in the side slot
+        // (F+0xa8) scales F+0x6c and, short of 0xdc, the range F+0x30; the
+        // pass lead goes to TEMP_B. Without F+0x17 on at 0093727f.
+        case 0x936245: {
+          const q = m.u32((mt() + Math.imul((0x108fb - m.i8(p + 0x74)) | 0, 4)) >>> 0);
+          ebx = Mv.distanceTo(m, p, m.i32(q + 0x48), m.i32(q + 0x4c), 1);
+          const h = div(ebp, 2);
+          F.w32(0xa8, ebx);
+          if (ebx < h && !(F.i32(0x10) < 0xbb8)) F.w32(0x10, 0xbb8);
+          edi = ebp < 0xa ? 0xa : ebp;
+          F.w32(0x6c, div(Math.imul(F.i16(0x6c), ebx), edi));
+          if (F.u8(0x23) === 0 && (m.u8(p + 0x9c1) !== 0 || (ebp < 0xdc && F.i32(0x1c) < 0x14))) {
+            ebp = (div(ebx, 2) + h) | 0;
+            F.w32(0x30, ebp);
+          }
+          edi = F.i32(0x1c);
+          let lead = 0x12;
+          if (m.u16(mt() + 6) >= 0xd2 && m.u8(p + 0x9c1) !== 0) {
+            const v = (div(edi, 10) + 0xc) | 0;
+            if (!(v > 0x12)) lead = v;
+          }
+          m.w32(TEMP_B, lead);
+          if (F.u8(0x17) === 0) { at = 0x93727f; continue; }
+          at = 0x936327; continue;
+        }
+        // 00936327-009366a2: a long ball (F+0x17) past the lead (TEMP_B)
+        // weighs against a run to the far post (+0x52c's y): two draws, the
+        // angle to goal under 55, then F+0x10 moves by the range and the
+        // pressure; mirrored by the side the team attacks (+0x5b).
+        case 0x936327: {
+          if (!(ebp > Math.imul(m.i32(TEMP_B), 10)) || F.u8(0x5e) !== 0 || m.u8(p + 0x8af) !== 0 ||
+              F.u8(0x22) !== 0 || F.u8(0x48) !== 0) { at = 0x9366a2; continue; }
+          const up = m.u8(p + 0x5b) !== 0;
+          m.w32(TEMP_A, R.randLogged(m, p, (Math.imul(Math.imul(edi, edi), 2) + 0x3e8) | 0));
+          if (!(F.i32(0x10) > m.i32(TEMP_A))) { at = 0x9366a2; continue; }
+          if (!(ebx > R.randLogged(m, p, 0xc8))) { at = 0x9366a2; continue; }
+          const near = up ? 0x28 : 0x14;
+          const pressed = k => (A.pressureField(m, p, 0x8b8, true) & 0xff) !== 0 &&
+            !(m.i32((A.pressureField(m, p, 0x8b4, false) + 0x64) >>> 0) > 0x1e) && k >= near;
+          if (m.u8(p + 0x9c1) !== 0) {
+            if (ebp > 0xb4) { at = 0x93726d; continue; }
+            if (pressed(edi)) { at = 0x9366a2; continue; }
+            F.w32(0x10, (F.i32(0x10) + Math.imul((ebp - 0x69) | 0, 0x64)) | 0);
+            at = 0x9366a2; continue;
+          }
+          edi = m.i32(p + 0x80);
+          const gy = Mv.endYFlipped(m, p);
+          const h = PE.angleTo(m, m.i32(p + 0x48), m.i32(p + 0x4c), edi, gy);
+          if (!(i16(B.headingDifference(m, up ? 0 : 0xb4, h)) < 0x37)) { at = 0x9366a2; continue; }
+          ebx = F.i32(0x1c);
+          const post = () => m.i32(m.u32(m.u32(p + 0x70) + 0x52c) + 0x4c);
+          let v;
+          if (up) {
+            edi = (m.i32(p + 0x4c) + Math.imul((0xa - div(ebx, 10)) | 0, 10)) | 0;
+            if (!(edi > post())) { at = 0x936691; continue; }
+            m.w32(TEMP_A, A.roll(m, m.u32(m.u32(p + 0x70) + 0x52c), 0x348, 0));
+            v = (div((edi - post()) | 0, 10) + F.i32(0xb4)) | 0;
+          } else {
+            edi = (m.i32(p + 0x4c) + Math.imul((div(ebx, 10) - 0xa) | 0, 10)) | 0;
+            if (!(edi < post())) { at = 0x936691; continue; }
+            m.w32(TEMP_A, A.roll(m, m.u32(m.u32(p + 0x70) + 0x52c), 0x348, 0));
+            v = (F.i32(0xb4) - div((edi - post()) | 0, 10)) | 0;
+          }
+          if (!(v > m.i32(TEMP_A))) { at = 0x936691; continue; }
+          if (ebp > 0xb4) {
+            F.w32(0x10, (F.i32(0x10) + 0x1388) | 0);
+            F.w8(0x17, ebx > 0 && ebp < 0x12c ? 1 : 0);
+            at = 0x936691; continue;
+          }
+          if (pressed(ebx)) { at = 0x936691; continue; }
+          F.w32(0x10, (F.i32(0x10) + Math.imul(ebp, 0x50) - 0x2328) | 0);
+          at = 0x936691; continue;
+        }
+        case 0x936691:
+          if (!(F.i32(0x10) < 0x1d4c)) F.w32(0x10, 0x1d4c);
+          at = 0x9366a2; continue;
+        // 009366a2-0093698c: the long ball. Its rating (F+0x28) sets the
+        // width of the facing test on goal (angle off into F+0x18); a
+        // header (F+0x48), a volley (F+0x5e), a shot when facing or the
+        // keeper, else run on (9367d5) or a drilled clearance at
+        // (+0x48, +0x4c) that returns here.
+        case 0x9366a2: {
+          if (F.u8(0x17) === 0) { at = 0x93727f; continue; }
+          ebx = KH.rating(m, p, ebp, 1);
+          F.w32(0x28, ebx);
+          if (m.u16(mt() + 6) >= 0xd9) {
+            eax = (Math.imul((Mv.randBa8(m, p) + ebx) | 0, 2) + 0x64) | 0;
+            if (F.u8(0x23) !== 0 && !(i16(eax) > 0xb4)) eax = 0xb4;
+          } else {
+            eax = F.u8(0x23) !== 0 ? 0xb4 : (Math.imul(ebx, 2) + 0x64) | 0;
+          }
+          edi = m.i32(p + 0x80);
+          const facing = A.facing(fm, p, edi, Mv.endYFlipped(m, p), eax, FBASE + 0x18) & 0xff;
+          if (F.u8(0x48) !== 0) {
+            const c = Math.imul(m.i32(p + 0xc14), 20);
+            F.w32(0x80, 0xb4);
+            ecx = c > 0x14 ? c : 0x14;
+            eax = 0x1950;
+            at = 0x93698c; continue;
+          }
+          const off = () => { const f = F.i16(0x18); return (div(Math.imul(f, f), 30) + ebp) | 0; };
+          let tail;
+          if (F.u8(0x5e) !== 0) { edi = ebp; tail = 0x936757; }
+          else if (facing !== 0) {
+            edi = off();
+            F.w32(0x80, edi);
+            if (!(P.inFarCorner(m, p) & 0xff) || F.u8(0x22) !== 0 || !(edi > R.randLogged(m, p, 0x15e))) tail = 0x93675e;
+            else tail = 0x9367d5;
+          } else if (m.u8(p + 0x8af) !== 0) { edi = off(); tail = 0x936757; }
+          else if (ebp < 0xb4 || (m.u32(p + 0x9c4) & 0x1000) || F.u8(0x22) !== 0) {
+            // A clearance from where he stands, at full force.
+            m.w32(p + 0x8bc, m.i32(p + 0x48));
+            m.w32(p + 0x8c0, m.i32(p + 0x4c));
+            m.w32(p + 0x8c4, -1);
+            m.w32(p + 0x8d8, 0x80);
+            m.w32(p + 0x8cc, 0xca);
+            m.w32(p + 0x8c8, m.i32(p + 0x9bc));
+            m.w32(p + 0x8c8, (m.i32(p + 0x8c8) + Math.imul(A.roll(m, p, 0xbb8, 2), 10)) | 0);
+            m.w32(p + 0x8c8, (m.i32(p + 0x8c8) + Math.imul(A.roll(m, p, 0xbd0, 2), 10)) | 0);
+            m.w32(p + 0x8c8, (m.i32(p + 0x8c8) + Math.imul(A.roll(m, p, 0x34c, 2), 10)) | 0);
+            const a = A.pressureField(m, p, 0x8b0, false);
+            const b = A.pressureField(m, p, 0x8b0, false);
+            m.w32(p + 0x8c8, (m.i32(p + 0x8c8) + div(Math.imul(a, b), -10)) | 0);
+            return 0;
+          } else tail = 0x9367d5;
+          if (tail === 0x936757) { F.w32(0x80, edi); tail = 0x93675e; }
+          if (tail === 0x93675e) {
+            if ((m.u32(p + 0x9c4) & 0x280) === 0) { at = 0x93692c; continue; }
+            const sq = Math.imul(ebx, ebx);
+            ecx = sq > 1 ? sq : 1;
+            at = 0x936972; continue;
+          }
+          F.w8(0x17, 0);
+          if (ebp >= 0xb4 || F.i32(0x10) >= 0x7d0) { at = 0x93727f; continue; }
+          F.w32(0x50, m.i32(p + 0x80));
+          F.w32(0x4c, Mv.endYFlipped(m, p));
+          eax = Math.imul((0x23 - ebp) | 0, 0x64);
+          at = 0x93727b; continue;
+        }
+        case 0x93726d:
+          eax = (F.i32(0x10) + 0x1d4c) | 0;
+          F.w8(0x17, 0);
+          at = 0x93727b; continue;
+        case 0x93727b:
+          F.w32(0x10, eax);
+          at = 0x93727f; continue;
+        // 0093692c-00936972: the divisor of the long ball's power from the
+        // run-up (F+0x1c), the distance (edi) and the rating (ebx).
+        case 0x93692c: {
+          ebp = F.i32(0x1c);
+          let a = (div(edi, -10) - div(ebp, 20) + 0x15) | 0;
+          if (!(a > 1)) a = 1;
+          ecx = (Math.imul(ebx, 8) - ebp) | 0;
+          if (!(ecx > a)) ecx = a;
+          at = 0x936972; continue;
+        }
+        // 00936972-00936cf2: the power F+0x70 (scaled down by the range
+        // F+0x30 and a draw) and the figure F+0x2c of the long ball.
+        case 0x936972:
+          edi = F.i32(0x80);
+          eax = Math.imul(div(edi, 5), edi);
+          at = 0x93698c; continue;
+        case 0x93698c: {
+          ebp = div(eax, ecx);
+          ebp = (ebp - div((m.i32(p + 0x9bc) - 0x64) | 0, 2)) | 0;
+          ebp = (ebp + R.randRangeLogged(m, p, -0x14, 0x14)) | 0;
+          ebx = F.i32(0x30);
+          F.w32(0x70, ebp);
+          if (m.u8(p + 0x8af) !== 0) {
+            if (ebx < 0x64) { ebp = div(Math.imul(ebp, ebx), 100); F.w32(0x70, ebp); }
+          } else if (ebx < 0xb4) {
+            ebp = div(Math.imul(ebp, ebx), 0xb4);
+            F.w32(0x70, ebp);
+            const c = Math.imul(ebx, 10);
+            if (!(ebp < c)) { ebp = c; F.w32(0x70, ebp); }
+          }
+          if (F.i32(0x28) > R.randLogged(m, p, 0x3c)) {
+            ebp = R.randLogged(m, p, ebp);
+            F.w32(0x70, ebp);
+          }
+          if (F.u8(0x48) !== 0) edi = 0x1388;
+          else if (F.u8(0x23) !== 0) {
+            const q = div(ebp, 4);
+            if (!(ebp < q)) { ebp = q; F.w32(0x70, ebp); }
+            edi = (0x1388 - Math.imul(ebp, 0x1e)) | 0;
+          } else {
+            m.w32(TEMP_A, Mv.randBa8(m, p));
+            const c = F.i32(0xc0), h = m.i32(p + 0x54);
+            if (h > c) {
+              const r = R.randLogged(m, p, (h - c) | 0);
+              const t = (m.i32(TEMP_A) + div(r, -3)) | 0;
+              m.w32(TEMP_A, t < 0 ? 0 : t);
+            }
+            let r2 = 0;
+            if (m.u16(mt() + 6) >= 0xd2) {
+              let k = (0xc8 - Math.imul(m.i32(mt() + 0x6d8), 0x1e)) | 0;
+              if (k < 0xa) k = 0xa;
+              r2 = R.randLogged(m, p, k);
+            }
+            m.w32(TEMP_B, r2);
+            if (F.u8(0x22) !== 0 && m.i32(TEMP_A) > r2) {
+              const b0 = m.u8(p + 0x9c0);
+              const parts = () => b0 !== 0 ? 3 : (m.u8(p + 0x9c1) !== 0 ? 2 : 1);
+              const c2 = Math.imul((m.i32(p + 0xba0) + 0x19) | 0, 0x64);
+              if (div(c2, parts()) >= 0) F.w32(0x2c, div(c2, parts()));
+              edi = F.i32(0x2c);
+              ebx = F.i32(0x30);
+              F.w8(0x3f, 1);
+              at = 0x936bf4; continue;
+            }
+            m.w32(TEMP_A, R.randLogged(m, p, 0x14));
+            let wild = A.rollBa0(m, p) > m.i32(TEMP_A);
+            if (!wild) {
+              m.w32(TEMP_A, R.randLogged(m, p, 0x28));
+              wild = KH.rating(m, p, ebx, 1) > m.i32(TEMP_A);
+            }
+            edi = (0xfa0 - Math.imul(wild ? R.randLogged(m, p, ebp) : ebp, 0x1e)) | 0;
+            F.w32(0x2c, edi);
+            at = 0x936bf4; continue;
+          }
+          F.w32(0x2c, edi);
+          if (F.u8(0x23) === 0) { at = 0x936bf4; continue; }
+          {
+            const c = Math.imul((0xc8 - F.i32(0x1c)) | 0, 0x19);
+            const e = (edi + 0x7d0) | 0;
+            edi = e > c ? e : c;
+            F.w32(0x2c, edi);
+          }
+          at = 0x936cf2; continue;
+        }
+        case 0x936bf4: {
+          if (ebx > Math.imul((Math.imul(F.i32(0x28), 5) + 0x5a) | 0, 2)) {
+            if (!(F.i32(0x80) < 0xfa)) { at = 0x936cf2; continue; }
+            m.w32(TEMP_A, R.randLogged(m, p, 0xa));
+            const r = R.randLogged(m, p, (F.i32(0x1c) - m.i32(p + 0x9bc)) | 0);
+            m.w32(TEMP_B, r);
+            if (!(r < m.i32(TEMP_A))) { at = 0x936cf2; continue; }
+            const a = (0x1388 - div(Math.imul(F.i32(0x80), 0xc8), 10)) | 0;
+            if (edi > a) { at = 0x936cf2; continue; }
+            edi = a;
+            F.w32(0x2c, edi);
+            at = 0x936cf2; continue;
+          }
+          const c = Math.imul(F.i32(0x1c), 0x19);
+          const e = (edi + 0x7d0) | 0;
+          const b0 = m.u8(p + 0x9c0);
+          if (e > ((b0 !== 0 ? 0x7d0 : (m.u8(p + 0x9c1) !== 0 ? 0xdac : 0x1388)) - c | 0)) {
+            ebx = F.i32(0x30);
+            edi = e;
+          } else {
+            ebx = F.i32(0x30);
+            edi = (b0 !== 0 ? 0x7d0 - c : ((m.u8(p + 0x9c1) !== 0 ? 0xdac : 0x1388) - c)) | 0;
+          }
+          F.w32(0x2c, edi);
+          at = 0x936cf2; continue;
+        }
+        // 00936cf2-00936d72: outside his own box, short of 350 and on a
+        // draw, the figure is at least what the distance left gives.
+        case 0x936cf2: {
+          if (!(P.notInOwnEndBox(m, p) & 0xff) && m.u8(p + 0x8af) === 0 && !(F.i32(0x80) > 0x15e)) {
+            m.w32(TEMP_A, R.randLogged(m, p, 5));
+            const r = R.randLogged(m, p, (F.i32(0x1c) - F.i32(0x28)) | 0);
+            m.w32(TEMP_B, r);
+            if (r < m.i32(TEMP_A)) {
+              const d = (0x15e - F.i32(0x80)) | 0;
+              const a = m.u8(p + 0x9c0) !== 0 ? div(Math.imul(d, 0x19), 2) : Math.imul(d, 0x19);
+              if (!(edi > a)) { edi = a; F.w32(0x2c, edi); }
+            }
+          }
+          at = 0x936d72; continue;
+        }
+        // 00936d72-00936f5b: the figure of the long ball (edi = F+0x2c):
+        // a floor of 10000 on a good draw (and MATCH+0x1c4 noted), scaled by
+        // +0xc54 when neither post is in sight, a floor for the side's
+        // set-piece taker (+0x444), 8000 in the last kind-7 phase; then
+        // by the range (ebx) and the instructions.
+        case 0x936d72: {
+          m.w32(TEMP_A, R.randLogged(m, p, (Math.imul((m.i32(p + 0xbf4) + 4) | 0, 0x32) + ebp) | 0));
+          if (A.rollBa0(m, p) > m.i32(TEMP_A)) {
+            m.w8(mt() + 0x1c4, 1);
+            if (!(edi > 0x2710)) { edi = 0x2710; F.w32(0x2c, edi); }
+          }
+          if (m.u8(p + 0x8af) === 0) {
+            let gy = Mv.endYFlipped(m, p);
+            if (!(A.canSee(m, p, Mv.goalSideNear(m, p), gy, 0) & 0xff)) {
+              gy = Mv.endYFlipped(m, p);
+              if (!(A.canSee(m, p, Mv.goalSideFar(m, p), gy, 0) & 0xff)) {
+                edi = div(Math.imul(m.i32(p + 0xc54), edi), 20);
+                F.w32(0x2c, edi);
               }
             }
           }
-          at = 0x935694; continue;
+          ebp = 0x64;
+          if (m.u8(m.u32(m.u32(p + 0x6c) + 0x444) + 0x890) !== 0 && !(edi > ebp)) { edi = ebp; F.w32(0x2c, edi); }
+          if ((m.u8(p + 0x9c4) & 0x80) && m.i32(mt() + 0x5ec4) === 7) {
+            if (!(edi > 0x1f40)) F.w32(0x2c, 0x1f40);
+            at = 0x936eab; continue;
+          }
+          if (ebx < 0xc8 || F.u8(0x22) !== 0) { at = 0x936eab; continue; }
+          if (A.roll(m, p, 0xbf4, 2) === 0) { at = 0x937041; continue; }
+          if (!(m.u32(p + 0xc68) & 0x40)) {
+            const t = mt();
+            if (!(m.i32(p + 0x948) > ((m.i32(t + 0xb0) - 0x10) | 0)) &&
+                !(m.u16(t + 6) >= 0xdb && (A.managerInstruction(m, p, 0x400000, 0x2000000) & 0xff))) {
+              if (ebx > 0x12c) { at = 0x936eab; continue; }
+              at = 0x937031; continue;
+            }
+          }
+          if (ebx < 0x15e) { at = 0x93706e; continue; }
+          if (!(edi > ebp)) F.w32(0x2c, ebp);
+          at = 0x936eab; continue;
+        }
+        case 0x936eab: {
+          m.w32(TEMP_A, R.randRangeLogged(m, p, 5, 0xa));
+          m.w32(TEMP_B, R.randLogged(m, p, m.i8(p + 0x818)));
+          if (F.i32(0x1c) === 0 || F.i32(0x10) >= 0x7d0 || m.u8(p + 0x9c1) !== 0) { at = 0x937176; continue; }
+          let late = false;
+          if (m.u8(m.u32(m.u32(p + 0x6c) + 0x444) + 0x880) === 0 && F.i32(0x30) > 0xb4) {
+            const a = div(A.minuteByte(m, mt()) & 0xff, m.i32(TEMP_A));
+            late = m.u8(m.u32(p + 0xc64) + 0x11) < a;
+          }
+          if (!late) {
+            if (m.i32(p + 0x988) !== m.i32(mt() + 0xb0)) { at = 0x937176; continue; }
+            if (!(m.i32(TEMP_B) > m.i32(TEMP_A))) { at = 0x937176; continue; }
+          }
+          edi = A.rollBa0(m, p);
+          ebx = F.i32(0x30);
+          ebp = (Math.imul(edi, 0x32) - ebx) | 0;
+          m.w32(TEMP_A, edi);
+          m.w32(TEMP_B, ebp);
+          if (!(m.u32(p + 0xc68) & 0x40) || edi === 0 || ebx > 0x12c) { at = 0x9370f0; continue; }
+          const f = F.i32(0x10);
+          let hi = Math.imul((0x7d0 - (f < 0 ? 0 : f)) | 0, 5);
+          const lo = F.i32(0x2c);
+          if (((lo + 1) | 0) > hi) hi = (lo + 1) | 0;
+          const v = R.randRangeLogged(m, p, lo, hi);
+          F.w32(0x2c, v);
+          if (m.i32(TEMP_B) > v) F.w32(0x2c, m.i32(TEMP_B));
+          at = 0x937176; continue;
+        }
+        // 00937031-00937176: the long-shot draws that move the figure.
+        case 0x937031:
+          m.w32(TEMP_A, R.randLogged(m, p, 0xf));
+          at = 0x93705b; continue;
+        case 0x937041:
+          m.w32(TEMP_A, R.randLogged(m, p, 0xf));
+          if (ebx > 0x12c) { at = 0x936eab; continue; }
+          at = 0x93705b; continue;
+        case 0x93705b:
+          if (!(AT.rollLongShots(m, p) > m.i32(TEMP_A))) { at = 0x936eab; continue; }
+          at = 0x93706e; continue;
+        case 0x93706e: {
+          let floor = m.u8(p + 0x9c1) !== 0;
+          if (!floor) {
+            m.w32(TEMP_A, A.roll(m, p, 0xbf4, 2));
+            const e = A.rollBa0(m, p);
+            m.w32(TEMP_B, e);
+            floor = !(e > m.i32(TEMP_A));
+            if (!floor) {
+              const d = (e - m.i32(TEMP_A)) | 0, c0c = m.i32(p + 0xc0c);
+              const t = R.randLogged(m, p, Math.imul(Math.imul(Math.imul(d, d), c0c), c0c));
+              m.w32(TEMP_A, t);
+              const c = t > 0x1388 ? 0x1388 : t;
+              if (edi > c) { at = 0x936eab; continue; }
+              F.w32(0x2c, c);
+              at = 0x936eab; continue;
+            }
+          }
+          if (!(edi > ebp)) F.w32(0x2c, ebp);
+          at = 0x936eab; continue;
+        }
+        case 0x9370f0: {
+          const t = mt();
+          const fast = m.i32(p + 0x948) > ((m.i32(t + 0xb0) - 0x10) | 0) ||
+            (m.u16(t + 6) >= 0xdb && (A.managerInstruction(m, p, 0x400000, 0x2000000) & 0xff) !== 0);
+          if (fast && edi !== 0 && !(ebx > 0x12c)) {
+            const f = F.i32(0x10);
+            const lo = F.i32(0x2c);
+            let hi = Math.imul((0x7d0 - (f < 0 ? 0 : f)) | 0, 5);
+            if (((lo + 1) | 0) > hi) hi = (lo + 1) | 0;
+            const v = R.randRangeLogged(m, p, lo, hi);
+            F.w32(0x2c, v);
+            if (m.i32(TEMP_B) > v) F.w32(0x2c, m.i32(TEMP_B));
+          } else if (ebp > F.i32(0x2c)) F.w32(0x2c, m.i32(TEMP_B));
+          at = 0x937176; continue;
+        }
+        // 00937176-0093727f: floors and caps of F+0x2c by the run-up
+        // (F+0x1c), the role and, for the keeper, the distance F+0x80.
+        case 0x937176: {
+          if ((m.u32(p + 0x9c4) & 0x3000) && !(F.i32(0x2c) > 1)) F.w32(0x2c, 1);
+          const run = F.i32(0x1c);
+          if (run > 0xf) {
+            edi = F.i32(0x30);
+            let t = Math.imul((Math.imul((m.i8(p + 0x818) + 0x14) | 0, (run - 0xf) | 0) +
+                               Math.imul((0xfa - edi) | 0, 2)) | 0, 5);
+            m.w32(TEMP_B, t);
+            if (m.u8(p + 0x9c0) !== 0) { t = div(t, 3); m.w32(TEMP_B, t); }
+            else if (m.u8(p + 0x9c1) !== 0) { t = div(t, 5); m.w32(TEMP_B, t); }
+            const c = t < 0xbb8 ? t : 0xbb8;
+            if (c > F.i32(0x2c)) F.w32(0x2c, c);
+          }
+          if (m.u8(p + 0x8af) !== 0 && F.i32(0x80) > 0x78) {
+            const a = (0x3e8 - F.i32(0x80)) | 0;
+            const c = a < 1 ? 1 : a;
+            if (!(F.i32(0x2c) < c)) F.w32(0x2c, a < 1 ? 1 : a);
+          }
+          at = 0x93727f; continue;
+        }
+        // 0093727f-009374b5: with a pass on (00912020 with MATCH+0x15c), the
+        // dribble figure F+0x10 gives way when the receiver (MATCH+0x190)
+        // is ahead on the line of the run, and loses the run-up's square;
+        // the pass figure F+0x38 is MATCH+0x18c, less a third of the
+        // dribble per MATCH+0x194.
+        case 0x93727f: {
+          if (m.u32(p + 0x9c4) & 0x2200) { F.w32(0x38, 0); at = 0x937732; continue; }
+          if (!((m.u32(mt() + 0x6c8) >>> 17) & 1)) { at = 0x9376dc; continue; }
+          if (PC.choosePass(m, p, (mt() + 0x15c) >>> 0, 0) & 0xff) {
+            edi = mt();
+            const rcv = m.u32(edi + 0x190);
+            F.w32(0x78, rcv);
+            if (rcv !== 0) {
+              if (F.i32(0x10) > 0 && m.u8(p + 0x9c1) === 0 && (P.notInOwnEndBox(m, p) & 0xff)) {
+                const d1 = Mv.distanceTo(m, p, m.i32(edi + 0x160), m.i32(edi + 0x164), 1);
+                ebx = F.i32(0x4c);
+                const d2 = Mv.distanceTo(m, p, ebx, ebx, 1);
+                edi = (d1 - d2) | 0;
+                ebp = mt();
+                const h1 = Mv.headingTo(m, p, ebx, ebx);
+                const h2 = Mv.headingTo(m, p, m.i32(ebp + 0x160), m.i32(ebp + 0x164));
+                const hd = B.headingDifference(m, h2, h1);
+                if (!(edi > 0x64) && i16(hd) < ((0x14 - div(edi, 10)) | 0)) F.w32(0x10, 0);
+              }
+              if (F.i32(0x1c) !== 0) {
+                const f = F.i32(0x10);
+                let skip = false;
+                if (f < 0 || f > 0x3e8) skip = KH.instrHigh80(m, p) !== 0;
+                if (!skip) skip = A.roll(m, p, 0xbf4, 2) === 0 || KH.instrHigh80(m, p) !== 0;
+                if (!skip) {
+                  if (m.u8(m.u32(p + 0x6c) + 0x570) !== 0 && m.u8(mt() + 0x188) !== 0) {
+                    let h = div(F.i32(0x10), 2);
+                    if (h > 0x7d0) h = 0x7d0;
+                    F.w32(0x10, (F.i32(0x10) - h) | 0);
+                  }
+                  if (m.u8(p + 0x9c0) === 0) {
+                    const r = F.i32(0x1c);
+                    let sq = m.u8(p + 0x9c1) !== 0 ? div(Math.imul(r, r), 2) : Math.imul(r, r);
+                    if (sq > 0x7d0) sq = 0x7d0;
+                    F.w32(0x10, (F.i32(0x10) - sq) | 0);
+                  }
+                }
+              }
+            }
+          }
+          const t = mt();
+          edi = m.i32(t + 0x18c);
+          F.w32(0x38, edi);
+          if (!(edi > 0)) { at = 0x937540; continue; }
+          {
+            const k = m.i32(t + 0x194);
+            ebx = F.i32(0x10);
+            if (k !== 0 && ebx > 0 && (m.u16(t + 6) < 0xd4 || F.u8(0x21) === 0)) {
+              edi = (edi + Math.imul(div(ebx, -3), k)) | 0;
+              F.w32(0x38, edi);
+            }
+          }
+          ebx = F.i32(0x78);
+          if (F.u8(0x23) !== 0) { at = 0x9374b5; continue; }
+          if (!(F.i32(0x2c) > 0xbb8)) { at = 0x937544; continue; }
+          if (ebx !== 0 && !(A.pressureField(m, ebx, 0x8b0, false) > 0x1e) && F.i32(0x30) >= 0x96) { at = 0x937544; continue; }
+          at = 0x9374b5; continue;
         }
         default:
           return at;

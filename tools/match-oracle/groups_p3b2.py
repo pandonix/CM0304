@@ -212,6 +212,7 @@ import groups_p3b as PB                               # noqa: E402
 PLAN415, PLAN410, PLAN_SIZE = PB.PLAN415, PB.PLAN410, 42501
 RETURNS[PLAN410] = None
 FRONTIER = 0xffffffff
+RESUME = 0xfffffffe       # dump + 0xe0: label, then ebx ebp edi eax ecx edx; frame at 0x10..0xd3
 KP_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core', 'kick-plan.js')
 
 
@@ -224,7 +225,11 @@ def frontier():
 
 def install_frontier(rec):
     from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP
+    from unicorn.x86_const import (UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EBX, UC_X86_REG_EBP,
+                                   UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_EAX, UC_X86_REG_ECX,
+                                   UC_X86_REG_EDX)
+    RESUME_REGS = [UC_X86_REG_EBX, UC_X86_REG_EBP, UC_X86_REG_EDI, UC_X86_REG_EAX, UC_X86_REG_ECX,
+                   UC_X86_REG_EDX]
     w, mc = rec.w, rec.mc
     if getattr(w, 'front_hooks', False):
         return
@@ -238,8 +243,27 @@ def install_frontier(rec):
         arg3 = int.from_bytes(uc.mem_read(esp + 12, 4), 'little')
         st['base'] = None
         st['mask'] = set()
-        if arg2 == PB.PROBE and arg3 == w.dump and int.from_bytes(uc.mem_read(w.dump, 4), 'little') == FRONTIER:
+        if arg2 != PB.PROBE or arg3 != w.dump:
+            return
+        mode = int.from_bytes(uc.mem_read(w.dump, 4), 'little')
+        if mode == FRONTIER:
             st['base'] = esp - PB.FRAME
+        elif mode == RESUME:
+            # Enter at a label with the frame and registers from the dump,
+            # as if the code before it had run (the prologue's pushes too).
+            b = esp - PB.FRAME
+            regs = [UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_EBP, UC_X86_REG_EBX]
+            for k, reg in enumerate(regs):
+                uc.mem_write(b + 4 * k, uc.reg_read(reg).to_bytes(4, 'little'))
+            uc.mem_write(b + 0x10, bytes(uc.mem_read(w.dump + 0x10, 0xc4)))
+            uc.reg_write(UC_X86_REG_ESI, uc.reg_read(UC_X86_REG_ECX))
+            d = bytes(uc.mem_read(w.dump + 0xe0, 0x1c))
+            val = [int.from_bytes(d[k:k + 4], 'little') for k in range(0, 0x1c, 4)]
+            for reg, v in zip(RESUME_REGS, val[1:]):
+                uc.reg_write(reg, v)
+            st['base'] = b
+            uc.reg_write(UC_X86_REG_ESP, b)
+            uc.reg_write(UC_X86_REG_EIP, val[0])
 
     def write(uc, access, addr, size, value, _):
         b = st['base']
@@ -310,7 +334,7 @@ def fuzz_plan(rec, r, p):
     if P(0.2):
         rec.i32(p + 0x988, mc.i32(m + 0xb0) - pick([0, 1, 2, 3, 10]))
     if P(0.3):
-        rec.i16(m + 6, pick([0xd1, 0xd2, 0xd6, 0xd7, 0xdb, 0xdc, 0xe0, mc.u16(m + 6)]))
+        rec.i16(m + 6, pick([0xc8, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xe0, mc.u16(m + 6)]))
     if P(0.2):
         rec.i32(opp + 0x578, mc.i32(p + 0x4c) + pick([-1, 0, 1, r.randint(-200, 200)]))
     if P(0.3):
@@ -390,6 +414,16 @@ def fuzz_plan(rec, r, p):
             if P(0.4):
                 y = pick([r.randint(0, 60), Lh - r.randint(0, 60), r.randint(0, Lh)])
                 rec.i32(p + 0x4c, y)
+    # the instruction bits and foot preferences the later blocks test
+    if P(0.3):
+        rec.i32(p + 0xc6c, mc.u32(p + 0xc6c) ^ 0x80)
+    if P(0.3):
+        rec.i32(p + 0xc68, mc.u32(p + 0xc68) ^ 0x40)
+    if P(0.3):
+        rec.i32(p + 0xc50, pick([0x14, 0x14, 0, 5, 10, 15]))
+        rec.i32(p + 0xc4c, pick([0x14, 0x14, 0, 5, 10, 15]))
+    if P(0.2):
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) ^ pick([0x80, 0x1000, 0x2000, 0x200, 0x3000, 0x20, 0x4]))
 
 
 def gen_plan(rec, r):
@@ -410,6 +444,100 @@ def gen_plan(rec, r):
 
 for k in range(0, 38, 3):
     GROUPS[f'm4-p3b2-plan-{k:02d}'] = (PB.plan_world(k), gen_plan, 0.1)
+
+
+# Resume probes: enter at a ported label with a fuzzed frame and registers
+# (the dump's first dword RESUME), then run to the frontier as above. They
+# reach paths the code before the label rarely leads to; the frame values
+# are plausible but not always ones the earlier code could leave.
+FRAME_I32 = {0x10: (-3000, 9000), 0x18: (0, 359), 0x1c: (0, 120), 0x28: (0, 40), 0x2c: (0, 8000),
+             0x30: (0, 900), 0x40: (0, 30), 0x54: (0, 6), 0x6c: (-100, 300), 0x70: (0, 1000),
+             0x80: (0, 900), 0x90: (-200, 200), 0xa0: (0, 40), 0xa8: (0, 900), 0xb0: (0, 8000),
+             0xb4: (0, 30), 0xc0: (0, 200), 0xc4: (0, 30)}
+FRAME_X = (0x38, 0x50)
+FRAME_Y = (0x4c, 0x88)
+FRAME_FLAGS = (0x17, 0x21, 0x22, 0x23, 0x3f, 0x48, 0x49, 0x5e, 0x5f, 0x77)
+# label: registers (ebx, ebp, edi, eax, ecx) as frame offsets or None
+RESUME_AT = {
+    0x934ad3: (0x40, 0x30, 0x54, None, None),
+    0x934f24: (0x40, 0x50, 0x10, None, None),
+    0x935694: (None, None, None, None, None),
+    0x935af4: (None, None, None, None, None),
+    0x935c3f: (None, 0x30, None, None, None),
+    0x935f64: (None, 0x30, None, None, None),
+    0x936245: (None, 0x30, None, None, None),
+    0x936327: (0xa8, 0x30, 0x1c, None, None),
+    0x9366a2: (None, 0x30, None, None, None),
+    0x93692c: (0x28, 0x30, 0x80, None, None),
+    0x936bf4: (0x30, 0x70, 0x2c, None, None),
+    0x936cf2: (0x30, 0x70, 0x2c, None, None),
+    0x936d72: (0x30, 0x70, 0x2c, None, None),
+    0x936eab: (0x30, 0x70, 0x2c, None, None),
+    0x937176: (0x30, 0x70, 0x2c, None, None),
+    0x93727f: (None, None, None, None, None),
+}
+
+
+def gen_resume(label):
+    def gen(rec, r):
+        out = gen_plan(rec, r)
+        fn, p, args = out[-1]
+        w, mc = rec.w, rec.mc
+        fr = bytearray(0xc4)
+
+        def put(o, v):
+            fr[o - 0x10:o - 0x10 + 4] = (v & 0xffffffff).to_bytes(4, 'little')
+        vals = {}
+        for o, (lo, hi) in FRAME_I32.items():
+            vals[o] = r.randint(lo, hi) if r.random() < 0.8 else r.choice((lo, hi, 0, 1))
+        if label == 0x936327 and r.random() < 0.6:
+            # the run-or-cross weighing: a big figure, a short range
+            vals.update({0x10: r.randint(4000, 9000), 0x30: r.randint(100, 330),
+                         0xa8: r.randint(150, 900), 0x1c: r.randint(0, 45)})
+            rec.i8(p + 0x9c1, r.choice((0, 1)))
+            rec.i8(p + 0x8af, 0)
+        for o in FRAME_X:
+            vals[o] = r.randint(-20, mc.i32(p + 0x7c) + 20)
+        for o in FRAME_Y:
+            vals[o] = r.randint(-20, mc.i32(p + 0x78) + 20)
+        for o, v in vals.items():
+            put(o, v)
+        for o in FRAME_FLAGS:
+            fr[o - 0x10] = 1 if r.random() < 0.3 else 0
+        rec.put(w.dump + 0x10, bytes(fr))
+        if r.random() < 0.5:
+            # the pressure fields as already worked out (+0x9bb set)
+            team = mc.u32(p + 0x70)
+            them = [mc.u32(team + 0x534 + 4 * k) for k in range(mc.i32(team + 0x568))]
+            them = [q for q in them if q]
+            rec.i8(p + 0x9bb, 1)
+            rec.i8(p + 0x8b8, r.choice((0, 0, 1, 2, 3, r.randint(0, 9))))
+            rec.i8(p + 0x8b9, r.choice((0, 1, 1, 2)))
+            rec.i32(p + 0x8b0, r.randint(-20, 120))
+            if them:
+                q = r.choice(them)
+                rec.i32(p + 0x8b4, q)
+                rec.i32(q + 0x64, r.randint(0, 60))
+        if mc.u32(p + 0xac8) == 0 or r.random() < 0.3:
+            team = mc.u32(p + 0x70)
+            mates = [mc.u32(team + 0x534 + 4 * k) for k in range(mc.i32(team + 0x568))]
+            mates = [q for q in mates if q and q != p]
+            if mates:
+                rec.i32(p + 0xac8, r.choice(mates))
+        rec.i32(w.dump, RESUME)
+        rec.i32(w.dump + 0xe0, label)
+        for k, o in enumerate(RESUME_AT[label]):
+            rec.i32(w.dump + 0xe4 + 4 * k, vals[o] if o is not None else r.randint(0, 400))
+        rec.i32(0xdbf118, r.randint(-5, 40))
+        tb = r.randint(-5, 40)
+        rec.i32(0xdbf11c, tb)
+        rec.i32(w.dump + 0xf8, tb)             # edx: 00936327 has TEMP_B in it
+        return out
+    return gen
+
+
+for _k, _label in enumerate(sorted(RESUME_AT)):
+    GROUPS[f'm4-p3b2-plan-r{_label:06x}'] = (PB.plan_world(3 * (_k % 13)), gen_resume(_label), 0.4)
 
 
 def cover_plan(groups, n, lo, hi):
