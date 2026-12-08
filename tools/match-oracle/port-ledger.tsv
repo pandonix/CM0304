@@ -584,3 +584,14 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008f7250	MATCH_PLAYER::nearest_to_ball	149	src/core/ball-nearest.js nearestToBall	fn-verified	4.1.5	2500+35real	P3-C1: 2/2 directions; mutation 74/77 (3 equivalent); shadow 0 mismatches (1056)	008ecb90
 0090f5c0	MATCH_PLAYER::feet_distance	311	src/core/feet-distance.js feetDistance	fn-verified	4.1.5	3000+32real	P3-C1: 18/18 directions; mutation 108/118 (10 equivalent); shadow 0 mismatches (1056)	00904500
 0090f900	MATCH_PLAYER::intercept_point	3931	src/core/intercept-point.js interceptPoint	fn-verified	4.1.5	15000+36real	P3-C1: 340/344 directions (4 dead); mutation 856/950, 62 equivalent, 32 rare boundaries open; read check clean; shadow 1056 11450 calls 0 mismatches	00904840
+008d19c0	MATCH_PLAYER::state_in_set	45	src/core/fourd-more.js stateInSet	fn-verified	4.1.5	1200+13real	P3-D2: 12/12 directions; shadow 0 mismatches (1059)	008c7470
+008c6cf0	MATCH_PLAYER::position_now	48	src/core/fourd-more.js positionNow	fn-verified	4.1.5	1200+40real	P3-D2: shadow 0 mismatches (1059)	008bce30
+0093e860	MATCH_PLAYER::distance_to_run_target	63	src/core/fourd-more.js distanceToRunTarget	fn-verified	4.1.5	1200+32real	P3-D2: shadow 0 mismatches (1059)	0092dee0
+008f58f0	MATCH_PLAYER::drop_mark	106	src/core/fourd-more.js dropMark	fn-verified	4.1.5	1200+40real	P3-D2: 6/6 directions; shadow 0 mismatches (1059)	008eb230
+008d03a0	MATCH::clear_tick_words	118	src/core/fourd-more.js clearTickWords	fn-verified	4.1.5	1200+10real	P3-D2: 6/6 directions; shadow 0 mismatches (1059)	008c5e50
+00972d80	MATCH_PERSON::knock_list	496	src/core/fourd-more.js knockList	fn-verified	4.1.5	1998+3real	P3-D2: 47/48 (1 dead); fixtures and real samples only (no calls in 1059)	00966400
+00963090	MATCH_TEAM::pick_restart_taker	2313	src/core/restart-taker.js pickRestartTaker	fn-verified	4.1.5	3997+14real	P3-D2: 146/148 (2 rare, network logger only); mutation 508/541, tie-sensitive survivors open; shadow 0 mismatches (1059)	00956d30
+00911440	MATCH_PLAYER::knock	3036	src/core/knock.js knock	fn-verified	4.1.5	4000+10real	P3-D2: 87/88 (1 rare heading wrap); mutation 451/487; shadow 0 mismatches (1059)	009062f0
+0095dff0	MATCH_TEAM::team_knocks	228	src/core/knock-team.js teamKnocks	fn-verified	4.1.5	2000+10real	P3-D2: 16/16; mutation 73/77 equivalent survivors; shadow 0 mismatches (1059)	00951cc0
+0090c0f0	MATCH_PLAYER::leave_pitch	1506	src/core/dismiss.js leavePitch	fn-verified	4.1.5	2990+13real	P3-D2: 52/52; mutation 623/633; shadow 1059 21/21 0 mismatches with history padding masked	00901170
+0090f7e0	MATCH_PLAYER::book	288	src/core/booking.js book	fn-verified	4.1.5	2000+8real	P3-D2: 8/8; mutation 141/142; shadow 0 mismatches (1059)	00904720

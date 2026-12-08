@@ -579,3 +579,12 @@ address	namespace	name	kind	source	addr_410
 008f7250	MATCH_PLAYER	nearest_to_ball	function	user	008ecb90
 0090f5c0	MATCH_PLAYER	feet_distance	function	user	00904500
 0090f900	MATCH_PLAYER	intercept_point	function	user	00904840
+008d19c0	MATCH_PLAYER	state_in_set	function	user	008c7470
+008c6cf0	MATCH_PLAYER	position_now	function	user	008bce30
+0093e860	MATCH_PLAYER	distance_to_run_target	function	user	0092dee0
+008f58f0	MATCH_PLAYER	drop_mark	function	user	008eb230
+008d03a0	MATCH	clear_tick_words	function	user	008c5e50
+00972d80	MATCH_PERSON	knock_list	function	user	00966400
+00911440	MATCH_PLAYER	knock	function	user	009062f0
+0095dff0	MATCH_TEAM	team_knocks	function	user	00951cc0
+0090c0f0	MATCH_PLAYER	leave_pitch	function	user	00901170
