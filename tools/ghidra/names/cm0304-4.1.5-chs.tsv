@@ -561,3 +561,8 @@ address	namespace	name	kind	source	addr_410
 00920200	MATCH_PLAYER	pass_or_clear	function	user	009160f0
 0096cb00	MATCH_MANAGER	instruct_players	function	user	009603a0
 0096af40	MATCH_MANAGER	update_mentality	function	user	0095e8e0
+008f3fa0	MATCH_PLAYER	roll_bb4	function	user	008e98e0
+008f4250	MATCH_PLAYER	instruction_1000	function	user	008e9b90
+008f42a0	MATCH_PLAYER	instruction_4000	function	user	008e9be0
+009015d0	MATCH_PLAYER	roll_c38	function	user	008f6e20
+0091cd80	MATCH_PLAYER	choose_challenge	function	user	00911840
