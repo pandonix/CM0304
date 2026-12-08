@@ -1,0 +1,546 @@
+"""P3-B2 fixture groups (batch 4b on cm0304.exe 4.1.5): 00920200 (4.1.0
+009160f0), pass or clear, ported to src/core/pass-or-clear.js; later the
+blocks of 00933990 after P0 (src/core/kick-plan.js).
+
+Worlds are real match states just before the archived 4a call samples of
+00920200. Cases take the sample's player or another one, change the fields
+the function branches on (on thresholds on purpose), reseed the match
+RANDOM and call it.
+
+    groups_p3b2.py cover <group>[,<group>] [n]    branch-direction coverage (union)
+    groups_p3b2.py samples                        real samples that reproduce -> m4-p3b2-real-*
+"""
+import collections
+import glob
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import oracle_lib                                     # noqa: E402
+from oracle_lib import rand_i32                       # noqa: E402
+import groups_p2l as L                                # noqa: E402
+from groups_p2l import snap, reseed, scripted_draws, MATCH_RANDOM  # noqa: E402
+
+CLEAR415, CLEAR410, CLEAR_SIZE = 0x00920200, 0x009160f0, 4878
+RETURNS = dict(L.RETURNS)
+RETURNS[CLEAR410] = None
+
+
+def start(rec, r):
+    if r.random() < 0.75:
+        return reseed(rec, r, MATCH_RANDOM)
+    return scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=0.4)
+
+
+def fuzz_clear(rec, r, p):
+    """The fields 00920200 branches on (and some choose_pass reads, so that
+    it finds no pass more often)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    rec.i8(p + 0x8af, 1 if P(0.45) else 0)
+    for o in (0xb90, 0xbe8, 0xbbc, 0xbd0):
+        if P(0.4):
+            rec.i32(p + o, pick([-5, -4, -3, -2, -1, 0, 0, 1, 2, 5, 10, 20, r.randint(0, 20)]))
+    if P(0.5):
+        rec.i32(p + 0x9bc, pick([-1000, -800, -500, -300, -100, -40, -41, -39, 0, 40, 41, 100, 200, 201, 199,
+                                 r.randint(-1200, 300), rand_i32(r) >> 20]))
+    if P(0.4):
+        v = r.randint(0, 20)
+        rec.i32(p + 0xc4c, v)
+        rec.i32(p + 0xc50, pick([v, v - 1, v + 1, r.randint(0, 20)]))
+        rec.i32(p + 0xc54, pick([0, 1, 10, 19, 20, 21, r.randint(0, 20), r.randint(-40, 60)]))
+    if P(0.3):
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) ^ 0x100)
+    if P(0.3):
+        rec.i32(p + 0x344, pick([0, 1, 5, 10, 20, r.randint(0, 30)]))
+    if P(0.4):
+        rec.i8(p + 0x5b, pick([0, 1]))
+    if P(0.6):
+        rec.i16(p + 0x50, pick([r.randint(0, 359), 0, 90, 180, 270, 359, 1, 179, 181]))
+    if P(0.7):
+        k = r.random()
+        if k < 0.3:
+            # at a goal line, in or beside the mouth
+            y = pick([r.randint(0, 80), 59, 60, 61, r.randint(0, 400), 299, 300, 301])
+            y = pick([y, Lh - y])
+            x = cx + pick([r.randint(-120, 120), -100, -99, 99, 100, -101, 101])
+        elif k < 0.6:
+            # near a touch line
+            x = pick([r.randint(0, 250), W - r.randint(0, 250)])
+            y = r.randint(0, Lh)
+        else:
+            x, y = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(p + 0x48, x)
+        rec.i32(p + 0x4c, y)
+    if P(0.3):
+        rec.i32(p + 0x84, mc.i32(p + 0x4c) + pick([-1, 0, 1, r.randint(-300, 300)]))
+    if P(0.3):
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x740) | pick([0, 0x40, 0x100, 0x140, 0x240, 0x440, 0x700]))
+    if P(0.4):
+        rec.i32(m + 0x5ebc, pick([team, opp]))
+    if P(0.3):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ pick([0x200, 0x1000, 0x400, 0x1400, 0x20000]))
+    if P(0.5):
+        rec.i32(m + 0x6d8, pick([0, 1, 2, 3, 5, 8, 10, 12, 15, r.randint(0, 25)]))
+    if P(0.5):
+        k = r.random()
+        if k < 0.35:          # the ball in a box
+            gy = pick([r.randint(0, 180), Lh - r.randint(0, 180)])
+            bx = cx + r.randint(-220, 220)
+        else:
+            gy, bx = r.randint(0, Lh), r.randint(0, W)
+        rec.i32(m + 0x6d0, bx)
+        rec.i32(m + 0x6d4, gy)
+    if P(0.3):
+        # team-mates far away or marked: fewer passes
+        n = mc.i32(team + 0x568)
+        for j in range(n):
+            q = mc.u32(team + 0x534 + 4 * j)
+            if q and q != p and P(0.6):
+                rec.i32(q + 0x48, pick([0, W, r.randint(0, W)]))
+                rec.i32(q + 0x4c, pick([0, Lh, r.randint(0, Lh)]))
+
+
+def gen_clear(rec, r):
+    w = rec.w
+    out = start(rec, r)
+    p = w.call['ecx'] if r.random() < 0.4 else r.choice(w.players)
+    if r.random() < 0.9:
+        fuzz_clear(rec, r, p)
+    arg = r.choice([0, 1, 1])
+    return out + [(CLEAR410, p, [arg])]
+
+
+def narrow(rec, r, p):
+    """A narrow arc (searches that fail): a large shift sV = 20 - +0xc54
+    with c4c > c50. The original does not wrap the arc start (sV - half +
+    heading, half >= 60) above 359, so the heading is kept low enough for
+    it to stay a heading (beyond, the drift table is read past its end and
+    the targets are garbage)."""
+    mc = rec.mc
+    v = r.randint(0, 20)
+    rec.i32(p + 0xc4c, v + 1)
+    rec.i32(p + 0xc50, v)
+    c = r.randint(-60, -10)
+    rec.i32(p + 0xc54, c)
+    sv = 20 - c
+    h = mc.u16(p + 0x50) % 360
+    if h + sv - 60 > 359:
+        h = r.randint(0, 419 - sv)
+    rec.i16(p + 0x50, h)
+
+
+def gen_edge(rec, r):
+    """gen_clear with an outfield player at a goal line (inside or beyond
+    it, the heading along the line now and then), a very poor or no +0x9bc
+    error and few draws left: the search fallbacks and the clamps."""
+    calls = gen_clear(rec, r)
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    p = calls[-1][1]
+    pick = r.choice
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    rec.i8(p + 0x8af, 1 if r.random() < 0.2 else 0)
+    k = r.random()
+    if k < 0.5:
+        y = pick([r.randint(0, 59), 59, 60, r.randint(-30, -1), 0])
+        y = pick([y, Lh - y])
+        rec.i32(p + 0x4c, y)
+        rec.i32(p + 0x48, cx + pick([r.randint(-99, 99), -100, 100, r.randint(-300, 300)]))
+        if y < 0 or y > Lh or r.random() < 0.3:
+            rec.i16(p + 0x50, pick([90, 270, 0, 180, r.randint(0, 359)]))
+        rec.i32(m + 0x5ebc, pick([mc.u32(p + 0x6c), mc.u32(p + 0x70)]))
+    if r.random() < 0.4:
+        rec.i32(p + 0x9bc, pick([-1000, -2000, -5000, -1200, r.randint(-3000, -900)]))
+    if r.random() < 0.3:
+        rec.i32(p + 0xb90, pick([-5, -6, -4]))
+    if r.random() < 0.3:
+        rec.i16(p + 0x50, pick([340, 345, 350, 355, 359, 5, 10, 15, 175, 185, r.randint(0, 359)]))
+    if r.random() < 0.4:
+        narrow(rec, r, p)
+    return calls
+
+
+def gen_mouth(rec, r):
+    """An outfield player in a goal mouth (within 100 of the centre line,
+    60 of a goal line), a narrow arc pointed along an axis: the searches
+    that fail and widen up to lim 6."""
+    calls = gen_clear(rec, r)
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    p = calls[-1][1]
+    pick = r.choice
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    rec.i8(p + 0x8af, 0)
+    y = r.randint(0, 59)
+    rec.i32(p + 0x4c, pick([y, Lh - y]))
+    rec.i32(p + 0x48, cx + r.randint(-99, 99))
+    rec.i32(m + 0x5ebc, pick([mc.u32(p + 0x6c), mc.u32(p + 0x70)]))
+    rec.i8(p + 0x5b, pick([0, 1]))
+    rec.i16(p + 0x50, (pick([0, 90, 180, 270]) + r.randint(-25, 25)) % 360)
+    narrow(rec, r, p)
+    if r.random() < 0.7:
+        rec.i32(p + 0xb90, r.randint(0, 20))
+    return calls
+
+
+GROUPS = {}
+for k in range(1, 14, 2):
+    GROUPS[f'm4-p3b2-mouth-{k:02d}'] = (snap(CLEAR415, k), gen_mouth, 0.1)
+for k in range(14):
+    GROUPS[f'm4-p3b2-clear-{k:02d}'] = (snap(CLEAR415, k), gen_clear, 0.12)
+for k in range(0, 14, 2):
+    GROUPS[f'm4-p3b2-edge-{k:02d}'] = (snap(CLEAR415, k), gen_edge, 0.1)
+
+
+# -- 00933990, the kick plan: frontier probes ------------------------------------------
+#
+# A frontier probe case passes PROBE and the address of a dump area whose
+# first dword is FRONTIER (as groups_p3b.py does with a stop address). The
+# original runs until it reaches a label the port has not ported yet (the
+# frontier, read from kick-plan.js: jump targets of the run loop without a
+# case of their own); there the frame bytes it wrote (0x10..0xd3) go to the
+# dump, the label to dump + 0xe0, and the call returns. The port does the
+# same. A case that returns before reaching the frontier is compared whole.
+
+import re                                             # noqa: E402
+import groups_p3b as PB                               # noqa: E402
+
+PLAN415, PLAN410, PLAN_SIZE = PB.PLAN415, PB.PLAN410, 42501
+RETURNS[PLAN410] = None
+FRONTIER = 0xffffffff
+KP_JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core', 'kick-plan.js')
+
+
+def frontier():
+    src = open(KP_JS).read()
+    cases = {int(a, 16) for a in re.findall(r'case 0x([0-9a-f]+):', src)}
+    targets = {int(a, 16) for a in re.findall(r'\bat = 0x([0-9a-f]+);', src)}
+    return targets - cases
+
+
+def install_frontier(rec):
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP
+    w, mc = rec.w, rec.mc
+    if getattr(w, 'front_hooks', False):
+        return
+    w.front_hooks = True
+    stops = frontier()
+    st = {'base': None, 'mask': set()}
+
+    def entry(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        arg2 = int.from_bytes(uc.mem_read(esp + 8, 4), 'little')
+        arg3 = int.from_bytes(uc.mem_read(esp + 12, 4), 'little')
+        st['base'] = None
+        st['mask'] = set()
+        if arg2 == PB.PROBE and arg3 == w.dump and int.from_bytes(uc.mem_read(w.dump, 4), 'little') == FRONTIER:
+            st['base'] = esp - PB.FRAME
+
+    def write(uc, access, addr, size, value, _):
+        b = st['base']
+        if b is not None and b <= addr < b + 0xdc:
+            for k in range(size):
+                st['mask'].add(addr + k - b)
+
+    def code(uc, addr, size, _):
+        b = st['base']
+        if b is None or addr not in stops:
+            return
+        data = bytes(uc.mem_read(b, 0xdc))
+        for o in sorted(st['mask']):
+            if 0x10 <= o < 0xd4:
+                uc.mem_write(w.dump + o, data[o:o + 1])
+        uc.mem_write(w.dump + 0xe0, addr.to_bytes(4, 'little'))
+        rec.dirty.add(w.dump >> 12)
+        rec.dirty.add((w.dump + 0xff) >> 12)
+        st['base'] = None
+        uc.reg_write(UC_X86_REG_ESP, b + PB.FRAME)
+        uc.reg_write(UC_X86_REG_EIP, 0x00933c3a)          # ret 4
+    mc.uc.hook_add(UC_HOOK_CODE, entry, begin=PLAN415, end=PLAN415)
+    mc.uc.hook_add(UC_HOOK_MEM_WRITE, write)
+    mc.uc.hook_add(UC_HOOK_CODE, code, begin=PLAN415, end=PLAN415 + PLAN_SIZE - 1)
+
+
+def fuzz_plan(rec, r, p):
+    """The fields the ported blocks branch on, on their thresholds now and
+    then (P0's own through PB.gen_p0)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    if P(0.5):
+        # the ball near a line or a goal
+        k = r.random()
+        if k < 0.25:
+            bx, by = pick([r.randint(0, 12), W - r.randint(0, 12)]), r.randint(0, Lh)
+        elif k < 0.5:
+            bx, by = r.randint(0, W), pick([r.randint(0, 12), Lh - r.randint(0, 12)])
+        elif k < 0.8:
+            bx, by = cx + r.randint(-300, 300), pick([r.randint(0, 400), Lh - r.randint(0, 400)])
+        else:
+            bx, by = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(m + 0x6d0, bx)
+        rec.i32(m + 0x6d4, by)
+        if P(0.6):
+            rec.i32(p + 0x48, bx + r.randint(-5, 5))
+            rec.i32(p + 0x4c, by + r.randint(-5, 5))
+    if P(0.4):
+        rec.i16(p + 0x50, pick([r.randint(0, 359), 0x1d, 0x1e, 0x96, 0x97, 0xd1, 0xd2, 0x14a, 0x14b, 0x77, 0x78,
+                                0xf0, 0xf1, 0x3c, 0x3d, 0x12b, 0x12c]))
+    for o in (0x9c0, 0x9c1, 0x8ad, 0x8af, 0x9bb):
+        if P(0.15):
+            rec.i8(p + o, pick([0, 0, 1]))
+    if P(0.3):
+        rec.i8(p + 0x882, mc.u8(p + 0x882) ^ pick([1, 1, 2, 0xf]))
+    if P(0.3):
+        rec.i32(p + 0x8b0, pick([0, 1, 2, 5, 9, 10, 11, r.randint(0, 40)]))
+    if P(0.3):
+        rec.i32(p + 0x94c, mc.i32(m + 0xb0) - pick([0, 79, 80, 81, 200]))
+    if P(0.3):
+        rec.i32(p + 0x948, mc.i32(m + 0xb0) - pick([0, 7, 8, 9, 50]))
+    if P(0.3):
+        f = mc.u32(p + 0x9c4)
+        rec.i32(p + 0x9c4, f ^ pick([0x200, 0x40, 0x80, 0xfc0, 0x4000, 0x1, 0x100, 0x4001, 0x1000]))
+    if P(0.2):
+        rec.i32(p + 0x988, mc.i32(m + 0xb0) - pick([0, 1, 2, 3, 10]))
+    if P(0.3):
+        rec.i16(m + 6, pick([0xd1, 0xd2, 0xd6, 0xd7, 0xdb, 0xdc, 0xe0, mc.u16(m + 6)]))
+    if P(0.2):
+        rec.i32(opp + 0x578, mc.i32(p + 0x4c) + pick([-1, 0, 1, r.randint(-200, 200)]))
+    if P(0.3):
+        rec.i32(p + 0xbec, pick([0, 9, 10, 11, 12, r.randint(0, 30)]))
+    if P(0.3):
+        rec.i32(p + 0x9bc, pick([0, 50, -50, 400, r.randint(-500, 500)]))
+    if P(0.3):
+        rec.i32(m + 0xa0d90, pick([0, 10, 50, 100, r.randint(-50, 200)]))
+    if P(0.15):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x10000)
+    if P(0.25):
+        sb = mc.u8(p + 0x74)
+        sb = sb - 256 if sb & 0x80 else sb
+        q = mc.u32(m + 4 * (0x108fb - sb))
+        if q:
+            rec.i32(q + 0x8f4, 0x19d)
+            if P(0.5):
+                rec.i32(q + 0x4c, pick([r.randint(0, 80), Lh - r.randint(0, 80), r.randint(0, Lh), 0, Lh]))
+                rec.i32(q + 0x48, pick([cx, cx + r.randint(-30, 30), mc.i32(q + 0x48)]))
+    if P(0.3):
+        rec.i32(p + 0x8f4, pick([0xcd, 0xd2, 0xd3, 0xc8, 0xd5, 0xd6, 0xc9]))
+        rec.i32(m + 0x42420, p)
+    if P(0.15):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x20000)
+    if P(0.35):
+        # the holder's flag +0x8ad (005ac620), a recent hold-up (+0x423d8)
+        h = pick([p, p, pick(w.players)])
+        rec.i32(m + 0x423f8, h)
+        rec.i8(h + 0x8ad, pick([1, 1, 0]))
+        rec.i8(p + 0x8ad, 1 if h == p and P(0.3) else 0)
+        rec.i32(m + 0x423d8, mc.i32(m + 0xb0) - pick([0, 10, 47, 48, 49, 60, 200]))
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) | 1)
+        rec.i8(p + 0x882, mc.u8(p + 0x882) | 1)
+        rec.i8(team + 0x570, pick([0, 0, 1]))
+        rec.i32(p + 0x8b0, pick([0, 0, 1, 5, 20]))
+        q = mc.u32(team + 0x538)
+        if q:
+            rec.i32(q + 0x64, pick([0, 49, 50, 51, 100]))
+        if P(0.5):
+            rec.i32(p + 0xb90, pick([0, 1, 5, 10, 20]))
+        if P(0.5):
+            # opponents away (no pressure, +0x8b0 0) or right on him
+            close = P(0.3)
+            for o in w.players:
+                if mc.u32(o + 0x6c) == opp and P(0.8):
+                    d = r.randint(5, 25) if close else r.randint(300, 600)
+                    rec.i32(o + 0x48, mc.i32(p + 0x48) + pick([-d, d]))
+                    rec.i32(o + 0x4c, mc.i32(p + 0x4c) + pick([-d, d]))
+            for o in w.players:
+                if mc.u32(o + 0x6c) == team and o != p and P(0.2):
+                    rec.i32(o + 0x48, mc.i32(p + 0x48) + r.randint(-90, 90))
+                    rec.i32(o + 0x4c, mc.i32(p + 0x4c) + r.randint(-90, 90))
+        if P(0.3):
+            rec.i32(p + 0x8f4, pick([0xc8, 0xc9]))
+        if P(0.4):
+            # far from goal with +0x1000: choose_pass (or 00920200)
+            rec.i32(p + 0x9c4, (mc.u32(p + 0x9c4) | 0x1000) & ~pick([0x8000, 0x8000, 0]))
+            rec.i8(team + 0x570, 1)
+            y = pick([r.randint(0, Lh // 3), Lh - r.randint(0, Lh // 3)])
+            rec.i32(p + 0x4c, y)
+            rec.i8(p + 0x5b, pick([0, 1]))
+    # a team-mate's run (+0x1f8)
+    if P(0.4):
+        mates = [q for q in w.players if mc.u32(q + 0x6c) == team and q != p]
+        others = [q for q in w.players if mc.u32(q + 0x6c) != team]
+        q = pick(mates + others + [0]) if (mates or others) else 0
+        rec.i32(m + 0x1f8, q)
+        if q:
+            rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) | (1 if P(0.7) else 0))
+            if P(0.5):
+                rec.i32(q + 0x48, mc.i32(p + 0x48) + r.randint(-100, 100))
+                rec.i32(q + 0x4c, mc.i32(p + 0x4c) + r.randint(-100, 100))
+            rec.i8(q + 0x8a7, pick([0, 1, 2, 3, 4, 5, -1]))
+            rec.i16(q + 0x882, mc.u16(q + 0x882) ^ pick([0, 1, 0xf]))
+            rec.i32(q + 0x9c8, mc.i32(m + 0xb0) + r.randint(-250, 100))
+            rec.i32(p + 0xc38, pick([0, 1, 5, 10, 20, r.randint(0, 20)]))
+            if P(0.4):
+                y = pick([r.randint(0, 60), Lh - r.randint(0, 60), r.randint(0, Lh)])
+                rec.i32(p + 0x4c, y)
+
+
+def gen_plan(rec, r):
+    out = PB.gen_p0(rec, r)
+    fn, p, args = out[-1]
+    w = rec.w
+    if args[0] == 0 or r.random() < 0.6:
+        args = [0] + args[1:]
+    rec.i32(w.dump, FRONTIER)
+    rec.i32(w.dump + 0xe0, 0)
+    install_frontier(rec)
+    fuzz_plan(rec, r, p)
+    # P0's set-piece wait less often (it returns before the blocks)
+    if r.random() < 0.8:
+        rec.i32(p + 0x9c4, rec.mc.u32(p + 0x9c4) & ~0x780)
+    return out[:-1] + [(fn, p, args)]
+
+
+for k in range(0, 38, 3):
+    GROUPS[f'm4-p3b2-plan-{k:02d}'] = (PB.plan_world(k), gen_plan, 0.1)
+
+
+def cover_plan(groups, n, lo, hi):
+    """Branch directions of 00933990 between lo and hi over the plan groups."""
+    import random
+    from unicorn import UC_HOOK_CODE
+    from oracle_lib import Recorder, TargetMachine
+    jumps = {a: v for a, v in L.branches(PLAN415, PLAN_SIZE).items() if lo <= a < hi}
+    seen = set()
+    stops = collections.Counter()
+    for group in groups:
+        world_cls, gen, _ = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+        state = {'prev': None}
+
+        front = frontier()
+
+        def hook(uc, addr, size, _):
+            pr = state['prev']
+            if pr in jumps:
+                seen.add((pr, addr))
+            if addr in front:
+                state['stop'] = addr
+            state['prev'] = addr
+        mc.uc.hook_add(UC_HOOK_CODE, hook, begin=PLAN415, end=PLAN415 + PLAN_SIZE)
+        for _ in range(n):
+            state['stop'] = 0
+            case, err = rec.run(gen(rec, r))
+            if case is not None:
+                stops[state['stop']] += 1
+    total = 2 * len(jumps)
+    hit = sum(1 for a, (t, ft) in jumps.items() for d in (t, ft) if (a, d) in seen)
+    missing = [f'{a:08x}{"T" if d == t else "F"}' for a, (t, ft) in sorted(jumps.items())
+               for d in (t, ft) if (a, d) not in seen]
+    print(f'{PLAN415:08x} [{lo:x},{hi:x}): branch directions {hit}/{total}')
+    print('  stops:', ' '.join(f'{a:x}:{c}' for a, c in sorted(stops.items())))
+    if missing:
+        print('  not taken:', ' '.join(missing))
+
+
+def cover(groups, n):
+    """Conditional-branch coverage of 00920200 over the groups (n cases
+    each, the generators' own seeds), as a union."""
+    import random
+    from unicorn import UC_HOOK_CODE
+    from oracle_lib import Recorder, TargetMachine
+    jumps = L.branches(CLEAR415, CLEAR_SIZE)
+    seen = set()
+    for group in groups:
+        world_cls, gen, _ = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+        state = {'prev': None}
+
+        def hook(uc, addr, size, _):
+            pr = state['prev']
+            if pr in jumps:
+                seen.add((pr, addr))
+            state['prev'] = addr
+        mc.uc.hook_add(UC_HOOK_CODE, hook, begin=CLEAR415, end=CLEAR415 + CLEAR_SIZE)
+        faults = 0
+        for _ in range(n):
+            case, err = rec.run(gen(rec, r))
+            faults += case is None
+    total = 2 * len(jumps)
+    hit = sum(1 for a, (t, ft) in jumps.items() for d in (t, ft) if (a, d) in seen)
+    missing = [f'{a:08x}{"T" if d == t else "F"}' for a, (t, ft) in sorted(jumps.items())
+               for d in (t, ft) if (a, d) not in seen]
+    print(f'{CLEAR415:08x}: branch directions {hit}/{total}')
+    if missing:
+        print('  not taken:', ' '.join(missing))
+
+
+def write_real():
+    """Replay the 4a samples of 00920200 in the original; file the ones
+    that reproduce as m4-p3b2-real-<world>.json."""
+    import check_samples
+    from check_samples import Checker, world
+    want = f'{CLEAR415:08x}'
+    ck = Checker()
+    ok, bad = 0, 0
+    out = collections.defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(L.SAMPLES, '4a', '*.json'))):
+        doc = json.load(open(f))
+        cases = [c for c in doc['cases'] if c['calls'][0]['fn'] == want]
+        if not cases:
+            continue
+        w = world(doc['world_ref'])
+        for c in cases:
+            try:
+                why = ck.run(w, c, doc['world_ref'])
+            except check_samples.OracleError as e:
+                why = str(e)[:100]
+            if why is None:
+                ok += 1
+                c = dict(c)
+                c['calls'] = [dict(c['calls'][0], ret=None)]
+                out[doc['world_ref']].append(c)
+            else:
+                bad += 1
+                print(f'{os.path.basename(f)}: {why}')
+    for ref, cases in out.items():
+        group = f'm4-p3b2-real-{os.path.basename(ref)[:-5]}'
+        doc = {'format': 2, 'exe': '4.1.5', 'group': group, 'world_ref': f'match-samples/{ref}', 'cases': cases}
+        with open(os.path.join(oracle_lib.OUT, group + '.json'), 'w') as fh:
+            json.dump(doc, fh, separators=(',', ':'))
+    print(f'{want}: {ok} reproduce, {bad} do not')
+
+
+def main(argv):
+    oracle_lib.set_target('4.1.5')
+    if argv[:1] == ['samples']:
+        write_real()
+    elif argv[:1] == ['cover-plan']:
+        groups = [g for g in GROUPS if g.startswith('m4-p3b2-plan-')]
+        n = int(argv[1]) if len(argv) > 1 else 200
+        lo, hi = (int(argv[2], 16), int(argv[3], 16)) if len(argv) > 3 else (0x933c3d, 0x93465d)
+        cover_plan(groups, n, lo, hi)
+    elif argv[:1] == ['cover']:
+        groups = [g for g in argv[1].split(",") if g] if len(argv) > 1 else []
+        groups = groups or sorted(g for g in GROUPS if not g.startswith('m4-p3b2-plan-'))
+        n = int(argv[2]) if len(argv) > 2 else 300
+        cover(groups, n)
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
