@@ -377,3 +377,14 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008f6010	MATCH_PLAYER::side_in_end	487	src/core/act-player.js sideInEnd	fn-verified	4.1.5	1030	P2-A 4a-4: m4-p2a groups + real samples	008eb920
 008cae40	MATCH_REFEREE::offside_player	8562	src/core/offside.js offsidePlayer	fn-verified	4.1.5	26000+29real	7 dead branches proven; mutation 532/617 (distance thresholds survive); shadow 0/2 matches	008c0f10
 008f5b80	MATCH_PERSON::run_to	32	src/core/pathing.js runTo	fn-verified	4.1.5	1000	thiscall (batch-4a says cdecl), disassembly checked; forwards to plan_path(x,y,sp,fl,-1,0); shadow padding masked as plan_path	008eb4c0
+008eb510	MATCH_EVENTS::combine	4877	src/core/events.js combine	fn-verified	4.1.5	12036	P2-L4: m4-p2l4-combine* + 36 real samples; 3 dead branches proven; mutation 1137/1238; shadow 0 mismatches	008e0c70
+008eecc0	MATCH_EVENTS::add_event	1188	src/core/events.js addEvent	fn-verified	4.1.5	8000	P2-L4: m4-p2l4-add*; real samples need a re-trace (old stand-in layout); mutation 445/464 with wrappers; shadow 0 mismatches	008e4420
+008ef170	MATCH_EVENTS::replace_last	239	src/core/events.js replaceLast	fn-verified	4.1.5	2000	P2-L4: m4-p2l4-replace; shadow all calls checked, 0 mismatches	008e48d0
+0095e260	MATCH_TEAM::add_event	90	src/core/events.js teamEvent	fn-verified	4.1.5	2000	P2-L4: m4-p2l4-wrap (shared); shadow all calls checked	00951f30
+008fe7c0	MATCH_PLAYER::add_event	98	src/core/events.js playerEvent	fn-verified	4.1.5	2000	P2-L4: m4-p2l4-wrap (shared); shadow 0 mismatches	008f4010
+008fe830	MATCH_PLAYER::add_pair_event	164	src/core/events.js pairEvent	fn-verified	4.1.5	2001	P2-L4: m4-p2l4-wrap (shared) + 1 real sample; shadow all calls checked	008f4080
+00961390	MATCH_TEAM::pressing_comment	348	src/core/events.js pressingComment	fn-verified	4.1.5	3037	P2-L4: m4-p2l4-pressing* + 37 real samples; mutation 121/126 (draw-range survivors); shadow 0 mismatches	00955030
+009058d0	MATCH_PLAYER::shot_comment	1388	src/core/events.js shotComment	fn-verified	4.1.5	4011	P2-L4: m4-p2l4-shot* + 11 real samples; mutation 311/365 (shot-quality boundaries weak); shadow all calls checked	008faef0
+0090c6f0	MATCH_PLAYER::speculative_shot	1274	src/core/act-shots.js speculativeShot	fn-verified	4.1.5	4000	P2-L4: m4-p2l4-spec-shot*; 4 dead branches proven; mutation 419/438; no calls in 1053/1464/1470	00901770
+008d3f90	MATCH::deflect	1776	src/core/act-shots.js deflect	fn-verified	4.1.5	4013	P2-L4: m4-p2l4-deflect* + 13 real samples; mutation sampled 536/636, retry-loop lines 203-242 not run; shadow all calls checked	008c98d0
+00909a90	MATCH_PLAYER::best_open_cell	5146	src/core/open-cell.js bestCell	fn-verified	4.1.5	6625+33real	9 dead branches proven; mutation 1295/1441 (~24 equivalent, threshold/constant boundaries survive); shadow 0 mismatches on 1053/1464/1470	008fef30

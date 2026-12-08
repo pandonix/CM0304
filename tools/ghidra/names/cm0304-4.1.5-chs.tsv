@@ -373,3 +373,14 @@ address	namespace	name	kind	source	addr_410
 0097d840	RAW_STRING	from_int	function	user	
 00aa2c70		static_init_number_strings	function	user	
 00aa5140		static_init_year_strings	function	user	
+008eb510	MATCH_EVENTS	combine	function	user	008e0c70
+008eecc0	MATCH_EVENTS	add_event	function	user	008e4420
+008ef170	MATCH_EVENTS	replace_last	function	user	008e48d0
+0095e260	MATCH_TEAM	add_event	function	user	00951f30
+008fe7c0	MATCH_PLAYER	add_event	function	user	008f4010
+008fe830	MATCH_PLAYER	add_pair_event	function	user	008f4080
+00961390	MATCH_TEAM	pressing_comment	function	user	00955030
+009058d0	MATCH_PLAYER	shot_comment	function	user	008faef0
+0090c6f0	MATCH_PLAYER	speculative_shot	function	user	00901770
+008d3f90	MATCH	deflect	function	user	008c98d0
+00909a90	MATCH_PLAYER	best_open_cell	function	user	008fef30

@@ -256,16 +256,19 @@ class Checker:
     machine's paused state, copying each page from the main machine at the
     first touch."""
 
-    def __init__(self, main):
+    def __init__(self, main, db=None):
         import machine_415
         import replay_pkm
         self.main = main
+        self.db = db                # the replay's stand-in table (servicing the event list)
         self.mc = ck = machine_415.Machine415()
         ck.uc.mem_map(replay_pkm.STANDIN, replay_pkm.STANDIN_SIZE)
         # Database stand-in traps are code: int3 here, so a call that reaches
         # one faults instead of running data.
         ck.uc.mem_write(replay_pkm.STANDIN, b'\xcc' * 0x10000)
         ck._pyfunc = self._pyfunc
+        if db is not None:
+            ck.uc.hook_add(UC_HOOK_CODE, self._event_list, begin=db.TRAPS, end=db.TRAPS + 0xffff)
         self.ctx = None
         self.touched = {}           # page -> bytes at the call's entry
         self.written = set()
@@ -323,6 +326,49 @@ class Checker:
     def _realloc(self, p):
         if p and p in self.main.sizes:
             self.reallocs[p] = self.main.sizes[p]
+
+    # The match-event list (events.cfg) of the replay is a stand-in whose
+    # get(i) (vtable +0x24) is served in Python. A checked call that asks it
+    # is served by the replay's own handler: the record it returns, or the
+    # one it makes on first use, is the one the main machine's next lookup of
+    # that index returns (the stand-in keeps it), so asking early changes no
+    # result. The handler reads its return address and argument from the
+    # main machine's memory: the checker's two words are put there for the
+    # call and the main machine's bytes restored after it. Every other
+    # stand-in trap still stops the check (int3).
+    EVENT_LIST = 0x00eecb9c
+
+    def _event_list(self, uc, addr, size, _):
+        main = self.main
+        vt, = struct.unpack('<I', bytes(main.uc.mem_read(self.EVENT_LIST, 4)))
+        get, = struct.unpack('<I', bytes(main.uc.mem_read(vt + 0x24, 4))) if vt else (0,)
+        if addr != get or addr not in self.db.handlers or uc.reg_read(X.UC_X86_REG_ECX) != self.EVENT_LIST:
+            return
+        esp = uc.reg_read(X.UC_X86_REG_ESP)
+        words = bytes(uc.mem_read(esp, 8))
+        saved = bytes(main.uc.mem_read(esp, 8))
+        regs = {}
+
+        class Regs:                 # the handler's view of the CPU: the checker's registers
+            def reg_read(_, r):
+                return regs.get(r, uc.reg_read(r))
+
+            def reg_write(_, r, v):
+                regs[r] = v
+        brk = self.db.brk
+        main.uc.mem_write(esp, words)
+        try:
+            self.db.handlers[addr](Regs())
+        finally:
+            main.uc.mem_write(esp, saved)
+        for r, v in regs.items():
+            uc.reg_write(r, v)
+        # A record made just now lives in the main machine's stand-in
+        # memory: refresh the checker's copy of pages it already holds.
+        if self.db.brk != brk:
+            for p in range(brk >> 12, ((self.db.brk - 1) >> 12) + 1):
+                if p in self.touched:
+                    uc.mem_write(p << 12, bytes(main.uc.mem_read(p << 12, PAGE)))
 
     def _pyfunc(self, uc, addr, size, _):
         self.mc.fault = 'stand-in (python handler) called'
@@ -428,7 +474,7 @@ class Shadow:
         self.unchecked_first = {}
         self.harness = []                            # validation failures (checker != main)
         self.harness_n = 0
-        self.ck = Checker(mc)
+        self.ck = Checker(mc, getattr(getattr(match, 'rp', None), 'db', None))
         self.mirror = {}                             # page -> bytes the worker holds
         self.check_id = 0
         self.checks = {}                             # id -> light record for reports
