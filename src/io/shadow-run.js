@@ -156,17 +156,47 @@ function sameReturn(kind, got, eax) {
 // calls it on the referee), and nowhere else.
 const PADDED_FNS = new Set(['008c6ef0', '00972f70', '008f5b80', '008c8340']);
 const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
+// restart_positions (00961ea0) runs on a MATCH_TEAM and moves every player
+// of both squads through 008f5b80, so the padding of each of their
+// histories is left out too (team list +0x534, count +0x568; the opponents
+// through the first player's +0x70).
+const SQUAD_PADDED_FNS = new Set(['00961ea0']);
+function readU32(base, a) {
+  a >>>= 0;
+  const pg = base.get(a >>> 12);
+  if (!pg || (a & 0xfff) > PAGE - 4) return null;
+  const o = a & 0xfff;
+  return (pg[o] | pg[o + 1] << 8 | pg[o + 2] << 16 | pg[o + 3] << 24) >>> 0;
+}
+function squadOf(base, team) {
+  const out = [];
+  const n = readU32(base, team + 0x568);
+  if (n === null || n > 64) return out;
+  for (let i = 0; i < n; i++) {
+    const q = readU32(base, team + 0x534 + 4 * i);
+    if (q) out.push(q);
+  }
+  return out;
+}
 function historyPadding(h, base) {
-  if (!PADDED_FNS.has(String(h.fn).toLowerCase().padStart(8, '0'))) return () => false;
-  const at = (h.ecx + 0x14) >>> 0;
-  const pg = base.get(at >>> 12);
-  if (!pg || (at & 0xfff) > PAGE - 4) return () => false;
-  const o = at & 0xfff;
-  const hist = (pg[o] | pg[o + 1] << 8 | pg[o + 2] << 16 | pg[o + 3] << 24) >>> 0;
-  return a => {
+  const fn = String(h.fn).toLowerCase().padStart(8, '0');
+  let persons;
+  if (PADDED_FNS.has(fn)) persons = [h.ecx >>> 0];
+  else if (SQUAD_PADDED_FNS.has(fn)) {
+    persons = squadOf(base, h.ecx >>> 0);
+    const opp = persons.length ? readU32(base, persons[0] + 0x70) : null;
+    if (opp) persons = persons.concat(squadOf(base, opp));
+  } else return () => false;
+  const hists = [];
+  for (const q of persons) {
+    const hist = readU32(base, q + 0x14);
+    if (hist) hists.push(hist);
+  }
+  if (!hists.length) return () => false;
+  return a => hists.some(hist => {
     const d = (a - hist) >>> 0;
     return d < 0x10680 && PAD_OFFSETS.has(d % 0x1c);
-  };
+  });
 }
 
 class Worker {

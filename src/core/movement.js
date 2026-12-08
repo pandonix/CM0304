@@ -561,12 +561,16 @@
       const half = div(total, 2);
       m.w32(p + 0x8b0, half > v ? half : v);
     }
-    const match = m.u32(p + 0x68);
-    const act = m.i32(p + 0x8f4);
-    const onBallAction = act === 0xcd || act === 0xd2 || act === 0xd3 || act === 0xc8 || act === 0xd5 || act === 0xd6 || act === 0xc9;
+    // Each field is read only when the original's short-circuit reaches it
+    // (the read check of tools/match-oracle/readcheck.py).
+    const match = () => m.u32(p + 0x68);
+    const onBallAction = () => {
+      const act = m.i32(p + 0x8f4);
+      return act === 0xcd || act === 0xd2 || act === 0xd3 || act === 0xc8 || act === 0xd5 || act === 0xd6 || act === 0xc9;
+    };
     const involved = m.u8(p + 0x8a1) !== 0 ||
-      (onBallAction && (m.u32(match + 0x42420) === p || (m.u16(match + 6) >= 0xd2 && m.u32(p + 0xac4) === p))) ||
-      ((m.u8(p + 0x8a2) !== 0 || m.u32(match + 0x423dc) === p) && m.i32(p + 0x64) < 20);
+      (onBallAction() && (m.u32(match() + 0x42420) === p || (m.u16(match() + 6) >= 0xd2 && m.u32(p + 0xac4) === p))) ||
+      ((m.u8(p + 0x8a2) !== 0 || m.u32(match() + 0x423dc) === p) && m.i32(p + 0x64) < 20);
     if (!involved) return;
     let v = m.i32(p + 0x8b0);
     const near = m.u32(p + 0x8b4);
@@ -584,7 +588,7 @@
     if (m.i32(near + 0x8f4) === 0x1a6 && m.i32(near + 0x64) < 100) {
       v = (v + (50 - div(m.i32(near + 0x64), 2))) | 0;
     }
-    const keepGlobals = m.u16(match + 6) < 0xdb;
+    const keepGlobals = m.u16(match() + 6) < 0xdb;
     const halveIf = (a, b) => {
       if (b > a) {
         const half = div(v, 2), less = (v - 20) | 0;

@@ -1,0 +1,164 @@
+// Byte-level read check, part 2 (part 1: readcheck.py, which records the
+// bytes the original reads per case). Replays the same cases on the port
+// and reports every heap or image byte the port reads that the original
+// neither read nor changed, and that the port did not write itself first.
+// Each such read is charged to the innermost src/core frame that made it.
+//
+//   node tools/match-oracle/readcheck.js OUT_DIR [--verbose]
+//
+// Exit code 1 when any case has an extra read.
+'use strict';
+Error.stackTraceLimit = 50;
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+
+const ROOT = path.resolve(__dirname, '../..');
+const SRC = path.join(ROOT, 'src');
+const DIR = path.join(ROOT, 'copy/fixtures/match');
+const FIXROOT = path.join(ROOT, 'copy/fixtures');
+const PAGE = 4096;
+const { Mem } = require(path.join(SRC, 'core/mem.js'));
+
+// -- instrumentation of Mem ---------------------------------------------------------
+const st = { on: false, ok: null, written: null, lo: [], hi: [], extra: null };
+const inRange = a => { for (let i = 0; i < st.lo.length; i++) if (a >= st.lo[i] && a < st.hi[i]) return true; return false; };
+// The innermost two src/core frames (the first may be a memory wrapper).
+function where() {
+  const lines = new Error().stack.split('\n').slice(3);
+  const out = [];
+  for (const l of lines) {
+    if (l.includes(path.join(SRC, 'core')) && !l.includes('mem.js')) {
+      const m = /at (?:([\w.$<> ]+) )?\(?(.*?):(\d+):\d+\)?$/.exec(l.trim());
+      if (m) out.push(`${m[1] || '?'} (${path.basename(m[2])}:${m[3]})`);
+      if (out.length === 2) break;
+    }
+  }
+  if (out.length) return out.join(' <- ');
+  const l = lines.find(x => !x.includes('mem.js') && !x.includes('readcheck.js'));
+  return '? ' + (l ? l.trim().slice(0, 90) : '');
+}
+function noteRead(a, n, kind) {
+  if (!st.on) return;
+  a >>>= 0;
+  let bad = null;
+  for (let i = 0; i < n; i++) {
+    const b = (a + i) >>> 0;
+    if (st.ok.has(b) || st.written.has(b) || !inRange(b)) continue;
+    (bad = bad || []).push(b);
+  }
+  if (bad) st.extra.push({ at: where(), kind, addr: a, bytes: bad });
+}
+for (const [k, n] of [['u8', 1], ['u16', 2], ['i16', 2], ['u32', 4], ['i32', 4]]) {
+  const f = Mem.prototype[k];
+  Mem.prototype[k] = function (a) { noteRead(a, n, k); return f.call(this, a); };
+}
+const dirtyOf = new WeakMap();
+for (const [k, n] of [['w8', 1], ['w16', 2], ['w32', 4]]) {
+  const f = Mem.prototype[k];
+  Mem.prototype[k] = function (a, v) {
+    a >>>= 0;
+    const d = dirtyOf.get(this);
+    if (d) { d.add(a >>> 12); d.add((a + n - 1) >>> 12); }
+    if (st.on) for (let i = 0; i < n; i++) st.written.add((a + i) >>> 0);
+    return f.call(this, a, v);
+  };
+}
+const { PORTS } = require(path.join(SRC, 'test/ports.js'));
+
+// -- replay ---------------------------------------------------------------------
+const out = process.argv[2];
+const verbose = process.argv.includes('--verbose');
+if (!out) { console.error('usage: node readcheck.js OUT_DIR [--verbose]'); process.exit(2); }
+const images = new Map();
+function image(doc) {
+  if (!images.has(doc.image_file)) images.set(doc.image_file, new Uint8Array(fs.readFileSync(path.join(DIR, doc.image_file))));
+  const img = images.get(doc.image_file).slice();
+  for (const [a, hx] of doc.image_changes || []) img.set(Buffer.from(hx, 'hex'), a - doc.image_base);
+  return img;
+}
+
+const byCulprit = new Map();   // culprit -> { cases, fns: Map, sample }
+let total = 0, flagged = 0, skipped = 0, stale = 0;
+const perFixture = [];
+for (const f of fs.readdirSync(out).filter(x => x.endsWith('.reads.json')).sort()) {
+  const rec = JSON.parse(fs.readFileSync(path.join(out, f), 'utf8'));
+  skipped += rec.not_reproduced || 0;
+  if (!rec.cases.length) continue;
+  let doc = JSON.parse(fs.readFileSync(path.join(DIR, rec.fixture + '.json'), 'utf8'));
+  if (doc.world_ref) {
+    const w = JSON.parse(fs.readFileSync(path.join(FIXROOT, doc.world_ref), 'utf8'));
+    doc = { ...w, ...doc, world: w.world };
+  }
+  const world = zlib.gunzipSync(Buffer.from(doc.world, 'base64'));
+  const heapBase = doc.heap_base || 0x10000000;
+  const m = new Mem(heapBase, doc.heap_size || Math.max(world.length * 2, 0x2000000));
+  m.bytes.set(world);
+  const pristine = image(doc);
+  const img = m.addSegment(doc.image_base, pristine.slice());
+  if (doc.stack) m.addSegment(doc.stack[0], new Uint8Array(doc.stack[1]));
+  else m.addSegment(0x30000000, new Uint8Array(0x1000000));
+  const dirty = new Set();
+  dirtyOf.set(m, dirty);
+  const pageView = (page) => { const sg = m.seg(page * PAGE, PAGE); const o = page * PAGE - sg.base; return sg.bytes.subarray(o, o + PAGE); };
+  const reference = page => {
+    const a = page * PAGE;
+    if (a >= m.heap.base && a < m.heap.end) {
+      const o = a - m.heap.base, r = new Uint8Array(PAGE);
+      r.set(world.subarray(o, Math.min(o + PAGE, world.length)));
+      return r;
+    }
+    if (a >= img.base && a < img.end) return pristine.subarray(a - img.base, a - img.base + PAGE);
+    return new Uint8Array(PAGE);
+  };
+  st.lo = [m.heap.base, img.base];
+  st.hi = [m.heap.end, img.end];
+  let bad = 0;
+  for (const { case: ci, reads } of rec.cases) {
+    const c = doc.cases[ci];
+    if (!c) { stale++; continue; }
+    for (const pg of dirty) pageView(pg).set(reference(pg));
+    dirty.clear();
+    m.brk = c.brk !== undefined ? c.brk : heapBase + world.length;
+    m.sizes = new Map(doc.sizes);
+    for (const [a, n] of c.sizes || []) m.sizes.set(a, n);
+    for (const [a, hx] of c.writes) { const b = Buffer.from(hx, 'hex'); for (let i = 0; i < b.length; i++) m.w8(a + i, b[i]); }
+    st.ok = new Set();
+    for (const [a, n] of reads) for (let i = 0; i < n; i++) st.ok.add(a + i);
+    for (const [a, hx] of c.changes) for (let i = 0; i < hx.length / 2; i++) st.ok.add(a + i);
+    st.written = new Set();
+    st.extra = [];
+    let err = null;
+    for (const call of c.calls) {
+      const port = PORTS[call.fn];
+      if (!port) { err = 'no port'; break; }
+      st.on = true;
+      try { port(m, call.ecx, call.args); } catch (e) { err = String(e).slice(0, 60); }
+      st.on = false;
+      if (err) break;
+    }
+    total++;
+    if (st.extra.length) {
+      bad++; flagged++;
+      const seen = new Set();
+      for (const x of st.extra) {
+        if (seen.has(x.at)) continue;
+        seen.add(x.at);
+        const e = byCulprit.get(x.at) || { cases: 0, fns: new Map(), sample: [] };
+        e.cases++;
+        e.fns.set(c.calls[0].fn, (e.fns.get(c.calls[0].fn) || 0) + 1);
+        if (e.sample.length < 3) e.sample.push(`${rec.fixture}#${ci} ${x.kind}@${x.addr.toString(16)} extra ${x.bytes.map(b => (b - x.addr)).join(',')}`);
+        byCulprit.set(x.at, e);
+      }
+    }
+  }
+  perFixture.push([rec.fixture, rec.cases.length, bad, rec.not_reproduced || 0]);
+  if (verbose || bad) console.log(`${rec.fixture}: ${rec.cases.length} cases, ${bad} with extra reads, ${rec.not_reproduced || 0} not reproduced`);
+}
+console.log(`\n${total} cases checked, ${flagged} with extra reads, ${skipped} not reproduced (skipped)` +
+  (stale ? `, ${stale} recorded cases missing from their fixture (regenerated since: record again)` : ''));
+for (const [at, e] of [...byCulprit].sort((a, b) => b[1].cases - a[1].cases)) {
+  console.log(`  ${at}: ${e.cases} cases; entry fns ${[...e.fns].map(([k, v]) => `${k}x${v}`).join(' ')}`);
+  for (const s of e.sample) console.log(`      ${s}`);
+}
+process.exitCode = flagged ? 1 : 0;

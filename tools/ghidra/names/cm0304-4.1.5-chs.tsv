@@ -438,3 +438,123 @@ address	namespace	name	kind	source	addr_410
 00909910	MATCH_PLAYER	drive_figure	function	user	008fedb0
 00904050	MATCH_PLAYER	corner_choice	function	user	008f97c0
 00933990	MATCH_PLAYER	kick_plan	function	user	009234a0
+00401050	STRING	realloc_retry	function	user	00401060
+0047a710	STRING	copy_units	function	user	0047ab00
+0047aff0	STRING	text_node_init	function	user	0047abf0
+0047b040	STRING	text_node_move	function	user	0047ac40
+0047f480	TEXT_NODE	release	function	user	0047f2f0
+00480ac0	STRING	node_pool_ctor	function	user	004808e0
+00480da0	STRING	text_node_new	function	user	00480bc0
+004b1710	STRING	text_writable	function	user	004b1230
+0071d320	STRING	node_pool_add_block	function	user	00717cb0
+00874dc0	STRING	nop_ret4	function	user	005ab410
+008bccb0		FUN_008bccb0	function	user	008b3110
+008bce80		FUN_008bce80	function	user	008b32e0
+008bcf00		FUN_008bcf00	function	user	008b3360
+008bd070		FUN_008bd070	function	user	008b34d0
+008bed90	TACTICS	find_slot	function	user	008b51c0
+008c0340		FUN_008c0340	function	user	008b66a0
+008c0880	TACTICS	sort_slots	function	user	008b6be0
+008c1240		FUN_008c1240	function	user	008b75a0
+008c12f0		FUN_008c12f0	function	user	008b34e0
+008c1320		FUN_008c1320	function	user	
+008c15d0	TACTICS	replace_slot	function	user	008b78c0
+008c8340		FUN_008c8340	function	user	008be410
+008c9990	MATCH_PERSON	half_paces	function	user	008bfa60
+008ccfc0	MATCH_PERSON	line_margin	function	user	008c2d30
+008cd620	MATCH_PERSON	flag882_700	function	user	008c33a0
+008cd680	MATCH_PERSON	roll_b9c	function	user	008c3400
+008cd710	MATCH_TEAM	byte_sum	function	user	008c3490
+008cd9a0	MATCH_PERSON	clear_pair	function	user	008c3710
+008d20c0		FUN_008d20c0	function	user	008c7b70
+008d2120		FUN_008d2120	function	user	008c7bd0
+008d22c0		FUN_008d22c0	function	user	008c7d70
+008f3e10	MATCH_PLAYER	wide_line_mask	function	user	008e9750
+008f3f30	MATCH_PLAYER	flag882_bit80	function	user	008e9870
+008f3f40	MATCH_PLAYER	flag882_800	function	user	008e9880
+008f4050	MATCH_PLAYER	roll_bf0	function	user	008e9990
+008f40e0	MATCH_PLAYER	roll_c30	function	user	008e9a20
+008f40f0	MATCH_PLAYER	roll_c40	function	user	008e9a30
+008f42f0	MATCH_PLAYER	c6c_bit_a	function	user	008e9c30
+008f4300	MATCH_PLAYER	c6c_bit_b	function	user	008e9c40
+008f4350	MATCH_PLAYER	c68_bit_20000	function	user	008e9c90
+008f4360		FUN_008f4360	function	user	008e9ca0
+008f6660	MATCH_PLAYER	is_my_man	function	user	008ebf70
+008f66b0	MATCH_PLAYER	pair_with	function	user	008ebfc0
+008f7060	MATCH_PLAYER	short_of_line	function	user	008ec9a0
+008f72f0	MATCH_PLAYER	nearest_is_me	function	user	008ecc30
+008f7490		FUN_008f7490	function	user	008ecdd0
+008f74d0	MATCH_PLAYER	pick_marker	function	user	008ece10
+008f8530		FUN_008f8530	function	user	008edde0
+008f8570		FUN_008f8570	function	user	008ede20
+008f9510	MATCH_PLAYER	selection_rating	function	user	008eed60
+008fd920	MATCH_PLAYER	play_on_hurt	function	user	008f3170
+00901b10	MATCH_PLAYER	wide_no_line	function	user	008f7360
+00903be0	MATCH_PLAYER	start_run	function	user	008f9350
+00904510	MATCH_PLAYER	wall_spot	function	user	008f9c80
+00904ff0	MATCH_PLAYER	far_end_wide	function	user	008fa750
+00907160	MATCH_PLAYER	pressure_now	function	user	
+00907180	MATCH_PLAYER	run_allowed	function	user	008fc780
+00908c00	MATCH_PLAYER	nearest_chaser	function	user	008fe0a0
+00909040	MATCH_PLAYER	may_chase	function	user	008fe4e0
+00912020	MATCH_PLAYER	choose_pass	function	user	00906ed0
+009201d0	MATCH_PLAYER	target_with_side	function	user	00914b00
+00926620	MATCH_PLAYER	pick_man	function	user	00917980
+00928bc0	MATCH_PLAYER	target_distance_a	function	user	00919e20
+00928c00	MATCH_PLAYER	target_distance_b	function	user	00919e60
+00928c40	MATCH_PLAYER	distance_to_target	function	user	00919ea0
+00928d20	MATCH_PLAYER	restart_move	function	user	00919f80
+0093dff0	MATCH_PLAYER	mark_target	function	user	0092d670
+0095d880	MATCH_TEAM	reset_squad	function	user	00951550
+0095de10	MATCH_TEAM	nearest_at_tick	function	user	00951ae0
+0095def0	MATCH_TEAM	nearest_by_target	function	user	00951bc0
+0095e0e0	MATCH_TEAM	mean_x	function	user	00951db0
+00961ea0	MATCH_TEAM	restart_positions	function	user	00955b40
+00966470	MATCH	debug_string_sink	function	user	0095a150
+00966a40		FUN_00966a40	function	user	0095a660
+00966bc0	MATCH_MANAGER	balance_line	function	user	0095a7e0
+009673b0	MATCH_MANAGER	restart_figure	function	user	0095af70
+009674d0		FUN_009674d0	function	user	0095b090
+009682b0		FUN_009682b0	function	user	0095bde0
+00968300	MATCH_MANAGER	assign_places	function	user	0095be30
+0096a1e0		FUN_0096a1e0	function	user	0095dbb0
+0096a2f0		FUN_0096a2f0	function	user	0095dcc0
+0096a390		FUN_0096a390	function	user	0095dd60
+0096a3f0		FUN_0096a3f0	function	user	0095ddc0
+0096a4a0		FUN_0096a4a0	function	user	0095de70
+0096a530		FUN_0096a530	function	user	0095df00
+0096a590		FUN_0096a590	function	user	0095df60
+0096a660		FUN_0096a660	function	user	0095e030
+0096bcc0	MATCH_MANAGER	balance_lines	function	user	0095f560
+0096beb0		FUN_0096beb0	function	user	0095f750
+0096c070		FUN_0096c070	function	user	0095f910
+009797b0	STRING	widen_chars	function	user	
+00979f90	STRING	shared_arena_alloc	function	user	0096cd30
+0097a6f0	STRING	shared_text_intern	function	user	0096d400
+0097ab00	STRING	assign	function	user	0096d800
+0097abc0	STRING	init_empty	function	user	0096d8a0
+0097acb0	STRING	destroy	function	user	0096d990
+0097b4b0	STRING	text_set_chars	function	user	0096df40
+0097cbb0	STRING	set_text	function	user	0096f1d0
+0097cd70	STRING	construct	function	user	0096f310
+009be430	STRING	node_pool_init	function	user	
+009be450	STRING	node_pool_thread_block	function	user	009afba0
+009be490	STRING	node_pool_take	function	user	009afbe0
+009be530	NODE_POOL	free_node	function	user	009afc80
+009c5440	STRING	text_pool_link	function	user	009b6bc0
+009c5630	STRING	shared_pool_link	function	user	009b6cf0
+009c5710	STRING	text_pool_base_ctor	function	user	009b6d50
+009c58d0	STRING	nop_ret	function	user	009b6ef0
+009c5f40	STRING	heap_pool_alloc	function	user	009b6de0
+009c60e0	STRING	block_manager_tidy	function	user	009b6ff0
+009c6220	STRING	text_block_ctor	function	user	009b7130
+009c62b0	STRING	block_full	function	user	009b71b0
+009c62c0	STRING	block_give_back	function	user	009b71c0
+009c6340	STRING	block_compact	function	user	009b7240
+009c63a0	STRING	block_alloc	function	user	009b72b0
+009c6410	STRING	block_manager_alloc	function	user	009b7340
+009c6530	STRING	small_pool_keep	function	user	009b7480
+009c6560	STRING	small_pool_alloc	function	user	009b74b0
+009c6690	STRING	block_empty	function	user	009b75c0
+009c68a0	STRING	shared_pool_alloc	function	user	009b7600
+009c68d0	STRING	small_pool_tidy	function	user	009b7630

@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Byte-level read check, part 1: replay fixture cases in the original and
+record which bytes it reads.
+
+Fixture worlds hold every page, so the oracle tests cannot see a port that
+reads a field the original never touches; the shadow run then fails on an
+"untracked read". This replays each sampled case of the chosen fixture
+files in the original (Unicorn, a mem-read hook outside the stack), checks
+the case still reproduces (return values and memory changes), and writes
+the bytes read per case. tools/match-oracle/readcheck.js then replays the
+same cases on the port and reports every byte the port reads that the
+original neither read nor wrote.
+
+    copy/venv-oracle/bin/python -I tools/match-oracle/readcheck.py OUT_DIR PREFIX... [--per-file 300] [--seed 1]
+    node tools/match-oracle/readcheck.js OUT_DIR
+
+PREFIX matches fixture names in copy/fixtures/match (a trailing '*' is
+implied). Cases whose world needs Python hooks of its generator (some
+stand-in worlds) do not reproduce on a plain machine; they are counted as
+"not reproduced" and skipped, not checked. Output (scratch, exe-derived:
+keep it under copy/ or a scratch dir): one OUT_DIR/<fixture>.reads.json per
+fixture file.
+"""
+import argparse
+import base64
+import glob
+import gzip
+import json
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from machine import HEAP, STACK, STACK_SIZE, OracleError, s32  # noqa: E402
+import oracle_lib  # noqa: E402
+from trace_match import page_diff  # noqa: E402
+import check_samples as CS  # noqa: E402  (sets the 4.1.5 target)
+from unicorn import UC_HOOK_MEM_READ  # noqa: E402
+
+FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
+SAMPLES = os.path.join(CS.ROOT, 'copy', 'fixtures')
+
+
+def load_world(path):
+    doc = json.load(open(path))
+    if 'world_ref' in doc:
+        w = json.load(open(os.path.join(SAMPLES, doc['world_ref'])))
+        ref = doc['world_ref']
+    else:
+        w = {k: v for k, v in doc.items() if k != 'cases'}
+        ref = os.path.basename(path)
+    w['heap'] = gzip.decompress(base64.b64decode(w['world']))
+    return doc, w, ref
+
+
+def ret_ok(eax, ret):
+    if ret is None or not isinstance(ret, int):
+        return True
+    e = eax & 0xffffffff
+    return ret in (s32(e), e, e & 0xff, e & 0xffff, s32((e & 0xff) << 24) >> 24, s32((e & 0xffff) << 16) >> 16)
+
+
+class Reader(CS.Checker):
+    """check_samples.Checker with every call of the case run (not only the
+    first) and the reads recorded."""
+
+    def __init__(self):
+        super().__init__()
+        self.hooked = set()
+        self.on = False
+        self.reads = set()
+
+    def hook(self, mc):
+        if id(mc) in self.hooked:
+            return
+
+        def h(uc, acc, addr, size, val, _):
+            if self.on and not (STACK <= addr < STACK + STACK_SIZE):
+                self.reads.update(range(addr, addr + size))
+        mc.uc.hook_add(UC_HOOK_MEM_READ, h)
+        self.hooked.add(id(mc))
+
+    def run_case(self, w, case, ref):
+        mc = self.machine(w, ref)
+        self.hook(mc)
+        mc.reset_data()
+        if 'standin' in w:
+            at, data, state = w['standin']
+            mc.write(at, gzip.decompress(base64.b64decode(data)))
+            CS.restore_standins(mc.standin_db, state)
+        lo = w['image_base']
+        img = bytearray(CS.image(w['image_file']))
+        for a, hx in w['image_changes']:
+            b = bytes.fromhex(hx)
+            img[a - lo:a - lo + len(b)] = b
+        mc.write(lo, bytes(img))
+        heap = w['heap']
+        mc.write(HEAP, heap)
+        top = getattr(mc, 'high_water', mc.brk)
+        if top > HEAP + len(heap):
+            mc.write(HEAP + len(heap), bytes(top - HEAP - len(heap)))
+        mc.brk = case.get('brk', HEAP + len(heap))
+        mc.sizes = {a: n for a, n in w['sizes']}
+        mc.sizes.update({a: n for a, n in case.get('sizes', [])})
+        mc.write(STACK, bytes(STACK_SIZE))
+        stack_runs = []
+        for a, hx in case['writes']:
+            b = bytes.fromhex(hx)
+            mc.write(a, b)
+            if STACK <= a < STACK + STACK_SIZE:
+                stack_runs.append((a, len(b)))
+        before_heap = mc.read(HEAP, mc.brk - HEAP)
+        before_img = mc.read(lo, len(img))
+        before_stack = [(a, mc.read(a, n)) for a, n in stack_runs]
+        sp, align = (min(a for a, _ in stack_runs) - 0x10 if stack_runs else None), True
+        if 'esp' in case:
+            for a, hx in case.get('stack_below') or []:
+                mc.write(a, bytes.fromhex(hx))
+            sp, align = case['esp'] + 4 + 4 * len(case['calls'][0]['args']), False
+        r = case.get('regs', {})
+        mc.high_water = max(mc.brk, case.get('brk', 0))
+        self.reads = set()
+        self.on = True
+        try:
+            for i, call in enumerate(case['calls']):
+                first = i == 0
+                eax, _ = mc.call(int(call['fn'], 16), call['args'], ecx=call['ecx'],
+                                 edx=r.get('edx', 0) if first else 0, limit=2_000_000_000,
+                                 sp=sp if first else None, align=align if first else True,
+                                 regs=case.get('regs') if first else None)
+                if not ret_ok(eax, call['ret']):
+                    return f'call {i} returned {s32(eax)}, recorded {call["ret"]}', None
+        finally:
+            self.on = False
+        mc.high_water = max(mc.high_water, mc.brk)
+        got = (page_diff(before_heap, mc.read(HEAP, mc.brk - HEAP), HEAP)
+               + page_diff(before_img, mc.read(lo, len(img)), lo))
+        for a, b in before_stack:
+            got += oracle_lib.diff(b, mc.read(a, len(b)), a)
+        norm = lambda runs: sorted(oracle_lib.merge(sorted([list(x) for x in runs])))
+        if norm(got) != norm(case['changes']):
+            return 'memory changes differ', None
+        runs = []
+        for a in sorted(self.reads):
+            if runs and runs[-1][0] + runs[-1][1] == a:
+                runs[-1][1] += 1
+            else:
+                runs.append([a, 1])
+        return None, runs
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('out')
+    ap.add_argument('prefix', nargs='+')
+    ap.add_argument('--per-file', type=int, default=300)
+    ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--skip-done', action='store_true')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    files = sorted({f for p in a.prefix for f in glob.glob(os.path.join(FIX, p.rstrip('*') + '*.json'))})
+    rd = Reader()
+    for f in files:
+        name = os.path.basename(f)[:-5]
+        out = os.path.join(a.out, name + '.reads.json')
+        if a.skip_done and os.path.exists(out):
+            continue
+        try:
+            doc, w, ref = load_world(f)
+        except Exception as e:            # noqa: BLE001
+            print(f'{name}: cannot load ({e})', flush=True)
+            continue
+        idx = list(range(len(doc['cases'])))
+        if len(idx) > a.per_file:
+            idx = sorted(random.Random(f'{a.seed}:{name}').sample(idx, a.per_file))
+        recs, bad, why = [], 0, {}
+        for i in idx:
+            try:
+                err, runs = rd.run_case(w, doc['cases'][i], ref)
+            except (OracleError, Exception) as e:    # noqa: BLE001
+                err, runs = str(e)[:80], None
+            if err:
+                bad += 1
+                k = err.split(':')[0][:50]
+                why[k] = why.get(k, 0) + 1
+                continue
+            recs.append({'case': i, 'reads': runs})
+        json.dump({'fixture': name, 'cases': recs, 'not_reproduced': bad, 'why': why}, open(out, 'w'))
+        print(f'{name}: {len(recs)} recorded, {bad} not reproduced {why if why else ""}', flush=True)
+
+
+if __name__ == '__main__':
+    main()

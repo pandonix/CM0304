@@ -809,9 +809,14 @@ def run_match(job):
     for r in mism:
         tk = r.get('tick')
         r['minute'] = sh.tick_info.get(tk, (None, None))[1] if tk is not None else None
-    det = (res == prof['result'] and
-           all(sh.count[int(f, 16)] == n for f, n in prof['calls'].items()) and
-           sum(sh.count.values()) == sum(prof['calls'].values()))
+    det_counts = [(f, n, sh.count[int(f, 16)]) for f, n in prof['calls'].items() if sh.count[int(f, 16)] != n]
+    det_detail = {'result_same': res == prof['result'], 'count_diffs': det_counts[:20],
+                  'pass1_total': sum(prof['calls'].values()), 'pass2_total': sum(sh.count.values())}
+    det = (det_detail['result_same'] and not det_counts and
+           det_detail['pass1_total'] == det_detail['pass2_total'])
+    if not det:
+        extra = sorted((f'{f:08x}', c) for f, c in sh.count.items() if c and f'{f:08x}' not in prof['calls'])
+        det_detail['pass2_only'] = extra[:20]
     total = sum(prof['calls'].values())
     checked = sum(sh.checked.values())
     fns_called = sorted(f for f, n in prof['calls'].items() if n)
@@ -836,6 +841,7 @@ def run_match(job):
         'replay': res, 'save_result': truth,
         'reproduced': bool(truth and res['score'] == truth['score'] and res['half_time'] == truth['half_time']),
         'deterministic': det,
+        'det_detail': None if det else det_detail,
         'ports': len(table), 'functions_called': len(fns_called),
         'calls': total, 'checked': checked, 'checked_by_reason': dict(sh.reasons),
         'branch_classes': classes,
