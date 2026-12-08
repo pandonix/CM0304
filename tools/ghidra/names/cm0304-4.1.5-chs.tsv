@@ -425,3 +425,16 @@ address	namespace	name	kind	source	addr_410
 0095cee0	MATCH_PLAYER	flag882_8	function	user	00950bb0
 008f3ee0	MATCH_PLAYER	flag882_30	function	user	008e9820
 008f3e60	MATCH_PLAYER	flag882_38_line	function	user	008e97a0
+008f4100	MATCH_PLAYER	roll_818	function	user	008e9a40
+00901b00	MATCH_PLAYER	at_crossing_point	function	user	008f7350
+008f4310	MATCH_PLAYER	instr_hi_80	function	user	008e9c50
+008f4320	MATCH_PLAYER	instr_hi_800	function	user	008e9c60
+008f40a0	MATCH_PLAYER	roll_c10	function	user	008e99e0
+005ac620	MATCH	holder_flag_8ad	function	user	005ab230
+008f9130	MATCH_PLAYER	pace_with_bec	function	user	008ee980
+008c99c0	MATCH_PERSON	pace_with_c0	function	user	008bfa90
+008f8ea0	MATCH_PLAYER	mates_near	function	user	008ee6f0
+008f85b0	MATCH_PLAYER	rating_by_distance	function	user	008ede60
+00909910	MATCH_PLAYER	drive_figure	function	user	008fedb0
+00904050	MATCH_PLAYER	corner_choice	function	user	008f97c0
+00933990	MATCH_PLAYER	kick_plan	function	user	009234a0

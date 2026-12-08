@@ -429,3 +429,16 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 0095cee0	MATCH_PLAYER::flag882_8	35	src/core/sort-keys.js flag8	fn-verified	4.1.5	3000+15real	P3-Q: branches 4/4; mutation 206/218 file (12 equivalent); shadow 0 mismatches (1053 incl. 111 qsort calls, 1464)	00950bb0
 008f3ee0	MATCH_PLAYER::flag882_30	35	src/core/sort-keys.js flag30	fn-verified	4.1.5	3000+18real	P3-Q: branches 4/4; mutation 206/218 file (12 equivalent); shadow 0 mismatches (1053 incl. 111 qsort calls, 1464)	008e9820
 008f3e60	MATCH_PLAYER::flag882_38_line	40	src/core/sort-keys.js flag38Line	fn-verified	4.1.5	3000+18real	P3-Q: branches 6/6; mutation 206/218 file (12 equivalent); shadow 0 mismatches (1053 incl. 111 qsort calls, 1464)	008e97a0
+008f4100	MATCH_PLAYER::roll_818	14	src/core/kick-helpers.js rollByte818	fn-verified	4.1.5	~2000+28real	P3-B: rand(i8 +0x818); shadow 0 mismatches (1050, 1052, 1464)	008e9a40
+00901b00	MATCH_PLAYER::at_crossing_point	14	src/core/kick-helpers.js atCrossingPoint	fn-verified	4.1.5	~2000+32real	P3-B: crossingPoint(own x,y); shadow 0 mismatches	008f7350
+008f4310	MATCH_PLAYER::instr_hi_80	15	src/core/kick-helpers.js instrHigh80	fn-verified	4.1.5	~2000+27real	P3-B: u64 test of +0xc68, answer in edx (eax 0); fixtures record edx; shadow checks memory only (edx not compared yet)	008e9c50
+008f4320	MATCH_PLAYER::instr_hi_800	15	src/core/kick-helpers.js instrHigh800	fn-verified	4.1.5	~2000+17real	P3-B: as 008f4310, bit 0x800; edx return not compared by shadow yet	008e9c60
+008f40a0	MATCH_PLAYER::roll_c10	16	src/core/kick-helpers.js rollC10	fn-verified	4.1.5	~2000+6real	P3-B: rand(+0xc10+2); shadow 0 mismatches	008e99e0
+005ac620	MATCH::holder_flag_8ad	26	src/core/kick-helpers.js holderFlag8ad	fn-verified	4.1.5	~2000+35real	P3-B: +0x423f8 player with +0x8ad; shadow 0 mismatches	005ab230
+008f9130	MATCH_PLAYER::pace_with_bec	31	src/core/kick-helpers.js paceWithBec	fn-verified	4.1.5	~2000+17real	P3-B: paceA + min(+0xbec-70, 0); shadow 0 mismatches	008ee980
+008c99c0	MATCH_PERSON::pace_with_c0	85	src/core/kick-helpers.js paceWithC0	fn-verified	4.1.5	~2000+18real	P3-B: mutation survivors equivalent (halving); shadow 0 mismatches	008bfa90
+008f8ea0	MATCH_PLAYER::mates_near	133	src/core/kick-helpers.js matesNear	fn-verified	4.1.5	2000+16real	P3-B: team list walked twice (counts double); shadow 0 mismatches	008ee6f0
+008f85b0	MATCH_PLAYER::rating_by_distance	298	src/core/kick-helpers.js rating	fn-verified	4.1.5	2400+30real	P3-B: shadow 0 mismatches	008ede60
+00909910	MATCH_PLAYER::drive_figure	384	src/core/kick-helpers.js driveFigure	fn-verified	4.1.5	2400+18real	P3-B: leaves rand(5000) in 00dbf118; shadow 0 mismatches	008fedb0
+00904050	MATCH_PLAYER::corner_choice	1216	src/core/kick-helpers.js cornerChoice	fn-verified	4.1.5	7400+12real	P3-B: 14 dead directions proven; angle-table overrun case; fixed read order (rating read only where returned, as the original); shadow 0 mismatches (1050: 13 calls, 1464: 5 calls)	008f97c0
+00933990	MATCH_PLAYER::kick_plan	42501	src/core/kick-plan.js kickPlan	in-progress	4.1.5	3000 block P0	P3-B: block P0 verified by frame probes, shadow early-return path 0 mismatches; rest waits on 00912020	009234a0
