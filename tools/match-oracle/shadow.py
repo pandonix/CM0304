@@ -338,11 +338,32 @@ class Checker:
     # stand-in trap still stops the check (int3).
     EVENT_LIST = 0x00eecb9c
 
+    # P3-E4: the same for exactly two more gets, the tactic library's
+    # (replay_pkm.install_tactic_library): the process registry's get(id)
+    # (the list at [0x00eee4fc]) and the tactic server's list get(index)
+    # (server +8). Both are lookups of stored records (missing=True: no
+    # stand-in is made), so serving them early changes nothing either.
+    PROCESSES = 0x00eee4fc
+
+    def served_lists(self):
+        """The list objects whose get the checker serves (see above)."""
+        if getattr(self, '_served', None) is None:
+            self._served = {self.EVENT_LIST}
+            stored = getattr(self.db, 'stored', {})
+            reg, = struct.unpack('<I', bytes(self.main.uc.mem_read(self.PROCESSES, 4)))
+            if reg and 'processes' in stored and 'tactic library' in stored:
+                self._served.add(reg)
+                self._served.update(s + 8 for s in stored['processes'].values() if s)
+        return self._served
+
     def _event_list(self, uc, addr, size, _):
         main = self.main
-        vt, = struct.unpack('<I', bytes(main.uc.mem_read(self.EVENT_LIST, 4)))
+        ecx = uc.reg_read(X.UC_X86_REG_ECX)
+        if ecx not in self.served_lists():
+            return
+        vt, = struct.unpack('<I', bytes(main.uc.mem_read(ecx, 4)))
         get, = struct.unpack('<I', bytes(main.uc.mem_read(vt + 0x24, 4))) if vt else (0,)
-        if addr != get or addr not in self.db.handlers or uc.reg_read(X.UC_X86_REG_ECX) != self.EVENT_LIST:
+        if addr != get or addr not in self.db.handlers:
             return
         esp = uc.reg_read(X.UC_X86_REG_ESP)
         words = bytes(uc.mem_read(esp, 8))
@@ -561,7 +582,26 @@ class Shadow:
             self.tee.write(b)
 
     def start_worker(self):
-        self._frame('I', json.dumps({'max_dumps': self.a.dumps}).encode())
+        init = {'max_dumps': self.a.dumps}
+        lib = self.tactic_library()
+        if lib:
+            init['tactic_library'] = lib
+        self._frame('I', json.dumps(init).encode())
+
+    def tactic_library(self):
+        """P3-E4: what the replay's tactic library lists hold (list address
+        -> index -> record), for the port's model of them
+        (src/core/tactic-library.js replayWorld); None without a replay."""
+        db = getattr(getattr(self.mt, 'rp', None), 'db', None)
+        stored = getattr(db, 'stored', {})
+        if 'processes' not in stored or 'tactic library' not in stored:
+            return None
+        reg = self.mc.u32(Checker.PROCESSES)
+        lists = {str(reg): {str(i): s for i, s in stored['processes'].items()}}
+        for s in stored['processes'].values():
+            if s:
+                lists[str(s + 8)] = {str(i): t for i, t in stored['tactic library'].items()}
+        return {'lists': lists}
 
     def end_worker(self):
         self._frame('E', b'')

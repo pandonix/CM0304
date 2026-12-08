@@ -18,7 +18,10 @@
 //   node src/io/shadow-run.js --repro-dir <dir> (rerun captured samples whose function is ported)
 //
 // Stream: frames [u32 length][u8 type][payload], little-endian.
-//   'I' JSON {max_dumps?}                                     set-up
+//   'I' JSON {max_dumps?, tactic_library?}                    set-up
+//       tactic_library (P3-E4): the replay's tactic library lists (list
+//       address -> index -> record), the ports' model of those stand-ins
+//       (src/core/tactic-library.js replayWorld).
 //   'P' u32 page, 4096 bytes                                  page content
 //   'D' u32 page, then runs (u16 offset, u16 length, bytes)   page delta
 //   'C' u32 header length, JSON header, then runs (u32 addr, u32 length, bytes)
@@ -31,6 +34,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { PORTS } = require('../test/ports.js');
 const START = require('../core/start.js');
+const TL = require('../core/tactic-library.js');
 
 const PAGE = 4096;
 const hex = n => '0x' + (n >>> 0).toString(16).padStart(8, '0');
@@ -226,6 +230,7 @@ class Worker {
     const base = new Map();
     for (const p of h.pages) base.set(p, this.cache.get(p) || this.page(p));
     const m = new PagedMem(base, h.brk, h.sizes || []);
+    if (this.tacticLibrary) m.tacticLibrary = this.tacticLibrary;
     const match = (h.match || this.match) >>> 0;
     if (match) m.hooks.randLog = v => START.stepArrayAppend(m, m.u32(match + 0x427a8), v);
     let got, err = null;
@@ -360,6 +365,7 @@ function serve(outDir) {
         const o = JSON.parse(body.toString('utf8'));
         w.match = (o.match || 0) >>> 0;
         if (o.max_dumps !== undefined) w.maxDumps = o.max_dumps;
+        if (o.tactic_library) w.tacticLibrary = TL.replayWorld(o.tactic_library);
         w.emit({ type: 'ready', ports: Object.keys(PORTS).length });
       } else if (type === 'E') {
         w.emit({ type: 'summary', ...w.stats });

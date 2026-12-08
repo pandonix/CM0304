@@ -566,3 +566,6 @@ address	namespace	name	kind	source	addr_410
 008f42a0	MATCH_PLAYER	instruction_4000	function	user	008e9be0
 009015d0	MATCH_PLAYER	roll_c38	function	user	008f6e20
 0091cd80	MATCH_PLAYER	choose_challenge	function	user	00911840
+00968f30	MATCH_MANAGER	load_tactics	function	user	0095ca60
+008bd120	TACTICS	operator_assign	function	user	008b35b0
+009824d0	PROCESS_REGISTRY	get_process	function	user	00974600
