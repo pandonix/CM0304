@@ -98,8 +98,52 @@ class Checker:
             rp = replay_pkm.Replay(os.path.join(ROOT, src['save_dir']), '4.1.5')
             rp.build(os.path.join(ROOT, src['pkm']), start=False)
             rp.mc.standin_db = rp.db
+            # the trap of the match-event list's get(i) in this build (see legacy_traps)
+            rp.mc.events_get_trap = rp.mc.u32(rp.mc.u32(oracle_lib.A(replay_pkm.EVENTS)) + 0x24)
             self.replays[key] = rp.mc
         return self.replays[key]
+
+    def legacy_traps(self, mc, w):
+        """Trap and handler tables for a world traced by an older replay build.
+
+        The stand-ins' vtables (in the world's heap) hold trap addresses, one
+        16-byte slot per (list, vtable slot) in the order the replay built its
+        lists. Runs traced before the replay gained a list (the clubs added
+        by the archive, built just before the match-event list) have every
+        later trap 35 slots lower, so their event-list get(i) lands on
+        another list's trap. Returns (traps, handlers) that put the old
+        addresses on the current handlers, or None when the world's event
+        list already uses this build's traps."""
+        import replay_pkm
+        db = mc.standin_db
+        img_base = w['image_base']
+        at = oracle_lib.A(replay_pkm.EVENTS)
+        img = image(w['image_file'])
+        vt = struct.unpack_from('<I', img, at - img_base)[0]
+        for a, hx in w['image_changes']:
+            b = bytes.fromhex(hx)
+            if a <= at < a + len(b) - 3:
+                vt = struct.unpack_from('<I', b, at - a)[0]
+        heap = w['heap']
+        if not HEAP <= vt < HEAP + len(heap) - 0x28:
+            return None
+        old = struct.unpack_from('<I', heap, vt - HEAP + 0x24)[0]
+        cur = mc.events_get_trap
+        if old == cur or not db.TRAPS <= old < cur:
+            return None
+        i_old, i_cur = (old - db.TRAPS) // 16, (cur - db.TRAPS) // 16
+        # the slots in between must be whole lists the old build did not have,
+        # ending where the event list's own vtable starts
+        hi = db.traps.index(('list events', 0))
+        lo = hi - (i_cur - i_old)
+        if not 0 < lo < hi or not db.traps[lo][0].startswith('list ') or db.traps[lo - 1][0] == db.traps[lo][0]:
+            return None
+        shift = 16 * (hi - lo)
+        edge = db.TRAPS + 16 * lo
+        handlers = {a: f for a, f in db.handlers.items() if a < edge}
+        handlers.update({a - shift: f for a, f in db.handlers.items() if a >= edge + shift})
+        traps = db.traps[:lo] + db.traps[hi:]
+        return traps, handlers
 
     def run(self, w, case, ref=''):
         mc = self.machine(w, ref)
@@ -147,8 +191,17 @@ class Checker:
             sp, align = case['esp'] + 4 + 4 * len(case['calls'][0]['args']), False
         r = case.get('regs', {})
         mc.high_water = max(mc.brk, case.get('brk', 0))
-        eax, _ = mc.call(int(call['fn'], 16), call['args'], ecx=call['ecx'], edx=r.get('edx', 0), limit=2_000_000_000, sp=sp, align=align,
-                         regs=case.get('regs'))
+        legacy = self.legacy_traps(mc, w) if 'standin' in w and hasattr(mc, 'events_get_trap') else None
+        if legacy:
+            db = mc.standin_db
+            keep = db.traps, db.handlers
+            db.traps, db.handlers = legacy
+        try:
+            eax, _ = mc.call(int(call['fn'], 16), call['args'], ecx=call['ecx'], edx=r.get('edx', 0), limit=2_000_000_000, sp=sp,
+                             align=align, regs=case.get('regs'))
+        finally:
+            if legacy:
+                db.traps, db.handlers = keep
         mc.high_water = max(mc.high_water, mc.brk)
         got = (page_diff(before_heap, mc.read(HEAP, mc.brk - HEAP), HEAP)
                + page_diff(before_img, mc.read(lo, len(img)), lo))
@@ -169,6 +222,9 @@ def main():
     ap.add_argument('--per-file', type=int, default=2)
     ap.add_argument('--max-files', type=int, default=0)
     ap.add_argument('--seed', type=int, default=1)
+    ap.add_argument('--fn', action='append', default=[], help='only samples of this function (4.1.5 address, repeatable)')
+    ap.add_argument('--runs', help='only worlds of these runs (comma list, e.g. t415-1652,t415-2855)')
+    ap.add_argument('--out', help='result file (default match-samples/check.json)')
     ap.add_argument('--replay', action='append', default=[], metavar='RUN=PKM',
                     help='archive of a traced run whose worlds predate the recorded replay source')
     a = ap.parse_args()
@@ -177,6 +233,9 @@ def main():
     r = random.Random(a.seed)
     if a.max_files:
         files = r.sample(files, min(a.max_files, len(files)))
+    if a.runs:
+        runs = a.runs.split(',')
+        files = [f for f in files if any(f'-{x}-' in os.path.basename(f) for x in runs)]
     files.sort(key=lambda f: json.load(open(f))['world_ref'])     # one world load per epoch
     ck = Checker(dict(x.split('=', 1) for x in a.replay))
     per_fn = collections.defaultdict(lambda: {'ok': 0, 'failed': 0, 'first_failure': None})
@@ -184,7 +243,10 @@ def main():
     for f in files:
         doc = json.load(open(f))
         w = world(doc['world_ref'])
-        cases = doc['cases'][:a.per_file] if a.per_file else doc['cases']
+        cases = doc['cases']
+        if a.fn:
+            cases = [c for c in cases if c['calls'][0]['fn'] in a.fn]
+        cases = cases[:a.per_file] if a.per_file else cases
         for c in cases:
             fn = c['calls'][0]['fn']
             try:
@@ -199,7 +261,7 @@ def main():
                 x['failed'] += 1
                 x['first_failure'] = x['first_failure'] or f'{os.path.basename(f)}: {why}'
                 reasons[why if not why.startswith('returned') else 'return value differs'] += 1
-    out = os.path.join(SAMPLE_DIR, 'check.json')
+    out = a.out or os.path.join(SAMPLE_DIR, 'check.json')
     json.dump({'files': len(files), 'functions': per_fn}, open(out, 'w'), indent=1)
     ok = sum(x['ok'] for x in per_fn.values())
     bad = sum(x['failed'] for x in per_fn.values())

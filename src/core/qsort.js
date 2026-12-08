@@ -15,6 +15,7 @@
 (function (root) {
   'use strict';
   const Q = typeof require === 'function' ? require('./cached.js') : root.CMCached;
+  const SK = typeof require === 'function' ? require('./sort-keys.js') : root.CMSortKeys;
 
   function swap(m, a, b, width) {
     if (a === b) return;
@@ -235,14 +236,14 @@
     m.i32(p + 0xbd0) - m.i32(p + 0xbc4) - m.i32(p + 0xba0) + m.i32(p + 0xbe8) + m.i32(p + 0xba4) +
     m.i32(p + 0x348) + availability(m, p)) | 0, false);
 
-  // 4.1.5 address -> comparator. Not ported yet: 0096c1e0, 0096c300,
-  // 0096c420, 0096c5d0 (they rate players for positions through functions
-  // of the selection code).
+  // 4.1.5 address -> comparator. The four position comparators 0096c1e0,
+  // 0096c300, 0096c420 and 0096c5d0 live in sort-keys.js.
   const COMPARATORS = {
     0x0096a1e0: bySlotFitness, 0x0096a2f0: bySlot, 0x0096a390: byForm, 0x0096a3f0: byFitness,
     0x0096a4a0: byFormNeed, 0x0096a530: byFormLessTired, 0x0096a590: byWorkRate, 0x0096a660: byC0c,
     0x0096beb0: bySubstitution, 0x0096c070: byTiredness,
   };
+  Object.assign(COMPARATORS, SK.COMPARATORS);
   function comparator(addr) {
     const f = COMPARATORS[addr >>> 0];
     if (!f) throw new Error('qsort: comparator 0x' + (addr >>> 0).toString(16) + ' not ported');

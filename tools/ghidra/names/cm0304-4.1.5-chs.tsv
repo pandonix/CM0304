@@ -392,3 +392,36 @@ address	namespace	name	kind	source	addr_410
 00928c90	MATCH_PLAYER	schedule_decision	function	user	00919ef0
 0093e250	MATCH_PLAYER	go_down	function	user	0092d8d0
 0090e7c0	MATCH_PLAYER	take_kick	function	user	00903840
+008f3d90	MATCH_PERSON	roll_348	function	user	008e96d0
+008f40d0	MATCH_PLAYER	roll_c28	function	user	008e9a10
+008f3f90	MATCH_PLAYER	roll_bb0	function	user	008e98d0
+008f4000	MATCH_PLAYER	roll_bbc	function	user	008e9940
+008f4010	MATCH_PLAYER	roll_bc0	function	user	008e9950
+008f4060	MATCH_PLAYER	roll_bf4	function	user	008e99a0
+008f4080	MATCH_PLAYER	roll_c04	function	user	008e99c0
+008cd510	MATCH_PERSON	heading_to_person	function	user	008c3280
+008f4330	MATCH_PLAYER	instruction_20000000	function	user	008e9c70
+008f6b40	MATCH_PLAYER	is_match_42410	function	user	008ec470
+008cd4f0	MATCH_PERSON	distance_to_person	function	user	008c3260
+008f90b0	MATCH_PLAYER	bb0_third	function	user	008ee900
+00907140	MATCH_PLAYER	pressure_byte_8b9	function	user	008fc760
+008c6af0	MATCH_PERSON	position_at_no_byte	function	user	008bcc30
+00904e40	MATCH_PLAYER	in_own_box	function	user	008fa5b0
+008f41b0	MATCH_PLAYER	instruction_8	function	user	008e9af0
+008f4200	MATCH_PLAYER	instruction_10	function	user	008e9b40
+008f6c40	MATCH_PLAYER	point_in_own_box	function	user	008ec570
+008f6ea0	MATCH_PLAYER	point_in_own_corner	function	user	008ec7e0
+009051c0	MATCH_PLAYER	ba8_product	function	user	008fa920
+008f63b0	MATCH_PLAYER	corner_count_far	function	user	008ebcc0
+008f5e70	MATCH_PLAYER	wing_count	function	user	008eb780
+008f6200	MATCH_PLAYER	corner_count_near	function	user	008ebb10
+008ca380	MATCH_PERSON	offside_line_view	function	user	008c0450
+008ca8c0	MATCH_PERSON	judge_offside	function	user	008c0990
+008dca40	MATCH	path_risk	function	user	008d2330
+0096c1e0		cmp_position_c08_wide	function	user	0095fa80
+0096c300		cmp_position_c08_centre	function	user	0095fba0
+0096c420		cmp_position_bb0_centre	function	user	0095fcc0
+0096c5d0		cmp_position_bb0_wide	function	user	0095fe70
+0095cee0	MATCH_PLAYER	flag882_8	function	user	00950bb0
+008f3ee0	MATCH_PLAYER	flag882_30	function	user	008e9820
+008f3e60	MATCH_PLAYER	flag882_38_line	function	user	008e97a0
