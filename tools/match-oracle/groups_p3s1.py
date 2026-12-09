@@ -24,6 +24,33 @@ stream S1, on cm0304.exe 4.1.5.
                    player with the half-way height over 15 and the x
                    shortfall about 10.
 
+P3-S2 added (same file):
+
+  m4-p3s1-face-*   pass or clear (00920200): an unflipped player near his
+                   own goal whose heading to (x, 0) and to (x, -1) differ
+                   by the angle table's rounding, his own heading 90 off
+                   one of them (the far end in view for one only: the 0x80
+                   flag of path_risk).
+
+  m4-p3s1-qgoal-*, -p351-*, -reachaim-*, -out50-*, -boxstop-*
+                   choose challenge (0091cd80) on groups_p3d's root world:
+                   the near opponent at his goal (0091ef68), the press
+                   figure on 350 / 351 / 352 (0091f0be), the long reach's
+                   bound press / 10 against 600 - cost - draw (0091de4f),
+                   the score on 50 at 0091e8e4, and the box attack's draw
+                   one under the stop figure (0091d78d / 0091d8c4). The
+                   last four aim one draw of the call (aim(): run the call
+                   once, find the draw made at a call site, read the
+                   registers at a later address, rewrite that draw's state
+                   cell).
+
+  m4-p3s1-rk-*     restart move (00928d20) by kind: kind 7 order bits and
+                   clamps, the nudged spot near the goal centre, kind 8's
+                   second point and the man beside the picked-up one, kind
+                   11's watched man, the wall test at 450, even pitch
+                   lengths, kind 3's last role test, kind 4's runner and
+                   side pick.
+
   groups_p3s1.py cover <fn415> [n] [prefix]   branch-direction coverage
 
 Functions are named by 4.1.0 address (oracle_lib.A maps them to 4.1.5).
@@ -41,6 +68,10 @@ import groups_p3m1 as M1                              # noqa: E402
 import groups_p3b2 as B2                              # noqa: E402
 import groups_p3c2 as C2                              # noqa: E402
 import groups_p3g2 as G2                              # noqa: E402
+import groups_p3k1 as K1                              # noqa: E402
+import groups_p3d as D                                # noqa: E402
+import groups_p3g3 as G3                              # noqa: E402
+import groups_p3g4 as G4                              # noqa: E402
 
 # 4.1.5 -> (4.1.0, size, return kind)
 FNS = {
@@ -53,6 +84,7 @@ FNS = {
 RETURNS = dict(M1.RETURNS)
 RETURNS.update(B2.RETURNS)
 RETURNS.update(C2.RETURNS)
+RETURNS.update(G2.RETURNS)
 for _f, (_a, _n, _k) in FNS.items():
     RETURNS[_a] = _k
 
@@ -210,6 +242,545 @@ def gen_air_edges(rec, r):
     return calls
 
 
+# -- pass or clear: facing the far end within a degree of the edge ---------------------
+
+def _s16(v):
+    v &= 0xffff
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _facing(h, t):
+    d = abs(_s16(h - t))
+    if d > 180:
+        d = _s16(360 - d)
+    return d <= 90
+
+
+def gen_clear_face(rec, r):
+    """gen_clear with an unflipped player (+0x5b 0) within 60 of his own
+    goal (x +0x80, y +0x78) whose heading to the far end's centre (x, 0)
+    and to (x, -1) differ by the angle table's rounding (y ending in 4),
+    and his own heading +0x50 90 off one of them: the far end is in view
+    for one and not the other, which decides path_risk's 0x80 flag."""
+    calls = B2.gen_clear(rec, r)
+    mc = rec.mc
+    p = calls[-1][1]
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    rec.i8(p + 0x5b, 0)
+    rec.i8(p + 0x8af, r.choice([0, 0, 1]))
+    for _ in range(200):
+        py = Lh + r.randint(-5, 5) * 10 + (4 - Lh % 10)
+        dx = r.randint(-55, 55)
+        if dx * dx + (py - Lh) ** 2 >= 55 * 55:
+            continue
+        rec.i32(p + 0x48, cx + dx)
+        rec.i32(p + 0x4c, py)
+        h0, h1 = K1.heading_to(mc, p, cx, 0), K1.heading_to(mc, p, cx, -1)
+        if h0 == h1:
+            continue
+        hs = [(t + s) % 360 for t in (h0, h1) for s in (-91, -90, 90, 91)]
+        hs = [h for h in hs if _facing(h, h0) != _facing(h, h1)]
+        if hs:
+            rec.i16(p + 0x50, r.choice(hs))
+            break
+    return calls
+
+
+# -- choose challenge: the near opponent at his goal ------------------------------------
+
+def f_q_goal(rec, r, p):
+    """After groups_p3d's f_box and f_ac4: the opponent p goes for (+0xac4)
+    stands at the goal he attacks (00905080 small, so the 0091ef68 bound
+    (00905080 - 20) * 20 is at or under 0) and the player himself away
+    from his own goal (00905040 over +0x8c8 / 8 + 120)."""
+    mc = rec.mc
+    q = mc.u32(p + 0xac4)
+    if not q:
+        return
+    Lq, cq = mc.i32(q + 0x78), mc.i32(q + 0x80)
+    gy = Lq if mc.u8(q + 0x5b) else 0
+    d = r.choice([0, 5, 10, 19, 20, 21, 25, r.randint(0, 60)])
+    rec.i32(q + 0x48, cq + r.randint(-d, d))
+    rec.i32(q + 0x4c, gy - d if gy else d)
+    if r.random() < 0.8:
+        Lp = mc.i32(p + 0x78)
+        own = Lp if mc.u8(p + 0x5b) == 0 else 0
+        y = r.randint(400, Lp // 2 + 300)
+        rec.i32(p + 0x4c, Lp - y if own else y)
+        rec.i32(p + 0x48, mc.i32(p + 0x80) + r.randint(-200, 200))
+    if r.random() < 0.5:
+        rec.i16(p + 0x882, mc.u16(p + 0x882) & ~1)
+
+
+def _plain_press(rec, r, p, v):
+    """The spot's distance +0x6dc as the frame's press figure (+0x14) to the
+    end: the ball's last bounce not after +0x3f20 and its first tick +4 eight
+    or more before now (no B0 additions)."""
+    mc, m = rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    rec.i32(m + 0x6dc, v)
+    rec.i32(ball + 0x3f20, mc.i32(ball + 8) + r.choice([0, 1, 5]))
+    rec.i32(ball + 4, now - r.choice([8, 9, 12, 20]))
+
+
+def f_p351(rec, r, p):
+    """Nobody to go for (no holder, +0xac4 0) and the press figure on 350 /
+    351 / 352, a large cost and small +0xbd0 / +0xbd4 (the score -cost^2
+    under -150), the player near his own end: 0091f0be's bound."""
+    mc, m = rec.mc, rec.w.match
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(p + 0xac4, 0)
+    rec.i8(p + 0x8a2, 0)
+    rec.i32(m + 0x6d8, r.choice([0, 1, 2, 5]))
+    _plain_press(rec, r, p, r.choice([350, 351, 351, 352]))
+    rec.i32(p + 0x64, r.choice([5, 7, 8, 9, 9]))
+    for o in (0xbd0, 0xbd4):
+        rec.i32(p + o, r.choice([-1, -1, 0, 1]))
+    rec.i16(p + 0x882, mc.u16(p + 0x882) | r.choice([0, 1]))
+    gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+    rec.i32(p + 0x4c, abs(gy - r.randint(0, 299)))
+
+
+def f_reach600(rec, r, p):
+    """An opponent holds the ball, no lunge, the press figure just over 700
+    (the lateness penalty small: +0xbd4 large) and a large pressure: the
+    long reach (0091dde3) and its bound press / 10 against 600 - cost -
+    draw (gen_reach_aimed aims the draw)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    team = mc.u32(p + 0x6c)
+    rec.i32(m + 0x423f8, r.choice([q for q in w.players if mc.u32(q + 0x6c) != team]))
+    rec.i8(p + 0x8a2, 0)
+    rec.i16(p + 0x882, mc.u16(p + 0x882) & ~1)
+    rec.i32(m + 0x6d8, r.choice([0, 1, 2]))
+    rec.i8(p + 0x9bb, 1)
+    rec.i32(p + 0x8b0, r.choice([600, 1000, 2000]))
+    rec.i32(p + 0x64, r.choice([0, 0, 1, 2]))
+    rec.i32(p + 0xbd4, r.choice([100, 1000]))
+    _plain_press(rec, r, p, r.randint(701, 900))
+
+
+# -- aiming one draw of a call at a bound ------------------------------------------------
+
+CHALLENGE = 0x0091cd80
+FEET = 0x00dbf120               # Mv FEET: the foot offsets per heading (0x3c bytes each)
+
+
+def _regs(uc):
+    from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                                   UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP)
+    names = {'eax': UC_X86_REG_EAX, 'ebx': UC_X86_REG_EBX, 'ecx': UC_X86_REG_ECX, 'edx': UC_X86_REG_EDX,
+             'esi': UC_X86_REG_ESI, 'edi': UC_X86_REG_EDI, 'ebp': UC_X86_REG_EBP, 'esp': UC_X86_REG_ESP}
+    out = {}
+    for k, v in names.items():
+        x = uc.reg_read(v)
+        out[k] = x - (1 << 32) if x & 0x80000000 else x
+    return out
+
+
+def aim(rec, call, site, at, want, fn=CHALLENGE, size=9438):
+    """Run the call once in the original without recording it (as
+    groups_p2l.probe_draws), find the first draw of the match RANDOM made
+    from the call instruction `site` of fn, and the registers at `at` after
+    it; want(regs, r0, n) gives the tempered value that draw should read
+    (r0 its present result, n its range) or None. That state cell is then
+    written, so only this one draw changes. Returns True when aimed."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_ESP
+    mc = rec.mc
+    st0 = rec.w.match + L.MATCH_RANDOM + 4
+    s = {'last': None, 'draw': None, 'regs': None}
+
+    def h_fn(uc, addr, sz, _):
+        s['last'] = addr
+        if addr == at and s['draw'] is not None and s['regs'] is None:
+            s['regs'] = _regs(uc)
+
+    def h_get(uc, addr, sz, _):
+        if s['draw'] is not None or s['last'] != site:
+            return
+        st = uc.reg_read(UC_X86_REG_ECX)
+        if st != st0:
+            return
+        n = int.from_bytes(uc.mem_read(uc.reg_read(UC_X86_REG_ESP) + 4, 4), 'little', signed=True)
+        idx = int.from_bytes(uc.mem_read(st + 0x9c0, 4), 'little')
+        s['draw'] = (idx - 1, n) if idx else (None, n)
+    hs = [mc.uc.hook_add(UC_HOOK_CODE, h_fn, begin=fn, end=fn + size),
+          mc.uc.hook_add(UC_HOOK_CODE, h_get, begin=L.RANDOM_GET_415, end=L.RANDOM_GET_415)]
+    try:
+        mc.call(call[0], call[2], ecx=call[1])
+    except oracle_lib.OracleError:
+        pass
+    finally:
+        for h in hs:
+            mc.uc.hook_del(h)
+    for page in rec.dirty:
+        mc.write(page << 12, bytes(rec.reference(page)))
+    for a, hx in rec.writes:
+        mc.write(a, bytes.fromhex(hx))
+    mc.brk = rec.w.end
+    mc.sizes = dict(rec.w.sizes)
+    if s['draw'] is None or s['regs'] is None or s['draw'][0] is None:
+        return False
+    cell, n = s['draw']
+    if n <= 0:
+        return False
+    r0 = L._draw(L._temper(mc.u32(st0 + 4 * cell)), n)
+    y = want(s['regs'], r0, n)
+    if y is None or not 0 <= y <= 0x7fffffff:
+        return False
+    rec.i32(st0 + 4 * cell, L._untemper(y))
+    return True
+
+
+def y_for(v, n):
+    """The smallest tempered value that draws v below n."""
+    return -((-v << 31) // n)
+
+
+def gen_reach_aimed(rec, r):
+    """f_reach600's cases with the pressure draw at 0091de10 aimed so that
+    600 - cost - draw lands on press / 10 - 1 (an even one now and then:
+    the |1 mutant), on it or one over."""
+    calls = D.root_call(rec, r, force=f_reach600)
+    d = r.choice([-1, -1, 0, 1])
+
+    def want(g, r0, n):
+        v = r0 + g['ecx'] - g['eax'] - d
+        return y_for(v, n) if 0 <= v < n else None
+    aim(rec, calls[-1], 0x0091de10, 0x0091de4d, want)
+    return calls
+
+
+def gen_out50(rec, r):
+    """An opponent holds the ball (B10, 0091e518), the restart spot in the
+    box p attacks but not one he may attack (+0x882 bit 0 clear), the
+    holder's own draws 0 (+0xbb8 -1) and his +0x9bc low: the score is
+    roll(+0xbdc) * draw(+0x344) * cost, aimed at 50 (draw(+0x344) at 1,
+    roll(+0xbdc) at 50 / cost), so 0091e8e4's bound (score < 50) is met
+    exactly; the holder far from his goal (the bound after it)."""
+    def force(rec, r, p):
+        mc, m, w = rec.mc, rec.w.match, rec.w
+        team = mc.u32(p + 0x6c)
+        h = r.choice([q for q in w.players if mc.u32(q + 0x6c) != team])
+        rec.i32(m + 0x423f8, h)
+        rec.i32(p + 0xac4, r.choice([0, h]))
+        rec.i8(p + 0x8a2, 0)
+        rec.i16(p + 0x882, mc.u16(p + 0x882) & ~1 & ~r.choice([0, 6]))
+        rec.i32(m + 0x6d8, r.choice([0, 1, 2]))
+        rec.i32(m + 0x6dc, r.choice([50, 100, 200, 300]))
+        x, y, _ = D.box_point(mc, m, p, r, 1.0)
+        rec.i32(m + 0x6d0, x)
+        rec.i32(m + 0x6d4, y)
+        rec.i32(h + 0xbb8, -1)
+        rec.i32(h + 0x9bc, r.choice([-300, -250, -201]))
+        rec.i32(p + 0x344, 2)
+        rec.i32(p + 0xbdc, 60)
+        rec.i32(p + 0x64, r.choice([0, 1, 2, 5]))
+        rec.i32(p + 0xb90, r.choice([5, 20, 100]))
+        rec.i32(p + 0xbb4, r.choice([-1, 0, 5]))
+        Lp, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+        own = Lp if mc.u8(p + 0x5b) == 0 else 0
+        py = r.randint(200, Lp - 200)
+        rec.i32(p + 0x4c, py)
+        rec.i32(p + 0x48, cx + r.randint(-200, 200))
+        rec.i32(h + 0x4c, py + r.choice([-1, 1]) * r.randint(30, 200))
+        rec.i32(h + 0x48, mc.i32(p + 0x48) + r.randint(-50, 50))
+    calls = D.root_call(rec, r, force=force)
+    aim(rec, calls[-1], 0x0091e552, 0x0091e557, lambda g, r0, n: y_for(1, n))
+
+    def want(g, r0, n):
+        e = g['edi']
+        return y_for(50 // e, n) if e > 0 and 50 % e == 0 and 50 // e < n else None
+    aim(rec, calls[-1], 0x0091e541, 0x0091e546, want)
+    return calls
+
+
+def gen_box_stop(rec, r):
+    """The box attack (B5: groups_p3d's f_box), no +0x8a2, every roll of
+    +0xb90 0 (+0xb90 -4), and either an opponent holding the ball or (from
+    0xd2) the man p goes for (+0xac4) close by, who is also p's +0x998 (the
+    stop figure's first formula). The draw below 40 before the stop figure
+    (0091d78d / 0091d8c4) is aimed one under it: for the holder, at a value
+    that a range of 41 would draw one higher (on the figure itself)."""
+    side = r.choice(['holder', 'ac4'])
+
+    def force(rec, r, p):
+        mc, m, w = rec.mc, rec.w.match, rec.w
+        D.f_box(rec, r, p)
+        team = mc.u32(p + 0x6c)
+        q = r.choice([x for x in w.players if mc.u32(x + 0x6c) != team])
+        rec.i8(p + 0x8a2, 0)
+        rec.i32(p + 0xb90, -4)
+        rec.i32(m + 0x6dc, r.choice([50, 100, 200, 300]))
+        rec.i32(m + 0x6d8, r.choice([0, 1, 2]))
+        rec.i32(p + 0x64, r.choice([0, 1, 2, 5]))
+        rec.i32(p + 0xbcc, r.choice([0, 25, 50, 100]))
+        if side == 'holder':
+            rec.i32(m + 0x423f8, q)
+            if r.random() < 0.3:
+                rec.i32(p + 0x998, q)
+        else:
+            rec.i32(m + 0x423f8, 0)
+            rec.i16(m + 6, r.choice([0xd2, 0xdb, 0xe0]))
+            rec.i32(p + 0xac4, q)
+            rec.i32(q + 0x64, r.choice([0, 1, 5]))
+            # at his feet (0x8cd4f0 with 1 measures from the heading's foot offset)
+            o = FEET + _s16(mc.u16(p + 0x50)) * 0x3c
+            rec.i32(q + 0x48, mc.i32(p + 0x48) + mc.i32(o) + r.choice([0, 3, 5, -4]))
+            rec.i32(q + 0x4c, mc.i32(p + 0x4c) + mc.i32(o + 4) + r.choice([0, 3, -5]))
+            rec.i32(p + 0x998, q if r.random() < 0.8 else 0)
+    calls = D.root_call(rec, r, force=force)
+    if side == 'holder':
+        def want(g, r0, n):
+            sf = g['eax']
+            if not 1 <= sf <= n:
+                return None
+            y = y_for(sf, n + 1)
+            return y if L._draw(y, n) == sf - 1 else None
+        aim(rec, calls[-1], 0x0091d78d, 0x0091d7a8, want)
+    else:
+        def want(g, r0, n):
+            sf = g['eax']
+            return y_for(sf - 1, n) if 1 <= sf <= n else None
+        aim(rec, calls[-1], 0x0091d8c4, 0x0091d8dc, want)
+    return calls
+
+
+# -- restart_move (00928d20): cases for its sampled mutants ------------------------------
+
+def _rk_parts(rec, calls):
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    p = calls[-1][1]
+    team = mc.u32(p + 0x6c)
+    mates = [q for q in w.players if mc.u32(q + 0x6c) == team and q != p]
+    opp = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    return mc, m, p, team, mates, opp
+
+
+def rk_k7(rec, r):
+    """Kind 7 for p's side (+0xaa7): +0xc70 bit 0 with and without bit 11
+    (0092e5fe tests bit 11 only), and bit 12 for a flipped p with the other
+    side's +0x52c man at and around his end less 50 (the y clamp)."""
+    calls = G3.gen_k7812(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, 7)
+    rec.i8(p + 0xaa7, 1)
+    if r.random() < 0.5:
+        rec.i32(p + 0xc70, r.choice([1, 1, 0x801, 0x101, 0x201, 0x401, 0x4001]))
+    else:
+        rec.i32(p + 0xc70, 0x1000)
+        rec.i8(p + 0x5b, r.choice([1, 1, 0]))
+        k = mc.u32(mc.u32(p + 0x70) + 0x52c)
+        if k:
+            Lp = mc.i32(p + 0x78)
+            y = r.choice([Lp - 51, Lp - 50, Lp - 49, Lp - 20, Lp, 49, 50, 51, 20])
+            rec.i32(k + 0x4c, y)
+    return calls
+
+
+def rk_nudge(rec, r):
+    """Kind 7 for the other side with +0xc70 bit 4 and +0xafc 1..3 (the
+    nudged spot, 0092efb0), the spot within 100 of the goal centre at p's
+    unflipped end (the step is that distance, at most 100)."""
+    calls = G3.gen_k7812(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, 7)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(p + 0xc70, 0x10)
+    rec.i32(p + 0xafc, r.choice([1, 2, 3]))
+    Lp, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    e = Lp if mc.u8(p + 0x5b) == 0 else 0
+    d = r.choice([0, 20, 50, 70, 99, 100, 101])
+    rec.i32(m + 0x6e0, cx + r.randint(-d, d))
+    rec.i32(m + 0x6e4, e - d if e else d)
+    if r.random() < 0.5:
+        rec.i8(p + 0x84, r.choice([0, 1, 0x10]))
+    return calls
+
+
+def rk_k8(rec, r):
+    """Kind 8 for the other side with the spot on or left of the goal
+    centre (the second point from x 0, 0092ec6x) and no order bits, so the
+    end point is halfway between the spot and that second point."""
+    calls = G3.gen_k7812(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, 8)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(p + 0xc70, r.choice([0, 0, 8, 0x10]))
+    cx = mc.i32(p + 0x80)
+    rec.i32(m + 0x6e0, cx - r.choice([0, 1, 2, 50, 200, 370]))
+    if r.random() < 0.7:
+        rec.i32(p + 0xaac, 0)
+    if r.random() < 0.6:
+        # the second point's target (00919f20 for x 0 / the touchline) on
+        # its path that measures x against it: bits 1-2 of +0x882 without a
+        # line bit, MATCH+0x6c8 bits 14 and 17, the manager's counts in
+        # order and no +0x880 (0091a0xx: x less the ball's x, into the
+        # scratch global)
+        rec.i16(p + 0x882, r.choice([2, 4, 6, 0x42, 0x24]))
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x24000)
+        g = mc.u32(team + 0x444)
+        if g:
+            rec.i8(g + 0x880, 0)
+            n = r.choice([0, 1, 2])
+            rec.i32(g + 0x8c4, n)
+            rec.i32(g + 0x8c8, n + r.choice([0, 1]))
+    return calls
+
+
+def rk_k11(rec, r):
+    """Kind 11 for p's side: the watched man (+0xac4) with no partner, his
+    +0x882 bit 0 with a line bit but not bits 1-2 (008f3df0 with mask 6
+    clear, with mask 7 set), or bits 1-2 and a line bit, p's own clear."""
+    calls = G3.gen_k111314(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, 11)
+    rec.i8(p + 0xaa7, 1)
+    w_ = r.choice(mates + opp[:2]) if mates else 0
+    if w_:
+        rec.i32(p + 0xac4, w_)
+        rec.i32(w_ + 0x894, 0)
+        rec.i16(w_ + 0x882, r.choice([0x101, 0x201, 0x401, 0x102, 0x204, 0x406, 0x1, 0x2]))
+        rec.i16(p + 0x882, mc.u16(p + 0x882) & ~0x707)
+        if mates and r.random() < 0.6:
+            # w linked to a taker (+0x890): his point's role byte comes from
+            # that man unless the own flag of 00919f20 is set
+            k = r.choice([q for q in mates + opp if q != w_])
+            rec.i32(w_ + 0x890, k)
+            rec.i8(k + 0x8a6, r.choice([1, 4, 7, 0, 2]))
+            rec.i8(k + 0x831, r.randint(0, 15))
+            rec.i8(w_ + 0x831, r.randint(0, 15))
+    return calls
+
+
+def rk_wall(rec, r):
+    """Kinds 13 / 14 for the other side with the spot's y on 449 .. 451 from
+    either end (the 450 test of wallOrMark, 0x1c2)."""
+    calls = G3.gen_k111314(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, r.choice([13, 14, 11]))
+    rec.i8(p + 0xaa7, 0)
+    Lp = mc.i32(p + 0x78)
+    y = r.choice([449, 450, 451, 452])
+    rec.i32(m + 0x6e4, r.choice([y, Lp - y]))
+    rec.i32(p + 0xb90, r.choice([0, 5, 10]))
+    rec.i32(m + 0x42428, 0)
+    rec.i32(m + 0x42424, 0)
+    return calls
+
+
+def rk_even(rec, r):
+    """Kinds 2 and 4 with an even pitch length +0x78 for p (the |1 of
+    L - 400 and L - 300 shows only on even lengths)."""
+    calls = G4.GEN[r.choice(['k2', 'k4'])](rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(p + 0x78, mc.i32(p + 0x78) + r.choice([1, -1]))
+    if r.random() < 0.5:
+        rec.i8(p + 0x5b, r.choice([0, 1]))
+    if r.random() < 0.5:
+        rec.i8(p + 0xaa7, 0)
+    return calls
+
+
+def rk_k3(rec, r):
+    """Kind 3 with +0x882 0x140 / 0x240 / 0x440 (+0x100): the last role test
+    of the run (008f3ee0 with 0x100 / 0x400) after the others fail."""
+    calls = G4.GEN['k3'](rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i16(p + 0x882, r.choice([0x140, 0x140, 0x340, 0x540, 0x440, 0x640]))
+    return calls
+
+
+def rk_k4(rec, r):
+    """Kind 4 for the other side: the team's runner (+0x59c) free and p
+    about 250 / 350 from his target point (the partner test of
+    otherSide4), and opponents on 0x70d / 0x6a9 for the side pick with
+    p's +0x882 bits 1-2 and a line bit."""
+    calls = G4.GEN['k4'](rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    if r.random() < 0.5:
+        for q in opp:
+            rec.i32(q + 0x8f4, r.choice([0x70d, 0x6a9, 0x70d, mc.i32(q + 0x8f4)]))
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~1) | r.choice([0x102, 0x204, 0x406]))
+    if mates and r.random() < 0.6:
+        q = r.choice(mates)
+        rec.i32(team + 0x59c, q)
+        rec.i32(q + 0x894, 0)
+        rec.i32(p + 0x890, 0)
+        rec.i32(p + 0xbf4, r.choice([5, 10]))
+        rec.i32(p + 0x8f4, r.choice([0x4b5, 0x1c4, mc.i32(p + 0x8f4)]))
+        d = r.choice([240, 249, 250, 251, 260, 340, 349, 350, 351, 360])
+        rec.i32(p + 0x48, mc.i32(q + 0x48) + r.choice([-d, d, 0]))
+        rec.i32(p + 0x4c, mc.i32(q + 0x4c) + r.choice([0, r.randint(-30, 30)]))
+    return calls
+
+
+def rk_beside(rec, r):
+    """Kind 8 for the other side ending beside the man p picks up (0092f80c,
+    besideKept): the opponents fresh (+0x24 at or after the period start)
+    with their +0x4c 20 .. 60 beyond their +0x3c towards p's end, so the
+    point beside the man lands within 10 of his +0x3c (the clamp to it);
+    now and then a flipped p with the man's +0x3c at 191 and the spot at
+    y 381 (the clamp to 181 against the edge 200 short of the spot)."""
+    calls = G3.gen_k7812(rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i32(m + 0x5ec4, r.choice([8, 8, 12]))
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(p + 0xc70, r.choice([0, 0, 0x10, 0x20]))
+    up = r.random() < 0.6
+    rec.i8(p + 0x5b, 1 if up else 0)
+    per = mc.u32(m + 0x78)
+    edge = up and r.random() < 0.4
+    if edge:
+        rec.i32(m + 0x6e4, 381)
+    for q in opp:
+        if per:
+            rec.i32(q + 0x24, mc.i32(per + 0xa0) + r.choice([0, 1, 5]))
+        y3 = 191 if edge else r.randint(150, mc.i32(p + 0x78) - 150)
+        k = r.choice([20, 30, 40, 60, 5])
+        rec.i32(q + 0x3c, y3)
+        rec.i32(q + 0x4c, y3 + (k if up else -k))
+    return calls
+
+
+def rk_tail(rec, r):
+    """groups_p3g2's tail cases with one of MATCH+0x100 .. +0x10c (ticks of
+    recent stoppages) at or after now (00932185 ..: the speed figure's
+    draw is then not weighed against p's distance)."""
+    calls = G2.GROUPS['m4-p3g2-00928d20-tail-0'][1](rec, r)
+    m = rec.w.match
+    now = rec.mc.i32(m + 0xb0)
+    for o in (0x100, 0x104, 0x108, 0x10c):
+        rec.i32(m + o, now - r.choice([1, 5, 100]))
+    o = r.choice([0x100, 0x104, 0x108, 0x10c, None])
+    if o is not None:
+        rec.i32(m + o, now + r.choice([0, 1, 5]))
+    if r.random() < 0.5:
+        rec.i32(m + 0x423f8, 0)
+    return calls
+
+
+def rk_k3wrap(rec, r):
+    """Kind 3's run at base 340 (+0x882 0x830: the 0x800 test of 008f3e90 on
+    the far side of the spot, a flipped p) turned again by the fresh
+    MATCH+0x423f8 man's draw (from 0xd2: his +0x988 more than 16 ticks
+    old): 340 + 9 + 19 passes 359 (0092c6a7)."""
+    calls = G4.GEN['k3'](rec, r)
+    mc, m, p, team, mates, opp = _rk_parts(rec, calls)
+    rec.i16(p + 0x882, r.choice([0x830, 0x830, 0x810, 0x820]))
+    rec.i8(p + 0x5b, r.choice([1, 1, 0]))
+    k = r.choice(rec.w.players)
+    rec.i32(m + 0x423f8, k)
+    rec.i32(k + 0x988, mc.i32(m + 0xb0) - r.choice([17, 20, 100]))
+    rec.i16(m + 6, r.choice([0xd2, 0xdc, 0xe0]))
+    return calls
+
+
+RK = {'k7': rk_k7, 'nudge': rk_nudge, 'k8': rk_k8, 'k11': rk_k11, 'wall': rk_wall,
+      'even': rk_even, 'k3': rk_k3, 'k4': rk_k4, 'beside': rk_beside, 'tail': rk_tail, 'k3wrap': rk_k3wrap}
+
+
 GROUPS = {}
 
 
@@ -224,6 +795,27 @@ for _k in range(0, 9, 2):
     GROUPS[f'm4-p3s1-air-{_k}'] = (G2.snap_any(0x0091f280, _k), gen_air_edges, 1.0)
 for _k in range(0, 14, 2):
     GROUPS[f'm4-p3s1-clear-{_k:02d}'] = (B2.snap(B2.CLEAR415, _k), gen_clear_circle, 0.15)
+for _k in range(0, 14, 2):
+    GROUPS[f'm4-p3s1-face-{_k:02d}'] = (B2.snap(B2.CLEAR415, _k), gen_clear_face, 0.15)
+
+for _k in range(0, D.NSNAP, 3):
+    GROUPS[f'm4-p3s1-qgoal-s{_k}'] = (D.root_world(_k), D.gen_focus(D.f_box, D.f_ac4, f_q_goal), 0.1)
+
+for _k in range(0, D.NSNAP, 3):
+    GROUPS[f'm4-p3s1-p351-s{_k}'] = (D.root_world(_k), D.gen_focus(f_p351), 0.1)
+
+for _k in range(0, D.NSNAP, 3):
+    GROUPS[f'm4-p3s1-reachaim-s{_k}'] = (D.root_world(_k), gen_reach_aimed, 0.1)
+
+for _k in range(0, D.NSNAP, 3):
+    GROUPS[f'm4-p3s1-out50-s{_k}'] = (D.root_world(_k), gen_out50, 0.1)
+
+for _k in range(0, D.NSNAP, 3):
+    GROUPS[f'm4-p3s1-boxstop-s{_k}'] = (D.root_world(_k), gen_box_stop, 0.3)
+
+for _t, _g in RK.items():
+    for _k in (0, 5):
+        GROUPS[f'm4-p3s1-rk-{_t}-{_k}'] = (G2.snap_any(0x00926620, _k), _g, 0.5)
 
 
 def cover(fn415, n, prefix):

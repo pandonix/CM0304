@@ -30,7 +30,7 @@ const PROBE_TAG = 0x5033, DUMP_SIZE = 0x100;
 const probeDumps = args => {
   const out = [];
   for (let i = 0; i + 1 < (args || []).length; i++) {
-    if ((args[i] >>> 16) === PROBE_TAG) out.push(args[i + 1] >>> 0);
+    if ((args[i] >>> 16) === PROBE_TAG && args[i + 1]) out.push(args[i + 1] >>> 0);
   }
   return out;
 };
