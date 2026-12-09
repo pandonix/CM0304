@@ -12,6 +12,8 @@ before the frontier is compared whole.
 
     groups_p3c3.py cover [n] [lo hi [prefix]]   branch directions in [lo, hi) and the frontier stops
                                                 (groups whose name starts with prefix)
+    groups_p3c3.py gates [n [prefix]]           the (MATCH+6 gate, K-1 / K / K+1) pairs not seen
+                                                (n cases a group that ran; 0, the default: as its fixture)
 """
 import collections
 import functools
@@ -2432,25 +2434,34 @@ def cover(n, lo, hi, only=''):
     stops = collections.Counter()
     front = frontier()
     for group in [g for g in GROUPS if not g.startswith('m4-p3c3-real-') and g.startswith(only)]:
-        world_cls, gen, _ = GROUPS[group]
+        world_cls, gen, weight = GROUPS[group]
         mc = TargetMachine()
         r = random.Random(f'1:{group}')
         w = world_cls(mc, r)
         rec = Recorder(w, RETURNS)
-        state = {'prev': None, 'stop': 0}
+        state = {'prev': None, 'stop': 0, 'seen': set()}
 
         def hook(uc, addr, size, _):
             pr = state['prev']
             if pr in jumps:
-                seen.add((pr, addr))
+                state['seen'].add((pr, addr))
             if addr in front and not state['stop']:
                 state['stop'] = addr
             state['prev'] = addr
         mc.uc.hook_add(UC_HOOK_CODE, hook, begin=ROOT415, end=ROOT415 + ROOT_SIZE)
-        for _ in range(n):
+        # as gen_fixtures.py: n cases that ran (n = 0: the group's fixture
+        # size); a faulting case counts for nothing
+        target, ok = n or max(1, int(2000 * weight)), 0
+        faults = 0
+        while ok < target and faults <= 10 * target:     # gen_fixtures gives up there too
             state['stop'] = 0
+            state['seen'] = set()
             case, err = rec.run(gen(rec, r))
-            if case is not None:
+            if case is None:
+                faults += 1
+            else:
+                ok += 1
+                seen.update(state['seen'])
                 stops[state['stop']] += 1
     total = 2 * len(jumps)
     hit = sum(1 for a, (t, ft) in jumps.items() for d in (t, ft) if (a, d) in seen)
@@ -2462,12 +2473,448 @@ def cover(n, lo, hi, only=''):
         print('  not taken:', ' '.join(missing))
 
 
+# ---- P3-C10: every version on every gate, and the directions left ----------
+
+ALL_FOCUS = FOCUS + FOCUS_C5 + FOCUS_C7 + FOCUS_C8 + FOCUS_C9
+# the earlier scenarios that reach the rarer gates, then the C10 ones (below);
+# drawn four times as often as ALL_FOCUS
+C10_FOCUS = [f_pick, f_far, f_far, f_far, f_spot, f_spot, f_spot, f_spot, f_c8_press, f_race, f_race, f_go, f_go,
+             f_turn, f_turn, f_meet9, f_restart, f_restart, f_c7_wing, f_c7_wing, f_c8_gap, f_c7_man, f_c7_man,
+             f_c8_other, f_c8_mine, f_c8_mine, f_c9_his2, f_late, f_meetman, f_c7_head, f_c7_head, f_low, f_mark]
+
+
+def gen_c10(rec, r):
+    """A case of any earlier focus (or a C10 one) with the match version
+    anywhere in 0xc8..0xe1, so each MATCH+6 gate of the root sees K-1, K and
+    K + 1 on the paths those cases take."""
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=20, zero=r.choice([0.2, 0.5]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.95:
+        fuzz_head(rec, r, p)
+    f = r.choice(C10_FOCUS) if r.random() < 0.8 else r.choice(ALL_FOCUS)
+    w.focus = f.__name__
+    keep = f(rec, r, p)
+    if keep != 'version' and r.random() < 0.85:
+        ks = C10_GATES.get(f.__name__)
+        rec.i16(w.match + 6, _gate(r, *ks) if ks and r.random() < 0.7 else r.randint(0xc8, 0xe1))
+    return [probe_call(rec, p)]
+
+
+def _side_keeper(rec, p):
+    mc, m = rec.mc, rec.w.match
+    return mc.u32(m + 0x423e8 + 4 * mc.i8(p + 0x74))
+
+
+def f_c10_run(rec, r, p):
+    """0094b04e..0094b24b: the ball not in flight, no cross, not past the
+    line with the +0xc78 bit: the ball-side run (+0xaa7) to the target point
+    of a watched mate on a set piece (+0x9c0), kept short of the other
+    side's line; it ends in the run 0x1a9 and the version 0xd1 check."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    b = mc.u32(m + 0x68)
+    rec.i32(b + 8, mc.i32(b + 0x3f20) - pick([0, 1]))
+    rec.i32(_side_keeper(rec, p) + 0x8f4, 0)
+    rec.i32(m + 0x423f8, pick(them[:2] + mates[:1]))
+    rec.i8(mc.u32(m + 0x423f8) + 0x8ad, 0)
+    rec.i32(p + 0x8f4, pick([0, 0, 0x1a9]))
+    if r.random() < 0.8:
+        rec.i32(p + 0xc78, mc.u32(p + 0xc78) & ~0x10000)
+    rec.i8(p + 0xaa7, 1)
+    rec.i8(p + 0x882, mc.u8(p + 0x882) & ~2)
+    rec.i32(p + 0xba4, pick([20, 40, 90]))
+    rec.i8(p + 0x9ba, 1)
+    rec.i8(p + 0xaa0, 1)
+    rec.i8(p + 0xa95, 0)
+    q = pick(mates) if mates else 0
+    rec.i32(p + 0xac4, q)
+    if q:
+        rec.i8(q + 0x9c0, 1)
+        rec.i8(q + 0x9c1, 0)
+    L = mc.i32(p + 0x78)
+    f = mc.u8(p + 0x5b) != 0
+    y = r.randint(L // 4, 3 * L // 4)
+    rec.i32(p + 0x4c, y)
+    short_of_84(rec, r, p, True)
+    y = mc.i32(p + 0x4c)
+    d = pick([0x3c, 0x3d, 0xa0, 0xb4, 0xb5, 0xa1 + 0x64, 300, 500])
+    rec.i32(m + 0x6d4, y + d if f else y - d)
+    opp = mc.u32(p + 0x70)
+    e = pick([0x3c + 0x64, 0x3d + 0x64, 0xb4 + 0x64, 0xb5 + 0x64, 400, 700])
+    rec.i32(opp + 0x578, y + e if f else y - e)
+
+
+
+def f_c10_back(rec, r, p):
+    """0094a8f2..0094acdc: a ball in flight heading away from the box he
+    attacks, not in the last 30: a defender near his own end (0x1c2) runs
+    back to the target point when the ball is far from the line (0094ab81);
+    or with the +0xc78 bit, short of +0x84, the F+0x40 draw and a watched
+    opponent on +0x8a1 (0094ace5). Both end in the run 0x1a9."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    b = mc.u32(m + 0x68)
+    rec.i8(b + 0x3f06, pick([0, 0, 1]))
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([1, 5, 40]))
+    rec.i32(_side_keeper(rec, p) + 0x8f4, 0)
+    rec.i32(m + 0x423f8, pick(them[:2] + mates[:1]))
+    rec.i8(mc.u32(m + 0x423f8) + 0x8ad, 0)
+    rec.i32(p + 0x8f4, 0)
+    rec.i32(p + 0xba4, pick([20, 90]))
+    rec.i32(p + 0xb90, pick([20, 90]))
+    rec.i32(p + 0xb8c, pick([20, 90]))
+    f = mc.u8(p + 0x5b) != 0
+    L = mc.i32(p + 0x78)
+    rec.i16(b + 0x3eec, pick([0, 10, 350]) if f else pick([0xb4, 0xaa, 0xbe]))
+    rec.i32(b + 0x34, r.randint(L // 3, 2 * L // 3))
+    rec.i32(p + 0x4c, pick([r.randint(0x40, 0x1c0), L - r.randint(0x40, 0x1c0)]))
+    if r.random() < 0.5:
+        rec.i8(p + 0x882, mc.u8(p + 0x882) | pick([2, 4]))
+    else:
+        rec.i8(p + 0x882, mc.u8(p + 0x882) & ~6)
+        rec.i32(mc.u32(p + 0x6c) + 0x578, mc.i32(p + 0x4c) + r.randint(-0xd0, 0xd0))
+    rec.i32(p + 0xc78, mc.u32(p + 0xc78) | 0x10000 if r.random() < 0.5 else mc.u32(p + 0xc78) & ~0x10000)
+    if r.random() < 0.5:
+        # 0094ace5: short of +0x84 and an opponent to watch on +0x8a1
+        short_of_84(rec, r, p, True)
+        q = pick(them) if them else 0
+        rec.i8(p + 0xaa0, 1)
+        rec.i32(p + 0xac4, q)
+        if q:
+            rec.i8(q + 0x8a1, 1)
+        rec.i8(p + 0x9ba, 1)
+        rec.i32(m + 0x423f8, 0 if r.random() < 0.3 else mc.u32(m + 0x423f8))
+        rec.i32(b + 8, mc.i32(b + 0x3f20) - pick([0, 1, 1]))
+        rec.i32(p + 0xc78, mc.u32(p + 0xc78) | 0x10000)
+        c = mc.i32(mc.u32(p + 0x6c) + 0x578)
+        rec.i32(b + 0x34, pick([c - 0x12d, c + 0x12d, c - 0x12c, c + 0x12c, c - 500, c + 500]))
+
+
+
+def f_c10_cross(rec, r, p):
+    """0094a8f2..0094ab3c: a cross in flight, coming down in the box he
+    attacks (in the last 30, he in the box): the run 0x1a9 to the target
+    point, x a third of the way to the goal centre."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    b = mc.u32(m + 0x68)
+    rec.i8(b + 0x3f06, pick([0, 0, 1]))
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([1, 5, 40]))
+    rec.i32(_side_keeper(rec, p) + 0x8f4, 0)
+    rec.i32(m + 0x423f8, pick(them[:2] + mates[:1]))
+    rec.i32(p + 0x8f4, 0)
+    rec.i32(p + 0xba4, pick([20, 90]))
+    rec.i32(p + 0xb90, pick([20, 90]))
+    L, W = mc.i32(p + 0x78), mc.i32(p + 0x7c)
+    end = pick([0, L])
+    sg = 1 if end == 0 else -1
+    rec.i32(p + 0x4c, end + sg * r.randint(0x10, 0xc0))
+    rec.i32(p + 0x80, W // 2 + r.randint(-0x60, 0x60))
+    rec.i32(p + 0x48, mc.i32(p + 0x80) + r.randint(-0x40, 0x40))
+    rec.i32(b + 0x34, end + sg * r.randint(0x60, 0x200))
+    rec.i32(b + 0x30, W // 2 + r.randint(-0x100, 0x100))
+    f = mc.u8(p + 0x5b) != 0
+    rec.i16(b + 0x3eec, (r.randint(-0x4f, 0x4f) + (0 if f else 0xb4)) % 360)
+
+
+
+def f_c10_spun(rec, r, p):
+    """0094f7cc..0094fb0c..0094fd1d..0094ffd7 (after f_far): no run
+    allowed, a small F+0x3c (+0xbac) so the draw of 0xc8 beats it, +0x9b9
+    1, slow, no line flag, the man not due now, no +0xaac: towards where
+    the man is, spun 0x32 (the 0xc9 man-late gate at 0094fe0c, the
+    0xcb / 0xdb pitch checks at 0094ffad / 0094ffcd)."""
+    f_far(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    rec.i32(p + 0x8f4, pick([0, 0x1a3]))
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(m + 0x6d8, pick([0, 5, 0xe]))
+    c = mc.u32(p + 0xac4)
+    if c:
+        rec.i8(c + 0x8a1, 0)
+        rec.i32(c + 0x64, 0)
+        rec.i32(c + 0x34, now + pick([1, 2, 5]))
+        rec.i32(c + 0x8f4, pick(LATE6) if r.random() < 0.25 else pick([0, 0x1a6, 0xcd]))
+        rec.i8(c + 0x8a2, pick([0, 1]))
+    rec.i8(p + 0x9b8, 1)
+    rec.i8(p + 0x9b9, 1)
+    rec.i32(p + 0xc68, 0)
+    # a small F+0x3c loses to the draw of 0xc8 (0094fd1d); a big one wins it
+    # (0094fb4d, the 0xc9 man-late gate at 0094fb50)
+    rec.i32(p + 0xbac, pick([1, 2, 3, 5, 5, 150, 250]))
+    rec.i32(p + 0x64, pick([0xf, 0x14, 0x20, 0x3b]))
+    rec.i8(p + 0x882, mc.u8(p + 0x882) & ~6)
+    rec.i32(p + 0xaac, 0)
+    if r.random() < 0.5:
+        # the spot off the pitch, so 0094ff27 checks the version
+        W, L = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+        rec.i32(m + 0x6d0, pick([-50, W + 50, r.randint(0, W)]))
+        rec.i32(m + 0x6d4, pick([-50, L + 50, r.randint(0, L)]))
+
+
+
+def f_c10_wing(rec, r, p):
+    """00950795..00950ad1 (after f_c7_wing): unpaired, pressed, no +0x882
+    bit 1, near the other side's line (under 0x78), the ball spot 0x96
+    short of it and +0x348 over the draw: out to the wing by the +0x887
+    bits (the 0xd5 checks at 0095094f / 00950a4a)."""
+    f_c7_wing(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    rec.i32(p + 0x890, 0)
+    if them and not mc.u32(p + 0x8b0):
+        rec.i32(p + 0x8b0, pick(them))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x701) | 0x40 | pick([2, 4, 6, 0]) | pick([0x100, 0x200, 0x400]))
+    rec.i8(p + 0xaa7, 1)
+    line = mc.i32(mc.u32(p + 0x70) + 0x578)
+    rec.i32(p + 0x4c, line + r.randint(-0x77, 0x77))
+    f = mc.u8(p + 0x5b) != 0
+    rec.i32(m + 0x6d4, line - 0x97 - r.randint(0, 200) if f else line + 0x97 + r.randint(0, 200))
+    rec.i32(p + 0x348, pick([30, 60, 100]))
+    rec.i32(p + 0xb94, pick([5, 20, 40]))
+    rec.i32(p + 0xbf4, pick([5, 20, 40]))
+    rec.i8(p + 0x887, pick([1, 2, 3, 4, 6, 7]))
+
+
+# the gates each scenario's path meets (its version K-1 / K / K+1 drawn more often)
+C10_GATES = {
+    'f_c10_run': (0xd1, 0xd5, 0xdc), 'f_c10_back': (0xd1, 0xd5), 'f_c10_cross': (0xd1,),
+    'f_c10_spun': (0xc9, 0xcb, 0xcc, 0xdb), 'f_spot': (0xc9, 0xcb, 0xcc, 0xdb), 'f_far': (0xc9, 0xcb, 0xcc, 0xdb),
+    'f_restart': (0xca, 0xcc), 'f_c7_man': (0xc9, 0xd5), 'f_c7_posts': (0xc9,), 'f_c7_wing': (0xc9, 0xd1, 0xd5),
+    'f_c9_his2': (0xd5,), 'f_c10_wing': (0xd5,), 'f_go': (0xe0,), 'f_c7_head': (0xca, 0xcc), 'f_late': (0xca,), 'f_c8_mine': (0xd9, 0xd2), 'f_c8_other': (0xdb, 0xd5),
+}
+C10_FOCUS += [f_c10_run] * 4 + [f_c10_back] * 4 + [f_c10_cross] * 4 + [f_c10_spun] * 6 + [f_c10_wing] * 4
+
+
+for _k in range(0, NS, 3):
+    GROUPS[f'm4-p3c3-c10-{_k:02d}'] = (root_world(_k, events=True), gen_c10, 0.6)
+
+
+# ---- P3-C10: the version gates ---------------------------------------------
+
+def _c10_knobs(rec, r, p):
+    """P3-C10: the fields behind the directions still not taken, each now
+    and then on or round its bound (after any scenario)."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    b = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    side = mc.i8(p + 0x74)
+    c = mc.u32(p + 0xac4)
+    if P(0.2):          # 008f8f30: the ball (+0x40) past his line +0x84
+        rec.i32(b + 0x40, mc.i32(p + 0x84) + pick([-50, -5, -1, 0, 1, 5, 50]))
+        rec.i32(b + 0x3ef4, pick([0, 0, 2, 5]))
+        if P(0.5):
+            rec.i32(m + 0x5ebc, pick([mc.u32(m + 0x88), mc.u32(m + 0x8c)]))
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | (0x20000 if P(0.5) else 0))
+        rec.i8(m + 0x4268c, pick([0, 0, 1]))
+    if P(0.15):         # 008f7250: the cached man nearest the ball
+        rec.i32(m + 0x423f0 + 4 * side, pick([p, p, 0] + mates[:1]))
+    if P(0.15):
+        rec.i32(p + 0x8f4, pick([0x384, 0x385, 0x386, 0x387, 0x1f4, 0x257, 0x258, 0x1a7, 0x1a8, 0x1a6,
+                                 0x4b0, 0x57d, 0x57e, 0x25a, 0x25c] + LATE6))
+    if P(0.15):
+        rec.i32(m + 0x42414, pick([p, 0] + mates[:1]))
+    if P(0.15):
+        rec.i32(m + 0x42410, pick([p, 0] + mates[:1] + them[:1]))
+    if P(0.15):         # the claimer +0x423dc and his tick +0x423e0
+        rec.i32(m + 0x423dc, pick([p, c, 0] + mates[:1] + them[:1]))
+        rec.i32(m + 0x423e0, mc.i32(p + 0x8d0) + pick([-1, 0, 1, 5]))
+    if P(0.15):
+        rec.i32(m + 0x42408, pick([0, c, mc.u32(p + 0xaac), p] + them[:1]))
+    if P(0.1):
+        rec.i32(p + 0xac4, mc.u32(m + 0x423f8))
+    if P(0.1):          # 005ac620: a holder with +0x8ad
+        h = pick(them[:2] + mates[:1]) if them else 0
+        rec.i32(m + 0x423f8, h)
+        if h:
+            rec.i8(h + 0x8ad, 1)
+    c = mc.u32(p + 0xac4)
+    if c and P(0.3):    # his man: late orders, the ticks manTick compares
+        rec.i32(c + 0x8f4, pick(LATE6 + [0, 0xcd, 0x1a6]))
+        rec.i8(c + 0x8a2, pick([0, 1]))
+        rec.i8(c + 0x8a1, pick([0, 0, 1]))
+        rec.i32(c + 0x34, now + pick([-1, 0, 1, 3, 4, 5, 9]))
+        rec.i32(c + 0x9c8, mc.i32(c + 0x34) + pick([-1, 0, 1]))
+        rec.i32(c + 0x894, pick([0, 0, 1]))
+        rec.i32(c + 0x890, pick([0, 0, 1]))
+        if P(0.3):
+            rec.i32(m + 0x423dc, c)
+    if P(0.2):
+        rec.i32(m + 0x1ec, pick([-1, now, now + 1, now + 8, now + 9, now + 20]))
+    if P(0.2):
+        rec.i32(p + 0x8d0, now + pick([-1, 0, 1, 2, 8]))
+    if P(0.15):
+        rec.i32(m + 0x6d8, pick([0, 0xe, 0xf, 0x10, 0x13, 0x14, 0x15, 0x1a, 0x1b, 0x1e, 40]))
+        rec.i32(m + 0x6dc, pick([0, 0x12b, 0x12c, 0x12d, 500]))
+    if P(0.15):
+        rec.i16(b + 0x3eec, pick([0, 0x5a, 0x5b, 0x5c, 0xb4, 0x10c, 0x10d, 0x10e, r.randint(0, 359)]))
+    if P(0.15):
+        rec.i32(p + 0x64, pick([0, 0xa, 0xf, 0x10, 0x14, 0x15, 0x32, 0x3c, 0x50, 0x51, 0x64, 0x65, 0x96, 0xc8, 0xc9, 0x12c, 0x12d]))
+
+
+def gen_c10b(rec, r):
+    """Any scenario, then the C10 knobs (_c10_knobs) and any version."""
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=20, zero=r.choice([0.2, 0.5]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.95:
+        fuzz_head(rec, r, p)
+    f = r.choice(C10_FOCUS + ALL_FOCUS)
+    w.focus = f.__name__
+    f(rec, r, p)
+    _c10_knobs(rec, r, p)
+    if r.random() < 0.5:
+        rec.i16(w.match + 6, r.randint(0xc8, 0xe1))
+    return [probe_call(rec, p)]
+
+
+for _k in range(1, NS, 3):
+    GROUPS[f'm4-p3c3-c10b-{_k:02d}'] = (root_world(_k, events=True), gen_c10b, 0.5)
+
+
+def gen_c10c(rec, r):
+    """f_c10_spun with the version on 0xcb / 0xdb (the spot pitch checks of
+    0094ff27, reached rarely)."""
+    w = rec.w
+    reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.95:
+        fuzz_head(rec, r, p)
+    w.focus = 'f_c10_spun'
+    f_c10_spun(rec, r, p)
+    rec.i16(w.match + 6, _gate(r, 0xcb, 0xdb))
+    return [probe_call(rec, p)]
+
+
+for _k in range(2, NS, 6):
+    GROUPS[f'm4-p3c3-c10c-{_k:02d}'] = (root_world(_k, events=True), gen_c10c, 0.15)
+
+
+# Every compare of the match version (MATCH+6) in 0094a690, keyed by the
+# compare's address: (K, how). 'm' compares the word at MATCH+6 with K;
+# 'm:REG' compares it with REG, which holds K; 'r:REG' compares REG, loaded
+# from MATCH+6 before, with K. The gates CLI checks REG and the base at run
+# time.
+GATES = {
+    0x94a7ae: (0xd2, 'r:di'), 0x94a7df: (0xd2, 'r:di'), 0x94a975: (0xdc, 'm'),
+    0x94ab2e: (0xd1, 'm'), 0x94acd2: (0xd1, 'm'), 0x94b0b9: (0xdc, 'm'), 0x94b184: (0xd1, 'm'),
+    0x94b245: (0xd1, 'm'), 0x94c299: (0xe0, 'm'), 0x94c369: (0xcc, 'm'), 0x94c820: (0xdc, 'm'),
+    0x94cfce: (0xc9, 'r:ax'), 0x94cfed: (0xcc, 'r:ax'), 0x94d912: (0xdc, 'm'), 0x94dc53: (0xdb, 'm'),
+    0x94dff2: (0xdb, 'm'), 0x94e208: (0xd1, 'm'), 0x94e593: (0xc9, 'm'), 0x94ec2e: (0xdb, 'm'),
+    0x94edf3: (0xc9, 'm'), 0x94f23e: (0xc9, 'm'), 0x94f39e: (0xcb, 'r:ax'), 0x94f3be: (0xdb, 'r:ax'),
+    0x94f569: (0xc9, 'm'), 0x94f855: (0xdb, 'm'), 0x94f894: (0xc9, 'm'), 0x94fa35: (0xcb, 'r:ax'),
+    0x94fa55: (0xdb, 'r:ax'), 0x94fb50: (0xc9, 'm'), 0x94fe0c: (0xc9, 'm'), 0x94ffad: (0xcb, 'r:ax'),
+    0x94ffcd: (0xdb, 'r:ax'), 0x95071b: (0xca, 'm'), 0x950771: (0xcc, 'm'), 0x950879: (0xd5, 'm:di'),
+    0x95094f: (0xd5, 'm:di'), 0x950a4a: (0xd5, 'm:di'), 0x950ad4: (0xd5, 'm:di'), 0x950cd7: (0xd1, 'r:bx'),
+    0x950d1c: (0xd5, 'r:bx'), 0x950d3e: (0xca, 'r:bx'), 0x950d5a: (0xd1, 'r:bx'), 0x950f49: (0xd1, 'r:bx'),
+    0x951855: (0xdb, 'm'), 0x95192b: (0xd9, 'm'), 0x951a40: (0xdb, 'r:ax'), 0x951a71: (0xd2, 'r:ax'),
+    0x951a9a: (0xdc, 'r:ax'), 0x951ca6: (0xc9, 'm'), 0x952090: (0xd2, 'm'), 0x952215: (0xd2, 'm'),
+    0x9524ce: (0xdb, 'm'), 0x952a5a: (0xdb, 'm'), 0x9539f1: (0xd2, 'm'), 0x9542e2: (0xdb, 'm'),
+    0x954e6f: (0xdb, 'm'), 0x954f08: (0xd5, 'm'), 0x95552a: (0xd1, 'm:si'), 0x955797: (0xd1, 'm:si'),
+    0x95607d: (0xd9, 'm'), 0x956a09: (0xd5, 'm'), 0x95706e: (0xd1, 'm'), 0x9574ce: (0xd4, 'm'),
+}
+
+
+def gates(n, only=''):
+    """The versions each MATCH+6 gate of 0094a690 sees on its path over the
+    groups (name prefix only): the (gate, K-1 / K / K+1) pairs missing."""
+    import random
+    import capstone
+    from unicorn import UC_HOOK_CODE
+    from unicorn import x86_const as X
+    from oracle_lib import Recorder, TargetMachine
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    md.detail = True
+    REG = {'ax': X.UC_X86_REG_AX, 'bx': X.UC_X86_REG_BX, 'di': X.UC_X86_REG_DI, 'si': X.UC_X86_REG_SI}
+    seen = collections.defaultdict(set)
+    reach = collections.Counter()
+    by = collections.defaultdict(collections.Counter)
+    bad = []
+    for group in [g for g in GROUPS if not g.startswith('m4-p3c3-real-') and g.startswith(only)]:
+        world_cls, gen, weight = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+        decoded = {}
+        case_seen = []
+
+        def hook(uc, addr, size, _):
+            k, how = GATES[addr]
+            ver = mc.u16(w.match + 6)
+            if how == 'm' or how.startswith('m:'):
+                if addr not in decoded:
+                    x = next(md.disasm(bytes(uc.mem_read(addr, 16)), addr))
+                    decoded[addr] = x.reg_name(x.operands[0].mem.base)
+                base = uc.reg_read(getattr(X, 'UC_X86_REG_' + decoded[addr].upper()))
+                if base != w.match:
+                    bad.append((addr, 'base'))
+                if how.startswith('m:') and uc.reg_read(REG[how[2:]]) != k:
+                    bad.append((addr, 'k'))
+            else:
+                v = uc.reg_read(REG[how[2:]])
+                if v != ver:
+                    bad.append((addr, 'reg'))
+                ver = v
+            case_seen.append((addr, ver))
+        for a in GATES:
+            mc.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a)
+        # as gen_fixtures.py: n cases that ran (n = 0: the group's fixture
+        # size); a faulting case counts for nothing
+        target, ok = n or max(1, int(2000 * weight)), 0
+        faults = 0
+        while ok < target and faults <= 10 * target:     # gen_fixtures gives up there too
+            case_seen.clear()
+            case, _ = rec.run(gen(rec, r))
+            if case is None:
+                faults += 1
+                continue
+            ok += 1
+            for addr, ver in case_seen:
+                seen[addr].add(ver)
+                reach[addr] += 1
+                by[addr][getattr(w, 'focus', '?')] += 1
+    merge = os.environ.get('GATES_MERGE')        # a json file: the versions seen by earlier runs, kept
+    if merge:
+        old = json.load(open(merge)) if os.path.exists(merge) else {}
+        for a, vs in old.items():
+            seen[int(a)] |= set(vs)
+        json.dump({a: sorted(v) for a, v in seen.items()}, open(merge, 'w'))
+    missing = [f'{a:x}:{k + d:x}' for a, (k, _) in sorted(GATES.items()) for d in (-1, 0, 1) if k + d not in seen[a]]
+    print(f'{ROOT415:08x} gates: {3 * len(GATES) - len(missing)}/{3 * len(GATES)} (gate, version) pairs, {len(GATES)} gates')
+    print('  reached:', ' '.join(f'{a:x}:{reach[a]}' for a in sorted(GATES)))
+    if bad:
+        print('  CHECK FAILED:', sorted(set(bad))[:20])
+    if missing:
+        print('  missing:', ' '.join(missing))
+        for a in sorted({int(x.split(':')[0], 16) for x in missing}):
+            print(f'  {a:x} by', ' '.join(f'{f}:{c}' for f, c in by[a].most_common(4)))
+
+
 def main(argv):
     oracle_lib.set_target('4.1.5')
     if argv[:1] == ['cover']:
-        n = int(argv[1]) if len(argv) > 1 else 200
+        n = int(argv[1]) if len(argv) > 1 else 0
         lo, hi = (int(argv[2], 16), int(argv[3], 16)) if len(argv) > 3 else (ROOT415, 0x0094aebc)
         cover(n, lo, hi, argv[4] if len(argv) > 4 else '')
+    elif argv[:1] == ['gates']:
+        gates(int(argv[1]) if len(argv) > 1 else 0, argv[2] if len(argv) > 2 else '')
     else:
         print(__doc__)
 
