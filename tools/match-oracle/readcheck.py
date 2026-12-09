@@ -46,6 +46,7 @@ FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
 # code copies stack leftovers into bytes +9..+0xb and +0x12..+0x13 of each
 # 0x1c-byte record of a person's history (+0x14, 0x10680 bytes), which the
 # fixtures drop (groups_p2l.mask_padding) and nothing reads.
+LEAVE_FNS = {0x0090c0f0, 0x0090f7e0}
 PADDED_FNS = {0x00972850, 0x00972ad0, 0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c8340, 0x0090c0f0, 0x0090f7e0, 0x00911440, 0x0093e8a0}
 SQUAD_PADDED_FNS = {0x00961ea0, 0x0095dff0}
 # send_chaser (008cff50) runs on the MATCH: both teams' squads (MATCH +0x88 / +0x8c).
@@ -114,6 +115,13 @@ def padding(mc, call):
                 persons.append(q)
     elif fn in PADDED_FNS:
         persons = [ecx]
+        # leave_pitch / book: a new restart taker from the team's own list
+        if fn in LEAVE_FNS:
+            mt = mc.u32(ecx + 0x68)
+            if mt and mc.u32(mt + 0x42424) == ecx:
+                t = mc.u32(ecx + 0x6c)
+                if t:
+                    persons += [q for q in (mc.u32(t + 0x4cc + 4 * i) for i in range(mc.u8(t + 0x528))) if q]
     elif fn in SQUAD_PADDED_FNS:
         def squad(team):
             n = mc.u32(team + 0x568)

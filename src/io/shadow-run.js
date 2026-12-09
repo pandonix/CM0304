@@ -179,6 +179,7 @@ const OWN_SQUAD_PADDED_FNS = new Set(['0095dc60']);
 const MGR_SQUAD_PADDED_FNS = new Set(['0096c760', '009712b0']);
 // apply_referee_decision (008d9950) runs on the MATCH and reaches the
 // tactical change for either side: both squads and benches.
+const LEAVE_FNS = new Set(['0090c0f0', '0090f7e0']);
 const MATCH_BENCH_PADDED_FNS = new Set(['008d9950']);
 // play_changes (008e2840) and one change record (008df600) run on the MATCH,
 // gather (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists
@@ -204,7 +205,21 @@ function squadOf(base, team) {
 function historyPadding(h, base) {
   const fn = String(h.fn).toLowerCase().padStart(8, '0');
   let persons;
-  if (PADDED_FNS.has(fn)) persons = [h.ecx >>> 0];
+  if (PADDED_FNS.has(fn)) {
+    persons = [h.ecx >>> 0];
+    // leave_pitch (and book, which reaches it) also plans a path for the new
+    // restart taker when the leaving player was the taker (MATCH+0x42424);
+    // the taker comes from his team's own list (+0x4cc, count byte +0x528).
+    if (LEAVE_FNS.has(fn)) {
+      const ecx = h.ecx >>> 0, mt = readU32(base, ecx + 0x68);
+      if (mt && readU32(base, mt + 0x42424) === ecx) {
+        const t = readU32(base, ecx + 0x6c);
+        const pg = t ? base.get((t + 0x528) >>> 12) : null;
+        const n = pg ? pg[(t + 0x528) & 0xfff] : 0;
+        for (let i = 0; i < n; i++) { const q = readU32(base, t + 0x4cc + 4 * i); if (q) persons.push(q); }
+      }
+    }
+  }
   else if (SQUAD_PADDED_FNS.has(fn)) {
     persons = squadOf(base, h.ecx >>> 0);
     const opp = persons.length ? readU32(base, persons[0] + 0x70) : null;
