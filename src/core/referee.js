@@ -114,8 +114,8 @@
               nearLine = (d < 1 ? -d | 0 : d) <= 0x13;
             }
             if (!nearLine && (m.u8(pl + 0x882) & 1) === 0) {
-              const q = m.u32(mt + 0x42408);
-              if (ver() < 0xdc || q === 0 || m.u32(q + 0x6c) === m.u32(pl + 0x6c) || m.u8(q + 0x9c0) === 0 ||
+              let q = 0;
+              if (ver() < 0xdc || (q = m.u32(mt + 0x42408)) === 0 ||m.u32(q + 0x6c) === m.u32(pl + 0x6c) || m.u8(q + 0x9c0) === 0 ||
                   m.i32(mt + 0x1ec) < 0) {
                 pts = (pts + (ver() < 0xdc ? 2 : 0) + 2) | 0;
               } else {

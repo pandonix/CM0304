@@ -2219,6 +2219,492 @@ for _k in (5, 25):
     GROUPS[f'm4-p3a-x5md-{_k:02d}'] = (act_world(_k), gen_x5mid, 0.1)
 
 
+
+# ---- P3-A6: the last reachable directions and the 0x320 comment ----------
+def fuzz_x6sc(rec, r, p):
+    """The 0x320 comment's chance (008d2980 through 009058d0 with kind 0)
+    with a value: MATCH+0x1dc the shooter so the value is computed, his
+    history small (no "big" flag), the shot kind one that adds (0x12f
+    above all), the distance +0x1b0 past 200, +0x1bc 600 or more, the
+    ball +0x1e0 / +0x1e4 in the keeper's box, the team base +0x580 over
+    5000 or not."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    k = mc.u32(m + 0x42414)
+    if not k:
+        return
+    if P(0.8):
+        rec.i32(m + 0x1dc, k)
+    if P(0.8):
+        rec.i32(m + 0x42420, k)
+    rec.i16(m + 6, pick([0xd5, 0xd9, 0xdb, 0xdb, 0xd4]))
+    rec.i32(k + 0x938, pick([0, 0, 100, 2000]))
+    t = now - pick([0, 1, 5, 8, 9, 20])
+    rec.i32(k + 0x988, t)
+    rec.i32(k + 0x944, t if P(0.5) else t + pick([1, 3]))
+    rec.i32(k + 0x93c, pick([0, 0, 1, 2]))
+    rec.i32(m + 0x1a0, pick([0x12f, 0x12f, 0x12f, 0x12c, 0x13c, 0x12d, 0x131, 0x133]))
+    rec.i32(m + 0x1b0, pick([150, 201, 250, 400, 600]))
+    rec.i32(m + 0x1bc, pick([600, 700, 900, 300]))
+    rec.i32(m + 0x1c0, pick([0, 5, 20, 60]))
+    team = mc.u32(k + 0x6c)
+    gk = mc.u32(m + 4 * (0x108fb - mc.i8(team + 0x27)))
+    if gk and P(0.8):
+        gy = mc.i32(gk + 0x78) if mc.u8(gk + 0x5b) == 0 else 0
+        gx = mc.i32(gk + 0x80)
+        d = pick([5, 20, 60, 120])
+        rec.i32(m + 0x1e0, gx + r.randint(-60, 60))
+        rec.i32(m + 0x1e4, gy - d if gy else gy + d)
+    rec.i32(team + 0x580, pick([6000, 9000, 5004, 5005, 3001, 0]))
+    rec.i32(team + 0x584, pick([0, 0, 1]))
+
+
+def fuzz_x6keep(rec, r, p):
+    """fuzz_x5keep, then half the time every comment of the keeper's lists
+    said just now (recentEvent true wherever the list reaches it), so each
+    list goes on to the next line or to 0x1f4b."""
+    fuzz_x5keep(rec, r, p)
+    if r.random() < 0.5:
+        m = rec.w.match
+        now = rec.mc.i32(m + 0xb0)
+        for c in (0x1f4e, 0x1f4f, 0x20d3, 0x20d1) + tuple(range(0x2158, 0x2163)):
+            if r.random() < 0.9:
+                rec.i32(m + 0x38b70 + 4 * c, now - r.choice([0, 1]))
+
+
+def fuzz_x6box(rec, r, p):
+    """fuzz_x5keep with the keeper in his own box (+0x5b picks the end)
+    and his target where he stands, so the first list says nothing and
+    the second one runs: +0x882 the 0x38 bits with a line bit (0x700) and
+    the 6 bits now and then, the sides' +0x578 149..300 from him either
+    way, each of its comments said lately or not."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    fuzz_x5keep(rec, r, p)
+    now = mc.i32(m + 0xb0)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    d = pick([5, 20, 40, 80, 120])
+    y = Lh - d if mc.u8(p + 0x5b) else d
+    x = cx + pick([-1, 1]) * pick([0, 30, 80, 150, 300])
+    rec.i32(p + 0x48, x)
+    rec.i32(p + 0x4c, y)
+    rec.i32(p + 0x8bc, x)
+    rec.i32(p + 0x8c0, y)
+    rec.i8(p + 0x9c1, 0)
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x77f) | pick([8, 0x10, 0x20, 0x38, 0x18]) | pick([0x100, 0x200, 0x400, 0])
+            | pick([0, 0, 0, 2, 4, 0x40]))
+    for t in (mc.u32(p + 0x6c), mc.u32(p + 0x70)):
+        rec.i32(t + 0x578, y + pick([-1, 1]) * pick([149, 150, 151, 300]))
+    for c in range(0x215a, 0x2163):
+        rec.i32(m + 0x38b70 + 4 * c, now - pick([0, 0xa0, 1000]))
+
+
+def fuzz_x6pull(rec, r, p):
+    """The shirt pull of the head (0x93f1ec) open: a winning order +0x8f4,
+    the player the last kicker MATCH+0x42420, the version 0xdb.. with
+    MATCH+0x6c8 bit 0x200, +0x906 a slot of the opposing list (+0x907
+    0xff). Half the time the slot is empty and the last pull +0x980 (or
+    +0x984) is 0 lately (the original leaves before it reads the empty
+    slot); else the puller is nearer the goal line than the player but
+    wide of the goal (0x93f35d / 0x93f373), the player facing anywhere."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    opp = mc.u32(p + 0x70)
+    rec.i32(p + 0x8f4, pick([0xcd, 0xd2, 0xd3, 0xc8, 0xd5, 0xd6, 0xc9]))
+    rec.i32(m + 0x42420, p)
+    rec.i16(m + 6, pick([0xdb, 0xdb, 0xdc, 0xda]))
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x200)
+    rec.i8(p + 0x907, 0xff)
+    full = [k for k in range(min(mc.i32(opp + 0x568), 11)) if mc.u32(opp + 0x4cc + 4 * k)]
+    empty = [k for k in range(0x7f) if not mc.u32(opp + 0x4cc + 4 * k)]
+    if r.random() < 0.5 and empty:
+        rec.i8(p + 0x906, pick(empty[:4]))
+        o, t = pick([(0x980, 0x978), (0x984, 0x97c)])
+        rec.i32(p + o, 0)
+        rec.i32(p + t, now - pick([0, 0x27, 0x27]))
+        rec.i32(p + (0x984 if o == 0x980 else 0x980), 0)
+        return
+    if not full:
+        return
+    k = pick(full)
+    q = mc.u32(opp + 0x4cc + 4 * k)
+    rec.i8(p + 0x906, k)
+    rec.i32(p + 0x980, 0)
+    rec.i32(p + 0x984, 0)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    E = Lh if mc.u8(p + 0x5b) else 0
+    sgn = -1 if E else 1
+    dp = pick([150, 200, 300])
+    rec.i32(p + 0x48, cx + r.randint(-40, 40))
+    rec.i32(p + 0x4c, E + sgn * dp)
+    rec.i32(q + 0x48, cx + pick([-1, 1]) * pick([200, 300, 400]))
+    rec.i32(q + 0x4c, E + sgn * (dp - pick([1, 20, 60, 100])))
+    rec.i16(p + 0x58, r.randint(0, 359))
+
+
+def gen_x6mid(rec, r):
+    """0x9457a6 again: a defender (+0x882 bit 0) under no pressure with a
+    team-mate the last kicker MATCH+0x42420, in a corner (within 150 of
+    either end, 120 of either touchline: 0x9457cd's farCorner); or
+    anyone with +0xb8c -1 so the +0xb8c roll is 0 (0x9458f9)."""
+    out = gen_mid(0x9457a6)(rec, r)
+    p = out[-1][1]
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    if r.random() < 0.6:
+        rec.i16(p + 0x882, mc.u16(p + 0x882) | 1)
+        rec.i8(p + 0x9bb, 1)
+        rec.i32(p + 0x8b0, 0)
+        mates = team_players(rec, mc.u32(p + 0x6c))
+        if mates:
+            rec.i32(m + 0x42420, pick(mates))
+        Lh, W = mc.i32(p + 0x78), mc.i32(p + 0x7c)
+        if r.random() < 0.9:
+            rec.i32(p + 0x4c, pick([r.randint(0, 149), Lh - r.randint(0, 149), 150, Lh - 150]))
+            rec.i32(p + 0x48, pick([r.randint(0, 119), W - r.randint(0, 119), 120, W - 120]))
+    elif r.random() < 0.5:
+        rec.i16(p + 0x882, mc.u16(p + 0x882) & ~1)
+    else:
+        Lh, W = mc.i32(p + 0x78), mc.i32(p + 0x7c)
+        if r.random() < 0.7:
+            rec.i32(p + 0x4c, pick([r.randint(0, 100), Lh - r.randint(0, 100), r.randint(0, Lh)]))
+            rec.i32(p + 0x48, pick([r.randint(0, 100), W - r.randint(0, 100)]))
+    if r.random() < 0.8:
+        # the ball at his feet, so reachLanding's landing (0x3c along his
+        # +0x50 from MATCH+0x6d0) may be off the pitch (1)
+        rec.i32(m + 0x6d0, mc.i32(p + 0x48))
+        rec.i32(m + 0x6d4, mc.i32(p + 0x4c))
+        rec.i16(p + 0x50, r.randint(0, 359))
+    if r.random() < 0.5:
+        # the opponents' first man too slow to count: reachLanding's loop ends
+        opp = mc.u32(p + 0x70)
+        q = mc.u32(opp + 0x534)
+        if q and mc.i32(opp + 0x568) > 0:
+            rec.i32(q + 0x64, 5000)
+    if r.random() < 0.6:
+        rec.i32(p + 0xb8c, pick([-1, -1, -2, 3]))
+    if r.random() < 0.4:
+        rec.i32(p + 0xb90, pick([-5, -4, 0, 30]))
+    return out
+
+
+def fuzz_x6frame(rec, r, p):
+    """The goal kick (0x322) off a post or the bar (0x946daa..): a ball
+    player MATCH+0x423f8 so the kick goes along his heading +0x50 from
+    MATCH+0x6d0.. (0x8f7b40), the spot on a post's line (the goal centre
+    +-40 / 41) or between them a little way out from either end, the
+    heading straight at that end, the pace +0x6dc and height +0x6d8 low;
+    the head's kicker shot on goal (MATCH+0x1a0 0x138..0x13b) with the
+    ball untouched (+0x3ef0)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    ball = mc.u32(m + 0x68)
+    rec.i32(m + 0x423f8, pick([q for q in w.players if q != p] or [p]))
+    L, cx = mc.i32(ball + 0x20), mc.i32(ball + 0x28)
+    near = r.random() < 0.2
+    d = pick([5, 10, 20, 40, 80])
+    rec.i32(m + 0x6d0, cx + pick([-41, -40, 40, 41, -41, -40, 40, 41, -40, 0, 20, -20]))
+    rec.i32(m + 0x6d4, d if near else L - d)
+    rec.i32(m + 0x6d8, pick([0, 0, 5, 20, 27]))
+    rec.i32(m + 0x6dc, pick([100, 200, 300, 500]))
+    # heading 0 runs up the pitch (+y), 0xb4 down
+    rec.i16(p + 0x50, (0xb4 if near else 0) if r.random() < 0.8 else r.randint(0, 359))
+    rec.i32(ball + 0x3ef0, 0)
+    rec.i32(m + 0x1a0, pick([0x138, 0x139, 0x13a, 0x13b]))
+    k = mc.u32(m + 0x42414)
+    if not k:
+        rec.i32(m + 0x42414, pick(w.players))
+
+
+def gen_x6frame(rec, r):
+    out = gen_case([0x322], (fuzz_save, fuzz_gk))(rec, r)
+    fuzz_x6frame(rec, r, out[-1][1])
+    return out
+
+
+def gen_x6far(rec, r):
+    """gen_x6frame with no ball player and no shot by the head's kicker
+    (MATCH+0x1a0 not 0x138..0x13b), the taker 1..80 across from the spot
+    and the pace +0x6dc 50..150, so the kick's comment (kickComment) runs
+    its pace-times-distance lines (over 4000 / 7000 or not) with the ball
+    out of play (+0x3f06) past an end or not."""
+    out = gen_x6frame(rec, r)
+    p = out[-1][1]
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(m + 0x1a0, pick([0, 0x137, 0x13c, 0x100]))
+    rec.i32(m + 0x6d8, pick([0, 5, 15]))
+    if r.random() < 0.5:
+        rec.i32(m + 0x6dc, pick([50, 80, 100, 101, 150]))
+        rec.i32(p + 0x48, mc.i32(m + 0x6d0) + pick([-1, 1]) * r.randint(1, 80))
+        return out
+    # the taker the last kicker, so the kick runs along the ball's heading
+    # +0x3eec: hard at the end he attacks (+0x5b) from close to it
+    ball = mc.u32(m + 0x68)
+    rec.i32(m + 0x42420, p)
+    L = mc.i32(ball + 0x20)
+    d = pick([5, 20, 40])
+    up = mc.u8(p + 0x5b) == 0
+    rec.i32(m + 0x6d4, L - d if up else d)
+    rec.i16(ball + 0x3eec, 0 if up else 0xb4)
+    pace = pick([300, 500, 800, 1200])
+    rec.i32(m + 0x6dc, pace)
+    rec.i32(p + 0x48, mc.i32(m + 0x6d0) + pick([-1, 1]) * max(1, (pick([4000, 5000, 6900, 7500]) // pace)))
+    return out
+
+
+# Every end of the switch's ranges that lead to the error log (0x9491e6) or
+# 0x949212, and the codes just past the table: each bound of the dispatch
+# on +0x8cc meets a code on both sides.
+X6_BAD = [-6, -5, -1, 0, 3, 5, 0x63, 0x65, 0x7e, 0xc7, 0xcc, 0xcf, 0xd7, 0x12b, 0x13d, 0x18f, 0x1b2, 0x1c3,
+          0x1c5, 0x1da, 0x1db, 0x1e0, 0x1e2, 0x1f3, 0x200, 0x202, 0x257, 0x25b, 0x25e, 0x2bb, 0x2c5, 0x31f,
+          0x327, 0x383, 0x388, 0x3e7, 0x3ec, 0x44b, 0x458, 0x4af, 0x4b9, 0x513, 0x51c, 0x577, 0x57f, 0x5db,
+          0x5e0, 0x640, 0x647, 0x6a3, 0x6ab, 0x707, 0x70f, 0x76b, 0x772, 0x7cf, 0x7d1, 0x833, 0x834]
+
+
+def fuzz_x6kick(rec, r, p):
+    """The keeper's kick 0xcd (0x9418fa) with its heading about 45 off
+    the line to the goal it attacks (the 0x2d bound of 0x941943): an
+    older version (no pace test), no fumble (+0x8c4 0), no error on the
+    heading (+0xbec far above the draw), the target 300..600 away at 44.5
+    to 47.5 degrees off the axis (heading 0 runs up the pitch), his
+    facing +0x50 near it."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    import math
+    rec.i32(p + 0x8cc, 0xcd)
+    rec.i16(m + 6, pick([0xd0, 0xd0, 0xcf]))
+    rec.i32(p + 0x8c4, 0)
+    rec.i32(p + 0xbec, 100000)
+    up = mc.u8(p + 0x5b) != 0            # attacking the end at 0: heading 0xb4 is away from it
+    th = math.radians(r.uniform(44.5, 47.5))
+    R = r.randint(300, 600)
+    sx = pick([-1, 1])
+    dx, dy = int(sx * R * math.sin(th)), int(R * math.cos(th)) * (1 if up else -1)
+    rec.i32(p + 0x8bc, mc.i32(p + 0x48) + dx)
+    rec.i32(p + 0x8c0, mc.i32(p + 0x4c) + dy)
+    rec.i16(p + 0x50, pick([46, 314]) if up else pick([134, 226]))
+
+
+def fuzz_x6punt(rec, r, p):
+    """The punt test of 0xc9 / 0xc8 (+0x8c8 below a draw in -2000..-400 /
+    -1000..-400) on its bound: every draw from one RANDOM cell, so that
+    draw is lo + k and +0x8c8 is that or one off; +0x54 and MATCH+0x6dc
+    about 100; no fumble (+0x8c4 0)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    c = pick([0xc9, 0xc8])
+    rec.i32(p + 0x8cc, c)
+    lo = -2000 if c == 0xc9 else -1000
+    n = -400 - lo
+    k = r.randint(2, n - 3)
+    same_draws(rec, r, _cell_between(n, k))
+    rec.i32(p + 0x8c8, lo + k + pick([0, 0, -1, 1]))
+    rec.i32(p + 0x54, pick([101, 150, 100]))
+    rec.i32(m + 0x6dc, pick([101, 300, 100]))
+    rec.i32(p + 0x8c4, 0)
+
+
+def fuzz_x6tgt(rec, r, p):
+    """0x19d (0x9435ae): the +0xba4 roll of 10 a draw below 1 or 2
+    (+0xba4 -9 / -8), the target's two moves of -10..9 from one RANDOM
+    cell (both draws k - 10), the target so the moved x / y land on -1, 0
+    or the width / length and one past."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(p + 0x8cc, 0x19d)
+    rec.i32(p + 0xba4, pick([-9, -9, -8]))
+    k = r.randint(0, 19)
+    same_draws(rec, r, _cell_between(20, k))
+    d = k - 10
+    W, Lh = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+    rec.i32(p + 0x8bc, pick([-1, 0, 1, W, W + 1, W - 1, r.randint(0, W)]) - d)
+    rec.i32(p + 0x8c0, pick([-1, 0, 1, Lh, Lh + 1, Lh - 1, r.randint(0, Lh)]) - d)
+
+
+def fuzz_x6hold(rec, r, p):
+    """The save count of 0x2c3 (0x94487d): the holder +0xac4 an opponent
+    (+0x64 about 20) with the ball in hand (+0x8a1), in the box he attacks
+    120..180 out, his cached pressure (+0x9bb set) +0x8b0 about 100, so
+    the 0x64 bound of 0x9448ec decides."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(p + 0x8cc, 0x2c3)
+    ref = mc.u32(m + 0x78)
+    if ref:
+        rec.i32(ref + 0x88, 0)
+    opps = team_players(rec, mc.u32(p + 0x70))
+    if not opps:
+        return
+    q = pick(opps)
+    rec.i32(p + 0xac4, q)
+    rec.i32(q + 0x64, pick([0, 5, 19, 20]))
+    rec.i8(q + 0x8a1, pick([1, 1, 0]))
+    rec.i8(q + 0x9bb, 1)
+    rec.i32(q + 0x8b0, pick([98, 99, 100, 101, 0]))
+    own = mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+    Lh, cx = mc.i32(q + 0x78), mc.i32(q + 0x80)
+    d = pick([119, 121, 130, 150, 170, 179])
+    rec.i32(q + 0x4c, Lh - d if own else d)
+    rec.i32(q + 0x48, cx + r.randint(-30, 30))
+    if r.random() < 0.5:
+        # the ball's +0x3ef0 clear with the byte below it set
+        ball = mc.u32(m + 0x68)
+        rec.i32(ball + 0x3ef0, 0)
+        rec.i8(ball + 0x3eef, r.choice([1, 0x80, 0xff]))
+
+
+def fuzz_x6ref(rec, r, p):
+    """The referee's pending foul MATCH+0x78 -> +0x88 (0 or set) with the
+    pointer below it (+0x84) a player now and then (its top byte +0x87
+    then set), so a test of the dword at +0x88 is told from one of the
+    dword a byte lower."""
+    mc, m = rec.mc, rec.w.match
+    ref = mc.u32(m + 0x78)
+    if not ref:
+        return
+    if r.random() < 0.8:
+        rec.i32(ref + 0x84, r.choice(rec.w.players))
+    rec.i32(ref + 0x88, r.choice([0, 0, 0, p]))
+
+
+def gen_x6ref(rec, r):
+    out = gen_case(CODES)(rec, r)
+    fuzz_x6ref(rec, r, out[-1][1])
+    return out
+
+
+def fuzz_x6run(rec, r, p):
+    """0xca (0x940fbd): the ball's player on 0x1c2 / 0x1c3 so the ball's
+    point at every tick is MATCH+0x6e0 / +0x6e4, put 4..6 in from a line
+    (or 5 from the far ones +-1); the run's end +0x34 a tick or three
+    ahead, +0x8ad clear."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(p + 0x8cc, 0xca)
+    rec.i8(p + 0x8ad, 0)
+    q = pick(rec.w.players)
+    rec.i32(m + 0x423f8, q)
+    rec.i32(q + 0x8f4, pick([0x1c2, 0x1c3]))
+    W, Lh = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+    now = mc.i32(m + 0xb0)
+    rec.i32(p + 0x34, now + r.randint(1, 3))
+    x, y = r.randint(10, W - 10), r.randint(10, Lh - 10)
+    side = r.randint(0, 3)
+    e = pick([3, 4, 5, 6])
+    if side == 0:
+        y = e
+    elif side == 1:
+        y = Lh - e
+    elif side == 2:
+        x = e
+    else:
+        x = W - e
+    rec.i32(m + 0x6e0, x)
+    rec.i32(m + 0x6e4, y)
+
+
+def fuzz_x6edge(rec, r, p):
+    """0x25a (0x944642): the player 299 / 300 / 301 from his own goal
+    line (the 300 test of nearOwnEnd), in the middle of the pitch's
+    width, so the morale branch turns on the bound."""
+    mc, m = rec.mc, rec.w.match
+    rec.i32(p + 0x8cc, 0x25a)
+    own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+    Lh = mc.i32(p + 0x78)
+    d = r.choice([298, 299, 300, 301])
+    rec.i32(p + 0x4c, d if own else Lh - d)
+    rec.i32(p + 0x48, mc.i32(p + 0x80) + r.randint(-200, 200))
+
+
+def fuzz_x6hb(rec, r, p):
+    """0x190 / 0x1a7 (highBallJitter): no fumble (+0x8c4 0), a high ball
+    (MATCH+0x6d8 40) and the RANDOM cell whose draw below 1000 is 999
+    (998 below 999, or 1000 below 1001), the pace +0x6dc 1098..1100, so
+    the 1000 of the second draw decides."""
+    mc, m = rec.mc, rec.w.match
+    rec.i32(p + 0x8c4, 0)
+    rec.i32(m + 0x6d8, 40)
+    rec.i32(m + 0x6dc, r.choice([1098, 1099, 1099, 1100]))
+    same_draws(rec, r, _cell_between(*r.choice([(999, 998), (1000, 999)])))
+
+
+def fuzz_x6far(rec, r, p):
+    """fuzz_x6box with the keeper up near the far end (181..299 from its
+    line, out of the far box) within 219 of the goal's centre, +0x882
+    only a 0x60 bit (no 0x38, no 6), the first list's comments and 0x2160
+    said just now, the rest long ago: the second list's 0x2161 and its
+    distance in fifties."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    fuzz_x6box(rec, r, p)
+    now = mc.i32(m + 0xb0)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    if r.random() < 0.5:
+        # straight out from the goal, his distance to the goal behind him
+        # (Lh - d) 25 short of a fifty or by one more or less
+        d0 = 200 + (Lh - 25) % 50
+        d, x = pick([d0 - 1, d0, d0 + 1, d0 + 50, d0 + 50]), cx
+    else:
+        d, x = r.randint(181, 299), cx + r.randint(-219, 219)
+    y = d if mc.u8(p + 0x5b) else Lh - d
+    rec.i32(p + 0x48, x)
+    rec.i32(p + 0x4c, y)
+    rec.i32(p + 0x8bc, x)
+    rec.i32(p + 0x8c0, y)
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x77f) | pick([0x40, 0x20]))
+    for c in range(0x215a, 0x2163):
+        rec.i32(m + 0x38b70 + 4 * c, now - 1000)
+    for c in (0x1f4e, 0x1f4f, 0x20d3, 0x20d1, 0x2160):
+        rec.i32(m + 0x38b70 + 4 * c, now)
+
+
+def gen_x6face(rec, r):
+    """0x9455cf again: an outfield player (+0x54 set) who beats the +0xbd0
+    roll (+0x64 high), pressed (+0x8b0 cached 50), 40..90 straight out
+    from the goal toGoal measures (out of the box he attacks), turned 88..92 degrees off it either way,
+    so the facing test's 0xb4 (a half width of 90) decides."""
+    out = gen_mid(0x9455cf)(rec, r)
+    p = out[-1][1]
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(p + 0x54, pick([50, 150]))
+    rec.i32(p + 0x64, 100000)
+    rec.i8(p + 0x9bb, 1)
+    rec.i32(p + 0x8b0, 50)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    d = r.randint(40, 90)
+    rec.i32(p + 0x4c, Lh - d if mc.u8(p + 0x5b) else d)
+    rec.i32(p + 0x48, cx)
+    rec.i16(p + 0x50, pick([88, 89, 90, 90, 91, 92, 268, 269, 270, 270, 271, 272]))
+    return out
+
+
+for _k in (4, 22):
+    GROUPS[f'm4-p3a-x6fc-{_k:02d}'] = (act_world(_k), gen_x6face, 0.1)
+    GROUPS[f'm4-p3a-x6fb-{_k:02d}'] = (act_world(_k), gen_x5case([0xc8, 0xcb, 0xd5], (fuzz_x6far,)), 0.2)
+    GROUPS[f'm4-p3a-x6hb-{_k:02d}'] = (act_world(_k), gen_x5case([0x190, 0x1a7], (fuzz_x6hb,)), 0.1)
+    GROUPS[f'm4-p3a-x6fa-{_k:02d}'] = (act_world(_k), gen_x6far, 0.2)
+    GROUPS[f'm4-p3a-x6eg-{_k:02d}'] = (act_world(_k), gen_x5case([0x25a], (fuzz_x6edge,)), 0.1)
+    GROUPS[f'm4-p3a-x6rn-{_k:02d}'] = (act_world(_k), gen_x5case([0xca], (fuzz_x6run,)), 0.1)
+    GROUPS[f'm4-p3a-x6rf-{_k:02d}'] = (act_world(_k), gen_x6ref, 0.6)
+    GROUPS[f'm4-p3a-x6hl-{_k:02d}'] = (act_world(_k), gen_x5case([0x2c3], (fuzz_x6hold,)), 0.1)
+    GROUPS[f'm4-p3a-x6tg-{_k:02d}'] = (act_world(_k), gen_x5case([0x19d], (fuzz_x6tgt,)), 0.1)
+    GROUPS[f'm4-p3a-x6pt-{_k:02d}'] = (act_world(_k), gen_x5case([0xc9, 0xc8], (fuzz_x6punt,)), 0.1)
+    GROUPS[f'm4-p3a-x6kk-{_k:02d}'] = (act_world(_k), gen_x5case([0xcd], (fuzz_x6kick,)), 0.1)
+    GROUPS[f'm4-p3a-x6bd-{_k:02d}'] = (act_world(_k), gen_case(X6_BAD), 0.2)
+    GROUPS[f'm4-p3a-x6fr-{_k:02d}'] = (act_world(_k), gen_x6frame, 1.0)
+    GROUPS[f'm4-p3a-x6md-{_k:02d}'] = (act_world(_k), gen_x6mid, 0.2)
+    GROUPS[f'm4-p3a-x6pl-{_k:02d}'] = (act_world(_k), gen_x5case([0xcd, 0xd2, 0x12c, 0x192, 0x1f4], (fuzz_x6pull,)), 0.1)
+    GROUPS[f'm4-p3a-x6kc-{_k:02d}'] = (act_world(_k), gen_x5case([0xc8, 0xc9, 0xcb, 0xc9, 0xd5], (fuzz_x6keep,)), 0.4)
+    GROUPS[f'm4-p3a-x6bx-{_k:02d}'] = (act_world(_k), gen_x5case([0xc8, 0xcb, 0xd5], (fuzz_x6box,)), 0.1)
+    GROUPS[f'm4-p3a-x6sc-{_k:02d}'] = (act_world(_k), gen_x5case([0x320, 0x320, 0x321, 0x324], (fuzz_kk, fuzz_x5sc, fuzz_x6sc)), 0.1)
+
+
 def cover(groups, n, lo, hi):
     """Branch directions of 0093e8a0 between lo and hi over the groups."""
     import random
