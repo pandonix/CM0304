@@ -40,6 +40,8 @@
   const R = node ? require('./random.js') : root.CMRandom;
   const GT = node ? require('./fourc-gates.js') : root.CMFourCGates;
   const PA = node ? require('./pathing.js') : root.CMPathing;
+  const Q = node ? require('./cached.js') : root.CMCached;
+  const B = node ? require('./ball.js') : root.CMBall;
 
   class Unported extends Error {}
 
@@ -408,6 +410,27 @@
     PA.runTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), sp, 0x10);
   }
 
+  // q's mark near one of four corner-ish spots (a draw below 5: 0, 1, 2,
+  // other), 50 in from the lines (+0x7c, +0x78 the far lines, +0x80 the
+  // halfway x), the y side by +0x5b. Shared by 0095d900 and 00962920.
+  function cornerMark(m, q) {
+    const k = R.randLogged(m, q, 5);
+    const r200 = () => R.randLogged(m, q, 200);
+    if (k === 0) {
+      m.w32(q + 0x8bc, (r200() - 0x32) | 0);
+      m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) - r200() + 0x32) | 0 : (r200() - 0x32) | 0);
+    } else if (k === 1) {
+      m.w32(q + 0x8bc, (m.i32(q + 0x7c) - r200() + 0x32) | 0);
+      m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) - r200() + 0x32) | 0 : (r200() - 0x32) | 0);
+    } else if (k === 2) {
+      m.w32(q + 0x8bc, (m.i32(q + 0x80) - r200() - 0x32) | 0);
+      m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) + 0x14) | 0 : -0x14);
+    } else {
+      m.w32(q + 0x8bc, (r200() + m.i32(q + 0x80) + 0x32) | 0);
+      m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) + 0x14) | 0 : -0x14);
+    }
+  }
+
   // 0095d900 (009515d0) MATCH_TEAM: the squad gathers. With player q, q
   // runs to one of four corner-ish marks (a draw below 5: 0, 1, 2, other)
   // and the others to random points within 200 of his target (+0x38/+0x3c);
@@ -429,21 +452,7 @@
       }
       last = m.i32(mt0 + 0xb0);
     } else {
-      const k = R.randLogged(m, q, 5);
-      const r200 = () => R.randLogged(m, q, 200);
-      if (k === 0) {
-        m.w32(q + 0x8bc, (r200() - 0x32) | 0);
-        m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) - r200() + 0x32) | 0 : (r200() - 0x32) | 0);
-      } else if (k === 1) {
-        m.w32(q + 0x8bc, (m.i32(q + 0x7c) - r200() + 0x32) | 0);
-        m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) - r200() + 0x32) | 0 : (r200() - 0x32) | 0);
-      } else if (k === 2) {
-        m.w32(q + 0x8bc, (m.i32(q + 0x80) - r200() - 0x32) | 0);
-        m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) + 0x14) | 0 : -0x14);
-      } else {
-        m.w32(q + 0x8bc, (r200() + m.i32(q + 0x80) + 0x32) | 0);
-        m.w32(q + 0x8c0, m.u8(q + 0x5b) !== 0 ? (m.i32(q + 0x78) + 0x14) | 0 : -0x14);
-      }
+      cornerMark(m, q);
       runToMark(m, q);
       last = m.i32(q + 0x34);
     }
@@ -482,7 +491,158 @@
     m.w32(m.u32(team + 0x62c) + 0x5edc, (last + 8 * d) | 0);
   }
 
-  const api = { Unported, teamNote, gather, rolesClear, teamTacticsCopy, setSlot, bySlot, rolesCopy, personById, processChange, playChanges };
+  // 00962920 (009565c0) MATCH_TEAM: the scorers' celebration after a goal.
+  // Nothing during a replay (MATCH +8); with MATCH +0x6cd set the squad
+  // gathers round the scorer (+0x4241c, 0095d900). Otherwise the
+  // celebrating player q is the scorer, else MATCH +0x42674, +0x42414 or
+  // the team's +0x534; with none MATCH +0x5edc is just the next tick.
+  // q's run: a team not behind (and ahead, or its manager's +0x8cc at most
+  // 2) cheers near the centre spot (pitch +0x10/+0x14) when a final
+  // (+0x44 3, team +0x630 and MATCH +0x94 clear), ahead by 2, or ahead by
+  // 4 unless q's record +0xe is 3; else it runs to a corner mark (as
+  // 0095d900). A team behind, or level-ish with the manager's +0x8cc above
+  // 2: with under 20 minutes left (008d0420), +0x8cc not negative, not
+  // more than one goal down and not a final without +0x94, q fetches the
+  // ball: runs to it, kicks it to the centre spot (0095ac70), MATCH +0xbc
+  // set to the ball's end plus 16 (not below +0xbc, at most 8 ticks ahead),
+  // +0x6ce 1, +0x4269c q, q's +0x8f4 0x1de, restart positions (00961ea0),
+  // MATCH +0x5edc q's last history tick. Else q runs near the centre spot.
+  // Then each other member on the pitch whose +0x64 is below a reach
+  // (2 +0xb40 + 500; 1000 for a relation of type 1 with q, 50 of type 2;
+  // a third in a final without +0x630, plus 500 with +0x94, plus ten per
+  // minute under 40 left when not behind but less than two goals up, at
+  // most 750; the value kept in the global at 00dbf11c) joins q: random
+  // points within +0x64 + 30 of q's target until one is 20 to 100 from it
+  // and inside the pitch plus 50; from version 0xcc not a member whose
+  // +0x8f4 is 0x1df. MATCH +0x5edc ends as the latest history end plus 8
+  // times a draw below 5.
+  const REACH = 0x00dbf11c;
+  function celebrate(m, team) {
+    const mt0 = m.u32(team + 0x62c);
+    if (m.u8(mt0 + 8) !== 0) return;
+    if (m.u8(mt0 + 0x6cd) !== 0) {
+      gather(m, team, m.u32(mt0 + 0x4241c));
+      return;
+    }
+    const mtA = m.u32(team + 0x62c);
+    const pitch = m.u32(mtA + 0x7c);
+    const cx = m.i32(pitch + 0x10), cy = m.i32(pitch + 0x14);
+    let q = m.u32(mtA + 0x4241c);
+    if (q === 0) q = m.u32(mt0 + 0x42674);
+    if (q === 0) q = m.u32(mt0 + 0x42414);
+    if (q === 0) q = m.u32(team + 0x534);
+    if (q === 0) {
+      const mt = m.u32(team + 0x62c);
+      m.w32(mt + 0x5edc, (m.i32(mt + 0xb0) + 1) | 0);
+      return;
+    }
+    const mgr8cc = () => m.i32(m.u32(team + 0x444) + 0x8cc);
+    const total = t => (m.i8(t + 0x4ac) + m.i8(t + 4)) | 0;
+    let way;      // 'cheer', 'corner' or 'kick'
+    if (Q.teamCompare(m, team, 0, false) || (!Q.teamCompare(m, team, 0, true) && mgr8cc() > 2)) {
+      way = 'kick';
+    } else if ((m.i32(mt0 + 0x44) === 3 && m.u8(team + 0x630) === 0 && m.u8(mt0 + 0x94) === 0) ||
+        (mgr8cc() > 2 && Q.teamCompare(m, team, -1, true)) ||
+        (Q.teamCompare(m, team, -3, true) && m.u8(m.u32(q + 0xc60) + 0xe) !== 3)) {
+      way = 'cheer';
+    } else {
+      way = 'corner';
+    }
+    if (way === 'cheer') {
+      m.w32(q + 0x8bc, (R.randRangeLogged(m, q, -200, 200) + cx) | 0);
+      const w = m.u8(q + 0x5b) !== 0 ? m.i32(q + 0x78) : 0;
+      m.w32(q + 0x8c0, (R.randRangeLogged(m, q, -200, 200) + C.div(w, 2) + C.div(cy, 2)) | 0);
+    } else if (way === 'corner') {
+      cornerMark(m, q);
+    } else {
+      const left = A.minutesLeft(m, mt0, 0) & 0xff;
+      let fetch = false;
+      if (left < 0x14 && mgr8cc() > -1) {
+        const opp = m.u32(team + 0x28);
+        const theirs = (total(opp) - 2) | 0;
+        if (total(team) > theirs) {
+          const mt = m.u32(team + 0x62c);
+          fetch = m.i32(mt + 0x44) !== 3 || m.u8(mt + 0x94) !== 0;
+        }
+      }
+      if (fetch) {
+        const sp = GT.halfPaces(m, q);
+        const ball = m.u32(m.u32(team + 0x62c) + 0x68);
+        PA.runTo(m, q, m.i32(ball + 0x3c), m.i32(ball + 0x40), sp, 0x10);
+        const keep = m.i32(q + 0x34);
+        B.plotPath(m, m.u32(m.u32(team + 0x62c) + 0x68), cx, cy, 0, sp, 2, 0, 0x97, 1, keep, 1, 0);
+        SH.planPathAt(m, q, cx, cy, sp, 0x10, 0);
+        const mt = m.u32(team + 0x62c);
+        const end = (m.i32(m.u32(mt + 0x68) + 8) + 0x10) | 0;
+        const atLeast = end > m.i32(mt + 0xbc) ? end : m.i32(mt + 0xbc);
+        const soon = (m.i32(mt + 0xb0) + 8) | 0;
+        m.w32(m.u32(team + 0x62c) + 0xbc, atLeast < soon ? atLeast : soon);
+        m.w8(m.u32(team + 0x62c) + 0x6ce, 1);
+        m.w32(m.u32(team + 0x62c) + 0x4269c, q);
+        m.w32(q + 0x8f4, 0x1de);
+        RK.restartPositions(m, team);
+        m.w32(m.u32(team + 0x62c) + 0x5edc, m.u32(q + 0x34));
+        return;
+      }
+      m.w32(q + 0x8bc, (R.randRangeLogged(m, q, -200, 200) + cx) | 0);
+      m.w32(q + 0x8c0, (R.randRangeLogged(m, q, -100, 100) + cy) | 0);
+    }
+    runToMark(m, q);
+    let last = m.i32(q + 0x34);
+    const n = m.u8(team + 0x528);
+    const stop = (team + 0x4cc + 4 * n) >>> 0;
+    for (let a = (team + 0x4cc) >>> 0; a < stop; a += 4) {
+      const p = m.u32(a);
+      let v = (2 * m.i32(p + 0xb40) + 500) | 0;
+      m.w32(REACH, v);
+      if (Q.personRelation(m, p, q, 1) & 0xff) { v = 1000; m.w32(REACH, v); }
+      else if (Q.personRelation(m, p, q, 2) & 0xff) { v = 0x32; m.w32(REACH, v); }
+      if (m.i32(m.u32(team + 0x62c) + 0x44) === 3 && m.u8(team + 0x630) === 0) { v = C.div(v, 3); m.w32(REACH, v); }
+      if (m.u8(m.u32(team + 0x62c) + 0x94) !== 0) { v = (v + 500) | 0; m.w32(REACH, v); }
+      if (!Q.teamCompare(m, team, 0, false)) {
+        const opp = m.u32(team + 0x28);
+        const theirs = (total(opp) + 2) | 0;
+        if (total(team) < theirs) {
+          const mt = m.u32(team + 0x62c);
+          let add = 0;
+          if (Math.imul(0x28 - (A.minutesLeft(m, mt, 0) & 0xff), 10) > 0) add = Math.imul(0x28 - (A.minutesLeft(m, mt, 0) & 0xff), 10);
+          v = (v + add) | 0;
+          m.w32(REACH, v);
+        }
+      }
+      if (v >= 0x2ee) { v = 0x2ee; m.w32(REACH, v); }
+      if (m.u8(p + 0x8a6) !== 1 || p === q || m.i32(p + 0x64) >= v) continue;
+      if (m.u16(m.u32(team + 0x62c) + 6) >= 0xcc && m.i32(p + 0x8f4) === 0x1df) continue;
+      let tries = 0;
+      for (;;) {
+        let x, y;
+        do {
+          if (++tries > 1000000) throw new Unported('00962920: no point found (the original loops)');
+          const r1 = m.i32(p + 0x64);
+          x = (R.randRangeLogged(m, p, (-0x1e - r1) | 0, (r1 + 0x1e) | 0) + m.i32(q + 0x38)) | 0;
+          m.w32(p + 0x8bc, x);
+          const r2 = m.i32(p + 0x64);
+          y = (R.randRangeLogged(m, p, (-0x1e - r2) | 0, (r2 + 0x1e) | 0) + m.i32(q + 0x3c)) | 0;
+          m.w32(p + 0x8c0, y);
+        } while (B.distanceBetween(x, y, m.i32(q + 0x8bc), m.i32(q + 0x8c0)) < 0x14);
+        if (B.distanceBetween(x, y, m.i32(q + 0x8bc), m.i32(q + 0x8c0)) > 100) continue;
+        if (x < -0x32 || x > ((m.i32(p + 0x7c) + 0x32) | 0)) continue;
+        if (y < -0x32 || y > ((m.i32(p + 0x78) + 0x32) | 0)) continue;
+        break;
+      }
+      runToMark(m, p);
+      if (m.i32(p + 0x34) > last) last = m.i32(p + 0x34);
+    }
+    const mt = m.u32(team + 0x62c);
+    const d = R.randomBelow(m, mt + R.MATCH_RANDOM, 5);
+    if (m.u32(mt + R.MATCH_RANDOM_LOG) !== 0) {
+      if (!m.hooks.randLog) throw new Error('random logger set but no hook installed');
+      m.hooks.randLog(d);
+    }
+    m.w32(m.u32(team + 0x62c) + 0x5edc, (last + 8 * d) | 0);
+  }
+
+  const api = { Unported, teamNote, gather, celebrate, rolesClear, teamTacticsCopy, setSlot, bySlot, rolesCopy, personById, processChange, playChanges };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMOuterLate = api;
 })(this);

@@ -64,7 +64,7 @@ MATCH_BENCH_PADDED_FNS = {0x008d9950}
 # play_changes (008e2840), one change record (008df600) on the MATCH, gather
 # (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists and the
 # officials (MATCH +0x70/+0x74/+0x78).
-MATCH_FULL_PADDED_FNS = {0x008e2840, 0x008df600, 0x0095d900}
+MATCH_FULL_PADDED_FNS = {0x008e2840, 0x008df600, 0x0095d900, 0x00962920}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}
@@ -139,7 +139,7 @@ def padding(mc, call):
                 if q and q not in persons:
                     persons.append(q)
     elif fn in MATCH_FULL_PADDED_FNS:
-        mt = mc.u32(ecx + 0x62c) if fn == 0x0095d900 else ecx
+        mt = mc.u32(ecx + 0x62c) if fn in (0x0095d900, 0x00962920) else ecx
         persons = []
         if mt:
             for t in (mc.u32(mt + 0x88), mc.u32(mt + 0x8c)):

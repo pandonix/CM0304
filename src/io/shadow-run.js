@@ -183,7 +183,7 @@ const MATCH_BENCH_PADDED_FNS = new Set(['008d9950']);
 // play_changes (008e2840) and one change record (008df600) run on the MATCH,
 // gather (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists
 // (+0x4cc, count byte +0x528) and the officials (MATCH +0x70/+0x74/+0x78).
-const MATCH_FULL_PADDED_FNS = new Set(['008e2840', '008df600', '0095d900']);
+const MATCH_FULL_PADDED_FNS = new Set(['008e2840', '008df600', '0095d900', '00962920']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);
@@ -223,7 +223,7 @@ function historyPadding(h, base) {
       }
     }
   } else if (MATCH_FULL_PADDED_FNS.has(fn)) {
-    const mt = fn === '0095d900' ? readU32(base, (h.ecx >>> 0) + 0x62c) : h.ecx >>> 0;
+    const mt = (fn === '0095d900' || fn === '00962920') ? readU32(base, (h.ecx >>> 0) + 0x62c) : h.ecx >>> 0;
     persons = [];
     if (mt) {
       for (const t of [readU32(base, mt + 0x88), readU32(base, mt + 0x8c)]) {

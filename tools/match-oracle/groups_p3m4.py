@@ -37,6 +37,7 @@ FNS = {
     0x008e2840: (0x008d7280, 1589, None),
     0x0095e630: (0x00952300, 133, None),
     0x0095d900: (0x009515d0, 857, None),
+    0x00962920: (0x009565c0, 1885, None),
 }
 RETURNS = dict(M1.RETURNS)
 RETURNS[P1M.QSORT] = None
@@ -457,6 +458,309 @@ def gen_gather(rec, r):
     return M1.draws(rec, r, (F(0x0095d900), t, [q]), 2)
 
 
+# -- P3-M6: variants for the mutants P3-M4's groups left alive ---------------------
+
+def gen_chain(rec, r):
+    """008e2840 with a long run of substitutions on one side in one tick: two
+    players swapped back and forth (the one brought on is on the pitch for
+    the next change), so a side's count reaches 12 or 13 and the frame's
+    slot arrays are used up to their last byte (side 1: index 23)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    h = Heap(rec)
+    shake_subs(rec, r, w)
+    tick = mc.i32(m + 0xb0)
+    recs = []
+    lens = {1: r.choice([12, 13, 13]), 0: r.choice([0, 1, 2, 3, 12, 13])}
+    for side in (0, 1):
+        t = w.teams[side]
+        on, off = pick_slot(mc, r, t)
+        if not on or not off or not lens[side]:
+            continue
+        x, y = r.choice(on), r.choice(off)
+        rec.i8(M1.squad(mc, t)[x] + 0x8a6, r.choice([1, 1, 4, 7]))
+        for j in range(lens[side]):
+            c = make_change(rec, r, h, w, 4, side, tick)
+            a, b = (x, y) if j % 2 == 0 else (y, x)
+            rec.i8(c + 0x10, a)
+            rec.i8(c + 0x11, b)
+            recs.append(c)
+    put_changes(rec, r, h, w, recs)
+    return M1.draws(rec, r, (F(0x008e2840), m, []), 1)
+
+
+def _minute_clock(mc, m, mb):
+    """A clock (+0xac) whose minute byte (008d2500, by the world's scale) is mb."""
+    s = __import__('struct').unpack('<d', bytes(mc.read(m + 0xa0f48, 8)))[0]
+    return int((mb - 0.5) * 480 / s) if s > 0 else 0
+
+
+def gen_cond(rec, r):
+    """008df600 substitutions with the minute byte on 89/90/91 (the condition
+    formula's switch at 90), +0x40 large enough to wrap, and sums that are
+    negative multiples of 90 (the division's rounding)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    h = Heap(rec)
+    side = r.choice([0, 1])
+    c = make_change(rec, r, h, w, 4, side, mc.i32(m + 0xb0))
+    out = h.take(0x10)
+    rec.put(out, bytes(r.getrandbits(8) for _ in range(0x10)))
+    shake_subs(rec, r, w)
+    pick = r.choice
+    mb = pick([88, 89, 89, 90, 90, 91, 1, 1, 45])
+    rec.i32(m + 0xac, _minute_clock(mc, m, mb))
+    k = r.random()
+    if k < 0.4:
+        rec.i32(m + 0x40, pick([0x10000000, 0x7fffffff, 0x0ccccccd, r.getrandbits(32)]))
+    elif k < 0.7:
+        rec.i32(m + 0x40, 0)
+        rec.i32(m + 0xa0dac, -90 * pick([1, 2, 3, r.randint(1, 1000)]))
+    else:
+        rec.i32(m + 0x40, pick([599, 600, 601, r.randint(0, 2000)]))
+    return M1.draws(rec, r, (F(0x008df600), m, [c, out, out + 2, out + 4]), 1)
+
+
+def people_table2(rec, r, h, w, persons):
+    """people_table with the split known: (added, main)."""
+    r.shuffle(persons)
+    k = r.choice([0, 1, 2, len(persons) // 2, len(persons) - 1])
+    added, main = persons[:k], persons[k:]
+    t = h.take(0x18)
+    rec.i32(PEOPLE + 0x34, t)
+    rec.i32(t + 0x14, len(added))
+    make_list(rec, r, h, t + 0xc, added)
+    ml = h.take(0xc)
+    make_list(rec, r, h, ml, main)
+    rec.i32(t, ml)
+    return added, main
+
+
+def gen_captain(rec, r):
+    """008df600 kind 5: the captain id on the people table's edges (the
+    added count, the main count and one below), a stranger record whose id
+    equals a squad member's (other bytes after it) or differs from one only
+    in the top byte, members with no person (+0x788 0, the byte before it
+    set), and a TACTIC_ROLES source with its last byte (+0x73) and the
+    destination's list counts (high byte) set."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    h = Heap(rec)
+    side = r.choice([0, 1])
+    t = w.teams[side]
+    g = mc.u32(t + 0x444)
+    c = make_change(rec, r, h, w, 5, side, mc.i32(m + 0xb0))
+    rec.i8(c + 0x10 + 0x73, r.getrandbits(8))
+    for i in range(8):
+        if P_(r, 0.3):
+            rec.i16(g + 0xcb8 + 4 + 0xc * i + 8, r.choice([0x100, 0x1ff, -1, -0x100, r.getrandbits(16)]))
+    persons = []
+    for tt in w.teams:
+        for p in M1.squad(mc, tt):
+            o = mc.u32(p + 0x788)
+            if o and o not in persons:
+                persons.append(o)
+    stranger = h.take(0x10)
+    rec.put(stranger, bytes(r.getrandbits(8) for _ in range(0x10)))
+    rec.i32(stranger, VT_PERSON)
+    mine = [mc.u32(p + 0x788) for p in M1.squad(mc, t) if mc.u32(p + 0x788)]
+    twin = r.choice(mine) if mine else None
+    if twin and P_(r, 0.8):
+        tid = mc.i32(twin + 4)
+        rec.i32(stranger + 4, tid if P_(r, 0.6) else tid ^ r.choice([0x01000000, 0x40000000, 0x00010000, 1]))
+    else:
+        rec.i32(stranger + 4, r.getrandbits(31))
+    persons.append(stranger)
+    added, main = people_table2(rec, r, h, w, persons)
+    pick = r.choice
+    if stranger in added and P_(r, 0.6):
+        cap = added.index(stranger)
+    elif stranger in main and main.index(stranger) >= len(added) and P_(r, 0.6):
+        cap = main.index(stranger)
+    else:
+        na, nm = len(added), len(main)
+        cap = pick([na - 1, na, na + 1, nm - 1, nm, nm + 1, nm - 2])
+    rec.i32(c + 0x74, cap)
+    rec.i32(g + 0xd1c, pick([-1, -2, mc.i32(g + 0xd1c), cap + 1]))
+    sq = M1.squad(mc, t)
+    for p in r.sample(sq, min(len(sq), pick([0, 1, 3]))):
+        rec.i32(p + 0x788, 0)
+        rec.i8(p + 0x787, r.randint(1, 255))
+    if P_(r, 0.3):
+        rec.i8(t + 0x564, pick([1, 2, len(sq)]))
+    out = h.take(0x10)
+    rec.put(out, bytes(r.getrandbits(8) for _ in range(0x10)))
+    return M1.draws(rec, r, (F(0x008df600), m, [c, out, out + 2, out + 4]), 1)
+
+
+def gen_gather_edge(rec, r):
+    """0095d900 with a random logger now and then, pitch sizes (+0x7c,
+    +0x78) made even so the clamps' upper bounds (size + 20) are even, and
+    targets pushed past them; q's own corner marks on an even width."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = gen_gather(rec, r)
+    _, t, args = calls[0]
+    q = args[0]
+    pick = r.choice
+    set_logger_m3(rec, r, 0.5)
+    even = P_(r, 0.7)
+    for p in M1.squad(mc, t) + ([q] if q else []):
+        for o in (0x7c, 0x78):
+            v = mc.i32(p + o)
+            if even:
+                rec.i32(p + o, v + (v & 1))
+    if q:
+        rec.i8(q + 0x5b, pick([0, 1, 1]))
+        x, y = mc.i32(q + 0x7c) + 0x14, mc.i32(q + 0x78) + 0x14
+        if P_(r, 0.6):
+            rec.i32(q + 0x38, x + pick([0, 1, 5, 50, 150, 210]))
+        if P_(r, 0.6):
+            rec.i32(q + 0x3c, y + pick([0, 1, 5, 50, 150, 210]))
+    elif P_(r, 0.6):
+        rec.i8(m + 0x6cd, 1)
+        rec.i32(m + 0x6d0, mc.i32(mc.u32(m + 0x7c) + 8) + pick([0, 20, 100, 210]))
+        rec.i32(m + 0x6d4, 2 * mc.i32(mc.u32(m + 0x7c) + 0xc) + pick([0, 40, 300]))
+    return calls
+
+
+def gen_note_edge(rec, r):
+    """0095e630 with the clock scale at 32 (a minute every 15 ticks), so a
+    minute starts on an odd tick and the tick before it is even."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = gen_note(rec, r)
+    fn, t, args = calls[0]
+    rec.put(m + 0xa0f48, __import__('struct').pack('<d', 32.0))
+    k = r.choice([1, 3, 5, 7, 9, 21])
+    args = [15 * k - 1 + r.choice([0, 0, 0, 1, -1])] + list(args[1:])
+    return [(fn, t, args)]
+
+
+def set_logger_m3(rec, r, p):
+    import groups_p3m3 as M3
+    M3.set_logger(rec, r, p)
+
+
+def gen_celebrate(rec, r):
+    """00962920: the scorer's team celebrates. Varies the replay byte, the
+    gather switch (+0x6cd), who celebrates (+0x4241c, +0x42674, +0x42414,
+    team +0x534, or none), the scores (each way of the behind / ahead /
+    by-2 / by-4 tests and the one-goal margin), the manager's +0x8cc on
+    -1/2/3, a final (+0x44 3) with +0x630 / +0x94, q's record +0xe, the
+    minutes left on 19/20 and 39/40/41 (MATCH +0xa0), the version on
+    0xcb/0xcc/0xcd with members at +0x8f4 0x1df, the members' +0x64 and
+    +0xb40 round the reach and their relations with q (type 1 or 2), the
+    ball's end and MATCH +0xbc round the 8-tick cap, and a logger."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.p2l2_mask = L.persons_of(w) + list(w.officials) + [p for t in w.teams for p in M1.squad(mc, t)]
+    t = M1.team_of(rec, r)
+    opp = mc.u32(t + 0x28)
+    sq = M1.squad(mc, t)
+    on = [p for p in sq if mc.u8(p + 0x8a6) == 1] or sq
+    rec.i8(m + 8, pick([0] * 12 + [1]))
+    rec.i8(m + 0x6cd, pick([0] * 8 + [1]))
+    for o in (0x4241c, 0x42674, 0x42414):
+        rec.i32(m + o, pick([0, 0, r.choice(on), r.choice(on), mc.u32(m + o)]))
+    rec.i32(t + 0x534, pick([0, r.choice(on), mc.u32(t + 0x534)]))
+    # scores: totals are +4 plus +0x4ac (i8)
+    a = r.randint(0, 6)
+    b = max(0, min(9, a + pick([-5, -4, -3, -2, -1, 0, 1, 2, 3])))
+    for team, tot in ((t, a), (opp, b)):
+        k = r.randint(0, tot)
+        rec.i8(team + 4, k)
+        rec.i8(team + 0x4ac, tot - k)
+    if P_(r, 0.3):
+        rec.i32(m + 0x38, mc.u32(m + 0x38) ^ pick([4, 8, 0xc]))
+    g = mc.u32(t + 0x444)
+    rec.i32(g + 0x8cc, pick([-2, -1, 0, 1, 2, 3, 4, mc.i32(g + 0x8cc)]))
+    rec.i32(m + 0x44, pick([3, 3, 0, 1, 2]))
+    rec.i8(t + 0x630, pick([0, 0, 1]))
+    rec.i8(m + 0x94, pick([0, 0, 0, 1]))
+    now = mc.i32(m + 0xb0)
+    s = __import__('struct').unpack('<d', bytes(mc.read(m + 0xa0f48, 8)))[0] or 1.5
+    mins = pick([18, 19, 19, 20, 20, 21, 38, 39, 40, 41, 0, 60])
+    rec.i32(m + 0xa0, now + int(mins * 480 / s) + pick([-1, 0, 1, 100, -100]))
+    rec.i16(m + 6, pick([0xcb, 0xcc, 0xcd, mc.u16(m + 6)]))
+    for q in (mc.u32(m + 0x4241c), mc.u32(m + 0x42674), mc.u32(m + 0x42414), mc.u32(t + 0x534)):
+        if q:
+            rec.i8(mc.u32(q + 0xc60) + 0xe, pick([3, 3, 0, 1, 2]))
+    for p in sq:
+        if P_(r, 0.3):
+            rec.i8(p + 0x8a6, pick([1, 1, 1, 3]))
+        if P_(r, 0.15):
+            rec.i32(p + 0x8f4, pick([0x1df, 0x1de]))
+        if P_(r, 0.5):
+            rec.i32(p + 0xb40, pick([0, 5, 25, 50, 100, 125, 126, -10]))
+        if P_(r, 0.5):
+            rec.i32(p + 0x64, pick([0, 20, 49, 50, 166, 200, 333, 499, 500, 501, 549, 550, 551, 700, 749, 750, 1000]))
+    qs = [q for q in (mc.u32(m + 0x4241c), mc.u32(m + 0x42674), mc.u32(m + 0x42414), mc.u32(t + 0x534)) if q]
+    if qs and P_(r, 0.5):
+        q = qs[0]
+        for p in r.sample(sq, min(len(sq), pick([1, 2, 4]))):
+            n = mc.i8(p + 0x388)
+            if not 0 <= n < 8:
+                continue
+            e = p + 0x390 + 0x14 * (r.randint(0, n) if n else 0)
+            rec.i8(e, pick([1, 2, 1, 2, 3]))
+            rec.i8(e + 2, pick([1, 5, -3, 0]))
+            rec.i32(e + 4, mc.i32(q + 0xc))
+            if not n:
+                rec.i8(p + 0x388, 1)
+    ball = mc.u32(m + 0x68)
+    if P_(r, 0.5):
+        rec.i32(ball + 8, now + pick([-20, -9, -8, -7, 0, 5, 20]))
+        rec.i32(m + 0xbc, now + pick([-5, 7, 8, 9, 30, 200, 2000]))
+    if P_(r, 0.03):
+        rec.i8(t + 0x528, 0)               # no squad: the loop is skipped
+    if P_(r, 0.4):
+        # P3-M6: steer into the fetch (behind by one, under 20 minutes left,
+        # not a final) with the ball's path near the centre spot (a short kick)
+        rec.i8(t + 4, 0)
+        rec.i8(t + 0x4ac, a)
+        rec.i8(opp + 4, 0)
+        rec.i8(opp + 0x4ac, a + 1)
+        rec.i32(g + 0x8cc, pick([0, 1, 2, 3]))
+        rec.i32(m + 0x44, pick([0, 1, 3]))
+        rec.i8(m + 0x94, 1)
+        rec.i32(m + 0xa0, now + int(pick([5, 10, 19]) * 480 / s))
+        if P_(r, 0.5):
+            pitch = mc.u32(m + 0x7c)
+            cx, cy = mc.i32(pitch + 0x10), mc.i32(pitch + 0x14)
+            rec.i32(ball + 4, now)
+            rec.i32(ball + 8, now)
+            rec.i32(ball + 0x58, cx + r.randint(-60, 60))
+            rec.i32(ball + 0x5c, cy + r.randint(-60, 60))
+            rec.i32(ball + 0x60, pick([0, 0, 5, 30, 120]))     # height: the bounce's vertical speed in use
+            rec.i32(m + 0xbc, now + pick([-5, 0, 7]))
+        if P_(r, 0.5):
+            rec.i32(m - 0xbc, pick([0x7fffffff, 0x10000000]))
+    if P_(r, 0.4):
+        # reach exactly 749 (one below the cap): +0xb40 124 in a final with +0x94
+        for p in r.sample(sq, min(len(sq), 4)):
+            rec.i32(p + 0xb40, pick([124, 874]))
+            rec.i32(p + 0x64, pick([748, 749]))
+        rec.i32(m + 0x44, 3)
+        rec.i8(t + 0x630, 0)
+        rec.i8(m + 0x94, pick([0, 1]))
+    if P_(r, 0.5):
+        for p in sq:                       # even pitch sizes: the bounds +50 are even
+            for o in (0x7c, 0x78):
+                v = mc.i32(p + o)
+                rec.i32(p + o, v + (v & 1))
+    if P_(r, 0.25):
+        # a logger (groups_p3m3.set_logger) with room for every draw of the
+        # retry loops, so its storage never grows (the harness's heap does
+        # not place grown blocks where the original's does)
+        import groups_p3m3 as M3
+        buf = w.scratch
+        rec.i32(buf, M3.LOG_VT)
+        rec.i32(buf + 4, buf + 0x10)
+        rec.i32(buf + 8, pick([0, 1, r.randint(0, 40)]))
+        rec.i32(buf + 0xc, (SCRATCH - 0x10) // 4)
+        rec.i32(m + 0x427a8, buf)
+        for p in sq:                        # short retry loops (few draws)
+            if 250 < mc.i32(p + 0x64) < 748 or mc.i32(p + 0x64) > 749:
+                rec.i32(p + 0x64, pick([0, 50, 166, 200]))
+    return M1.draws(rec, r, (F(0x00962920), t, []), 2)
+
+
 GROUPS = {}
 
 
@@ -474,6 +778,21 @@ for _k in range(M1.nsamples(0x00962920)):
     GROUPS[f'm4-p3m4-gather-s{_k}'] = (snap(0x00962920, _k), gen_gather, 0.4 / max(1, M1.nsamples(0x00962920)))
 for _k in range(M1.nsamples(0x0095e630)):
     GROUPS[f'm4-p3m4-note-s{_k}'] = (snap(0x0095e630, _k), gen_note, 0.6 / max(1, M1.nsamples(0x0095e630)))
+
+# P3-M6 variants (fixtures m4-p3m6-*)
+for _name, _gen, _w, _every in (('chain', gen_chain, 0.25, 4), ('cond', gen_cond, 0.4, 4), ('captain', gen_captain, 0.5, 4)):
+    _ks = list(range(0, M1.nsamples(0x008e2840), _every))
+    for _k in _ks:
+        GROUPS[f'm4-p3m6-{_name}-s{_k}'] = (snap(0x008e2840, _k), _gen, _w / len(_ks))
+for _k in range(M1.nsamples(0x00962920)):
+    GROUPS[f'm4-p3m6-gather-s{_k}'] = (snap(0x00962920, _k), gen_gather_edge, 0.4 / max(1, M1.nsamples(0x00962920)))
+for _k in range(M1.nsamples(0x00962920)):
+    GROUPS[f'm4-p3m6-celebrate-s{_k}'] = (snap(0x00962920, _k), gen_celebrate, 1.0 / max(1, M1.nsamples(0x00962920)))
+for _k in range(M1.nsamples(0x0095e630)):
+    GROUPS[f'm4-p3m6-note-s{_k}'] = (snap(0x0095e630, _k), gen_note_edge, 0.2 / max(1, M1.nsamples(0x0095e630)))
+
+
+PADDED = {'00962920'}
 
 
 def write_real(fns):
@@ -507,6 +826,15 @@ def write_real(fns):
                 st[0] += 1
                 c = dict(c)
                 c['calls'] = [dict(c['calls'][0], ret=oracle_lib.ret_value(FNS[int(fn, 16)][2], c['eax']))]
+                if fn in PADDED:
+                    # history records the path code writes (groups_p2l.mask_padding):
+                    # both squads and the officials
+                    mc = ck.machine(w, doc['world_ref'])
+                    mt = mc.u32(c['calls'][0]['ecx'] + 0x62c)
+                    who = [mc.u32(t + 0x4cc + 4 * j) for t in (mc.u32(mt + 0x88), mc.u32(mt + 0x8c))
+                           for j in range(mc.u8(t + 0x528))]
+                    who += [q for q in (mc.u32(mt + o) for o in (0x70, 0x74, 0x78)) if q]
+                    L.mask_padding(mc, c, [q for q in who if q])
                 out[(fn, doc['world_ref'])].append(c)
             else:
                 st[1] += 1

@@ -17,6 +17,7 @@ const PORTS = {
     (a, b) => { m.w8(pa, a); m.w8(pb, b); }, () => m.w16(pn, m.i16(pn) + 1)))),  // 4.1.0 008d4df0
   '0095e630': (m, ecx, [t, v, b]) => { OT.teamNote(m, ecx, t, v, b); },  // 4.1.0 00952300
   '0095d900': (m, ecx, [q]) => withLog(m, m.u32(ecx + 0x62c), () => OT.gather(m, ecx, q >>> 0)),  // 4.1.0 009515d0
+  '00962920': (m, ecx) => withLog(m, m.u32(ecx + 0x62c), () => OT.celebrate(m, ecx)),  // 4.1.0 009565c0
   '008e2840': withTable((m, ecx) => withLog(m, ecx, () => OT.playChanges(m, ecx))),  // 4.1.0 008d7280
 };
 
