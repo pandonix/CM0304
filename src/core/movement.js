@@ -477,7 +477,8 @@
       return;
     }
     if (!current) m.w32(out.h, 0);
-    const v = positionValues(m, m.u32(match + 0x423f8), tick);
+    // tick: a number, or (00958020) a getter read only here
+    const v = positionValues(m, m.u32(match + 0x423f8), typeof tick === 'function' ? tick() : tick);
     m.w32(out.x, v.x);
     m.w32(out.y, v.y);
     m.w32(out.tag, v.a);

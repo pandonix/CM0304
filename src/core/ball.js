@@ -305,8 +305,18 @@
     m.w32(out.x, m.i32(e)); m.w32(out.y, m.i32(e + 4));
     m.w32(out.h, m.i32(e + 8)); m.w32(out.tag, m.i32(e + 12));
   }
-  // 0094bdc0 (4.1.5 00958020): the point at the current tick.
-  const pointNow = (m, b, out) => pointAt(m, b, m.i32(m.u32(b + 0x54) + 0xb0), out, true);
+  // 0094bdc0 (4.1.5 00958020): the point at the current tick. The tick
+  // (MATCH+0xb0) is read only on the paths that use it: a ball player in
+  // action 0x1c2 / 0x1c3 never reads it (the shadow counts such a read).
+  function pointNow(m, b, out) {
+    const tick = () => m.i32(m.u32(b + 0x54) + 0xb0);
+    if (ballPlayer(m, b) !== 0) {
+      const Mv = node ? require('./movement.js') : root.CMMove;
+      Mv.holderPointAt(m, b, tick, out, true);
+      return;
+    }
+    pointAt(m, b, tick(), out);
+  }
 
   // 0094c230: tick of the next bounce still to come, else the current tick.
   function nextBounceTick(m, b) {
