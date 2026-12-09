@@ -82,7 +82,8 @@
   // The markings of PITCH::vf40 (009c6790, horizontal branch from 009c7668),
   // as primitives in pitch-bitmap coordinates. Distances are in yards and are
   // scaled by s10 (pixels per yard) and truncated one by one.
-  //   rect:   outline of the rectangle [x0..x1] x [y0..y1], drawn inwards
+  //   rect:   outline of the rectangle [x0..x1] x [y0..y1]; the line straddles
+  //           each edge outwards (see drawMarkings)
   //   line:   vertical line at x from y0 to y1
   //   disc:   filled circle
   //   ring:   circle outline, optionally clipped to a rectangle
@@ -107,8 +108,10 @@
       const spotX = x0 - d * T(-12);
       out.push({ kind: 'disc', id: end + '-spot', cx: spotX, cy, r: lw });
       const boxX = x0 - d * T(-18);
+      // The arc shows outside the box only, beyond the box line's pixels.
+      const arcEdge = boxX + d * (lw >> 1);
       out.push({ kind: 'ring', id: end + '-arc', cx: spotX, cy, r: T(10),
-        clip: { x0: Math.min(boxX, cx), x1: Math.max(boxX, cx), y0: full.y0, y1: full.y1 } });
+        clip: { x0: Math.min(arcEdge, cx), x1: Math.max(arcEdge, cx), y0: full.y0, y1: full.y1 } });
       const cr = trunc(s10);               // corner arc radius: one yard
       out.push({ kind: 'ring', id: end + '-corner-top', cx: x0, cy: m, r: cr,
         clip: { x0: Math.min(x0, cx), x1: Math.max(x0, cx), y0: m, y1: full.y1 } });
@@ -229,9 +232,15 @@
   }
 
   // Draw the markings on a 2D context whose unit is one bitmap pixel.
-  // Rectangles and lines are drawn as whole pixels, inwards from the
-  // rectangle edge as in the original; circles are anti-aliased, as the
-  // original's are (centre circle edge pixels are blended in screenshots).
+  // Rectangles and lines are drawn as whole pixels. A rectangle's line
+  // straddles its edge outwards: pixels [x0 - lw/2, x0 + lw/2 - 1] on the low
+  // side and [x1 - lw/2 + 1, x1 + lw/2] on the high side (x0, x1 inclusive).
+  // Measured on reference screenshot 04 (4.1.4) and confirmed by 05 (4.1.5
+  // layout): touchlines, goal lines, six-yard and penalty boxes all sit this
+  // way (2026-12-09; the earlier inward drawing put every one of them 1 px off).
+  // The exe's line routine was read as inward (render notes §4, M); the
+  // screenshots win until the routine is re-read. Circles are anti-aliased,
+  // as the original's are (centre circle edge pixels are blended).
   function drawMarkings(ctx, L) {
     const mk = markings(L);
     const lw = L.lineWidth;
@@ -241,15 +250,18 @@
     ctx.fillStyle = col; ctx.strokeStyle = col;
     for (const p of mk.list) {
       if (p.kind === 'rect') {
-        const w = p.x1 - p.x0 + 1, h = p.y1 - p.y0 + 1;
+        const a = lw >> 1;
+        const x0 = p.x0 - a, y0 = p.y0 - a, x1 = p.x1 + (lw - a) + 1, y1 = p.y1 + (lw - a) + 1;   // outer box, exclusive end
+        const w = x1 - x0, h = y1 - y0;
         // four strips without overlap so the alpha is uniform
-        ctx.fillRect(p.x0, p.y0, w, lw);
-        ctx.fillRect(p.x0, p.y1 - lw + 1, w, lw);
-        ctx.fillRect(p.x0, p.y0 + lw, lw, h - 2 * lw);
-        ctx.fillRect(p.x1 - lw + 1, p.y0 + lw, lw, h - 2 * lw);
+        ctx.fillRect(x0, y0, w, lw);
+        ctx.fillRect(x0, y1 - lw, w, lw);
+        ctx.fillRect(x0, y0 + lw, lw, h - 2 * lw);
+        ctx.fillRect(x1 - lw, y0 + lw, lw, h - 2 * lw);
       } else if (p.kind === 'line') {
         const a = (lw >> 1);
-        ctx.fillRect(p.x - a, p.y0 + lw, lw, p.y1 - p.y0 + 1 - 2 * lw);
+        // between the touchlines' inner pixels
+        ctx.fillRect(p.x - a, p.y0 + (lw - a), lw, p.y1 - p.y0 + 1 - 2 * (lw - a));
       }
     }
     for (const p of mk.list) {

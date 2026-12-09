@@ -6,9 +6,15 @@
 //
 // The screen talks to any driver through this interface:
 //   driver.teams                [home, away]: { name, short, fg, bg, players, bench }
+//                               player: { id, num, name, pos, captain, rating, goals, yellow,
+//                                 red, injured, mom, played, <stat keys of panels.js> }
 //   driver.state                { time (match seconds), half, running, speed, mode,
 //                                 score, stats, incidents, ratings, last5, report,
-//                                 latest, table, finished }
+//                                 latest, table, finished, fixture, halfTimeScore, zones }
+//                               stats[side]: the MATCH_STATS_PANEL record (panels.js
+//                                 STAT_ROWS): shots, on_target, corners, free_kicks,
+//                                 throw_ins, fouls, offsides, yellow, red, possession and
+//                                 [attempted, completed] pairs passes, crosses, tackles, headers
 //   driver.on(type, fn)         'tick' | 'commentary' | 'incident' | 'state'
 //   driver.play() / pause() / setSpeed(x) / setMode(m) / applyChange(change)
 //   driver.frame()              current frame for the 2D renderer (or null)
@@ -32,8 +38,8 @@
       used.add(n);
       return FIRST[(rand() * FIRST.length) | 0] + ' ' + n;
     };
-    const players = POS.map((p, i) => ({ id: name + i, num: i + 1, name: person(), pos: p, rating: 6.0, shots: 0, goals: 0 }));
-    const bench = ['GK', 'D', 'M', 'M', 'F'].map((p, i) => ({ id: name + 'b' + i, num: 12 + i, name: person(), pos: p, rating: 0, shots: 0, goals: 0 }));
+    const players = POS.map((p, i) => ({ id: name + i, num: i + 1, name: person(), pos: p, rating: 6.0, shots: 0, goals: 0, played: true, captain: i === 4 }));
+    const bench = ['GK', 'D', 'M', 'M', 'F'].map((p, i) => ({ id: name + 'b' + i, num: 12 + i, name: person(), pos: p, rating: null, shots: 0, goals: 0, played: false }));
     return { name, short, fg, bg, players, bench };
   }
   const surname = p => p.name.split(' ').slice(1).join(' ');
@@ -56,7 +62,10 @@
     const st = {
       time: 0, half: 0, running: false, speed: 1, mode: 0, finished: false,
       score: [0, 0], incidents: [], report: [], last5: [50, 50],
-      stats: [0, 1].map(() => ({ shots: 0, on_target: 0, corners: 0, fouls: 0, offsides: 0, yellow: 0, red: 0, possession: 50 })),
+      stats: [0, 1].map(() => ({ shots: 0, on_target: 0, corners: 0, free_kicks: 0, throw_ins: 0, fouls: 0, offsides: 0, yellow: 0, red: 0,
+        possession: 50, passes: [0, 0], crosses: [0, 0], tackles: [0, 0], headers: [0, 0] })),
+      fixture: { competition: 'Premier Division', competitionShort: 'Prem', date: '2003-10-30', referee: 'Alan Roberts', venue: 'The Valley', weather: 'Dry 8°C', attendance: 26500 },
+      halfTimeScore: null, zones: [[30, 45, 25], [25, 45, 30]],
       latest: [
         { home: 'Leeds', away: 'Everton', score: [0, 0], minute: 0 },
         { home: 'Fulham', away: 'Bolton', score: [0, 0], minute: 0 },
@@ -108,6 +117,11 @@
           const key = GENERIC[(rand() * GENERIC.length) | 0];
           if (/SHOT/.test(key)) { st.stats[side].shots++; if (rand() < 0.4) st.stats[side].on_target++; p1.shots++; }
           if (/CORNER/.test(key)) st.stats[side].corners++;
+          if (/THROW/.test(key)) st.stats[side].throw_ins++;
+          if (/PASS/.test(key)) { st.stats[side].passes[0] += 3; st.stats[side].passes[1] += rand() < 0.75 ? 3 : 2; p1.pass_att = (p1.pass_att || 0) + 1; p1.pass_cmp = (p1.pass_cmp || 0) + 1; }
+          if (/CROSS/.test(key)) { st.stats[side].crosses[0]++; if (rand() < 0.3) st.stats[side].crosses[1]++; }
+          if (/HEADER/.test(key)) { st.stats[side].headers[0]++; st.stats[1 - side].headers[0]++; st.stats[rand() < 0.5 ? side : 1 - side].headers[1]++; }
+          if (/LOOSE|GAP/.test(key)) { st.stats[1 - side].tackles[0]++; if (rand() < 0.6) st.stats[1 - side].tackles[1]++; }
           say(key, side, { p1: name(p1), p2: name(p2), t: teams[side].name, t2: teams[1 - side].name, d: 10 + ((rand() * 30) | 0) });
           break;
         }
@@ -132,22 +146,23 @@
           incident('missed_penalty', side, p1);
           break;
         case 'yellow':
-          st.stats[side].yellow++; st.stats[side].fouls++;
+          st.stats[side].yellow++; st.stats[side].fouls++; st.stats[1 - side].free_kicks++; p1.yellow = (p1.yellow || 0) + 1;
           say('EVENT_YELLOW_CARD', side, { p1: name(p1) }, 1);
           incident('yellow', side, p1);
           break;
         case 'red':
-          st.stats[side].red++; st.stats[side].fouls++;
+          st.stats[side].red++; st.stats[side].fouls++; st.stats[1 - side].free_kicks++; p1.red = 1;
           say('EVENT_SENT_OFF', side, { p1: name(p1) }, 0);
           incident('red', side, p1);
           active[side].splice(active[side].indexOf(p1), 1);
           break;
         case 'injury':
+          p1.injured = true;
           say('EVENT_PLAYER_INJURED_FORCED_OFF', side, { p1: name(p1) }, 0);
           incident('injury', side, p1);
           break;
         case 'sub': substitute(side, null, null); break;
-        case 'half_time': st.half = 2; say('EVENT_HALF_TIME_WHISTLE', 0, {}, 0); break;
+        case 'half_time': st.half = 2; st.halfTimeScore = st.score.slice(); say('EVENT_HALF_TIME_WHISTLE', 0, {}, 0); break;
         case 'full_time':
           st.finished = true; st.running = false;
           say('EVENT_FINAL_WHISTLE', 0, {}, 0);
@@ -161,7 +176,7 @@
       const off = active[side].find(p => p.id === offId) || active[side][active[side].length - 1];
       const on = team.bench.find(p => p.id === onId && !p.used) || team.bench.find(p => !p.used);
       if (!off || !on) return false;
-      on.used = true; off.subbedOff = true; on.rating = 6.0;
+      on.used = true; on.played = true; off.subbedOff = true; on.rating = 6.0;
       active[side][active[side].indexOf(off)] = on;
       say('EVENT_SUBSTITUTION', side, { p1: surname(on), p2: surname(off) }, 0);
       incident('substitution', side, on, off);

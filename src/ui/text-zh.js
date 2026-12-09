@@ -1,6 +1,14 @@
-// Chinese interface text. Keys are the English strings of the original XML
-// (titles, button texts, menu items) or our own ids for text the exe builds
-// in code. Our own translation; player and club names stay in the original.
+// Chinese interface text.
+//
+// First choice is the original's own translation: the 4.1.5 Chinese edition
+// ships `data/languages/Chinese (Simplified).ltf` (UTF-16LE, "KEY: <English
+// string the exe passes to its translate call 00977690>" then "STR-n:
+// <Chinese>"). build.py (gen-data.js) extracts the keys listed in ORIGINAL_KEYS
+// below and the XML texts, and the screen installs them with setOriginal().
+// Keys keep the exe's "<COMMENT ...>" suffixes, which are not shown.
+//
+// Our own translation (T) is only the fallback for keys the .ltf lacks or
+// leaves empty, and for our own ids; player and club names stay original.
 (function (root) {
   'use strict';
   const T = {
@@ -33,13 +41,100 @@
     'sub_title': '{team}：换人', 'sub_off': '换下', 'sub_on': '换上', 'confirm': '确定', 'cancel': '取消',
     'sub_done': '已提交换人', 'not_available': '比赛中不可用',
     'commentary_placeholder': '（占位解说：未找到原版 events.cfg）',
+    'Previous': '上一个', 'End Highlight': '结束集锦', 'Replay': '重放', 'Real Time': '实时',
+    'replay_of': '重放：{when}',
+    // keys the original .ltf lacks (league table header)
+    '<< Previous': '<< 上一个', 'Drawn': '平', 'For': '进球', 'Against': '失球', 'Pld': '赛', 'Very Slow': '很慢', 'Very Fast': '很快',
   };
-  function t(key, vars) {
-    let s = Object.prototype.hasOwnProperty.call(T, key) ? T[key] : key;
-    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
-    return s;
+
+  // Our ids -> the English string the exe translates for the same text.
+  const ALIAS = {
+    pause: 'Pause', resume: 'Play', options: 'Options', tactics_of: '<%team#1-short> Tactics',
+    stats_of: '<%team#1-short> Stats', first_half: 'First Half', second_half: 'Second Half',
+    half_time: 'Half Time', extra_time: 'Extra Time', not_started: 'Kick Off',
+    shots: 'Shots', on_target: 'On Target', corners: 'Corners', fouls: 'Fouls', offsides: 'Offsides',
+    yellow: 'Yellow Cards', red: 'Red Cards', possession: 'Possession', free_kicks: 'Free Kicks',
+    throw_ins: 'Throw-Ins', goals: 'Goals', injury: 'Injury', substitution: 'Substitution', team: 'Team',
+  };
+
+  // English keys the screen and panels look up in the original .ltf. Names
+  // with <COMMENT ...> are exactly as the exe passes them (strings next to
+  // the panel builders, addresses in the hand-back notes).
+  const ORIGINAL_KEYS = [
+    'Overview', 'Match Stats', 'Action Zones', '2D Pitch', 'Report', 'Home Stats', 'Player Ratings',
+    'Latest Scores', 'League Table', 'Away Stats', 'Debug', 'Last 5 Mins', 'start', 'Home Tactics',
+    'Away Tactics', 'Incidents', 'Speed', 'Fast', 'Normal', 'Slow', 'Highlights', 'Full Match', 'Extended',
+    'Key', 'Only Commentary', 'Manager', 'Change Player', 'Competitions', 'Nations & Clubs', 'Screen History',
+    'Game Options', 'go to previous screen', 'go to next screen', 'continue game',
+    'Pause', 'Play', 'Options', '<%team#1-short> Tactics', '<%team#1-short> Stats', 'First Half',
+    'Second Half', 'Half Time', 'Full Time', 'Extra Time', 'Kick Off', 'Possession', 'Team', 'Goals',
+    'Injury', 'Substitution',
+    // MATCH_STATS_PANEL rows (005b2190)
+    'Shots', 'On Target', 'Off Target', 'Corners', 'Free Kicks', 'Throw-Ins', 'Fouls', 'Offsides',
+    'Passes Completed', 'Crosses Completed', 'Tackles Won', 'Headers Won', 'Yellow Cards', 'Red Cards',
+    // MATCH_TEAM_STATS_PANEL header (005b3630) and stat abbreviations / hints (008c1d00, 008c1ef0)
+    'No.', 'Squad Number', 'C.<COMMENT - cards>', 'Cards', 'Name', 'Inf.', 'Info',
+    'Pas', 'Cmp', 'Key<COMMENT - key passes>', 'Tck', 'Won<COMMENT - tackles won>', 'Key<COMMENT - key tackles>',
+    'Hea', 'Won<COMMENT - headers won>', 'Key<COMMENT - key headers>', 'Ast', 'Sho<COMMENT - shots>',
+    'Sot<COMMENT - shots on target>', 'Int<COMMENT - interceptions>', 'Run', 'Off<COMMENT - offsides>', 'Fou',
+    'Fld', 'Con<COMMENT - condition>', 'Rat<COMMENT - rating>', 'Gls',
+    'Pass Attempts', 'Key Passes', 'Tackles Attempted', 'Key Tackles', 'Headers Attempted', 'Key Headers',
+    'Assists', 'Shots Attempted', 'Shots On Goal', 'Interceptions Made', 'Runs Past Opponent', 'Offside',
+    'Fouls Made', 'Fouls Against', 'Condition', 'Rating',
+    '<%person#1> (c)<COMMENT - marker to show captain of team>',
+    // BOTH_MATCH_INCIDENTS_PANELS (005a2d00, 005a4ff0, 005a4710)
+    'Match Incidents', 'Fixture', 'Competition', 'Date', 'Referee', 'Venue', 'Weather', 'Attendance',
+    'Unknown Stadium', 'Unknown<COMMENT referee>', 'Score at half time: <%number#1>-<%number#2>',
+    'pen <%number#1>', '<%string#1 player name> injured',
+    // highlights bar (MATCH_HIGHLIGHTS_PANEL) and viewing
+    'Replay', 'Previous', '< Previous', 'Next >', 'Real Time', 'End Highlight', 'Stop Highlights',
+    // other panels: report (005a9b40), action zones (005916b0), latest scores, league table
+    'Match Report', 'Waiting for match report...', 'There is no match report available.', '<%number#1> min',
+    '<%string#1 - Match period, e.g.First Half> Action Zones', 'Overall', '<%comp#1-short> Latest',
+    'Pos', 'Played', 'Won', 'Drawn', 'Lost', 'For', 'Against', 'Points', 'Goal Difference',
+  ];
+
+  let ORIG = {};
+  function setOriginal(map) { ORIG = map || {}; }
+  const strip = s => String(s).replace(/<COMMENT[^>]*>/g, '');
+  function lookup(key) {
+    const k = Object.prototype.hasOwnProperty.call(ALIAS, key) ? ALIAS[key] : key;
+    if (ORIG[k]) return ORIG[k];
+    if (Object.prototype.hasOwnProperty.call(T, key)) return T[key];
+    return strip(k);
   }
-  const api = { t, TEXT: T };
+  // Fills {name} (our templates) and the original's <%team#1-short> style
+  // fields with vars.team, <%number#n> with vars.n<n>, <%string#1...> with vars.s1.
+  function t(key, vars) {
+    let s = lookup(key);
+    if (vars) {
+      s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+      s = s.replace(/<%team#1[^>]*>/g, vars.team != null ? vars.team : '');
+      s = s.replace(/<%person#1[^>]*>/g, vars.person != null ? vars.person : '');
+      s = s.replace(/<%number#(\d)[^>]*>/g, (m, n) => (vars['n' + n] != null ? vars['n' + n] : m));
+      s = s.replace(/<%string#1[^>]*>/g, vars.s1 != null ? vars.s1 : '');
+    }
+    return strip(s);
+  }
+  const fromOriginal = key => !!ORIG[Object.prototype.hasOwnProperty.call(ALIAS, key) ? ALIAS[key] : key];
+
+  // Parses the .ltf text: returns { key: chinese } for the wanted keys.
+  function parseLtf(text, wanted) {
+    const want = wanted ? new Set(wanted) : null;
+    const out = {};
+    let key = null;
+    for (const raw of text.split(/\r?\n/)) {
+      if (raw.startsWith('KEY: ')) { key = raw.slice(5); continue; }
+      const m = /^STR-\d+: ?(.*)$/.exec(raw);
+      if (m && key != null) {
+        if ((!want || want.has(key)) && m[1] !== '') out[key] = m[1];
+        key = null;
+      }
+    }
+    return out;
+  }
+
+  const api = { t, TEXT: T, ALIAS, ORIGINAL_KEYS, setOriginal, parseLtf, fromOriginal };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMText = api;
 })(this);

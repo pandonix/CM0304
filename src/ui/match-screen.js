@@ -26,12 +26,6 @@
     tick: { h: 21 },                                     // ticker/frame_* are 21 high
   };
 
-  // Colours of the incident kinds, from match.xml <colour id=...>.
-  const INCIDENT_COLOUR_ID = {
-    goal: 'goac', own_goal: 'ownc', penalty: 'penc', missed_penalty: 'misc', yellow: 'yelc',
-    red: 'redc', injury: 'injc', substitution: 'subc', man_of_match: 'momc', other: 'incc',
-  };
-
   function el(tag, cls, parent, text) {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -58,6 +52,8 @@
       text: pt(S.txsn || 10), textSmall: pt(S.txss || 9),
     };
     SK.setAssets(data.assets || {});
+    // The original's own Chinese UI strings (languages/*.ltf), when built.
+    if (TX.setOriginal) TX.setOriginal(data.lang || null);
     const commentaryDb = data.commentary && data.commentary.events ? data.commentary : CM.placeholderDb();
     const placeholderDb = CM.placeholderDb();
     const matchColours = data.trees.match.colours;
@@ -457,113 +453,119 @@
       g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(14 * (root.devicePixelRatio || 1)) + 'px sans-serif';
       g.textAlign = 'center'; g.fillText(t('pitch_waiting'), w / 2, h / 2);
     }
-    function drawPitchFrame() {
-      if (ui.renderer && ui.panel === 'hilg') {
-        try { ui.renderer.draw(driver.frame ? driver.frame() : null); } catch (err) { console.error(err); ui.renderer = null; }
+    // Viewing (src/ui/replay.js): every live frame is recorded; incidents and
+    // commentary moments are marked; in the Key / Extended modes the pitch
+    // stays empty between moments and each qualifying moment is replayed from
+    // the recorded frames with the highlights bar shown.
+    const RP = root.CMReplay;
+    ui.replay = RP ? RP.create() : null;
+    ui.pendingMoments = [];
+    let lastDraw = 0;
+    function currentStep() { const f = driver.frame ? driver.frame() : null; return f ? (f.t != null ? f.t : f.tick) : null; }
+    function markMoment(ev, importance) {
+      if (!ui.replay) return;
+      const step = currentStep();
+      const ms = ui.replay.moments, last = ms[ms.length - 1];
+      if (step == null || (last && step - last.t < 5 * RP.STEPS_PER_SECOND)) return;   // one moment per incident
+      const idx = ui.replay.mark(step, ev.key || ev.type, ev.type || null);
+      if (RP.qualifies(driver.state.mode, importance)) ui.pendingMoments.push(idx);
+    }
+    function drawPitchFrame(now) {
+      const dt = lastDraw ? Math.min(250, now - lastDraw) : 0;
+      lastDraw = now;
+      const live = driver.frame ? driver.frame() : null;
+      const rp = ui.replay;
+      if (rp && live) rp.record(live);
+      if (!ui.renderer || ui.panel !== 'hilg') return;
+      let f = null;
+      if (rp) {
+        if (!rp.playing && ui.pendingMoments.length && rp.ready(ui.pendingMoments[0])) {
+          if (rp.play(ui.pendingMoments.shift())) showHighlightsBar(true);
+        }
+        if (rp.playing) {
+          f = rp.step(dt);
+          if (!f) showHighlightsBar(false);
+        }
+      }
+      if (!f) {
+        const mode = driver.state.mode;
+        f = mode === 0 ? live : null;     // Extended / Key / Commentary: empty pitch between moments
+      }
+      try { ui.renderer.draw(f); } catch (err) { console.error(err); ui.renderer = null; }
+    }
+
+    // MATCH_HIGHLIGHTS_PANEL's bar 'hlba' (005a1e70): hidden until a
+    // highlight plays; buttons Replay ('reph'), << Previous ('preh'),
+    // Next > ('nexh') and the speed popup 'rpsd' (170 wide: Very Slow ..
+    // Very Fast), arranged horizontally and centred. Screenshot 07 adds
+    // '-' / '+' after the popup and "End Highlight" in the info bar; here the
+    // end button sits at the bar's right (deviation, see notes).
+    const HL_BAR_H = 22;
+    function buildHighlightsBar() {
+      const p = ui.panels.hilg;
+      if (!p || p.bar || !ui.replay) return;
+      const bar = el('div', 'cm-hlbar', p.el);
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', t('Highlights'));
+      bar.hidden = true;
+      const add = (id, text, w, fn) => {
+        const box = el('div', 'cm-hl-btn', bar);
+        box.style.width = w + 'px';
+        const b = skinButton(box, 'button/button', text, textColour, fn);
+        b.dataset.id = id;
+        return b;
+      };
+      const rp = ui.replay;
+      add('reph', t('Replay'), 100, () => rp.replay());
+      add('preh', t('<< Previous'), 100, () => rp.previous());
+      add('nexh', t('Next >'), 100, () => rp.next());
+      const sp = add('rpsd', t(RP.SPEEDS[rp.speedIdx].name) + ' ▼', 170, () => { rp.setSpeed((rp.speedIdx + 1) % RP.SPEEDS.length); paintSpeed(); });
+      const paintSpeed = () => { sp.querySelector('.lbl').textContent = t(RP.SPEEDS[rp.speedIdx].name) + ' ▼'; };
+      add('spdn', '-', 22, () => { rp.setSpeed(rp.speedIdx - 1); paintSpeed(); });
+      add('spup', '+', 22, () => { rp.setSpeed(rp.speedIdx + 1); paintSpeed(); });
+      add('endh', t('End Highlight'), 110, () => { rp.stop(); ui.pendingMoments.length = 0; showHighlightsBar(false); });
+      p.bar = bar;
+    }
+    function showHighlightsBar(on) {
+      const p = ui.panels.hilg;
+      if (!p) return;
+      buildHighlightsBar();
+      if (!p.bar || p.bar.hidden === !on) return;
+      p.bar.hidden = !on;
+      // The bar takes its height (+4) from the bottom of the pitch widget.
+      if (p.canvas) {
+        const dpr = root.devicePixelRatio || 1;
+        const h = ui.bodySize.h - 2 * PITCH_INSET - (on ? HL_BAR_H + 4 : 0);
+        p.canvas.style.height = h + 'px';
+        p.canvas.height = Math.round(h * dpr);
+        if (ui.renderer && ui.renderer.resize) ui.renderer.resize();
       }
     }
 
     // ---------------------------------------------------- other panels ---
 
-    function table(parent, head, rows, cls) {
-      const tb = el('table', 'cm-table ' + (cls || ''), parent);
-      if (head) {
-        const tr = el('tr', null, el('thead', null, tb));
-        head.forEach(h => el('th', null, tr, h));
-      }
-      const body = el('tbody', null, tb);
-      rows.forEach(r => {
-        const tr = el('tr', null, body);
-        r.forEach(c => {
-          const td = el('td', null, tr);
-          if (c && typeof c === 'object') { td.textContent = c.text; if (c.colour) td.style.color = rgb(c.colour); if (c.cls) td.className = c.cls; }
-          else td.textContent = c == null ? '' : c;
-        });
-      });
-      return tb;
+    // The panels' contents are built by src/ui/panels.js after the exe's
+    // panel builders (TITLED_BOX / TABLE widgets, see that file).
+    const PANELS = root.CMPanels;
+    function panelCtx(box) {
+      return {
+        doc: document, root: box, t, colours: matchColours, selc, teams, state: driver.state, skin: SK,
+        icon: name => { const a = SK.asset('icons/' + name); return a ? a.url : ''; },
+        active: side => (driver.active ? driver.active(side) : teams[side].players),
+        formatReport: ev => { const f = formatCommentary(ev, 'report'); return f ? f.lines.map(l => l.text).join(' ') : ''; },
+      };
     }
-    const incidentColour = type => matchColours[INCIDENT_COLOUR_ID[type] || 'incc'] || [255, 255, 255];
-    const INCIDENT_LABEL = { goal: 'goals', own_goal: 'own_goal', penalty: 'penalty', missed_penalty: 'missed_penalty', yellow: 'yellow', red: 'red', injury: 'injury', substitution: 'substitution' };
-
     function renderPanel(id) {
       const p = ui.panels[id];
       if (!p || id === 'hilg') return;
-      const st = driver.state;
       const box = p.el;
+      const keep = box.querySelector('.cm-scroll');
+      const scroll = keep ? keep.scrollTop : 0;
       box.textContent = '';
-      const inner = el('div', 'cm-panel-inner', box);
-      const S2 = st.stats;
-      switch (p.node.kind) {
-        case 'bmin': { // overview: incidents per team in the XML colours
-          const cols = el('div', 'cm-cols', inner);
-          [0, 1].forEach(side => {
-            const col = el('section', 'cm-group', cols);
-            el('h3', null, col, teams[side].name + '  ' + st.score[side]);
-            const rows = st.incidents.filter(i => i.team === side).map(i => [
-              { text: i.minute + "'", cls: 'num' },
-              { text: t(INCIDENT_LABEL[i.type] || 'incident'), colour: incidentColour(i.type) },
-              { text: i.player2 ? i.player + ' / ' + i.player2 : i.player, colour: incidentColour(i.type) },
-            ]);
-            table(col, null, rows.length ? rows : [['', '—', '']]);
-          });
-          break;
-        }
-        case 'mtst': {
-          const keys = ['possession', 'shots', 'on_target', 'corners', 'fouls', 'offsides', 'yellow', 'red'];
-          table(inner, [teams[0].name, '', teams[1].name], keys.map(k => [
-            { text: S2[0][k] + (k === 'possession' ? '%' : ''), cls: 'num val' }, { text: t(k), cls: 'mid' },
-            { text: S2[1][k] + (k === 'possession' ? '%' : ''), cls: 'num val' }]), 'stats');
-          break;
-        }
-        case 'mazp': { // action zones: where the ball has been, by thirds
-          const grid = el('div', 'cm-zones', inner);
-          const shares = [[30, 40, 30], [25, 50, 25], [20, 45, 35]];
-          [t('def_third'), t('mid_third'), t('att_third')].forEach((name, r) => {
-            [t('left'), t('centre'), t('right')].forEach((c, k) => {
-              const z = el('div', 'cm-zone', grid);
-              el('span', null, z, name + ' · ' + c);
-              el('b', null, z, shares[r][k] + '%');
-            });
-          });
-          break;
-        }
-        case 'mtrp': {
-          if (!st.finished) { el('p', 'cm-note', inner, t('report_locked')); break; }
-          const rows = st.report.map(ev => {
-            const f = formatCommentary(ev, 'report');
-            return [{ text: Math.floor(ev.time / 60) + "'", cls: 'num' }, f ? f.lines.map(l => l.text).join(' ') : ''];
-          }).filter(r => r[1]);
-          table(inner, null, rows);
-          break;
-        }
-        case 'hfms': case 'afms': {
-          const side = p.node.kind === 'hfms' ? 0 : 1;
-          const list = driver.active ? driver.active(side) : teams[side].players;
-          table(inner, [t('no'), t('pos'), t('player'), t('shots'), t('goals'), t('rating')],
-            list.map(pl => [{ text: pl.num, cls: 'num' }, pl.pos, pl.name, { text: pl.shots, cls: 'num val' }, { text: pl.goals, cls: 'num val' }, { text: pl.rating.toFixed(1), cls: 'num val' }]));
-          break;
-        }
-        case 'bmts': {
-          const cols = el('div', 'cm-cols', inner);
-          [0, 1].forEach(side => {
-            const col = el('section', 'cm-group', cols);
-            el('h3', null, col, teams[side].name);
-            const list = driver.active ? driver.active(side) : teams[side].players;
-            table(col, null, list.map(pl => [{ text: pl.num, cls: 'num' }, pl.name, { text: pl.rating.toFixed(1), cls: 'num val' }]));
-          });
-          break;
-        }
-        case 'mlsp':
-          table(inner, null, st.latest.map(g => [g.home, { text: g.score[0] + ' - ' + g.score[1], cls: 'mid val' }, g.away, { text: g.minute + "'", cls: 'num' }]));
-          break;
-        case 'mltp':
-          table(inner, ['', t('team'), t('played'), t('won'), t('drawn'), t('lost'), t('gf'), t('ga'), t('pts')],
-            st.table.map((r, i) => [{ text: i + 1, cls: 'num' }, { text: r.team, cls: teams.some(tm => tm.name === r.team) ? 'own' : '' },
-              { text: r.p, cls: 'num' }, { text: r.w, cls: 'num' }, { text: r.d, cls: 'num' }, { text: r.l, cls: 'num' },
-              { text: r.gf, cls: 'num' }, { text: r.ga, cls: 'num' }, { text: r.pts, cls: 'num val' }]));
-          break;
-        default: break;
-      }
+      const build = PANELS && PANELS.BUILDERS[p.node.kind];
+      if (build) build(panelCtx(box), ui.bodySize);
+      const again = box.querySelector('.cm-scroll');
+      if (again) again.scrollTop = scroll;
     }
 
     // ------------------------------------------------------ commentary ---
@@ -774,15 +776,22 @@
     // ------------------------------------------------------ wiring ---
 
     const nowMs = () => (root.performance ? root.performance.now() : Date.now());
-    driver.on('commentary', ev => showCommentary(ev));
+    driver.on('commentary', ev => {
+      showCommentary(ev);
+      const e = commentaryDb.events && commentaryDb.events[ev.key];
+      if (e && e.importance > 0) markMoment(ev, e.importance);
+    });
     driver.on('tick', () => update());
-    driver.on('incident', () => update());
-    driver.on('state', () => { update(); if (driver.state.finished) selectPanel(ui.panel, false); });
+    driver.on('incident', inc => { markMoment(inc, inc.type === 'goal' || inc.type === 'own_goal' || inc.type === 'penalty' || inc.type === 'red' ? 2 : 1); update(); });
+    driver.on('state', () => {
+      if (driver.state.mode === 0) ui.pendingMoments.length = 0;   // Full Match: nothing queued for replay
+      update(); if (driver.state.finished) selectPanel(ui.panel, false);
+    });
 
     let raf = null;
     function frame(now) {
       stepCommentary(now);
-      drawPitchFrame();
+      drawPitchFrame(now);
       raf = root.requestAnimationFrame(frame);
     }
 

@@ -71,7 +71,7 @@ test('pitch markings in yards scaled by s10', () => {
   assert.strictEqual(by('left-goal').x1, 45);
   assert.strictEqual(mk.cy - by('left-goal').y0, T(4));
   assert.strictEqual(by('left-corner-top').r, Math.trunc(s10));
-  assert.strictEqual(by('left-arc').clip.x0, 46 + T(18));
+  assert.strictEqual(by('left-arc').clip.x0, 46 + T(18) + 1);   // beyond the box line's outer pixel
   assert.strictEqual(by('left-arc').clip.x1, mk.cx);
   assert.ok(by('centre-spot-2'), 'even line width doubles the centre spot');
 });

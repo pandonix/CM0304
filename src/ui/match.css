@@ -56,26 +56,36 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-panel { position: absolute; inset: 0; }
 .cm-panel[hidden] { display: none; }
 .cm-pitch { position: absolute; left: 0; top: 0; display: block; }
-.cm-panel-inner { position: absolute; inset: 4px; overflow: auto; background: rgba(65, 67, 61, .64); padding: 6px 8px; font-size: 12px; }
-.cm-cols { display: flex; gap: 8px; }
-.cm-cols > section { flex: 1 1 0; min-width: 0; }
-.cm-group h3 { margin: 0 0 4px; font-size: 15px; color: rgb(255, 255, 51); }
-.cm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.cm-table th { color: rgb(255, 255, 51); text-align: left; font-weight: bold; padding: 2px 4px; border-bottom: 1px solid rgba(255, 255, 255, .25); }
-.cm-table td { padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 360px; }
-.cm-table tbody tr:nth-child(even) { background: rgba(0, 0, 0, .22); }
-.cm-table .num { text-align: right; font-variant-numeric: tabular-nums; width: 3em; }
-.cm-table .val { color: rgb(255, 255, 51); }
-.cm-table .mid { text-align: center; }
-.cm-table .own { color: rgb(255, 255, 51); }
-.cm-table.stats { max-width: 560px; margin: 8px auto; font-size: 14px; }
-.cm-table.stats td { padding: 4px 8px; }
-.cm-table.stats td:first-child { text-align: right; }
-.cm-table.stats td:last-child { text-align: left; }
-.cm-note { color: rgb(160, 160, 160); }
-.cm-zones { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2px; height: 100%; border: 2px solid #fff; }
-.cm-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(93, 116, 46, .55); outline: 1px solid rgba(255, 255, 255, .8); }
-.cm-zone b { font-size: 22px; color: rgb(255, 255, 51); }
+/* panel contents (src/ui/panels.js): TITLED_BOX and TABLE widgets.
+   Box fill and frame line measured on the 4.1.5 recording (see notes). */
+.cm-tbox { position: absolute; background: rgba(255, 255, 255, .12); }
+.cm-tbox-line { position: absolute; border: 1px solid rgba(255, 255, 255, .27); border-top: 0; pointer-events: none; }
+.cm-tbox-top { position: absolute; background: rgba(255, 255, 255, .27); pointer-events: none; }
+.cm-tbox-title { position: absolute; padding: 0 4px; white-space: nowrap; color: rgb(255, 255, 51); }
+.cm-tbox-arrow { position: absolute; right: 2px; top: 0; font-size: 10px; color: #fff; }
+.cm-tbox-body { position: absolute; overflow: hidden; }
+.cm-tab-table { position: absolute; overflow: hidden; }
+.cm-row { position: absolute; left: 0; }
+.cm-row.stripe { background: rgba(0, 0, 0, .15); }
+.cm-row.sep { border-top: 1px dashed rgba(255, 255, 255, .55); }
+.cm-cell { position: absolute; top: 0; display: flex; align-items: center; padding: 0 3px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: #fff; }
+.cm-cell > span { overflow: hidden; text-overflow: ellipsis; }
+.cm-cell.head { font-size: 10px !important; padding: 0 1px; }
+.cm-head-bg { position: absolute; top: 0; }
+.cm-icon { width: 14px; height: 14px; object-fit: contain; }
+.cm-scroll { position: absolute; overflow-y: auto; overflow-x: hidden; }
+.cm-hfts { position: absolute; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.cm-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(160, 160, 160); font-size: 13px; }
+.cm-az-pitch { position: absolute; border: 2px solid #fff; background: rgba(93, 116, 46, .35); }
+.cm-az-third { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; border-right: 1px solid rgba(255, 255, 255, .6); font-size: 24px; }
+.cm-az-third:last-child { border-right: 0; }
+
+/* highlights bar 'hlba' (MATCH_HIGHLIGHTS_PANEL), bottom of the 2D panel */
+.cm-hlbar { position: absolute; left: 0; right: 0; bottom: 4px; height: 22px; display: flex; justify-content: center; gap: 4px; z-index: 2; }
+.cm-hlbar[hidden] { display: none; }
+.cm-hl-btn { position: relative; height: 22px; flex: none; }
 
 /* popup menu (menu/box skin) */
 .cm-menu { position: absolute; min-width: 170px; padding: 10px 12px 10px 30px; z-index: 20; display: flex; flex-direction: column; }

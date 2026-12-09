@@ -31,8 +31,10 @@ DEFAULT_DATA = os.path.join(ROOT, 'copy', 'CM0304-MC', 'data')
 BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 
 # Skin image groups the screen uses (relative to skins/<skin>/graphics).
-SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item']
-UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/mock-driver.js', 'ui/match-screen.js']
+SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item',
+               'table/heading', 'icons']
+UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js',
+              'ui/replay.js', 'ui/match-screen.js']
 
 
 def fail(msg):
@@ -123,7 +125,10 @@ def collect_assets(data_dir, skin):
     for s in reversed(skin_chain(data_dir, skin)):  # parents first, child overrides
         gdir = os.path.join(data_dir, 'skins', s, 'graphics')
         for group in SKIN_GROUPS:
-            d, _, prefix = group.partition('/')
+            if os.path.isdir(os.path.join(gdir, group)):     # a whole sub-folder, e.g. table/heading
+                d, prefix = group, ''
+            else:                                            # files of a folder by prefix, e.g. boxes/plain
+                d, _, prefix = group.partition('/')
             folder = os.path.join(gdir, d)
             if not os.path.isdir(folder):
                 continue
