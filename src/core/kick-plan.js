@@ -314,20 +314,35 @@
   // A resume probe (test harness only): enter at the label in dump+0xe0
   // with the frame (0x10..0xd3) and ebx, ebp, edi, eax, ecx from the dump,
   // skipping everything before; then run to the frontier.
+  // With dump+0xfc's top bit set it also stops at the first of the labels
+  // in dump+4/+8/+0xc it reaches (0 = none) and writes the whole frame
+  // (0x10..0xd3), the label to dump+0xe0 and, by the mask in dump+0xfc's
+  // low bits (1 ebx, 2 ebp, 4 edi), those registers to dump+0xe4.. (the
+  // tools/match-oracle/groups_p3k1.py stop probes).
   function resumePlan(m, p, arg, probe) {
     const F = new Frame();
-    for (let o = 0x10; o < 0xd4; o++) F.b.setUint8(o, m.u8((probe.dump + o) >>> 0));
+    const d = probe.dump >>> 0;
+    for (let o = 0x10; o < 0xd4; o++) F.b.setUint8(o, m.u8((d + o) >>> 0));
     F.b.setInt32(0xd8, arg | 0, true);
-    const r = k => m.i32((probe.dump + 0xe4 + 4 * k) >>> 0);
-    const at = run(m, p, F, m.u32((probe.dump + 0xe0) >>> 0), { ebx: r(0), ebp: r(1), edi: r(2), eax: r(3), ecx: r(4) });
+    const r = k => m.i32((d + 0xe4 + 4 * k) >>> 0);
+    const flags = m.u32((d + 0xfc) >>> 0);
+    const stops = (flags & 0x80000000) ? [4, 8, 0xc].map(o => m.u32((d + o) >>> 0)).filter(a => a !== 0) : null;
+    const regs = { ebx: r(0), ebp: r(1), edi: r(2), eax: r(3), ecx: r(4) };
+    const at = run(m, p, F, m.u32((d + 0xe0) >>> 0), regs, stops);
     if (at === 0) return;
+    if (stops && stops.includes(at)) {
+      for (let o = 0x10; o < 0xd4; o++) m.w8((d + o) >>> 0, F.u8(o));
+      m.w32((d + 0xe0) >>> 0, at);
+      ['ebx', 'ebp', 'edi'].forEach((n, k) => { if (flags & (1 << k)) m.w32((d + 0xe4 + 4 * k) >>> 0, regs[n]); });
+      return;
+    }
     return frontierStop(m, F, probe, at);
   }
 
   // The code after P0 as a loop over labels (original addresses); a label
   // without code is not ported yet: run returns it (0 when the function
   // returned).
-  function run(m, p, F, start, regs) {
+  function run(m, p, F, start, regs, stops) {
     const mt = () => m.u32(p + 0x68);
     const fl = () => m.u8(p + 0x5b) !== 0;
     const L = () => m.i32(p + 0x78);
@@ -631,6 +646,10 @@
     };
     let at = start || 0x933c3d;
     for (;;) {
+      if (stops && at !== start && stops.includes(at)) {
+        Object.assign(regs, { ebx, ebp, edi });
+        return at;
+      }
       switch (at) {
         // Block P1 (00933c3d-0093465d): the keeper's clearance check, the
         // ball's distance and angle to the goal, the "late" pressure from
