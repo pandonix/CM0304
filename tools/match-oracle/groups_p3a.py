@@ -746,16 +746,269 @@ def fuzz_misc(rec, r, p):
         rec.i16(m + 6, pick([0xd1, 0xd2, mc.u16(m + 6)]))
 
 
+def fuzz_foul(rec, r, p):
+    """The restart fouls 0x1f4..0x201 and 0x259..0x25d: the ball's player
+    MATCH+0x423f8 (none, him, an opponent), the slots +0x8de / +0x8df (0xff,
+    0x80, an opponent, an empty slot), the opponent's +0x8f4 0xd0, the
+    player MATCH+0x423e4, the ball's height +0x6d8 about 15, +0x944 about
+    now - 8, the decision due (+0x9c8 / +0x9cc) on the 0xd2 gate, where he
+    stands (the boxes, the ends, the team's +0x52c)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    opps = team_players(rec, opp)
+    nopp = mc.u8(opp + 0x528)
+    if P(0.7):
+        rec.i32(m + 0x423f8, pick([0, 0, p] + ([pick(opps)] if opps else [])))
+    if P(0.8):
+        k = r.randint(0, max(nopp - 1, 0))
+        a = pick([k, k, 0xff, 0xff]) if P(0.95) else pick([0x80, 0xfe])
+        rec.i8(p + 0x8de, a)
+        rec.i8(p + 0x8df, pick([k, 0xff, 0xff]) if a >= 0x80 else pick([k, 0xff]))
+        if P(0.12):
+            # an empty slot (a fault in the head; the resume probes reach the cases)
+            rec.i32(opp + 0x4cc + 4 * k, 0)
+        q = mc.u32(opp + 0x4cc + 4 * k)
+        if q and P(0.5):
+            rec.i32(q + 0x8f4, pick([0xd0, 0xd0, 0xcf, 0xd1, 0]))
+    h = mc.u32(m + 0x423f8)
+    if h and P(0.5):
+        rec.i32(h + 0x8f4, pick([0xd0, 0xd0, 0xcf, 0xd1, 0]))
+    if P(0.5):
+        rec.i32(m + 0x423e4, pick([0, 0] + w.players))
+    if P(0.5):
+        rec.i32(m + 0x6d8, pick([14, 15, 16, 0, 40]))
+    if P(0.5):
+        rec.i32(p + 0x944, now - pick([7, 8, 9, 0, 100]))
+    if P(0.5):
+        rec.i16(m + 6, pick([0xd1, 0xd2, 0xd3]))
+    if P(0.5):
+        rec.i32(p + 0x9c8, now + pick([0, 1, 2, 3, 10]))
+        rec.i8(p + 0x9cc, pick([0, 0, 1]))
+    if P(0.4):
+        # a foul pending at the referee (MATCH+0x78 +0x88)
+        ref = mc.u32(m + 0x78)
+        if ref:
+            rec.i32(ref + 0x88, pick([0, 0, p]))
+    if P(0.5):
+        Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+        k = r.random()
+        if k < 0.3:
+            x, y = cx + r.randint(-230, 230), pick([r.randint(0, 200), Lh - r.randint(0, 200)])
+        elif k < 0.6:
+            x, y = r.randint(0, W), pick([r.randint(250, 500), Lh - r.randint(250, 500)])
+        else:
+            x, y = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(p + 0x48, x)
+        rec.i32(p + 0x4c, y)
+        if P(0.3):
+            c = mc.u32(team + 0x52c)
+            if c:
+                rec.i32(c + 0x4c, y + pick([-50, 0, 50, 200, -200]))
+
+
+def fuzz_save(rec, r, p):
+    """The saves 0x2bd..0x2c3: the holder +0xac4 (an opponent with +0x64
+    about 20, the ball in hand +0x8a1 / +0x9c0 / +0x9c1, his pressure
+    +0x8b0 about 0 / 50 / 100 with +0x9bb set, his place); the ball's
+    holder MATCH+0x42408; the shot counted back (the last kicker
+    +0x42414 the shooter +0x42420, +0x1d8, the kick +0x3f10 at the shot
+    bounds, the frame tick +0x3ef8 about now - 1, the restart spot about
+    half +0x1b0 from the target); the player's pressure and +0x9c4."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    opps, mates = team_players(rec, opp), team_players(rec, team)
+    ball = mc.u32(m + 0x68)
+    Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+
+    def place(q):
+        k = r.random()
+        if k < 0.4:
+            x, y = cx + r.randint(-230, 230), pick([r.randint(0, 200), Lh - r.randint(0, 200)])
+        elif k < 0.7:
+            x, y = r.randint(0, W), pick([r.randint(200, 320), Lh - r.randint(200, 320)])
+        else:
+            x, y = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(q + 0x48, x)
+        rec.i32(q + 0x4c, y)
+
+    def press(q):
+        rec.i8(q + 0x9bb, 1)
+        rec.i32(q + 0x8b0, pick([0, 0, 1, 30, 31, 49, 50, 99, 100, 101, r.randint(0, 200)]))
+    if P(0.7) and opps:
+        q = pick(opps)
+        rec.i32(p + 0xac4, pick([q, q, q, 0, p] + ([pick(mates)] if mates else [])))
+        q = mc.u32(p + 0xac4)
+        if q and q != p:
+            rec.i32(q + 0x64, pick([19, 20, 21, 0, 5]))
+            for o in (0x8a1, 0x9c0, 0x9c1):
+                rec.i8(q + o, pick([0, 0, 1]))
+            if P(0.7):
+                press(q)
+            if P(0.7):
+                place(q)
+            if P(0.3):
+                # 120 from his own goal (+0x5b picks the end) with his
+                # pressure about 100: the bounds of the save's mark
+                d = pick([119, 120, 120, 121])
+                own = mc.i32(q + 0x78) - d if mc.u8(q + 0x5b) else d
+                rec.i32(q + 0x48, mc.i32(q + 0x80) + pick([0, 0, 1, -1]))
+                rec.i32(q + 0x4c, own)
+                rec.i8(q + 0x9bb, 1)
+                rec.i32(q + 0x8b0, pick([99, 100, 100, 101]))
+    if P(0.6):
+        h = pick(opps + mates + [0, 0]) if opps else 0
+        rec.i32(m + 0x42408, h)
+        if h:
+            for o in (0x9c0, 0x9c1):
+                rec.i8(h + o, pick([0, 0, 1]))
+            if P(0.7):
+                press(h)
+            if P(0.7):
+                place(h)
+    if P(0.6):
+        k = pick(w.players + [0])
+        rec.i32(m + 0x42414, k)
+        rec.i32(m + 0x42420, k if P(0.8) else pick(w.players))
+        rec.i8(m + 0x1d8, pick([0, 0, 1]))
+        rec.i32(ball + 0x3f10, pick([0x12b, 0x12c, 0x130, 0x13c, 0x13d, 0x12c, 0x13c]))
+        rec.i32(ball + 0x3ef8, pick([-1, -1, now - 2, now - 1, now, now + 1]))
+        rec.i32(ball + 0x3ef0, pick([0, 0, team, opp]))
+        x0, y0 = mc.i32(m + 0x6d0), mc.i32(m + 0x6d4)
+        d = pick([0, 10, 100, 300])
+        rec.i32(m + 0x1a4, x0 + d)
+        rec.i32(m + 0x1a8, y0)
+        rec.i32(m + 0x1b0, pick([2 * d, 2 * d + 1, 2 * d + 2, 2 * d - 1, 2 * d - 2, r.randint(0, 600)]))
+        if P(0.3):
+            # 6d0 negative: the rounding of the halved +0x1b0
+            rec.i32(m + 0x1b0, pick([-1, -2, -3]))
+    if P(0.5):
+        press(p)
+    if P(0.4):
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) ^ pick([0x4000, 0x1000, 0x4000]))
+    if P(0.4):
+        rec.i32(p + 0xbd0, r.randint(0, 20))
+        rec.i32(p + 0xba8, r.randint(0, 20))
+    if P(0.4):
+        place(p)
+    if P(0.3):
+        c = mc.u32(team + 0x52c)
+        if c:
+            rec.i32(c + 0x4c, mc.i32(p + 0x4c) + pick([-50, 0, 50, 200, -200]))
+    if P(0.3):
+        ref = mc.u32(m + 0x78)
+        if ref:
+            rec.i32(ref + 0x88, pick([0, 0, p]))
+
+
+def fuzz_keep(rec, r, p):
+    """The keeper with the ball (0x2bd / 0x2bf / 0x2c0, 00944bbd..): the
+    set piece MATCH+0x1ec about now (-5..9) with +0x144, +0x1f5, his
+    distances to goal about 100 / 150 / 180, +0x9c1, the quick throw's
+    MATCH+0x18c about 10000 less his pressure squared, +0x8c8 about a
+    draw of 1000, +0x54 0, +0x64, +0x9bc, the ball's +0x6d8, +0x34c,
+    +0xbd0, his pressure (+0x8b0, the nearest opponent +0x8b4 and its
+    +0x64, the count +0x8b8), the opponents' +0x530 man."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    opps = team_players(rec, opp)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    if P(0.5):
+        rec.i32(m + 0x1ec, now + pick([-5, -4, -3, 0, 7, 8, 9]))
+        rec.i8(m + 0x144, pick([0, 1, 1]))
+    if P(0.4):
+        rec.i8(m + 0x1f5, pick([0, 1]))
+    if P(0.5):
+        # straight out from his goal (+0x5b picks the end)
+        d = pick([99, 100, 101, 149, 150, 151, 179, 180, 181, 119, 120, 121, r.randint(0, 400)])
+        far = P(0.3)
+        own = (Lh - d if mc.u8(p + 0x5b) else d) if not far else (d if mc.u8(p + 0x5b) else Lh - d)
+        rec.i32(p + 0x48, cx + pick([0, 0, 0, r.randint(-150, 150)]))
+        rec.i32(p + 0x4c, own)
+    if P(0.4):
+        rec.i8(p + 0x9c1, pick([0, 0, 1]))
+    if P(0.5):
+        rec.i8(p + 0x9bb, 1)
+        pf = pick([0, 0, 1, 9, 10, 11, 30, 50, 75, 76, 100, r.randint(0, 120)])
+        rec.i32(p + 0x8b0, pf)
+        rec.i8(p + 0x8b8, pick([0, 1, 2, 3]))
+        if opps:
+            q = pick(opps)
+            rec.i32(p + 0x8b4, q)
+            if P(0.5):
+                rec.i32(q + 0x64, pick([29, 30, 31, 0, 100]))
+            if P(0.4):
+                rec.i32(q + 0x48, mc.i32(p + 0x48) + pick([0, 10, 29, 30, 31, 100]))
+                rec.i32(q + 0x4c, mc.i32(p + 0x4c))
+        if P(0.5):
+            rec.i32(m + 0x18c, 10000 - pf * pf + pick([-1, 0, 1, 1, 500, -500]))
+    if P(0.4):
+        rec.i32(p + 0x8c8, pick([0, 1, 500, 999, 1000, 1001, r.randint(-500, 1500)]))
+    if P(0.2):
+        rec.i32(p + 0x54, 0)
+    if P(0.4):
+        rec.i32(p + 0x64, pick([0, 1, 2, 10, 20, r.randint(0, 200)]))
+    if P(0.3):
+        rec.i32(p + 0x9bc, r.randint(-500, 1500))
+    if P(0.3):
+        rec.i32(m + 0x6d8, pick([0, 1, 5, 10, r.randint(0, 40)]))
+    if P(0.3):
+        rec.i32(p + 0x34c, r.randint(0, 20))
+        rec.i32(p + 0xbd0, pick([0, 1, 20, 28, 29, 30, r.randint(0, 40)]))
+    if P(0.3):
+        rec.i32(m + 0x6dc, pick([0, 3, 4, 400, 1000, r.randint(0, 3000)]))
+    if P(0.4):
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) ^ 0x4000)
+    if P(0.3):
+        q = mc.u32(opp + 0x530)
+        if q:
+            rec.i32(q + 0x4c, mc.i32(p + 0x4c) + pick([-60, -1, 0, 1, 60, 300]))
+    if P(0.4) and opps:
+        # an opponent holds the ball after a set piece just now (0x2bf / 0x2c0)
+        h = pick(opps)
+        rec.i32(m + 0x42408, h)
+        rec.i32(m + 0x1ec, now + pick([-4, 0, 8]))
+        rec.i8(m + 0x144, 1)
+        for o in (0x9c0, 0x9c1):
+            rec.i8(h + o, pick([0, 1]))
+        if P(0.5):
+            rec.i32(h + 0x48, mc.i32(p + 0x48) + r.randint(-100, 100))
+            rec.i32(h + 0x4c, mc.i32(p + 0x4c) + r.randint(-100, 100))
+        if P(0.5):
+            rec.i8(h + 0x9bb, 1)
+            rec.i32(h + 0x8b0, pick([0, 49, 50, 51, 100]))
+    if P(0.2):
+        rec.i32(team + 0x52c, p)
+    if P(0.3):
+        rec.i8(p + 0x882, mc.u8(p + 0x882) ^ 1)
+    if P(0.2):
+        # straight out from the far goal (toGoal with the far end)
+        d = pick([119, 120, 121, 60])
+        rec.i32(p + 0x48, cx)
+        rec.i32(p + 0x4c, d if mc.u8(p + 0x5b) else Lh - d)
+
+
 # Resume probes: enter at a label with a fuzzed frame and registers, then
 # run to the frontier. They reach the cases without the head (and paths
 # the head rarely leaves); the registers are random or the head's
 # constants (esi -1, edi 0x1c2).
-def gen_resume(label, codes):
+def gen_resume(label, codes, extra=()):
     def gen(rec, r):
         out = start(rec, r)
         p = pick_player(rec, r)
         w, mc = rec.w, rec.mc
         fuzz_case(rec, r, p)
+        for f in extra:
+            if r.random() < 0.8:
+                f(rec, r, p)
         if codes:
             rec.i32(p + 0x8cc, r.choice(codes))
         fr = bytearray(FRAME - 0x10)
@@ -789,12 +1042,16 @@ CASES = {
              0x19b, 0x1b1],
     'header': [0xd2, 0x196, 0x196, 0x196],
     'misc': [0x1e1, 0x258, 0x258, 0x258, 0x19e, 0x19e, 0x1c4, 0x19e],
+    'foul': [0x1f4, 0x1f5, 0x1f6, 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x1fb, 0x1fc, 0x1fd, 0x1fe, 0x1ff, 0x201],
+    'save': [0x2bd, 0x2be, 0x2bf, 0x2c0, 0x2c1, 0x2c2, 0x2c3, 0x2c3, 0x2c4, 0x2bc],
+    'misc2': [0x259, 0x25a, 0x25a, 0x25c, 0x25d, 0x25d],
     'run2': [0x1a4, 0x1ac, 0x1a6, 0x1a6, 0x194, 0x1ab, 0x1ad, 0x1af, 0x193, 0x1a7, 0x1a7, 0x1a7],
 }
 # Fuzzers a group of cases runs on top of fuzz_case.
 EXTRA = {'shot': (fuzz_shot,), 'run': (fuzz_run,), 'edge': (fuzz_run, fuzz_edge), 'run2': (fuzz_run, fuzz_edge),
          'run3': (fuzz_run, fuzz_edge, fuzz_header), 'header': (fuzz_run, fuzz_header, fuzz_edge),
-         'misc': (fuzz_run, fuzz_header, fuzz_misc)}
+         'misc': (fuzz_run, fuzz_header, fuzz_misc), 'foul': (fuzz_foul,), 'misc2': (fuzz_foul,),
+         'save': (fuzz_save, fuzz_shot, fuzz_keep), 'keep': (fuzz_save, fuzz_keep)}
 for _name, _codes in CASES.items():
     for _k in range(1, 40, 4):
         GROUPS[f'm4-p3a-{_name}-{_k:02d}'] = (act_world(_k), gen_case(_codes, EXTRA.get(_name, ())), 0.1)
@@ -805,6 +1062,14 @@ RESUME_AT = {
 }
 for _i, _label in enumerate(sorted(RESUME_AT)):
     GROUPS[f'm4-p3a-r{_label:06x}'] = (act_world((7 * _i) % 40), gen_resume(_label, RESUME_AT[_label]), 0.15)
+# Resume probes at the switch with the codes of a later group and its
+# fuzzers (the head leaves these codes and fields alone there).
+RESUME_SWITCH = {'foul': CASES['foul'] + CASES['misc2'], 'save': CASES['save'], 'save3': [0x2c3],
+                 'keep': [0x2bd, 0x2bf, 0x2c0]}
+EXTRA['save3'] = EXTRA['save']
+for _name, _codes in RESUME_SWITCH.items():
+    for _k in range(3, 40, 6):
+        GROUPS[f'm4-p3a-rs-{_name}-{_k:02d}'] = (act_world(_k), gen_resume(0x93f786, _codes, EXTRA[_name]), 0.1)
 
 
 def cover(groups, n, lo, hi):
