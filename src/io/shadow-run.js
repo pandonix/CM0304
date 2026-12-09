@@ -159,8 +159,9 @@ function sameReturn(kind, got, eax) {
 // they are left out of the comparison for plan_path and judge_foul (which
 // calls it on the referee), and nowhere else.
 // leave_pitch (0090c0f0), book (0090f7e0, which calls it) and knock
-// (00911440) move the player through the same path code.
-const PADDED_FNS = new Set(['008c6ef0', '00972f70', '008f5b80', '008c8340', '0090c0f0', '0090f7e0', '00911440']);
+// (00911440) move the player through the same path code; so does action
+// (0093e8a0: runTo in most cases, plan_path in 0x1b1).
+const PADDED_FNS = new Set(['008c6ef0', '00972f70', '008f5b80', '008c8340', '0090c0f0', '0090f7e0', '00911440', '0093e8a0']);
 const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
 // restart_positions (00961ea0) runs on a MATCH_TEAM and moves every player
 // of both squads through 008f5b80, so the padding of each of their

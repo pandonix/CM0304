@@ -380,6 +380,18 @@ def fuzz_case(rec, r, p):
         rec.i32(p + 0x8c8, pick([-2000, -1000, -400, -401, -399, -1001, -50, 0, 100, r.randint(-2500, 500)]))
     if P(0.3):
         rec.i32(p + 0x8d8, pick([0, 2, 4, 0x10, 0x400000, r.randint(0, 0x40)]))
+    if P(0.5):
+        # the ball's player (MATCH+0x423f8; 00958390 logs an error without one)
+        rec.i32(m + 0x423f8, pick([p, p, p, r.choice(w.players)]))
+    if P(0.6):
+        # the order's copy (+0x8e4.., ten dwords): its last dword unlike the
+        # order's, so a short copy shows
+        rec.i32(p + 0x908, r.getrandbits(32))
+        if P(0.3):
+            rec.i32(p + 0x8e0, pick([0, 1, r.randint(-5, 400)]))
+    if P(0.3):
+        # the version gates (MATCH+6): 0xd1 / 0xd2 exactly
+        rec.i16(m + 6, pick([0xd0, 0xd1, 0xd1, 0xd2, 0xd2, 0xd9, 0xda, 0xdb, mc.u16(m + 6)]))
     if P(0.3):
         rec.i32(p + 0x54, pick([99, 100, 101, r.randint(40, 200)]))
     if P(0.3):
@@ -434,6 +446,12 @@ def fuzz_case(rec, r, p):
         ref = mc.u32(m + 0x78)
         if ref:
             rec.i32(ref + 0x88, pick([p, pick(w.players)]))
+    if P(0.2):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x20000)
+    if P(0.4):
+        fuzz_run(rec, r, p)
+    if P(0.4):
+        fuzz_shot(rec, r, p)
     if P(0.3):
         # comment events lately (MATCH+0x38b70[code] = their tick)
         for c in (0x1f4f, 0x20d3, 0x215a, 0x215b, 0x215c, 0x215d, 0x215e, 0x215f, 0x2160, 0x2161, 0x2162):
@@ -441,7 +459,126 @@ def fuzz_case(rec, r, p):
                 rec.i32(m + 0x38b70 + 4 * c, now - pick([0, 0xf, 0x10, 0x11, 0x9f, 0xa0, 0xa1, 1000]))
 
 
-def gen_case(codes):
+def fuzz_run(rec, r, p):
+    """The runs (0x190, 0x192, 0x19f): the last order +0x8e4.. like the
+    order or one field off, its tick +0x8fc, his place +0x38/+0x3c about
+    the target, +0x8d0 / +0x34 about now, the holder +0xac4, the marker
+    claim MATCH+0x423dc."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    if P(0.6):
+        rec.i32(p + 0x8f4, mc.i32(p + 0x8cc) if P(0.7) else pick([0x190, 0x192, 0]))
+        for d, o in ((0x8e4, 0x8bc), (0x8e8, 0x8c0), (0x900, 0x8d8), (0x8ec, 0x8c4)):
+            rec.i32(p + d, mc.i32(p + o) + (pick([1, -1, 5]) if P(0.15) else 0))
+        if P(0.3):
+            rec.i32(p + 0x8ec, mc.i32(p + 0x8c4) - pick([9, 10, 11, 20]))
+        rec.i32(p + 0x8fc, now - pick([0, 31, 32, 33, 100]))
+    if P(0.5):
+        tx, ty = mc.i32(p + 0x8bc), mc.i32(p + 0x8c0)
+        d = pick([0, 5, 19, 20, 21, 60, 100, 101, 150, 400])
+        rec.i32(p + 0x38, tx + d)
+        rec.i32(p + 0x3c, ty + pick([0, 1, -1]))
+    if P(0.5):
+        rec.i32(p + 0x34, now + pick([0, 3, 4, 5, 6, 15, 16, 17, 40, -2]))
+    if P(0.5):
+        rec.i32(p + 0x8d0, now + pick([0, 4, 15, 16, 17, 40, -2]) if P(0.8) else mc.i32(p + 0x34) + pick([-1, 0, 1]))
+    if P(0.4):
+        rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~1) | pick([0, 1]))
+    if P(0.4):
+        rec.i8(p + 0xaa7, pick([0, 1]))
+    if P(0.5):
+        mates, opps = team_players(rec, team), team_players(rec, opp)
+        rec.i32(p + 0xac4, pick([0, 0] + ([pick(opps)] * 2 if opps else []) + ([pick(mates)] if mates else [])))
+    if P(0.5):
+        c = pick(w.players)
+        rec.i32(m + 0x423dc, pick([0, p, c]))
+        rec.i32(m + 0x423e0, mc.i32(p + 0x8d0) + pick([-1, 0, 1, 20, -20]))
+        if P(0.5):
+            rec.i32(p + 0xaac, pick([0, c, mc.u32(m + 0x42408)]))
+        if P(0.3):
+            rec.i32(m + 0x42408, mc.u32(p + 0xaac))
+    if P(0.4):
+        rec.i32(m + 0x6d8, pick([0, 10, 11, 20, 29, 30, 31, 60, 60, 60]))
+        rec.i32(m + 0x6dc, pick([0, 100, 101, 600, 1099, 1100, 1101, 2000, 2000, 2000]))
+    if P(0.5):
+        # a target at the pitch's edge (the moved target kept on it)
+        W, Lh = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+        rec.i32(p + 0x8bc, pick([r.randint(0, 3), W - r.randint(0, 3), mc.i32(p + 0x8bc)]))
+        rec.i32(p + 0x8c0, pick([r.randint(0, 3), Lh - r.randint(0, 3), mc.i32(p + 0x8c0)]))
+    if P(0.3):
+        # facing the target straight along the pitch (headings 0 / 0xb4)
+        tx, ty = mc.i32(p + 0x8bc), mc.i32(p + 0x8c0)
+        y = ty + pick([150, 300, -150, -300])
+        for o, v in ((0x48, tx), (0x4c, y), (0x38, tx), (0x3c, y)):
+            rec.i32(p + o, v)
+        rec.i16(p + 0x58, pick([0, 1, 2, 3, 4, 0xb4, 0xb3, 0xb2, 0xb1, 0xb5, 0xb6, 0xb7, 0x167, 0x166, 0x165]))
+
+
+def fuzz_shot(rec, r, p):
+    """The shots (0x12c..0x13c): the shot's path MATCH+0x1a4.., the second
+    ball's state after it (+0x3ef0 / +0x3ef8 / +0x10), +0x8af."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    if P(0.4):
+        rec.i8(p + 0x8af, pick([0, 1]))
+    if P(0.6):
+        Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+        k = r.random()
+        if k < 0.35:
+            # at a post or the bar
+            rec.i32(m + 0x1a4, cx + pick([-41, -40, -39, -38, 38, 39, 40, 41, r.randint(-40, 40)]))
+            rec.i32(m + 0x1a8, pick([0, Lh, -1, Lh + 1, -3, Lh + 3]))
+            rec.i32(m + 0x1ac, pick([26, 27, 28, 29, r.randint(0, 30)]))
+        elif k < 0.6:
+            # short of the line: the ball stays in play
+            rec.i32(m + 0x1a4, cx + r.randint(-200, 200))
+            rec.i32(m + 0x1a8, r.randint(100, Lh - 100))
+            rec.i32(m + 0x1ac, pick([0, 0, 5, r.randint(0, 40)]))
+        else:
+            rec.i32(m + 0x1a4, cx + r.randint(-60, 60))
+            rec.i32(m + 0x1a8, pick([0, Lh, r.randint(-20, 20), Lh + r.randint(-20, 20)]))
+            rec.i32(m + 0x1ac, pick([0, 10, 20, r.randint(0, 40)]))
+        rec.i32(m + 0x1b0, pick([0, 24, 25, 26, 74, 75, r.randint(0, 400)]))
+        rec.i32(m + 0x1bc, r.randint(50, 400))
+        rec.i32(m + 0x1b4, r.randint(-50, 100))
+        rec.i32(m + 0x1c0, r.randint(50, 300))
+    if P(0.3):
+        # straight at a post or the bar from in front of it: the ball's spot
+        # (MATCH+0x6d0.., the second ball's start) and the ball player there
+        Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+        x = cx + pick([-40, 40, -39, 39, -41, 41, 0, 10])
+        far = P(0.5)
+        y = Lh - pick([60, 120, 200]) if far else pick([60, 120, 200])
+        for o, v in ((m + 0x6d0, x), (m + 0x6d4, y), (m + 0x6d8, 0), (p + 0x48, x), (p + 0x4c, y)):
+            rec.i32(o, v)
+        rec.i32(m + 0x423f8, p)
+        rec.i32(m + 0x1a4, x)
+        rec.i32(m + 0x1a8, Lh + 30 if far else -30)
+        rec.i32(m + 0x1ac, pick([0, 5, 20, 27, 28, 30, 40]))
+        rec.i32(m + 0x1c0, pick([0, 0, 0, 1, 20]))
+        rec.i32(m + 0x1b4, pick([0, -1, 2, 5, 10]))
+        rec.i32(m + 0x1bc, pick([100, 150, 200, 300]))
+    if P(0.4):
+        # team-mates past the far keeper: an offside position
+        team = mc.u32(p + 0x6c)
+        Lh = mc.i32(p + 0x78)
+        up = team == mc.u32(m + 0x5ebc)
+        for q in team_players(rec, team):
+            if q != p and P(0.3):
+                rec.i32(q + 0x4c, Lh - r.randint(0, 80) if up else r.randint(0, 80))
+        if P(0.5):
+            rec.i32(m + 0x6d4, Lh // 2 + r.randint(-200, 200))
+    if P(0.3):
+        rec.i8(m + 0x1d8, pick([0, 1]))
+        rec.i32(m + 0x1c8, r.randint(-5, 100))
+        rec.i32(m + 0x1dc, r.randint(-5, 100))
+
+
+def gen_case(codes, extra=()):
     def gen(rec, r):
         out = start(rec, r)
         p = pick_player(rec, r)
@@ -453,9 +590,160 @@ def gen_case(codes):
             rec.i8(p + 0x8de, 0xff)
             rec.i8(p + 0x906, 0xff)
         fuzz_case(rec, r, p)
+        for f in extra:
+            if r.random() < 0.8:
+                f(rec, r, p)
         fuzz_code(rec, r, p, codes)
         return out + [probe_call(rec, p)]
     return gen
+
+
+def gen_cd(rec, r):
+    """The keeper's long kick (0xcd, 009418fa..): the version on its gate
+    (0xd0..0xd2), the pace +0x8c4 about the 0x8c6280 pace and the fumble
+    bound, the target up or down the pitch, his facing +0x50 about the
+    target's heading."""
+    out = start(rec, r)
+    p = pick_player(rec, r)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    for o in (0x8df, 0x8de, 0x906):
+        rec.i8(p + o, 0xff)
+    fuzz_case(rec, r, p)
+    rec.i32(p + 0x8cc, pick([0xcd, 0xcd, 0xcd, 0xd6]))
+    rec.i16(m + 6, pick([0xd0, 0xd1, 0xd2, mc.u16(m + 6)]))
+    rec.i32(m + 0x423f8, p)
+    sp = mc.i32(p + 0x54)
+    rec.i32(p + 0x8c4, pick([0, 20, 50, 80, 100, 120, 150, 200 - sp, r.randint(0, 200 - sp), r.randint(0, 300)]))
+    x, y = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+    rec.i32(p + 0x8bc, x + r.randint(-60, 60))
+    rec.i32(p + 0x8c0, y + pick([1, -1]) * r.randint(150, 700))
+    rec.i16(p + 0x50, pick([0, 0xb4, 0x167, 1, 0x2c, 0x2d, 0x2e, 0x86, 0x87, 0x88, 0xe1, 0xe2, r.randint(0, 359)]))
+    if r.random() < 0.5:
+        rec.i8(p + 0x5b, pick([0, 1]))
+    return out + [probe_call(rec, p)]
+
+
+def fuzz_edge(rec, r, p):
+    """The runs' target moved off the pitch's edge: the conditions of the
+    0x190 move (a high, hard ball: MATCH+0x6d8 / +0x6dc) and a target on an
+    edge or a corner; +0x34 late, a near target for 0x192."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    W, Lh = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+    rec.i32(m + 0x6d8, 60)
+    rec.i32(m + 0x6dc, 2000)
+    rec.i32(p + 0x8bc, pick([r.randint(0, 3), W - r.randint(0, 3), -15, W + 1]))
+    rec.i32(p + 0x8c0, pick([r.randint(0, 3), Lh - r.randint(0, 3), -15, Lh + 1]))
+    if r.random() < 0.5:
+        now = mc.i32(m + 0xb0)
+        rec.i32(p + 0x34, now + pick([17, 18, 40]))
+        rec.i32(p + 0x38, mc.i32(p + 0x8bc) + pick([0, 5, 19]))
+        rec.i32(p + 0x3c, mc.i32(p + 0x8c0))
+
+
+def fuzz_header(rec, r, p):
+    """The header run 0x196 (0094381e..): the ball's height at +0x8d0
+    (version 0xdb), the set piece in the air (MATCH+0x42410 a team-mate,
+    +0x1ec, +0x128, the kick +0x118 the ball's +0x3f10, +0x14c), the
+    opponents' claim MATCH+0x423dc / +0x423e0 about +0x1ec, the targets far
+    (over 200) or near; an opponent marked +0x8de who is due (+0x24 / +0x34)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    mates, opps = team_players(rec, team), team_players(rec, opp)
+    ball = mc.u32(m + 0x68)
+    if P(0.5):
+        rec.i16(m + 6, pick([0xda, 0xdb, 0xdb, mc.u16(m + 6)]))
+    if P(0.5):
+        t0, t1 = mc.i32(ball + 4), mc.i32(ball + 8)
+        t = pick([t0, t1, t0 - 1, t1 + 1, r.randint(t0, max(t0, t1))])
+        rec.i32(p + 0x8d0, t)
+        if t0 <= t <= t1 and P(0.7):
+            rec.i32(ball + 0x58 + 16 * (t - t0) + 8, pick([14, 15, 16, 30]))
+    if P(0.7):
+        rec.i32(p + 0x8f4, pick([0, 0x196, 0xd2]))
+        rec.i32(m + 0x42410, pick([pick(mates), pick(mates), pick(opps), 0]) if mates and opps else 0)
+        t = mc.i32(m + 0x1ec) if P(0.3) else pick([-1, 0, now, now + 5])
+        rec.i32(m + 0x1ec, t)
+        rec.i32(m + 0x128, pick([0x1c2, 0x1c3, 0x1c1, 1000, 0]))
+        k = pick([0x6b, 0x66, 0x7d, 0x73, 0x74, 0x10, 0x64])
+        rec.i32(m + 0x118, k)
+        rec.i32(ball + 0x3f10, k if P(0.8) else 0x10)
+        rec.i32(m + 0x14c, 0 if P(0.8) else 1)
+        c = pick(opps + mates) if opps else 0
+        rec.i32(m + 0x423dc, pick([c, 0, pick(opps) if opps else 0]))
+        rec.i32(m + 0x423e0, pick([-1, t - 9, t - 8, t - 8, t - 1, t, t + 8, t + 9]))
+        if P(0.4):
+            # every gate of the comment open but the claim's tick
+            rec.i32(p + 0x8f4, 0)
+            if mates and opps:
+                rec.i32(m + 0x42410, pick(mates))
+                rec.i32(m + 0x423dc, pick(opps))
+            rec.i32(m + 0x128, 1000)
+            rec.i32(m + 0x118, 0x6b)
+            rec.i32(ball + 0x3f10, 0x6b)
+            rec.i32(m + 0x14c, 0)
+            t = pick([0, now])
+            rec.i32(m + 0x1ec, t)
+            rec.i32(m + 0x423e0, t + pick([-8, -1, 0, 1, 8]))
+        x, y = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+        d = pick([199, 200, 201, 260, 50])
+        rec.i32(p + 0x8bc, x)
+        rec.i32(p + 0x8c0, y + d if y + d < mc.i32(p + 0x78) else y - d)
+        q = mc.u32(m + 0x423dc)
+        if q:
+            qx, qy = mc.i32(q + 0x48), mc.i32(q + 0x4c)
+            d = pick([199, 200, 201, 260, 50])
+            rec.i32(q + 0x8e4, qx)
+            rec.i32(q + 0x8e8, qy + d if qy + d < mc.i32(p + 0x78) else qy - d)
+    if P(0.5) and opps:
+        k = r.randint(0, len(opps) - 1)
+        rec.i8(p + 0x8de, pick([k, k, 0xff, 0x80]))
+        q = mc.u32(opp + 0x4cc + 4 * k)
+        if q:
+            rec.i32(q + 0x24, now + pick([0, 0, 1, -1]))
+            rec.i32(q + 0x34, now + pick([0, 1, -1, 5]))
+    if P(0.3):
+        rec.i32(p + 0xaf8, pick([0, 1]))
+        rec.i32(p + 0x894, pick([0, 0, 1]))
+        rec.i32(m + 0x5ec4, pick([4, 4, 3]))
+
+
+def fuzz_misc(rec, r, p):
+    """0x258 and 0x19e / 0x1c4: the ball's goal and frame ticks (+0x3ef0,
+    +0x10, +0x3ef8) about now + 2, the last kicker MATCH+0x42414 with +0x64
+    about 80; the player's +0x64 (a draw over it / 50); the holder
+    MATCH+0x42408 winning the ball (+0x8f4, MATCH+0x42420) or with a
+    decision due (+0x9c8 / +0x9cc)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    now = mc.i32(m + 0xb0)
+    ball = mc.u32(m + 0x68)
+    if P(0.6):
+        rec.i32(ball + 0x3ef0, pick([0, mc.u32(p + 0x6c), mc.u32(p + 0x70)]))
+        rec.i32(ball + 0x10, now + pick([-1, 1, 2, 3, 10]))
+        rec.i32(ball + 0x3ef8, pick([-1, now + 1, now + 2, now + 3, now + 10]))
+        q = pick(w.players + [0])
+        rec.i32(m + 0x42414, q)
+        if q:
+            rec.i32(q + 0x64, pick([79, 80, 81, 0, 100]))
+    if P(0.4):
+        rec.i32(p + 0x64, pick([0, 49, 50, 99, 100, 150, 200, r.randint(0, 200)]))
+    if P(0.6):
+        h = pick(w.players + [0, p])
+        rec.i32(m + 0x42408, h)
+        if h:
+            rec.i32(h + 0x8f4, pick([0, 0, 0xcd, 0xc8]))
+            rec.i32(h + 0x9c8, now + pick([0, 1, 2, 5]))
+            rec.i8(h + 0x9cc, pick([0, 1]))
+            if P(0.3):
+                rec.i32(m + 0x42420, h)
+    if P(0.3):
+        rec.i16(m + 6, pick([0xd1, 0xd2, mc.u16(m + 6)]))
 
 
 # Resume probes: enter at a label with a fuzzed frame and registers, then
@@ -494,10 +782,24 @@ CASES = {
     'kick': [0x64, 0x66, 0x67, 0x68, 0x6b, 0x6c, 0x6d, 0x73, 0x74, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d,
              0x72, 0x69, 0x6a, 0x75, 0x76, 0x77, 0x6e, 0x6f, 0x70, 0x71, 1, 2, 4],
     'keeper': [0xc8, 0xc9, 0xca, 0xcb, 0x191, 0xcd, 0xd4, 0xd5, 0xd6, 0xcd, 0xd6],
+    'shot': list(range(0x12c, 0x13d)),
+    'run': [0x190, 0x190, 0x192, 0x192, 0x19f, 0x19f, 0x19c],
+    'edge': [0x190, 0x192],
+    'run3': [0x1a1, 0x1a3, 0x1a5, 0x1a9, 0x197, 0x198, 0x199, 0x19a, 0x1a0, 0x1a2, 0x1aa, 0x19d, 0x19d, 0x19b,
+             0x19b, 0x1b1],
+    'header': [0xd2, 0x196, 0x196, 0x196],
+    'misc': [0x1e1, 0x258, 0x258, 0x258, 0x19e, 0x19e, 0x1c4, 0x19e],
+    'run2': [0x1a4, 0x1ac, 0x1a6, 0x1a6, 0x194, 0x1ab, 0x1ad, 0x1af, 0x193, 0x1a7, 0x1a7, 0x1a7],
 }
+# Fuzzers a group of cases runs on top of fuzz_case.
+EXTRA = {'shot': (fuzz_shot,), 'run': (fuzz_run,), 'edge': (fuzz_run, fuzz_edge), 'run2': (fuzz_run, fuzz_edge),
+         'run3': (fuzz_run, fuzz_edge, fuzz_header), 'header': (fuzz_run, fuzz_header, fuzz_edge),
+         'misc': (fuzz_run, fuzz_header, fuzz_misc)}
 for _name, _codes in CASES.items():
     for _k in range(1, 40, 4):
-        GROUPS[f'm4-p3a-{_name}-{_k:02d}'] = (act_world(_k), gen_case(_codes), 0.1)
+        GROUPS[f'm4-p3a-{_name}-{_k:02d}'] = (act_world(_k), gen_case(_codes, EXTRA.get(_name, ())), 0.1)
+for _k in range(2, 40, 8):
+    GROUPS[f'm4-p3a-cd-{_k:02d}'] = (act_world(_k), gen_cd, 0.1)
 RESUME_AT = {
     0x93f786: [],
 }
@@ -552,7 +854,7 @@ def write_real():
     from check_samples import Checker, world
     want = f'{ACT415:08x}'
     ck = Checker()
-    ok, bad = 0, 0
+    ok, bad, front = 0, 0, 0
     out = collections.defaultdict(list)
     for f in sorted(glob.glob(os.path.join(L.SAMPLES, '4a', '*.json'))):
         doc = json.load(open(f))
@@ -560,9 +862,25 @@ def write_real():
         if not cases:
             continue
         w = world(doc['world_ref'])
+        mc = ck.machine(w, doc['world_ref'])
+        if not getattr(mc, 'p3a_front', None):
+            # a sample whose run reaches a label not ported yet is left out
+            # (the port would stop there)
+            from unicorn import UC_HOOK_CODE
+            mc.p3a_front = st = {'hit': False}
+            stops = frontier()
+
+            def front_hook(uc, addr, size, _):
+                if addr in stops:
+                    st['hit'] = True
+            mc.uc.hook_add(UC_HOOK_CODE, front_hook, begin=ACT415, end=ACT415 + ACT_SIZE - 1)
         for c in cases:
+            mc.p3a_front['hit'] = False
             try:
                 why = ck.run(w, c, doc['world_ref'])
+                if why is None and mc.p3a_front['hit']:
+                    front += 1
+                    continue
             except check_samples.OracleError as e:
                 why = str(e)[:100]
             if why is None:
@@ -579,7 +897,7 @@ def write_real():
         doc = {'format': 2, 'exe': '4.1.5', 'group': group, 'world_ref': f'match-samples/{ref}', 'cases': cases}
         with open(os.path.join(oracle_lib.OUT, group + '.json'), 'w') as fh:
             json.dump(doc, fh, separators=(',', ':'))
-    print(f'{want}: {ok} reproduce, {bad} do not')
+    print(f'{want}: {ok} reproduce, {bad} do not, {front} reach a label not ported yet (left out)')
 
 
 def main(argv):
