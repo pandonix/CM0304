@@ -109,14 +109,17 @@
           setAa7(1);
           if (x < 0) x = 0;
           else if (x > m.i32(p + 0x7c)) x = m.i32(p + 0x7c);
-          const a = m.i32(p + 0x48), c = m.i32(p + 0x84);
+          // +0x48 / +0x84 are read only on the paths that clamp to them: a
+          // landing short of the line (+0x5b clear, y < 0) reads neither.
           if (m.u8(p + 0x5b) !== 0) {
+            const a = m.i32(p + 0x48), c = m.i32(p + 0x84);
             if (y < (a > c ? a : c)) y = a > c ? a : c;
             else if (y > m.i32(p + 0x78)) y = m.i32(p + 0x78);
           } else if (y < 0) {
             y = 0;
-          } else if (y > (a < c ? a : c)) {
-            y = a >= c ? c : a;
+          } else {
+            const a = m.i32(p + 0x48), c = m.i32(p + 0x84);
+            if (y > (a < c ? a : c)) y = a >= c ? c : a;
           }
         } else {
           // MATCH +0x1ec, +0x423e0 and +0xb0 are read only on the paths that
