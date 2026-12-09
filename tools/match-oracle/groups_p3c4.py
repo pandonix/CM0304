@@ -710,7 +710,306 @@ def scenario(rec, r, p, kind):
             rec.i32(q + 0x3c, ly - fy + r.randint(-4, 4))
 
 
+    if kind == 'airc':
+        air_route(rec, r, p)
+    if kind == 'markx':
+        mark_more(rec, r, p)
+    if kind == 'late':
+        late_route(rec, r, p)
+    if kind == 'race2':
+        race_feet(rec, r, p)
+    if kind == 'chal2':
+        race_feet(rec, r, p, 'challenge')
+
+
+def race_feet(rec, r, p, base='race'):
+    """The race (0x922ce8) with the last man due after +0x1ec (+0x34
+    later: 0x9230be, 0x923659) and the ball at his feet when he gets
+    there or at +0x1ec (0090f5c0 under 0x14): his history ends at +0x34
+    on his destination, the path's points at both ticks low on his feet."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    scenario(rec, r, p, base)
+    q = mc.u32(m + 0x42408)
+    if not q:
+        return
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    t1 = mc.i32(m + 0x1ec)
+    if t1 <= now or r.random() < 0.2:
+        t1 = now + pick([1, 1, 2, 4])
+        rec.i32(m + 0x1ec, t1)
+    tq = t1 + pick([1, 2, 3, 0, -1])            # 0 / -1: both due by now + 1 (0x923740)
+    rec.i32(q + 0x34, tq)
+    rec.i8(q + 0x9c0, 0)
+    hq = r.randint(0, 359)
+    rec.i16(q + 0x42, hq)
+    fx, fy = mc.i32(0xdbf120 + hq * 0x3c), mc.i32(0xdbf124 + hq * 0x3c)
+    dx, dy = mc.i32(q + 0x38), mc.i32(q + 0x3c)
+    b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+    for t in (t1, tq):
+        if 0 <= t - b < 1000 and t <= e and r.random() < 0.8:
+            k = ball + 0x58 + (t - b) * 16
+            rec.i32(k, dx + fx + r.randint(-8, 8))
+            rec.i32(k + 4, dy + fy + r.randint(-8, 8))
+            rec.i32(k + 8, pick([0, 0, 5, 20]))
+    if r.random() < 0.4:
+        rec.i32(m + 0x423dc, pick([q, p] + w.players[:3]))
+        rec.i32(m + 0x423e0, pick([-1, now, tq, tq + 5, now + 40]))
+
+
+def late_route(rec, r, p):
+    """0x921834 (P3-C6): one of the three late actions with the ball in
+    the air (+0x3f06) and not past his line, his pace 0x3c or more, the
+    opponents' first man (+0x534) quicker than him and their man on the
+    ball (+0x42420), the last man's tick (+0x1ec) after the ball's landing
+    (+0x10) and that a good way off, his spot (+0x8e4) in the box he
+    attacks: 0x921872 / 0x92187e / 0x921886."""
+    import groups_p3d as D
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    them = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(m + 0x5ec0, 0)
+    rec.i32(p + 0x8f4, pick(LATE5[:3]))
+    rec.i8(ball + 0x3f06, 1)
+    rec.i32(ball + 0x3ef4, pick([-1, -5, 0, 3]))
+    rec.i32(p + 0x64, pick([0x3c, 0x40, 0x60, 0x80]))
+    rec.i32(p + 0x34, now + pick([6, 10, 20]))
+    rec.i32(m + 0x6dc, pick([0, 20, 60]))
+    k = mc.u32(opp + 0x534)
+    if k:
+        rec.i32(k + 0x64, pick([0x190, 0x258]))
+    if them:
+        rec.i32(m + 0x42420, pick(them))
+    t = now + pick([7, 8, 9, 10, 12, 20])
+    rec.i32(ball + 0x10, t)
+    rec.i32(m + 0x1ec, pick([t + 1, t + 3, -1, now + 2]))
+    rec.i32(m + 0x1f0, pick([-1, now + 3]))
+    x, y, _ = D.box_point(mc, m, p, r)
+    rec.i32(p + 0x8e4, x)
+    rec.i32(p + 0x8e8, y)
+
+
+def mark_more(rec, r, p):
+    """The man he marks (0x924cae on) with the figures that size the run
+    (P3-C6): a big +0xc18 (the run length at 0x925389, 0x92548d's cap),
+    a long unit +0xa0da0 that takes 008c6240's spot off the pitch
+    (0x925645 / 0x92587d clamps), his and the man's headings."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    scenario(rec, r, p, 'mark')
+    if r.random() < 0.6:
+        rec.i32(p + 0xc18, pick([30, 40, 50, 60, 80, 100]))
+    if r.random() < 0.5:
+        rec.i32(m + 0xa0da0, pick([40, 80, 150, 300]))
+    if r.random() < 0.4:
+        rec.i32(p + 0x8f4, pick([0x19d, 0x19d, 0x190, 0]))
+    if r.random() < 0.4:
+        rec.i16(p + 0x50, r.randint(0, 359))
+    q = mc.u32(p + 0xac4)
+    if q and r.random() < 0.5:
+        rec.i16(q + 0x50, r.randint(0, 359))
+    if r.random() < 0.3:
+        rec.i32(p + 0x8, r.randint(0, 40))
+        rec.i32(p + 0xba4, pick([0, 5, 10, 19, 20]))
+    if r.random() < 0.3:
+        rec.i32(p + 0x8b0, pick([0, 10, 0x31, 0x32, 100]))
+        rec.i8(p + 0x9bb, 1)
+    fuzz_more(rec, r, p)
+
+
+def air_route(rec, r, p):
+    """0x921db1 (P3-C6): the late run with no holder, his pace 0x14 or less
+    (0x14 itself skips 0x9218d7's other challenge), the ball landed
+    earlier (+0x3ef8 before now), so 0091f280 hands over to 0091cd80
+    (groups_p3d's fields for it) and the giant tests its answer."""
+    import groups_p3d as D
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    D.root_fuzz(rec, r, p)
+    for f in r.sample(D.FOCUS, r.choice([0, 1, 1, 2])):
+        f(rec, r, p)
+    if r.random() < 0.6:
+        # the spot in the box he attacks: 0091cd80's reach grows with a
+        # draw on +0x344, enough to cover his 0x14 (see the pace below)
+        D.f_box(rec, r, p)
+        rec.i32(p + 0x344, pick([10, 20, 40, 80]))
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(m + 0x5ec0, 0)
+    rec.i32(p + 0x8f4, pick(LATE5))
+    rec.i8(ball + 0x3f06, 0)
+    rec.i32(p + 0x64, pick([0x14, 0x14, 0x14, 0, 5, 0x13]))
+    rec.i32(p + 0x8d0, now + pick([0, -1, -5, 2, 5]))     # later than now: 0x92197c
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(m + 0x42410, 0)
+    rec.i32(ball + 0x3ef8, now - pick([5, 6, 10, 20]))
+    rec.i32(m + 0x1f0, now + pick([1, 3, 10]))
+    rec.i32(p + 0x24, mc.i32(ball + 4) + pick([1, 5, 30]))
+    if r.random() < 0.3:
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x10000)
+        rec.i32(m + 0x5ec4, 0)
+    if r.random() < 0.7:
+        # 0091cd80's cost within its reach: low ball, close, little turn
+        rec.i32(m + 0x6d8, pick([0, 1, 3, 5, 0x10, 0x14]))
+        rec.i32(m + 0x6dc, pick([0, 5, 20, 60, 150]))
+        # an old path (+4 eight ticks back or more: no growth of the
+        # distance, no lateness), his own tick just after it
+        rec.i32(ball + 4, now - pick([8, 9, 12, 2]))
+        rec.i32(p + 0x24, mc.i32(ball + 4) + pick([1, 1, 3]))
+        rec.i16(ball + 0x3eec, (mc.u16(p + 0x58) + pick([0, 90, 180, 180, 270]) + r.randint(-20, 20)) % 360)
+        if r.random() < 0.5:
+            rec.i32(p + 0x64, 0)
+        if r.random() < 0.6:
+            them = [q for q in w.players if mc.u32(q + 0x6c) != mc.u32(p + 0x6c)]
+            rec.i32(p + 0xac4, pick(them))
+    if r.random() < 0.3:
+        # an opponent on the ball: 0x921a3c's way in (+0x1f0 ahead, the
+        # path older), 0091cd80's challenges on the holder
+        them = [q for q in w.players if mc.u32(q + 0x6c) != mc.u32(p + 0x6c)]
+        rec.i32(m + 0x423f8, pick(them))
+        if r.random() < 0.5:
+            rec.i32(m + 0x42420, mc.u32(m + 0x423f8))
+    if r.random() < 0.45:
+        # a lower pace with the ball at his feet next tick (0x9218d7:
+        # 0090f5c0 within it): his history ends now + 1 at a place whose
+        # feet offset for his heading puts the ball there
+        pace = pick([0, 0, 1, 3, 5, 8, 10, 0xf, 0x13])
+        rec.i32(p + 0x64, pace)
+        b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+        t = now + 1
+        if 0 <= t - b < 1000 and t <= e:
+            k = ball + 0x58 + (t - b) * 16
+            bx, by = mc.i32(p + 0x48) + r.randint(-30, 30), mc.i32(p + 0x4c) + r.randint(-30, 30)
+            rec.i32(k, bx)
+            rec.i32(k + 4, by)
+            rec.i32(k + 8, pick([0, 0, 3, 10]))
+            hq = r.randint(0, 359)
+            rec.i32(p + 0x34, t)
+            rec.i16(p + 0x42, hq)
+            fx, fy = mc.i32(0xdbf120 + hq * 0x3c), mc.i32(0xdbf124 + hq * 0x3c)
+            j = pace // 2
+            rec.i32(p + 0x38, bx - fx + r.randint(-j, j))
+            rec.i32(p + 0x3c, by - fy + r.randint(-j, j))
+            if r.random() < 0.35:
+                # 0091cd80's long reach on an opponent holder (0x384 /
+                # 0x385): the spot just over 0x2bc away and out of his box,
+                # no cost (+0x64 0, a low ball, his man +0xac4 set)
+                them = [q for q in w.players if mc.u32(q + 0x6c) != mc.u32(p + 0x6c)]
+                rec.i32(m + 0x423f8, pick(them))
+                rec.i32(p + 0xac4, pick(them))
+                rec.i32(m + 0x6dc, r.randint(0x2bd, 0x2f0))
+                rec.i32(m + 0x6d8, pick([0, 1, 2]))
+                rec.i8(p + 0x8a2, 0)
+                rec.i8(p + 0x9bb, 1)                    # +0x8b0 up to date: a heavy press
+                rec.i32(p + 0x8b0, pick([0x258, 0x320, 0x3e8]))
+                rec.i32(m + 0x6d0, mc.i32(p + 0x80))
+                rec.i32(m + 0x6d4, mc.i32(p + 0x78) // 2)
+                if pace and r.random() < 0.8:
+                    rec.i32(p + 0x64, 0)
+                    rec.i32(p + 0x38, bx - fx)
+                    rec.i32(p + 0x3c, by - fy)
+
+
 SCENARIOS = ['loose', 'mark', 'last', 'keeper', 'deep', 'challenge', 'challenge', 'chase', 'press', 'press', 'past', 'restart']
+
+
+def fuzz_more(rec, r, p):
+    """Fields the first fuzz leaves alone (P3-C6): the restart query flags
+    of +0x6c8 (008d1df0 and its neighbours), no keeper (+0x534), the man
+    being dealt with (+0x42680), the run length unit (+0xa0da0), the man he
+    marks (+0xac4) and the bytes and figures of the men the giant reads."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    mates = [q for q in w.players if q != p and mc.u32(q + 0x6c) == team]
+    them = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    if P(0.3):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ pick([0x2000, 0x4000, 0x8000, 0x10000, 0x10000, 0x20000]))
+    if P(0.1):
+        rec.i32(m + 0x5ec4, pick([5, 5, 1, 2, 6, 7]))
+        rec.i32(m + 0x42424, pick([0, 1]))
+    if P(0.08):
+        rec.i32(opp + 0x534, 0)
+    if P(0.04):
+        rec.i32(team + 0x534, 0)
+    if P(0.25):
+        rec.i32(m + 0x42680, pick(w.players))
+    if P(0.2):
+        rec.i32(m + 0xa0da0, pick([0, 1, 5, 20, 40, 80, 200]))
+    if P(0.3):
+        rec.i32(p + 0xac4, pick([0] + them[:4] + mates[:2]))
+    if P(0.15):
+        rec.i32(p + 0x80, pick([0, 5, 30, mc.i32(p + 0x7c) - 30, mc.i32(p + 0x7c)]))
+    for q in (mc.u32(m + 0x42408), mc.u32(p + 0xac4), mc.u32(m + 0x423dc), mc.u32(m + 0x42420)):
+        if not q or not P(0.5):
+            continue
+        for o in (0x9c0, 0x9c1, 0x8a1):
+            if P(0.3):
+                rec.i8(q + o, pick([0, 1]))
+        if P(0.3):
+            rec.i32(q + 0x64, pick([0, 0x14, 0x1e, 0x3c, 0x64, 0xc8, 0x12c, 0x190, r.randint(0, 0x258)]))
+        if P(0.3):
+            rec.i32(q + 0x34, now + pick([-2, -1, 0, 1, 2, 3, 5, 10, 30]))
+        if P(0.2):
+            rec.i32(q + 0x9c4, pick([0, 0x200, 0x10, 0x480]))
+        if P(0.2):
+            rec.i32(q + 0xaa8, pick([0] + them[:2] + mates[:2]))
+    if P(0.2):
+        rec.i32(m + 0x423e0, pick([-1, now - 2, now, now + 1, now + 3, now + 8]))
+    if P(0.2):
+        rec.i32(ball + 0x10, pick([-1, -1, now, now + 1, now + 8, now + 16, now + 17, now + 40]))
+    if P(0.2):
+        rec.i32(m + 0xd0, now + pick([-1, 0, 1, 5, 17, 40]))
+    if P(0.2):
+        rec.i32(p + 0x8f4, pick([0x19d, 0x19d, 0x190, 0x191, 0x325, 0x3e9]))
+    if P(0.2):
+        rec.i32(p + 0x900, pick([0, 4, 0x10, 0x1400]))
+    if P(0.25):
+        # paceA under paceB once +0x30 passes 25 (008c6280 / 008c6300)
+        rec.i32(p + 0x30, pick([0, 10, 25, 26, 30, 40, 60]))
+    if P(0.2):
+        rec.i32(p + 0xc18, pick([30, 50, 80]))
+    if P(0.2):
+        rec.i32(m + 0x6d8, pick([0x1d, 0x1e, 0x1f, 0xe, 0xf, 0x10]))
+    if P(0.25):
+        import groups_p3d as D
+        x, y, _ = D.box_point(mc, m, p, r)
+        rec.i32(p + 0x8e4, x)
+        rec.i32(p + 0x8e8, y)
+    if P(0.1):
+        rec.i32(p + 0x8f4, 0x3ea)
+    for o, z in ((0xb90, -5), (0xb8c, -2), (0xba4, -10), (0xbe4, -2)):
+        # the entry draw on this figure always 0 (a draw below 0): F+0x10,
+        # F+0x30, F+8, F+0x34
+        if P(0.1):
+            rec.i32(p + o, z)
+    if P(0.2):
+        rec.i8(m + 0x144, pick([0, 1]))
+        rec.i32(m + 0x42410, pick([0, p] + mates[:2] + them[:2]))
+    if P(0.12):
+        # someone exactly on his goal-side spot (+0x80, 008c6240): 008d0750
+        # has no second answer there (0x922962, 0x9250ed)
+        gx = mc.i32(p + 0x80)
+        gy = -mc.i32(m + 0xa0da0) if mc.u8(p + 0x5b) else mc.i32(p + 0x78) + mc.i32(m + 0xa0da0)
+        q = pick([mc.u32(m + 0x42408), mc.u32(p + 0xac4), 0])
+        if q:
+            rec.i32(q + 0x48, gx)
+            rec.i32(q + 0x4c, gy)
+            if P(0.5):
+                rec.i32(q + 0x38, gx)
+                rec.i32(q + 0x3c, gy)
+        else:
+            rec.i32(m + 0x6d0, gx)
+            rec.i32(m + 0x6d4, gy)
 
 
 def gen_scene(rec, r, kind=None):
@@ -806,6 +1105,85 @@ def gen_gate(rec, r):
 
 for _k in range(2, 35, 3):
     GROUPS[f'm4-p3c4-gate-{_k:02d}'] = (giant_world(_k), gen_gate, 1.0)
+
+
+def gen_wide(rec, r, kind=None):
+    """A scenario (or none), the first fuzz and the wider one (P3-C6)."""
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=r.choice([0.2, 0.5, 0.8]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.6:
+        fuzz(rec, r, p)
+    if r.random() < 0.7:
+        scenario(rec, r, p, kind or r.choice(SCENARIOS))
+    fuzz_more(rec, r, p)
+    return [probe_call(rec, p, front=True)]
+
+
+for _k in range(0, 35, 3):
+    GROUPS[f'm4-p3c4-wide-{_k:02d}'] = (giant_world(_k), gen_wide, 1.0)
+
+
+def gen_markx(rec, r):
+    """The man he marks and the run sizes (mark_more)."""
+    return gen_scene(rec, r, 'markx')
+
+
+for _k in range(2, 35, 4):
+    GROUPS[f'm4-p3c4-markx-{_k:02d}'] = (giant_world(_k), gen_markx, 1.0)
+
+
+def gen_late(rec, r):
+    """The late actions with the ball in the air (late_route)."""
+    return gen_scene(rec, r, 'late')
+
+
+for _k in range(3, 35, 4):
+    GROUPS[f'm4-p3c4-late-{_k:02d}'] = (giant_world(_k), gen_late, 0.5)
+
+
+def gen_race2(rec, r):
+    """The race or the challenge with the last man due late (race_feet)."""
+    return gen_scene(rec, r, r.choice(['race2', 'chal2']))
+
+
+for _k in range(0, 35, 4):
+    GROUPS[f'm4-p3c4-race-{_k:02d}'] = (giant_world(_k), gen_race2, 0.5)
+
+
+ALL_KINDS = SCENARIOS + ['markx', 'late', 'race2', 'chal2', 'airc']
+
+
+def gen_combo(rec, r):
+    """Two scenarios on top of each other and the wide fuzz (P3-C6)."""
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=r.choice([0.2, 0.5, 0.8]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.5:
+        fuzz(rec, r, p)
+    for kind in r.sample(ALL_KINDS, 2):
+        scenario(rec, r, p, kind)
+    fuzz_more(rec, r, p)
+    return [probe_call(rec, p, front=True)]
+
+
+for _k in range(1, 35, 3):
+    GROUPS[f'm4-p3c4-combo-{_k:02d}'] = (giant_world(_k), gen_combo, 1.0)
+
+
+def gen_air(rec, r):
+    """0x921db1 and the answers of 0091f280 the giant tests (air_route)."""
+    return gen_scene(rec, r, 'airc')
+
+
+for _k in range(1, 35, 4):
+    GROUPS[f'm4-p3c4-air-{_k:02d}'] = (giant_world(_k), gen_air, 1.0)
 GROUPS['m4-p3c4-nudge'] = (giant_world(0), gen_nudge, 0.5)
 for _k in range(0, 35, 3):
     GROUPS[f'm4-p3c4-giant-{_k:02d}'] = (giant_world(_k), gen_giant, 0.15)
