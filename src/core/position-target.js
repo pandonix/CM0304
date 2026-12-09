@@ -373,7 +373,7 @@
     // between the two defensive lines (+0x886 bits 0x10 / 8 / else)
     const betweenLines = () => {
       if (m.u8(team() + 0x570) !== 0 || local19 !== 0 || A.nearFarEnd(m, p, by, 300) !== 0) return;
-      const f6 = m.u16(p + 0x886);
+      const f6 = m.u8(p + 0x886);
       let a, o, mid;
       if ((f6 & 0x20) === 0 &&
           ((m.u8(p + 0x882) & 0x38) === 0 || (m.u32(p + 0xc6c) & 0x20) === 0 ||
