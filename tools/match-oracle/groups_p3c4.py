@@ -2168,6 +2168,319 @@ def k1961(rec, r):
     return tries(rec, r, build, 4)
 
 
+def box_point(mc, r, p):
+    """(x, y) inside the box 008f6b80 calls attacked for p."""
+    m = mc.u32(p + 0x68)
+    if ((mc.u32(m + 0x6c8) >> 17) & 1) == 0:
+        far = mc.u8(m + 0x4268c) != 0
+    else:
+        far = mc.u32(m + 0x5ebc) != mc.u32(p + 0x6c)
+    cx, ln = mc.i32(p + 0x80), mc.i32(p + 0x78)
+    x = cx + r.randint(-200, 200)
+    y = ln - r.randint(10, 170) if far else r.randint(10, 170)
+    return x, y
+
+
+def late_tie(rec, r, p, tie=True):
+    """The state 0x92384e .. 0x923979 needs for a late action (+0x8f4) with
+    +0x8d0 == max(+0x423e0, (+0x423dc)+0x34): a team-mate at +0x42408 (the
+    ball in the attacked box) with +0x1ec and its +0x34 - 2 below +0x8d0,
+    the ball's first tick before his +0x24. Returns +0x8d0."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    rec.i32(p + 0x8f4, r.choice([0x1c4, 0x19e, 0x19f]))
+    t = now + r.choice([1, 2, 5, 9])
+    rec.i32(p + 0x8d0, t)
+    q = r.choice(w.players)
+    rec.i32(m + 0x423dc, q)
+    if not tie:
+        rec.i32(m + 0x423e0, r.choice([t - 1, t + 1, t]))
+        rec.i32(q + 0x34, r.choice([t - 1, t + 1, t - 3]))
+    elif r.random() < 0.5:
+        rec.i32(m + 0x423e0, t)
+        rec.i32(q + 0x34, t - r.choice([0, 1, 5]))
+    else:
+        rec.i32(m + 0x423e0, r.choice([t - 3, t - 1]))
+        rec.i32(q + 0x34, t)
+    rec.i32(ball + 4, now - r.choice([5, 8]))
+    rec.i32(p + 0x24, now - r.choice([4, 3, 4, 5]))
+    mates = [x for x in w.players if x not in (p, q) and mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+    if mates:
+        g = r.choice(mates)
+        rec.i32(m + 0x42408, g)
+        rec.i32(g + 0x34, t + r.choice([0, 1, 1, 2]))
+        rec.i32(g + 0x64, r.choice([0x50, 0x80]))
+        rec.i32(m + 0x1ec, r.choice([now, now, t - 1]))
+        if not mc.u32(m + 0x42410):
+            rec.i32(m + 0x42410, g)
+        rec.i8(m + 0x144, 1)
+        bx, by = box_point(mc, r, p)
+        rec.i32(ball + 0x3c, bx)
+        rec.i32(ball + 0x40, by)
+        rec.i8(ball + 0x3f06, 0)
+    return t
+
+
+def k2143c(rec, r):
+    """0x9241e9 / 0x9241ed: the late tie of late_tie() carried to 0x924157
+    (a press scene, the ball's last point next to him)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['press', 'press', 'loose']))
+        p = calls[0][1]
+        late_tie(rec, r, p, r.random() < 0.85)
+        lt = seen1(rec, calls, 0x924162, 'eax')
+        if lt is None:
+            return calls + [None]
+        ball = mc.u32(m + 0x68)
+        e = path_entry(mc, ball, s32(lt))
+        if e:
+            rec.i32(e, mc.i32(p + 0x48) + r.randint(-60, 60))
+            rec.i32(e + 4, mc.i32(p + 0x4c) + r.randint(-60, 60))
+        if seen1(rec, calls, 0x9241be, 'eax') is None:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 8)
+
+
+def trial_fn(rec, calls, taps):
+    """trial with readers: taps address -> fn(uc) -> value (first hit kept
+    per address, then memory put back)."""
+    from unicorn import UC_HOOK_CODE
+    import oracle_lib
+    mc = rec.mc
+    seen = {}
+    if not hasattr(mc, 'c8_taps'):
+        mc.c8_taps = {}
+
+        def tap(uc, addr, size, _):
+            f = mc.c8_taps.get(addr)
+            if f is not None and addr not in mc.c8_seen:
+                mc.c8_seen[addr] = f(uc)
+        mc.uc.hook_add(UC_HOOK_CODE, tap, begin=GIANT415, end=GIANT415 + GIANT_SIZE)
+    mc.c8_taps.clear()
+    mc.c8_taps.update(taps)
+    mc.c8_seen = seen
+    keep = list(rec.writes)
+    try:
+        for fn, ecx, args in calls:
+            mc.call(fn if getattr(mc, 'maps_calls', False) else oracle_lib.A(fn), args, ecx=ecx)
+    except oracle_lib.OracleError:
+        pass
+    mc.c8_taps.clear()
+    rec.reset()
+    for a, hx in keep:
+        rec.put(a, bytes.fromhex(hx))
+    return seen
+
+
+def ureg(uc, name):
+    from unicorn import x86_const as UX
+    return uc.reg_read(getattr(UX, 'UC_X86_REG_' + name.upper()))
+
+
+def rnd_index(uc, m):
+    st = m + MATCH_RANDOM + 4
+    return int.from_bytes(bytes(uc.mem_read(st + 0x9c0, 4)), 'little'), st
+
+
+def cell_between(r, lo, hi):
+    """A state cell whose tempered output is in [lo, hi)."""
+    while True:
+        c = r.getrandbits(32)
+        if lo <= cell_out(c) < hi:
+            return c
+
+
+def cell_out(c):
+    """The RANDOM's output step on a state cell (src/core/random.js)."""
+    y = c ^ (c >> 11)
+    y ^= ((y & 0xff3a58ad) << 7) & 0xffffffff
+    y ^= ((y & 0xffffdf8c) << 15) & 0xffffffff
+    return ((y >> 18) ^ y) & 0x7fffffff
+
+
+def k2181b(rec, r):
+    """0x9242c3: F+0x28 >= 0xb4, the draw below F+0x28 equal to the draw
+    below +0xc30 (both cells 0). The way in is late_tie() without the tie
+    (0x9241e9 -> 0x9241fc -> 0x924229); team-mates are put on his new
+    target so edi (00908ea0) is not 0, and the cell for the draw below
+    2 * edi * edi is one that gives 0 only for the edi one lower."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['press', 'press', 'loose']))
+        p = calls[0][1]
+        late_tie(rec, r, p, False)
+        lt = seen1(rec, calls, 0x924162, 'eax')
+        if lt is None:
+            return calls + [None]
+        ball = mc.u32(m + 0x68)
+        e = path_entry(mc, ball, s32(lt))
+        if e:
+            rec.i32(e, mc.i32(p + 0x48) + r.randint(-60, 60))
+            rec.i32(e + 4, mc.i32(p + 0x4c) + r.randint(-60, 60))
+        s = trial_fn(rec, calls, {0x92428c: lambda uc: (ureg(uc, 'eax'), mc.i32(p + 0x8bc), mc.i32(p + 0x8c0))})
+        if 0x92428c not in s:
+            return calls + [None]
+        n, tx, ty = s[0x92428c]
+        mates = [x for x in w.players if x != p and mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+        want = r.choice([1, 1, 2, 3])
+        if n < want and mates:
+            for x in r.sample(mates, min(len(mates), want - n)):
+                rec.i32(x + 0x48, tx + r.randint(-15, 15))
+                rec.i32(x + 0x4c, ty + r.randint(-15, 15))
+        s = trial_fn(rec, calls, {0x9242c3: lambda uc: (ureg(uc, 'edi'),) + rnd_index(uc, m)})
+        if 0x9242c3 not in s:
+            return calls + [None]
+        e, idx, st = s[0x9242c3]
+        if idx < 4:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 1), 0)
+        rec.i32(st + 4 * (idx - 2), 0)
+        e2 = e - 1 if e > 0 else 0
+        e2 = min(e2, 2)
+        a, b = 2 * e * e, 2 * e2 * e2
+        if a and r.random() < 0.8:
+            lo = -(-(1 << 31) // a)
+            hi = (1 << 31) // b if b else (1 << 31)
+            if lo < hi:
+                rec.i32(st + 4 * (idx - 3), cell_between(r, lo, hi))
+        return calls
+    return tries(rec, r, build, 8)
+
+
+def k1380b(rec, r):
+    """0x922f5d: the +-3 spread on the arrival tick taken (F+0x30's draw
+    not 0, F+0x10's 0, the later draw below +0xb8c + 2 0), the spread's
+    cell low (-3 here, -4 for a range of 7) or just above 1/7 (a range of 7
+    from -3 gives -2), then max(+0x1ec, last man +0x34) = F+0x28 - 1 or
+    F+0x28 at 0x922fab, at or after +0x8d0."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        reseed(rec, r, MATCH_RANDOM)
+        p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+        race_feet(rec, r, p, r.choice(['race', 'challenge', 'race']))
+        rec.i32(p + 0xb90, -4)
+        rec.i32(p + 0xb8c, r.choice([0, 0, 2, 6]))
+        if r.random() < 0.6:
+            rec.i32(p + 0x30, r.choice([25, 20, 15]))
+            rec.i32(p + 0x348, r.choice([0, 1, 3]))
+            rec.i32(p + 0xc0, r.choice([0x640 + 2000, 0x640 + 1000]))
+        calls = [probe_call(rec, p)]
+        s = trial_fn(rec, calls, {0x921510: lambda uc: rnd_index(uc, m)})
+        idx, st = s[0x921510]
+        if idx < 3:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 2), cell_between(r, 0x60000000, 0x7fffffff))
+        s = trial_fn(rec, calls, {0x922f52: lambda uc: rnd_index(uc, m)})
+        if 0x922f52 not in s:
+            return calls + [None]
+        idx, st = s[0x922f52]
+        if idx < 3:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 1), 0)
+        lo, hi = ((0, (1 << 31) // 7) if r.random() < 0.6 else (-(-(1 << 31) // 7), (1 << 31) // 6))
+        rec.i32(st + 4 * (idx - 2), cell_between(r, lo, hi))
+        s = trial_fn(rec, calls, {0x922f6e: lambda uc: (ureg(uc, 'ebx'), mc.i32(p + 0x8d0))})
+        if 0x922f6e not in s:
+            return calls + [None]
+        a, t8d0 = s[0x922f6e]
+        a = s32(a)
+        q = mc.u32(m + 0x42408)
+        now = mc.i32(m + 0xb0)
+        t = a - r.choice([1, 1, 0])
+        if not q or t <= now or t < t8d0:
+            return calls + [None]
+        rec.i32(m + 0x1ec, t)
+        if mc.i32(q + 0x34) > t:
+            rec.i32(q + 0x34, t - r.choice([0, 1]))
+        s = trial_fn(rec, calls, {0x922f6e: lambda uc: ureg(uc, 'ebx')})
+        if s.get(0x922f6e) is None or s32(s[0x922f6e]) != a:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 14)
+
+
+def k1612(rec, r):
+    """0x923472: F+0x28 (the last man's distance to the goal 00905080
+    measures, 0x92324a) exactly 0x3b / 0x3c / 0x3d with edi (00908ea0 on
+    him, team-mates near) >= 2: F+0x10 0 (0x922ff8 -> 0x92324a), the last
+    man an opponent without +0x9c0, slow against him (0x9233d4)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['chal2', 'challenge', 'race2', 'race']))
+        p = calls[0][1]
+        q = mc.u32(m + 0x42408)
+        if not q or mc.u32(q + 0x6c) == mc.u32(p + 0x6c):
+            return calls + [None]
+        rec.i32(p + 0xb90, -4)
+        rec.i8(q + 0x9c0, 0)
+        rec.i32(q + 0x64, r.choice([0x10, 0x1e]))
+        rec.i32(p + 0x64, r.choice([0x200, 0x300]))
+        d = r.choice([0x3c, 0x3c, 0x3b, 0x3d])
+        gx = mc.i32(q + 0x80)
+        far = mc.u8(q + 0x5b) != 0
+        gy = mc.i32(q + 0x78) if far else 0
+        qy = gy - d if far else gy + d
+        for o, v in ((0x48, gx), (0x38, gx), (0x4c, qy), (0x3c, qy)):
+            rec.i32(q + o, v)
+        mates = [x for x in w.players if x != p and mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+        for x in r.sample(mates, min(len(mates), r.choice([1, 1, 2]))):
+            for o, v in ((0x48, gx), (0x38, gx), (0x4c, qy), (0x3c, qy)):
+                rec.i32(x + o, v + r.randint(-6, 6))
+        s = trial_fn(rec, calls, {0x923472: lambda uc: (ureg(uc, 'eax'), ureg(uc, 'edi'))})
+        if 0x923472 not in s:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 10)
+
+
+
+def k264(rec, r):
+    """0x925b1a / 0x925bd1: the turn after the step back (008d1b60) exactly
+    0x14 / 0x15 / 0x13. Off his spot the turn never takes 0x14 (headings
+    from tenths); it does when the step back lands on his spot: the ball's
+    point at his tick is his spot plus the feet offset (0xdbf120) of a
+    heading h, and when h is the heading to that point, the new heading is
+    his facing +0x50, set to h -+ the turn."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['press', 'deep', 'loose', 'late']))
+        p = calls[0][1]
+        ball = mc.u32(m + 0x68)
+        rec.i32(m + 0x42408, 0)
+        rec.i32(m + 0x423dc, 0)
+        rec.i32(m + 0x423f0 + 4 * mc.u8(p + 0x74), p)
+        rec.i32(ball + 0x3c, mc.i32(p + 0x48) + r.randint(-30, 30))
+        rec.i32(ball + 0x40, mc.i32(p + 0x4c) + r.randint(-30, 30))
+        rec.i32(p + 0x64, r.choice([0x14, 0x40, 0x100]))
+        rd = lambda uc: mc.i32(p + 0x8d0)
+        t = trial_fn(rec, calls, {0x925b1a: rd, 0x925bd1: rd})
+        if not t:
+            return calls + [None]
+        e = path_entry(mc, ball, list(t.values())[0])
+        if e is None:
+            return calls + [None]
+        rec.i32(e + 8, 0)
+        px, py = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+        want = r.choice([0x14, 0x14, 0x15, 0x13])
+        sgn = r.choice([1, -1])
+        hs = [0, 90, 180, 270, 45, 135, 225, 315] + [r.randrange(360) for _ in range(12)]
+        r.shuffle(hs)
+        for h in hs[:10]:
+            fx, fy = mc.i32(0xdbf120 + h * 0x3c), mc.i32(0xdbf124 + h * 0x3c)
+            rec.i32(e, px + fx)
+            rec.i32(e + 4, py + fy)
+            rec.i16(p + 0x50, (h + sgn * want) % 360)
+            s = trial(rec, calls, {0x925b1a: 'eax', 0x925bd1: 'eax'})
+            hd = [x & 0xffff for x in s[0x925b1a] + s[0x925bd1]]
+            if hd and hd[0] == want:
+                return calls
+        return calls + [None]
+    return tries(rec, r, build, 8)
+
+
 KILLS = [k326, k372, k384, k2226, k2327, k2516, k2127, k1956, k1581, k1441, k2143, k2212, k2181,
          k1798, k9258ff, k1380, k1373, k2555, k2657, k2676, k2442, k2442, kf3, kf3, k1961, k9258ff, k2143]
 
@@ -2178,6 +2491,18 @@ def gen_kill(rec, r):
 
 for _k in range(1, 35, 6):
     GROUPS[f'm4-p3c4-kill-{_k:02d}'] = (giant_world(_k), gen_kill, 1.0)
+
+# P3-C8b: the exact bounds the kills above still missed (0x9241e9,
+# 0x9242c3, 0x922f5d, 0x923472, 0x925b1a / 0x925bd1).
+KILLS_C8 = [k2143c, k2181b, k1380b, k1380b, k1612, k264, k264]
+
+
+def gen_kill_c8(rec, r):
+    return r.choice(KILLS_C8)(rec, r)
+
+
+for _k in (4, 16, 28):
+    GROUPS[f'm4-p3c4-kill-c8-{_k:02d}'] = (giant_world(_k), gen_kill_c8, 0.5)
 
 
 # -- coverage ---------------------------------------------------------------------
