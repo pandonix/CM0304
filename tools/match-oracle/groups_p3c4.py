@@ -1,0 +1,692 @@
+"""P3-C4 fixture groups: the 4c giant 00921510 (4.1.0 009468f0), ported
+label by label to src/core/fourc-giant.js.
+
+Worlds are real match states just before the 4a call samples of 00921510
+(groups_p3g2.snap_any). Every case is a probe case: it passes (PROBE_FRONT
+or PROBE_WHOLE, dump).
+
+  - The call of 0094a690 (the 4c root, P3-C3, not done) is a stop: the
+    hook writes 0x0094a690 and ecx to dump + 0x90 and returns to the giant
+    (each such call is a tail call).
+  - 00932250 (chase_ball, P3-C2) runs; where it would call 00921510 again,
+    the hook writes 0x00921510 and ecx to dump + 0x90 and returns.
+  - PROBE_FRONT: the original runs until it reaches a label the port has
+    no case for (read from fourc-giant.js: jump targets of the run loop
+    without a case); there the frame bytes it wrote (offsets 0..0x47 from
+    the esp after `sub esp, 0x48`) go to dump + 0x10 + offset, the label
+    to dump + 0x80, and the call returns.
+
+    groups_p3c4.py cover [n] [lo hi]      branch directions in [lo, hi) and the frontier stops
+    groups_p3c4.py samples                real samples that reproduce -> m4-p3c4-real-*
+"""
+import collections
+import glob
+import json
+import os
+import re
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import oracle_lib                                     # noqa: E402
+import groups_p2l as L                                # noqa: E402
+import groups_p3g2 as G2                              # noqa: E402
+import groups_p3c2 as C2                              # noqa: E402
+from groups_p2l import reseed, scripted_draws, MATCH_RANDOM  # noqa: E402
+
+GIANT415, GIANT410, GIANT_SIZE = 0x00921510, 0x009468f0, 19333
+ROOT4C = 0x0094a690
+RET = 0x00926094                # the plain `ret` at the end
+FSIZE = 0x48
+MARK = 0x90
+PROBE_FRONT = 0x50334334
+PROBE_WHOLE = 0x50334335
+PROBE_NUDGE = 0x50334336        # (PROBE_NUDGE, dump, x0, y0, x1, y1, out): 008d0750's full eax -> dump
+NUDGED415 = 0x008d0750
+RETURNS = dict(C2.RETURNS)
+RETURNS[GIANT410] = None
+JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core', 'fourc-giant.js')
+LATE5 = [0x1c4, 0x19e, 0x19f, 0x190, 0x191]
+WINNING = [0xcd, 0xd2, 0xd3, 0xc8, 0xd5, 0xd6, 0xc9]
+VERSIONS = [0xc8, 0xc9, 0xcb, 0xcc, 0xcd, 0xce, 0xd2, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xe0]
+
+
+def frontier():
+    src = open(JS).read()
+    cases = {int(a, 16) for a in re.findall(r'case 0x([0-9a-f]+):', src)}
+    targets = {int(a, 16) for a in re.findall(r'\bat = 0x([0-9a-f]+);', src)}
+    return targets - cases
+
+
+def giant_world(k):
+    base = G2.snap_any(GIANT415, k)
+
+    class W(base):
+        def build(self):
+            super().build()
+            self.dump = self.mc.alloc(0x100)
+    W.__name__ = f'GiantSnap{k}'
+    return W
+
+
+def install(rec):
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_ECX
+    w, mc = rec.w, rec.mc
+    C2.real_pow(mc)
+    st = getattr(mc, 'c4_state', None)
+    if st is not None:
+        st['rec'] = rec
+        return
+    st = {'rec': rec, 'active': False, 'front': False, 'esp': 0, 'mask': set(), 'stops': frontier()}
+    mc.c4_state = st
+
+    def ret_now(uc):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        uc.reg_write(UC_X86_REG_EIP, struct.unpack('<I', bytes(uc.mem_read(esp, 4)))[0])
+        uc.reg_write(UC_X86_REG_ESP, esp + 4)
+
+    def mark(uc, what):
+        d = w.dump
+        uc.mem_write(d + MARK, struct.pack('<II', what, uc.reg_read(UC_X86_REG_ECX)))
+        st['rec'].dirty.add((d + MARK) >> 12)
+
+    def entry(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        a1, a2 = struct.unpack('<II', bytes(uc.mem_read(esp + 4, 8)))
+        if a1 == PROBE_NUDGE and a2 == w.dump:
+            # run 008d0750 on the next five arguments; it returns (ret 0x14)
+            # to the giant's ret, where the hook below takes eax
+            uc.mem_write(esp + 8, struct.pack('<I', RET))
+            st['nudge'] = (esp, struct.unpack('<I', bytes(uc.mem_read(esp, 4)))[0])
+            uc.reg_write(UC_X86_REG_ESP, esp + 8)
+            uc.reg_write(UC_X86_REG_EIP, NUDGED415)
+            return
+        if a1 in (PROBE_FRONT, PROBE_WHOLE) and a2 == w.dump:
+            st.update(active=True, front=a1 == PROBE_FRONT, esp=esp, mask=set())
+            return
+        if st['active']:
+            mark(uc, GIANT415)
+            ret_now(uc)
+
+    def root(uc, addr, size, _):
+        if st['active']:
+            mark(uc, ROOT4C)
+            ret_now(uc)
+
+    def write(uc, access, addr, size, value, _):
+        if st['front']:
+            b = st['esp'] - FSIZE
+            if b <= addr < b + FSIZE + 4:
+                for k in range(size):
+                    if 0 <= addr + k - b < FSIZE:
+                        st['mask'].add(addr + k - b)
+
+    def nudge_back(uc, addr, size, _):
+        if st.get('nudge') is None:
+            return
+        from unicorn.x86_const import UC_X86_REG_EAX
+        uc.mem_write(w.dump, struct.pack('<I', uc.reg_read(UC_X86_REG_EAX)))
+        st['rec'].dirty.add(w.dump >> 12)
+        # 008d0750's own frame overwrote the return address below its
+        # arguments: return to the saved one
+        esp, back = st['nudge']
+        st['nudge'] = None
+        uc.reg_write(UC_X86_REG_ESP, esp + 4)
+        uc.reg_write(UC_X86_REG_EIP, back)
+
+    def code(uc, addr, size, _):
+        if not st['front'] or addr not in st['stops']:
+            return
+        b = st['esp'] - FSIZE
+        data = bytes(uc.mem_read(b, FSIZE))
+        for o in sorted(st['mask']):
+            uc.mem_write(w.dump + 0x10 + o, data[o:o + 1])
+        uc.mem_write(w.dump + 0x80, addr.to_bytes(4, 'little'))
+        st['rec'].dirty.add(w.dump >> 12)
+        st['rec'].dirty.add((w.dump + 0xff) >> 12)
+        st['front'] = False
+        st['active'] = False
+        uc.reg_write(UC_X86_REG_ESP, st['esp'])
+        uc.reg_write(UC_X86_REG_EIP, RET)
+    mc.uc.hook_add(UC_HOOK_CODE, entry, begin=GIANT415, end=GIANT415)
+    mc.uc.hook_add(UC_HOOK_CODE, nudge_back, begin=RET, end=RET)
+    mc.uc.hook_add(UC_HOOK_CODE, root, begin=ROOT4C, end=ROOT4C)
+    mc.uc.hook_add(UC_HOOK_MEM_WRITE, write)
+    mc.uc.hook_add(UC_HOOK_CODE, code, begin=GIANT415 + 1, end=GIANT415 + GIANT_SIZE - 1)
+
+
+def probe_call(rec, p, front=True):
+    w = rec.w
+    install(rec)
+    rec.put(w.dump, bytes(0x100))
+    return (GIANT410, p, [PROBE_FRONT if front else PROBE_WHOLE, w.dump])
+
+
+def path_points(rec, r, p, ticks, hs=None):
+    """Points of the ball's path at `ticks` near the player now and then,
+    heights low or high."""
+    mc, m = rec.mc, rec.w.match
+    b = mc.u32(m + 0x68)
+    base, end = mc.i32(b + 4), mc.i32(b + 8)
+    hs = hs or [0, 0, 5, 14, 15, 16, 30]
+    px, py = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+    for t in ticks:
+        if t < base or t > end or t - base >= 1000:
+            continue
+        e = b + 0x58 + (t - base) * 16
+        if r.random() < 0.5:
+            rec.i32(e + 8, r.choice(hs))
+        if r.random() < 0.5:
+            rec.i32(e, px + r.randint(-80, 80))
+            rec.i32(e + 4, py + r.randint(-80, 80))
+
+
+def fuzz(rec, r, p):
+    """The fields the giant branches on, on their thresholds now and then."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    mates = [q for q in w.players if q != p and mc.u32(q + 0x6c) == team]
+    them = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+    anyone = [0] + mates[:3] + them[:3] + [p]
+    if P(0.4):
+        rec.i16(m + 6, pick(VERSIONS))
+    # the entry
+    if P(0.15):
+        rec.i8(p + 0xaa7, pick([0, 1, 1]))
+        rec.i8(p + 0x886, pick([0, 1, 2, 3]))
+    else:
+        rec.i8(p + 0xaa7, 0)
+    if P(0.3):
+        rec.i32(m + 0x5ebc, pick([team, opp, 0]))
+    if P(0.3):
+        rec.i32(m + 0x5ec0, pick([team, opp, 0, 0]))
+    if P(0.5):
+        y = pick([r.randint(0, Lh), 0x1c1, 0x1c2, 0x1c3, Lh - 0x1c2, Lh - 0x1c1, Lh - 0x1c3,
+                  r.randint(0, 600), Lh - r.randint(0, 600)])
+        rec.i32(p + 0x4c, y)
+    if P(0.4):
+        rec.i32(p + 0x48, pick([r.randint(0, W), cx + r.randint(-60, 60)]))
+    # the action
+    if P(0.75):
+        rec.i32(p + 0x8f4, pick(LATE5 * 3 + [0x325, 0x325, 3, 0x196, 0x3e9, 0x3e9, 0x3ea, 0, 0, 0x1f4, 0x2bc]
+                                + WINNING[:2]))
+    if P(0.3):
+        rec.i32(p + 0x8fc, now + pick([7, 8, 9, 0, 20]))
+    if P(0.7):
+        rec.i32(p + 0x64, pick([0, 0, 1, 5, 9, 10, 11, 19, 20, 21, 29, 30, 31, 49, 50, 51, 59, 60, 61, 99, 100,
+                                101, 0x18f, 0x190, 0x191, 0x257, 0x258, 0x259, r.randint(0, 120),
+                                r.randint(0, 700)]))
+    if P(0.4):
+        rec.i32(p + 0x34, now + pick([-1, 0, 3, 4, 5, 6, 10, r.randint(-5, 40)]))
+    if P(0.4):
+        rec.i32(p + 0x8d0, now + pick([-1, 0, 1, 2, 3, 5, 10, r.randint(-5, 60)]))
+    if P(0.4):
+        rec.i32(p + 0x9c8, now + pick([-1, 0, 1, 5, -20, 100]))
+    if P(0.3):
+        rec.i32(p + 0x24, mc.i32(ball + 4) + pick([-1, 0, 1, 5]))
+    if P(0.3):
+        rec.i8(p + 0x5b, pick([0, 1]))
+    for o in (0xba4, 0xb8c, 0xb90, 0xbe4, 0xc18, 0xc30, 0xc20, 0xc38):
+        if P(0.2):
+            rec.i32(p + o, pick([0, 1, 2, 5, 10, 15, 20, r.randint(0, 20)]))
+    if P(0.3):
+        x, y = pick([(cx + r.randint(-150, 150), r.randint(0, 200)),
+                     (cx + r.randint(-150, 150), Lh - r.randint(0, 200)),
+                     (r.randint(0, W), r.randint(0, Lh))])
+        rec.i32(p + 0x8e4, x)
+        rec.i32(p + 0x8e8, y)
+    if P(0.3):
+        rec.i32(p + 0x8bc, cx + r.randint(-300, 300))
+        rec.i32(p + 0x8c0, pick([r.randint(0, Lh), r.randint(0, 300), Lh - r.randint(0, 300)]))
+    if P(0.2):
+        rec.i32(p + 0x58, pick([0, 45, 90, 135, 180, 225, 270, 315, r.randint(0, 359)]))
+    # the keeper of the other side
+    k = mc.u32(opp + 0x534)
+    if k and P(0.3):
+        rec.i32(k + 0x64, pick([0, 10, 11, 20, 21, 50, 99, 100, 101, 200, 300]))
+    # the match's men and ticks
+    if P(0.5):
+        rec.i32(m + 0x42408, pick(anyone))
+    if P(0.4):
+        rec.i32(m + 0x42420, pick(anyone[1:]))
+    if P(0.4):
+        rec.i32(m + 0x42414, pick(anyone))
+    if P(0.4):
+        rec.i32(m + 0x423f8, pick(anyone + [0, 0]))
+    if P(0.3):
+        rec.i32(m + 0x42410, pick(anyone))
+    if P(0.3):
+        rec.i32(m + 0x42684, pick([0, p, pick(w.players)]))
+    if P(0.4):
+        rec.i32(m + 0x1ec, pick([-1, -1, -2, now - 1, now, now + 1, now + 2, now + 3, now + 5, now + 10, now + 30]))
+    if P(0.4):
+        rec.i32(m + 0x1f0, pick([-1, -1, now - 1, now, now + 1, now + 5, now + 40]))
+    if P(0.3):
+        rec.i32(m + 0x42688, pick([-1, -1, now - 1, now, now + 1, now + 5]))
+    if P(0.3):
+        rec.i32(m + 0xd0, now + pick([-20, -16, -15, 0, 5, 50]))
+    if P(0.4):
+        rec.i32(m + 0x6d8, pick([0, 5, 10, 19, 20, 21, 30, r.randint(0, 40)]))
+    if P(0.4):
+        rec.i32(m + 0x6dc, pick([0, 100, 499, 500, 501, 700, 1000, r.randint(0, 1500)]))
+    if P(0.3):
+        rec.i32(m + 0x1a0, pick([0x138, 0x139, 0x13a, 0x13b, 0x13c, 300, 0x137]))
+    if P(0.3):
+        q = pick(anyone)
+        rec.i32(m + 0x423dc, q)
+        rec.i32(m + 0x423e0, pick([-1, -2, now - 3, now - 1, now, now + 2, now + 5]))
+    if P(0.2):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x20000)
+    if P(0.4):
+        x, y = pick([(cx + r.randint(-200, 200), r.randint(0, 250)),
+                     (cx + r.randint(-200, 200), Lh - r.randint(0, 250)),
+                     (r.randint(0, W), r.randint(0, Lh)),
+                     (mc.i32(p + 0x48) + r.randint(-40, 40), mc.i32(p + 0x4c) + r.randint(-40, 40))])
+        rec.i32(m + 0x6d0, x)
+        rec.i32(m + 0x6d4, y)
+    q = mc.u32(m + 0x42408)
+    if q and P(0.6):
+        rec.i32(q + 0x34, now + pick([-1, 0, 1, 2, 3, 4, 5, 10, 30]))
+        if P(0.4):
+            rec.i8(q + 0x9c0, pick([0, 1]))
+        if P(0.3):
+            rec.i32(q + 0x64, pick([0, 30, 31, 100]))
+        if P(0.3):
+            rec.i32(q + 0x8f4, pick(WINNING + [0, 0x1f4]))
+    q = mc.u32(m + 0x423f8)
+    if q and P(0.5):
+        rec.i32(q + 0x8f4, pick([0x138, 0x139, 0x13a, 0x13b, 0x13c, 0]))
+        rec.i32(q + 0x8cc, pick([0x138, 0x139, 0x13a, 0x13b, 0x13c, 0]))
+        rec.i32(q + 0x64, pick([0, 1, 5, 20]))
+    q = mc.u32(m + 0x42414)
+    if q and P(0.3):
+        rec.i32(q + 0xc14, pick([0, 1, 5, 10, 20]))
+    # the ball
+    if P(0.4):
+        rec.i8(ball + 0x3f06, pick([0, 1, 1]))
+    if P(0.4):
+        rec.i32(ball + 0x3ef8, pick([-1, -1, now - 1, now, now - 4, now - 5, now + 1, now + 3]))
+    if P(0.3):
+        rec.i32(ball + 0x3ef0, pick([0, 0, team, opp]))
+    if P(0.3):
+        rec.i32(ball + 0x3ef4, pick([-60, -51, -50, -49, -2, -1, 0, 1, 10]))
+    if P(0.3):
+        rec.i32(ball + 0x10, now + pick([-1, 0, 1, 4, 5, 8, 9, 16, 17, 30]))
+    if P(0.3):
+        rec.i32(ball + 0xc, now + pick([-1, 0, 1, 10]))
+    if P(0.3):
+        rec.i32(ball + 4, now + pick([-5, -1, 0, 1]))
+    if P(0.3):
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) + pick([-1, 0, 1]))
+    if P(0.3):
+        rec.i16(ball + 0x3eec, pick([0, 0x27, 0x28, 0x29, 0x8b, 0x8c, 0x8d, 0x13f, 0x140, 0x141, r.randint(0, 359)]))
+    if P(0.3):
+        rec.i32(ball + 0x30, cx + r.randint(-200, 200))
+        rec.i32(ball + 0x34, pick([r.randint(0, 200), Lh - r.randint(0, 200), r.randint(0, Lh)]))
+    if P(0.3):
+        rec.i32(ball + 0x3f10, pick([0x138, 0x13a, 0x13c, 300]))
+    if P(0.5):
+        path_points(rec, r, p, [now + d for d in (-1, 0, 1, 2, 3, 5, 8)])
+
+
+def scenario(rec, r, p, kind):
+    """Steer a case towards one region of the giant: the loose ball in his
+    own end (0x9244d5), the man he marks (0x924cae on), the last man
+    (+0x42408 / +0x1ec), the keeper's +0x64 and the deep side (F+2, +0x570)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    mates = [q for q in w.players if q != p and mc.u32(q + 0x6c) == team]
+    them = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    own_y = Lh if mc.u8(p + 0x5b) else 0
+    if kind in ('loose', 'mark', 'last') and P(0.8):
+        rec.i32(p + 0x64, pick([0x1f, 0x20, 0x3c, 0x50, 0x77, 0x78, 0x79, 0xa0, 0xc8, 0xc9, 0x12c, 0x12d,
+                                0x14, 0x15, r.randint(0x1f, 0x190)]))
+    if kind == 'loose':
+        rec.i8(ball + 0x3f06, 0)
+        if P(0.8):
+            rec.i32(m + 0x42408, 0)
+        if P(0.8):
+            rec.i32(m + 0x423dc, 0)
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) - pick([1, 1, 5, 0]))
+        y = abs(own_y - r.randint(0, 320))
+        rec.i32(ball + 0x3c, cx + r.randint(-150, 150))
+        rec.i32(ball + 0x40, y)
+        k = mc.u32(opp + 0x534)
+        if k:
+            rec.i32(k + 0x64, pick([0xfa, 0xfb, 300, 500, 0x64]))
+        k = mc.u32(team + 0x534)
+        if k and P(0.5):
+            rec.i32(k + 0x64, pick([0, 0x1e, 0xc8, 0xfb, 500]))
+        if P(0.5):
+            rec.i32(m + 0x42680, 0)
+        if P(0.5):
+            rec.i32(p + 0x8f4, pick([0x190, 0x190, 0x19d, 0x19e, 0]))
+        if P(0.5):
+            rec.i32(m + 0x6d8, pick([0, 10, 0x1d, 0x1e]))
+        if P(0.5):
+            rec.i32(m + 0x6dc, pick([0, 0xc7, 0xc8, 500]))
+        if P(0.5):
+            rec.i32(m + 0x1ec, pick([-1, now, now + 2, now + 4]))
+        if P(0.5):
+            rec.i32(m + 0x6d0, cx + r.randint(-150, 150))
+            rec.i32(m + 0x6d4, abs(own_y - r.randint(0, 300)))
+        if P(0.5):
+            path_points(rec, r, p, [now + d for d in range(0, 8)], hs=[0, 0, 5])
+    if kind == 'mark' and them:
+        q = pick(them)
+        rec.i32(p + 0xac4, q)
+        if P(0.6):
+            rec.i32(q + 0x8f4, pick(WINNING + [0, 0x1f4]))
+        if P(0.4):
+            rec.i32(m + 0x42420, pick([q, q, 0, p]))
+        if P(0.4):
+            rec.i32(q + 0xac4, pick([q, 0, p]))
+        rec.i32(q + 0x64, pick([0, 0x1d, 0x1e, 0x1f, 0x3c, 0x64, r.randint(0, 0x190)]))
+        for o in (0x9c0, 0x9c1, 0x8a1):
+            if P(0.4):
+                rec.i8(q + o, pick([0, 1]))
+        if P(0.3):
+            rec.i32(q + 0x9c4, pick([0, 0x200, 0x10]))
+        if P(0.4):
+            rec.i32(q + 0xaa8, pick([0, 0] + them[:3]))
+        if P(0.7):
+            d = r.randint(20, 450)
+            rec.i32(q + 0x48, cx + r.randint(-200, 200))
+            rec.i32(q + 0x4c, abs(own_y - d))
+            rec.i32(q + 0x38, mc.i32(q + 0x48))
+            rec.i32(q + 0x3c, mc.i32(q + 0x4c))
+        if P(0.5):
+            rec.i16(q + 0x50, pick([0, 90, 180, 270, r.randint(0, 359)]))
+        if P(0.5):
+            rec.i32(m + 0x42680, 0)
+        if P(0.4):
+            rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x20000)
+        if P(0.3):
+            rec.i32(opp + 0x530, pick([q, 0]))
+    if kind == 'last':
+        q = pick(mates + them + [p])
+        rec.i32(m + 0x42408, q)
+        rec.i32(m + 0x1ec, pick([-1, -1, now - 1, now, now + 1, now + 3, now + 4, now + 5, now + 10]))
+        rec.i32(q + 0x34, now + pick([-1, 0, 1, 2, 3, 5, 10]))
+        rec.i32(q + 0x64, pick([0, 0x14, 0x1e, 0x64, r.randint(0, 0x190)]))
+        if P(0.5):
+            rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x20000)
+        if P(0.5):
+            rec.i32(m + 0x423f8, 0)
+        if P(0.4):
+            rec.i32(ball + 0x3f20, mc.i32(ball + 8) - pick([1, 5]))
+        if P(0.4):
+            rec.i32(ball + 0x10, pick([-1, now - 1, now + 2, now + 10]))
+            rec.i32(m + 0xd0, now + pick([0, 5, 20]))
+        if P(0.4):
+            rec.i32(q + 0x48, cx + r.randint(-200, 200))
+            rec.i32(q + 0x4c, abs(own_y - r.randint(0, 600)))
+    if kind == 'keeper':
+        for t in (team, opp):
+            k = mc.u32(t + 0x534)
+            if k:
+                rec.i32(k + 0x64, pick([0, 0x1e, 0x1f, 0x64, 0xc8, 0xc9, 0xfa, 0xfb, 300]))
+    if kind == 'deep':
+        for t in (team, opp):
+            rec.i8(t + 0x570, pick([0, 1, 1]))
+        if P(0.5):
+            rec.i32(p + 0xac4, 0)
+        if P(0.5):
+            rec.i32(p + 0x8bc, cx + r.randint(-60, 60))
+            rec.i32(p + 0x8c0, abs(own_y - r.randint(0, 500)))
+        if P(0.5):
+            rec.i32(p + 0x64, pick([0x14, 0x15, 0x50, 0xc8, 0xfa, 0x12c]))
+
+
+    if kind == 'challenge' and them:
+        # +0x42408 an opponent racing him to where the ball comes down
+        # (0x922c07 on: 0x922ce8, 0x9233d4, 0x924000)
+        q = pick(them)
+        rec.i32(m + 0x42408, q)
+        if P(0.7):
+            rec.i16(m + 6, pick([0xdb, 0xdc, 0xe0]))
+        if P(0.7):
+            rec.i32(q + 0x8f4, pick([0, 0x1f4, 0x190, 0x325] + WINNING[:1]))
+        rec.i32(m + 0x1ec, pick([-1, now, now + 1, now + 3, now + 6, now + 12]))
+        rec.i32(q + 0x34, now + pick([0, 1, 2, 4, 8, 15]))
+        rec.i32(ball + 0xc, now + pick([1, 3, 6, 10, 20, 0, -1]))
+        if P(0.6):
+            rec.i32(ball + 0x3f20, mc.i32(ball + 8) - pick([1, 2, 5]))
+        if P(0.5):
+            rec.i32(ball + 4, now - pick([4, 5, 8, 15]))
+        rec.i32(p + 0xb8c, pick([5, 10, 20]))
+        for o in (0xc20, 0xc18, 0xc30, 0xb90, 0xba4):
+            if P(0.5):
+                rec.i32(p + o, pick([0, 2, 5, 10, 15, 20]))
+        lx, ly = mc.i32(p + 0x48) + r.randint(-120, 120), mc.i32(p + 0x4c) + r.randint(-150, 150)
+        rec.i32(ball + 0x30, lx)
+        rec.i32(ball + 0x34, ly)
+        d = pick([20, 50, 100, 150, 250])
+        rec.i32(q + 0x48, lx + r.randint(-d, d))
+        rec.i32(q + 0x4c, ly + r.randint(-d, d))
+        rec.i32(q + 0x38, mc.i32(q + 0x48))
+        rec.i32(q + 0x3c, mc.i32(q + 0x4c) if P(0.5) else abs((Lh - own_y) - r.randint(0, 320)))
+        rec.i32(q + 0x64, pick([0, 0x14, 0x1e, 0x1f, 0x3c, 0x64, 0x78, 0xc8, r.randint(0, 0x190)]))
+        rec.i32(p + 0x64, pick([0, 0x14, 0x1e, 0x1f, 0x3c, 0x64, 0x78, 0xc8, r.randint(0, 0x190)]))
+        for o in (0x9c0, 0x9c1):
+            rec.i8(q + o, pick([0, 0, 1]))
+        rec.i16(ball + 0x3eec, pick([0x27, 0x28, 0x8b, 0x8c, 0xb4, 0xdc, 0xdd, 0x140, 0x141, r.randint(0, 359)]))
+        if P(0.6):
+            rec.i32(p + 0x8d0, now + pick([0, 1, 3, 8, 20]))
+            rec.i32(p + 0x8f4, pick(LATE5 + [0, 0x1f4]))
+        if P(0.5):
+            rec.i32(m + 0x423e0, pick([-1, now, now + 5]))
+        if P(0.5):
+            for t in mates[:4] + them[:2]:
+                if P(0.5):
+                    rec.i32(t + 0x48, lx + r.randint(-60, 60))
+                    rec.i32(t + 0x4c, ly + r.randint(-60, 60))
+    if kind == 'chase' and mates:
+        # 0x9225cc: +0x42408 a mate, the ball's spot near the end he attacks,
+        # his pressure man (+0x8b4, up to date by +0x9bb) far off: 00932250
+        q = pick(mates)
+        rec.i32(m + 0x42408, q)
+        rec.i32(p + 0x64, pick([0x259, 0x300, 0x191, 0x1c0]))
+        if P(0.5):
+            rec.i32(m + 0xd0, now)
+            rec.i32(ball + 0x10, now + pick([1, 5, 20]))
+        end = 0 if mc.u8(p + 0x5b) else Lh
+        rec.i32(ball + 0x30, cx + r.randint(-80, 80))
+        rec.i32(ball + 0x34, abs(end - r.randint(0, 140)))
+        rec.i8(p + 0x9bb, 1)
+        far = pick(them or mates)
+        rec.i32(p + 0x8b4, far)
+        rec.i32(far + 0x48, mc.i32(p + 0x48) + pick([-1, 1]) * r.randint(100, 300))
+        rec.i32(far + 0x4c, mc.i32(p + 0x4c) + pick([-1, 1]) * r.randint(100, 300))
+        rec.i32(ball + 0x3ef0, pick([opp, opp, team, 0]))
+        rec.i32(m + 0x1ec, pick([-1, now, now + 2]))
+        rec.i32(q + 0x34, now + pick([0, 3, 10]))
+
+
+    if kind == 'press':
+        # 0x9240cd: nobody (or a mate) last man, the ball's spot short of
+        # +0x84, his pressure man (+0x8b4) quicker, the ball ending near him
+        rec.i32(m + 0x42408, pick([0, 0] + mates[:2]))
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) - pick([1, 2, 5]))     # loose (008c5510)
+        if P(0.7):
+            rec.i32(ball + 4, now - pick([4, 5, 8, 15]))           # an old path (0x9238c8)
+        short = -1 if mc.u32(m + 0x5ebc) == team else 1          # 008f6ce0's side
+        rec.i32(m + 0x6d4, mc.i32(p + 0x84) + (short if P(0.75) else -short) * r.randint(1, 300))
+        rec.i32(m + 0x6d0, cx + r.randint(-200, 200))
+        rec.i8(p + 0x9bb, 1)
+        q = pick(them or mates)
+        rec.i32(p + 0x8b4, q)
+        rec.i32(p + 0x64, pick([0, 0x14, 0x1e, 0x3c, 0x64, 0xc8, r.randint(0, 0x190)]))
+        rec.i32(q + 0x64, pick([0, 0x1e, 0x64, 0xc8, 0x190, 0x258, r.randint(0, 0x258)]) if P(0.4)
+                else mc.i32(p + 0x64) * 5 // 4 + pick([0, 1, 30]))
+        rec.i32(p + 0xb8c, pick([0, 3, 10, 20, 40, 60]))
+        if P(0.7):
+            rec.i32(p + 0x8f4, pick(LATE5 + LATE5[:3] + [0, 0x1f4]))
+            rec.i32(p + 0x8d0, now + pick([-1, 0, 2, 8, 20]))
+        if P(0.5):
+            rec.i32(m + 0x423e0, pick([-1, now, now + 5]))
+        end, base = mc.i32(ball + 8), mc.i32(ball + 4)
+        if 0 <= end - base < 1000:
+            e = ball + 0x58 + (end - base) * 16
+            d = pick([30, 100, 170, 300])
+            rec.i32(e, mc.i32(p + 0x48) + r.randint(-d, d))
+            rec.i32(e + 4, mc.i32(p + 0x4c) + r.randint(-d, d))
+            rec.i32(e + 8, pick([0, 0, 5, 20]))
+        path_points(rec, r, p, [now, now + 1], hs=[0, 0, 5, 20])
+        if P(0.5):
+            rec.i32(m + 0x1ec, pick([-1, now, now + 3]))
+
+
+SCENARIOS = ['loose', 'mark', 'last', 'keeper', 'deep', 'challenge', 'challenge', 'chase', 'press', 'press']
+
+
+def gen_scene(rec, r, kind=None):
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=r.choice([0.2, 0.5, 0.8]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.6:
+        fuzz(rec, r, p)
+    scenario(rec, r, p, kind or r.choice(SCENARIOS))
+    return [probe_call(rec, p, front=True)]
+
+
+def gen_giant(rec, r):
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=r.choice([0.2, 0.5, 0.8]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.9:
+        fuzz(rec, r, p)
+    return [probe_call(rec, p, front=True)]
+
+
+NUDGE_SET = {4, 5, 6, -4, -5, -6}
+
+
+def nudge_case(r, path):
+    """dx, dy for one path of 008d0750, with b (the rounded tenths of dy)
+    and a * 400 + b of different signs where the path allows."""
+    def plain(lo, hi):
+        while True:
+            v = r.randint(lo, hi)
+            if (abs(v) % 10) * (1 if v >= 0 else -1) not in NUDGE_SET:
+                return v
+    sx = r.choice([1, -1])
+    if path == 'direct':           # a, b both non-zero
+        return sx * plain(15, 600), -sx * plain(15, 400)
+    if path == 'scale_a':          # b == 0, |a| < 0x14, dy != 0
+        return sx * plain(5, 194), r.choice([-4, -3, -2, -1, 1, 2, 3])
+    if path == 'scale_b':          # a == 0, |b| < 0x14, dx != 0
+        return r.choice([-4, -3, -2, -1, 1, 2, 3]), r.choice([1, -1]) * plain(5, 194)
+    if path == 'loop':             # a == b == 0
+        return r.choice([-4, -3, -2, -1, 0, 1, 2, 3, 4]), r.choice([-4, -3, -2, -1, 1, 2, 3, 4])
+    if path == 'nudged':
+        dx = sx * (r.randint(1, 60) * 10 + r.choice([4, 5, 6]))
+        return dx, -sx * plain(15, 400)
+    return 0, 0                    # equal points
+
+
+def gen_nudge(rec, r):
+    w = rec.w
+    install(rec)
+    out = []
+    for _ in range(6):
+        path = r.choice(['direct', 'direct', 'scale_a', 'scale_b', 'loop', 'nudged', 'nudged', 'equal'])
+        dx, dy = nudge_case(r, path)
+        x0, y0 = r.randint(-40, 700), r.randint(-40, 1080)
+        rec.put(w.dump, bytes(0x10))
+        out.append((GIANT410, 0, [PROBE_NUDGE, w.dump, x0, y0, x0 + dx, y0 + dy, w.dump + 0x40]))
+    return out
+
+
+GROUPS = {}
+for _k in range(1, 35, 3):
+    GROUPS[f'm4-p3c4-scene-{_k:02d}'] = (giant_world(_k), gen_scene, 0.15)
+GROUPS['m4-p3c4-nudge'] = (giant_world(0), gen_nudge, 0.5)
+for _k in range(0, 35, 3):
+    GROUPS[f'm4-p3c4-giant-{_k:02d}'] = (giant_world(_k), gen_giant, 0.15)
+
+
+# -- coverage ---------------------------------------------------------------------
+
+def cover(groups, n, lo, hi):
+    """Branch directions of 00921510 in [lo, hi) and the frontier stops."""
+    import random
+    from unicorn import UC_HOOK_CODE
+    from oracle_lib import Recorder, TargetMachine
+    jumps = {a: v for a, v in L.branches(GIANT415, GIANT_SIZE).items() if lo <= a < hi}
+    seen = set()
+    stops = collections.Counter()
+    marks = collections.Counter()
+    front = frontier()
+    for group in groups:
+        world_cls, gen, _ = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+        state = {'prev': None, 'depth': 0}
+
+        def hook(uc, addr, size, _):
+            pr = state['prev']
+            if pr in jumps:
+                seen.add((pr, addr))
+            if addr in front:
+                state['stop'] = addr
+            state['prev'] = addr
+        mc.uc.hook_add(UC_HOOK_CODE, hook, begin=GIANT415, end=GIANT415 + GIANT_SIZE)
+
+        def callee(uc, addr, size, _):
+            state['mark'] = addr
+        for a in (ROOT4C, 0x00932250, 0x0091f280):
+            mc.uc.hook_add(UC_HOOK_CODE, callee, begin=a, end=a)
+        for _ in range(n):
+            state['stop'] = 0
+            state['mark'] = 0
+            case, err = rec.run(gen(rec, r))
+            if case is not None:
+                stops[state['stop']] += 1
+                marks[state['mark']] += 1
+    total = 2 * len(jumps)
+    hit = sum(1 for a, (t, ft) in jumps.items() for d in (t, ft) if (a, d) in seen)
+    missing = [f'{a:08x}{"T" if d == t else "F"}' for a, (t, ft) in sorted(jumps.items())
+               for d in (t, ft) if (a, d) not in seen]
+    print(f'{GIANT415:08x} [{lo:x},{hi:x}): branch directions {hit}/{total}')
+    print('  stops:', ' '.join(f'{a:x}:{c}' for a, c in sorted(stops.items())))
+    print('  calls (last of 0094a690 / 00932250 / 0091f280):', ' '.join(f'{a:x}:{c}' for a, c in sorted(marks.items())))
+    if missing:
+        print('  not taken:', ' '.join(missing))
+
+
+def main(argv):
+    oracle_lib.set_target('4.1.5')
+    if argv[:1] == ['cover']:
+        n = int(argv[1]) if len(argv) > 1 else 200
+        lo, hi = (int(argv[2], 16), int(argv[3], 16)) if len(argv) > 3 else (GIANT415, GIANT415 + GIANT_SIZE)
+        groups = [g for g in GROUPS if g.startswith('m4-p3c4-')]
+        if len(argv) > 4:
+            groups = [g for g in groups if re.search(argv[4], g)]
+        cover(groups, n, lo, hi)
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

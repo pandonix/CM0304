@@ -590,3 +590,4 @@ address	namespace	name	kind	source	addr_410
 0090c0f0	MATCH_PLAYER	leave_pitch	function	user	00901170
 0091f280	MATCH_PLAYER	air_challenge	function	user	00913bb0
 00932250	MATCH_PLAYER	chase_ball	function	user	00914b30
+00921510	MATCH_PLAYER	move_4c_giant	function	user	009468f0
