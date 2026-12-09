@@ -46,8 +46,10 @@ FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
 # code copies stack leftovers into bytes +9..+0xb and +0x12..+0x13 of each
 # 0x1c-byte record of a person's history (+0x14, 0x10680 bytes), which the
 # fixtures drop (groups_p2l.mask_padding) and nothing reads.
-PADDED_FNS = {0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c8340, 0x0090c0f0, 0x0090f7e0, 0x00911440, 0x0093e8a0}
+PADDED_FNS = {0x00972850, 0x00972ad0, 0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c8340, 0x0090c0f0, 0x0090f7e0, 0x00911440, 0x0093e8a0}
 SQUAD_PADDED_FNS = {0x00961ea0, 0x0095dff0}
+# send_chaser (008cff50) runs on the MATCH: both teams' squads (MATCH +0x88 / +0x8c).
+MATCH_PADDED_FNS = {0x008cff50}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}
@@ -95,6 +97,12 @@ def padding(mc, call):
         opp = mc.u32(persons[0] + 0x70) if persons else 0
         if opp:
             persons += squad(opp)
+    elif fn in MATCH_PADDED_FNS:
+        persons = []
+        for t in (mc.u32(ecx + 0x88), mc.u32(ecx + 0x8c)):
+            n = mc.u32(t + 0x568) if t else 0
+            if t and n <= 64:
+                persons += [q for q in (mc.u32(t + 0x534 + 4 * i) for i in range(n)) if q]
     else:
         return None
     hists = [h for h in (mc.u32(q + 0x14) for q in persons) if h]
