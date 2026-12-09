@@ -155,7 +155,10 @@
       nudged = false;
     }
     if (nudged) return (STACK_HI | h) | 0;
-    return (((Math.imul(a, 400) + b) & 0xffff0000) | h) | 0;
+    // eax still holds b (the rounded tenths of dy) when 008d0750 writes the
+    // heading into ax (8d0950: ecx = a * 400 + b is only the table index),
+    // so the high word is b's.
+    return ((b & 0xffff0000) | h) | 0;
   }
 
   // 008d1a70 (Q.bisect, side 0) as the full eax: half the difference
@@ -4091,7 +4094,7 @@
     }
   }
 
-  const api = { kickPlan, blockP0, Frame, NotPorted, angleFull, headingToFull };
+  const api = { kickPlan, blockP0, Frame, NotPorted, angleFull, headingToFull, nudgedFull, bisectFull };
   if (node && typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMKickPlan = api;
 })(this);
