@@ -995,7 +995,7 @@ def f_hold(rec, r, p):
     h = pick([0, 0, 0] + them[:2] + mates[:1])
     rec.i32(m + 0x423f8, h)
     if h:
-        rec.i8(h + 0x8ad, pick([0, 0, 1]))
+        rec.i8(h + 0x8ad, pick([0, 1, 1]))
         rec.i32(h + 0x9c4, pick([0, 0x100, 0x40]))
     late = mc.u8(h + 0x8ad) if h else 0
     rec.i8(p + 0x5b, pick([0, 1]))
@@ -1027,6 +1027,12 @@ def f_hold(rec, r, p):
         rec.i8(p + 0xaa7, pick([0, 1, 1]))
         rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x740) | pick([0, 0x40, 0x140, 0x100]))
         rec.i32(m + 0x6d4, _y_near(r, mc, p, mc.u32(m + 0x5ebc) != mc.u32(p + 0x6c)))
+        if r.random() < 0.5:
+            # near the target: under 0x78 away, round 0x78, 300 from his end
+            rec.i8(p + 0xaa7, 1)
+            rec.i16(p + 0x882, mc.u16(p + 0x882) & ~0x740)
+            rec.i32(p + 0x48, mc.i32(m + 0x6d0) + r.randint(-60, 60))
+            rec.i32(p + 0x4c, mc.i32(m + 0x6d4) + pick([r.randint(-60, 60), 0x77, -0x77, 0x78, -0x78, 0x79, -0x79]))
 
 
 def f_free(rec, r, p):
@@ -1307,7 +1313,7 @@ def gen_c5(rec, r):
     return [probe_call(rec, p)]
 
 
-FOCUS_C5 = [f_hold, f_free, f_meetman, f_meetman, f_sidemeet, f_mark, f_mark, f_meet9, f_meet9, f_spot, f_spot, f_spot,
+FOCUS_C5 = [f_hold, f_hold, f_hold, f_hold, f_free, f_meetman, f_meetman, f_sidemeet, f_mark, f_mark, f_meet9, f_meet9, f_spot, f_spot, f_spot,
             f_far, f_far, f_far, f_far]
 for _k in range(1, NS, 3):
     GROUPS[f'm4-p3c3-c5-{_k:02d}'] = (root_world(_k), gen_c5, 0.3)
