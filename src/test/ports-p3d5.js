@@ -4,6 +4,8 @@
 const EV = require('../core/events.js');
 const PH = require('../core/player-hub.js');
 const TR = require('../core/team-reselect.js');
+const TC = require('../core/tactical-change.js');
+const RD = require('../core/referee-decision.js');
 
 const PROBE = 0x50334435;  // first argument of a stub case (groups_p3d5.py)
 
@@ -32,6 +34,13 @@ const withTable = f => (m, ecx, args) => { m.eventTable = eventTable(m); return 
 const PORTS = {
   '00957580': withTable((m, ecx, a) => PH.hub(m, ecx, a && a.length >= 2 && (a[0] >>> 0) === PROBE ? a[1] >>> 0 : 0)),  // 4.1.0 0094b340
   '0096c760': withTable((m, ecx) => TR.reselect(m, ecx)),  // 4.1.0 00960000
+  // a stub case (PROBE, dump after the argument): load_tactics writes
+  // (00968f30, manager) to the dump instead of running
+  '009712b0': withTable((m, ecx, [a, probe, dump]) => {  // 4.1.0 00964930
+    const stub = (probe >>> 0) === PROBE ? (mm, g) => { mm.w32(dump, 0x00968f30); mm.w32(dump + 4, g); } : null;
+    TC.change(m, ecx, a, stub);
+  }),
+  '008d9950': withTable((m, ecx) => { RD.apply(m, ecx); }),  // 4.1.0 008cf240
 };
 
 module.exports = { PORTS };

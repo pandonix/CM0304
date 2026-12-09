@@ -97,7 +97,7 @@
     };
     if (dump) {
       return {
-        kick: () => stub(0x00933990), restart: () => stub(0x00928d20), chase: () => stub(0x00932250),
+        kick: a => { stub(0x00933990); m.w32(dump + 8, a); }, restart: () => stub(0x00928d20), chase: () => stub(0x00932250),
         giant: () => stub(0x00921510), root4c: () => stub(0x0094a690),
       };
     }
