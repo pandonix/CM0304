@@ -2505,6 +2505,559 @@ for _k in (4, 16, 28):
     GROUPS[f'm4-p3c4-kill-c8-{_k:02d}'] = (giant_world(_k), gen_kill_c8, 0.5)
 
 
+# -- P3-C9b: kill groups ----------------------------------------------------------------
+# The second 1/20 mutation sample: exact bounds the groups above never put
+# a case on (the folded turn at 0x69, a distance of exactly 0x1e / 0x3c /
+# 299, a tick at now or now + 1, F+0xf (the height's top byte) under a
+# dword read of F+0x10), each found with trial() / trial_fn() and the
+# RANDOM cells, then checked with a last trial.
+def endy_unflipped(mc, p):
+    return mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+
+
+def k160(rec, r):
+    """0x922784: the last man flagged +0x9c0 on the late run with his
+    target within 0xc8 of the goal line centre (0x92276f), the turn
+    0x9227ef / 0x922815 near 0 so edi keeps the 3/4 share, the last man's
+    +0x34 one below edi + +0x1ec (0x922868)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['press', 'press', 'loose']))
+        p = calls[0][1]
+        late_tie(rec, r, p, r.random() < 0.5)
+        q = mc.u32(m + 0x42408)
+        if not q:
+            return calls + [None]
+        now = mc.i32(m + 0xb0)
+        rec.i32(m + 0x1ec, now + r.choice([1, 2, 3]))
+        rec.i8(q + 0x9c0, 1)
+        rec.i32(p + 0x64, r.choice([0x300, 0x400, 0x7ff]))
+        gy = endy_unflipped(mc, p)
+        d = r.choice([100, 120, 150, 165, 175, 60])
+        tx = mc.i32(p + 0x80) + r.randint(-20, 20)
+        ty = gy - d if gy else d
+        rec.i32(p + 0x8bc, tx)
+        rec.i32(p + 0x8c0, ty)
+        rec.i32(q + 0x38, tx)
+        rec.i32(q + 0x3c, ty + (r.randint(1, 30) if gy == 0 else -r.randint(1, 30)))
+        s = trial_fn(rec, calls, {0x922793: lambda uc: 1,
+                                    0x922866: lambda uc: (ureg(uc, 'edi'), ureg(uc, 'eax'))})
+        if 0x922793 not in s or 0x922866 not in s:
+            return calls + [None]
+        e, t1 = s[0x922866]
+        e, t1 = s32(e), s32(t1)
+        rec.i32(q + 0x34, e + t1 - r.choice([1, 1, 0, 2]))
+        return calls
+    return tries(rec, r, build, 10)
+
+
+def race_base(rec, r):
+    reseed(rec, r, MATCH_RANDOM)
+    w = rec.w
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    race_feet(rec, r, p, r.choice(['race', 'challenge', 'race']))
+    return [probe_call(rec, p)], p
+
+
+def k213(rec, r):
+    """0x922f8e: the last man's tick +0x1ec at or before now (0..now), so
+    the `<= now` half of the or decides alone."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        if r.random() < 0.5:
+            calls, p = race_base(rec, r)
+        else:
+            calls = gen_scene(rec, r, r.choice(['race2', 'chal2', 'race']))
+            p = calls[0][1]
+        now = mc.i32(m + 0xb0)
+        if not trial(rec, calls, {0x922f6e: 'eax'})[0x922f6e]:
+            return calls + [None]
+        rec.i32(m + 0x1ec, r.choice([now, now, now - 1, 0, now - 5]))
+        if not trial(rec, calls, {0x922f8e: 'eax'})[0x922f8e]:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 10)
+
+
+def at_feet(rec, r, p, dts, h=0):
+    """The ball's path at now + dts at his feet (his heading +0x50)."""
+    mc, m = rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    hp = mc.u16(p + 0x50) % 360
+    fx, fy = mc.i32(0xdbf120 + hp * 0x3c), mc.i32(0xdbf124 + hp * 0x3c)
+    for dt in dts:
+        e = path_entry(mc, ball, now + dt)
+        if e is None or now + dt > mc.i32(ball + 8):
+            continue
+        rec.i32(e, mc.i32(p + 0x48) + fx + r.randint(-2, 2))
+        rec.i32(e + 4, mc.i32(p + 0x4c) + fy + r.randint(-2, 2))
+        rec.i32(e + 8, h)
+
+
+def k271(rec, r):
+    """0x92373b: F+0x20 set and +0x8d0 at most now + 1, the last man's
+    +0x64 in 0x14..0x27 (divided by 1, the clamp, not 2)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        g = r.choice([k1612, k1373, k1441, k1380b])
+        calls = g(rec, r)
+        if calls and calls[-1] is None:
+            calls = calls[:-1]
+        p = calls[0][1]
+        at_feet(rec, r, p, [0, 1, 2])
+        s = trial_fn(rec, calls, {0x92373b: lambda uc: ureg(uc, 'eax')})
+        if 0x92373b not in s:
+            return calls + [None]
+        q = mc.u32(m + 0x42408)
+        if not q:
+            return calls + [None]
+        rec.i32(q + 0x64, r.choice([0x14, 0x20, 0x27, 0x28, 0x13]))
+        s = trial_fn(rec, calls, {0x92373b: lambda uc: ureg(uc, 'eax')})
+        if 0x92373b not in s:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 12)
+
+
+def frame32(uc, o):
+    """F+o of the giant's frame at a tap inside the body (F = esp + 0x10)."""
+    a = (ureg(uc, 'esp') + 0x10 + o) & 0xffffffff
+    return int.from_bytes(bytes(uc.mem_read(a, 4)), 'little')
+
+
+def low_heights(rec, r, lo=-4, hi=80):
+    """Heights below the ground on the ball's path: the intercept's height
+    out-value (F+0xc) negative, its top byte F+0xf set."""
+    mc, m = rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    v = r.choice([-1, -1, -2, -0x10, -0x100])
+    for t in range(now + lo, now + hi):
+        e = path_entry(mc, ball, t)
+        if e is not None and t <= mc.i32(ball + 8):
+            rec.i32(e + 8, v)
+    rec.i32(ball + 0x44, v)
+    rec.i32(m + 0x6d8, v)
+
+
+NEG = {0x92334c: [k1612, k1612, 'challenge', 'chal2'],
+       0x9232c2: [k1612, k1581, 'challenge', 'chal2']}
+
+
+def kneg(rec, r, at):
+    """F+0x10 zero (the entry draw below +0xb90 + 5 with +0xb90 -4) and
+    F+0xc negative at `at`: a dword read of F+0xf (one byte low) sees
+    the height's top byte (0x9232c2, 0x92334c, 0x923edd)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        g = r.choice(NEG[at])
+        if isinstance(g, str):
+            calls = gen_scene(rec, r, g)
+        else:
+            calls = g(rec, r)
+            if calls and calls[-1] is None:
+                calls = calls[:-1]
+        p = calls[0][1]
+        rec.i32(p + 0xb90, -4)
+        low_heights(rec, r)
+        if at == 0x9232c2:
+            q = mc.u32(m + 0x42408)
+            if q:
+                rec.i8(q + 0x9c0, 0)
+        s = trial_fn(rec, calls, {at: lambda uc: (frame32(uc, 0x10), frame32(uc, 0xc))})
+        if at not in s or s[at][0] != 0 or not (s[at][1] >> 24):
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 12)
+
+
+def k239(rec, r):
+    return kneg(rec, r, 0x92334c)
+
+
+def k235(rec, r):
+    return kneg(rec, r, 0x9232c2)
+
+
+def base_of(rec, r, gens):
+    g = r.choice(gens)
+    if isinstance(g, str):
+        return gen_scene(rec, r, g)
+    calls = g(rec, r)
+    if calls and calls[-1] is None:
+        calls = calls[:-1]
+    return calls
+
+
+def mates_on(rec, r, p, tx, ty, n):
+    mc = rec.mc
+    mates = [x for x in rec.w.players if x != p and mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+    for x in r.sample(mates, min(len(mates), n)):
+        for o, v in ((0x48, tx), (0x38, tx), (0x4c, ty), (0x3c, ty)):
+            rec.i32(x + o, v + r.randint(-10, 10))
+
+
+def k205(rec, r):
+    """0x922e4f: ebp (his distance at the feet to the landing point
+    +0x30/+0x34, less F+0x34) exactly 0x1e / 0x1d / 0x1f with team-mates
+    at the intercept point (00908ea0 not 0)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, [k1612, k1612, k1380b, 'race', 'race2'])
+        p = calls[0][1]
+        rd = lambda uc: (frame32(uc, 0x34), mc.i32(p + 0x8bc), mc.i32(p + 0x8c0), ureg(uc, 'ebp'))
+        s = trial_fn(rec, calls, {0x922e33: rd})
+        if 0x922e33 not in s:
+            return calls + [None]
+        f34, tx, ty, _ = s[0x922e33]
+        mates_on(rec, r, p, tx, ty, r.choice([1, 2, 3]))
+        ball = mc.u32(m + 0x68)
+        hp = mc.i16(p + 0x50)
+        fx, fy = mc.i32(0xdbf120 + hp * 0x3c), mc.i32(0xdbf124 + hp * 0x3c)
+        sub = s32(f34) if mc.u16(m + 6) >= 0xcc else 0
+        want = r.choice([0x1e, 0x1e, 0x1e, 0x1d, 0x1f])
+        d = want + sub
+        sx = r.choice([1, -1])
+        axis = r.random() < 0.5
+        for _ in range(5):
+            if axis:
+                rec.i32(ball + 0x30, mc.i32(p + 0x48) + fx + sx * d)
+                rec.i32(ball + 0x34, mc.i32(p + 0x4c) + fy)
+            else:
+                rec.i32(ball + 0x30, mc.i32(p + 0x48) + fx)
+                rec.i32(ball + 0x34, mc.i32(p + 0x4c) + fy + sx * d)
+            s = trial_fn(rec, calls, {0x922e4f: lambda uc: ureg(uc, 'ebp')})
+            if 0x922e4f not in s:
+                return calls + [None]
+            e = s32(s[0x922e4f])
+            if e == want:
+                return calls
+            d += want - e
+        return calls + [None]
+    return tries(rec, r, build, 12)
+
+
+def k316(rec, r):
+    """0x923d26: F+0x28 (the ball's point at 0x923b61 from the goal line
+    centre 008c54d0 names) exactly 0x1e / 0x1d / 0x1f, team-mates at the
+    intercept point (00908ea0 not 0)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, [k1373, k1373, 'challenge', 'race', 'race2'])
+        p = calls[0][1]
+        s = trial_fn(rec, calls, {0x923b61: lambda uc: ureg(uc, 'eax')})
+        if 0x923b61 not in s:
+            return calls + [None]
+        ball = mc.u32(m + 0x68)
+        e = path_entry(mc, ball, s32(s[0x923b61]))
+        if e is None:
+            return calls + [None]
+        gy = endy_unflipped(mc, p)
+        cx = mc.i32(p + 0x80)
+        want = r.choice([0x1e, 0x1e, 0x1e, 0x1d, 0x1f])
+        d = want
+        sx = r.randint(-3, 3)
+        for _ in range(5):
+            rec.i32(e, cx + sx)
+            rec.i32(e + 4, gy - d if gy else d)
+            s = trial_fn(rec, calls, {0x923c07: lambda uc: frame32(uc, 0x28),
+                                        0x923d1d: lambda uc: (mc.i32(p + 0x8bc), mc.i32(p + 0x8c0))})
+            if 0x923c07 not in s:
+                return calls + [None]
+            v = s32(s[0x923c07])
+            if v == want:
+                break
+            d += want - v
+        else:
+            return calls + [None]
+        if 0x923d1d not in s:
+            return calls + [None]
+        tx, ty = s[0x923d1d]
+        mates_on(rec, r, p, tx, ty, r.choice([1, 2, 3]))
+        s = trial_fn(rec, calls, {0x923d26: lambda uc: ureg(uc, 'ebp')})
+        if 0x923d26 not in s:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 12)
+
+
+def corner_path(rec, r, p, lo=-2, hi=60):
+    """The ball's path in the corner 008f6ea0 tests for p (within 0x96 of
+    that end, 0x78 of a touchline)."""
+    mc, m = rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+    W, Lp = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+    x0 = r.choice([r.randint(5, 0x70), W - r.randint(5, 0x70)])
+    y0 = r.randint(5, 0x90) if own else Lp - r.randint(5, 0x90)
+    for t in range(now + lo, now + hi):
+        e = path_entry(mc, ball, t)
+        if e is not None and t <= mc.i32(ball + 8):
+            rec.i32(e, x0 + r.randint(-3, 3))
+            rec.i32(e + 4, y0 + r.randint(-3, 3))
+    return x0, y0
+
+
+def k325(rec, r):
+    """0x923edd: the intercept point in his corner (008f6ea0), F+0x10 0 and
+    F+0xc (the ball's height at 0x923b61) negative."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, [k1373, 'challenge', 'race', 'race2', 'loose'])
+        p = calls[0][1]
+        rec.i32(p + 0xb90, -4)
+        x0, y0 = corner_path(rec, r, p)
+        if r.random() < 0.8:
+            px, py = x0 + r.randint(-40, 40), y0 + r.randint(-40, 40)
+            for o, v in ((0x48, px), (0x4c, py), (0x38, px), (0x3c, py)):
+                rec.i32(p + o, v)
+        low_heights(rec, r)
+        s = trial_fn(rec, calls, {0x923edd: lambda uc: (frame32(uc, 0x10), frame32(uc, 0xc))})
+        if 0x923edd not in s or s[0x923edd][0] != 0 or not (s[0x923edd][1] >> 24):
+            return calls + [None]
+        if r.random() < 0.9 and not trial(rec, calls, {0x923f50: 'eax'})[0x923f50]:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 20)
+
+
+def cell_lo_hi(r, n, v):
+    """A cell whose draw below n (RANDOM::get) is v."""
+    lo = -(-(v << 31) // n)
+    hi = -(-((v + 1) << 31) // n)
+    return cell_between(r, lo, min(hi, 1 << 31))
+
+
+def k346(rec, r):
+    """0x9242dc: edi (00908ea0, team-mates at his target) 1 or 2 taken
+    down by one: the draw below F+0x28 0, the next one (008f40c0 /
+    008f40e0) high, then the draw below 2 * edi * edi 0 for the edi one
+    lower and not 0 for edi; the second man (+0x423dc) not before the new
+    intercept tick, so the original goes on to the run (0x9243ef)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, [k2181b, k2181b, k2143c])
+        p = calls[0][1]
+        s = trial_fn(rec, calls, {0x92428e: lambda uc: (ureg(uc, 'edi'), mc.i32(p + 0x8bc), mc.i32(p + 0x8c0))})
+        if 0x92428e not in s:
+            return calls + [None]
+        n, tx, ty = s[0x92428e]
+        want = r.choice([1, 2])
+        if n < want:
+            mates_on(rec, r, p, tx, ty, want - n)
+        s = trial_fn(rec, calls, {0x92428e: lambda uc: (ureg(uc, 'edi'), frame32(uc, 0x28)) + rnd_index(uc, m)})
+        if 0x92428e not in s:
+            return calls + [None]
+        n, f28, idx, st = s[0x92428e]
+        if n not in (1, 2) or idx < 4:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 1), 0)
+        rec.i32(st + 4 * (idx - 2), cell_between(r, 0x7f000000, 0x7fffffff))
+        if n == 1:
+            rec.i32(st + 4 * (idx - 3), cell_between(r, 1 << 30, 0x7fffffff))
+        else:
+            rec.i32(st + 4 * (idx - 3), cell_between(r, 1 << 28, 1 << 30))
+        s = trial(rec, calls, {0x92428e: 'edi', 0x9242dc: 'edi', 0x924304: 'eax', 0x9243ef: 'eax'})
+        if not s[0x9242dc] or not s[0x924304] or s[0x92428e][0] not in (1, 2):
+            return calls + [None]
+        if not s[0x9243ef]:
+            # the second man (+0x423dc) due at or after the new intercept
+            # tick (0x9243e9)
+            q2 = mc.u32(m + 0x423dc)
+            t = trial_fn(rec, calls, {0x9243cb: lambda uc: mc.i32(p + 0x8d0)})
+            if q2 and 0x9243cb in t:
+                rec.i32(q2 + 0x34, t[0x9243cb] + r.choice([0, 0, 1, 3]))
+                s = trial(rec, calls, {0x92428e: 'edi', 0x9242dc: 'edi', 0x924304: 'eax', 0x9243ef: 'eax'})
+                if not s[0x9242dc] or not s[0x924304] or s[0x92428e][0] not in (1, 2):
+                    return calls + [None]
+        if not s[0x9243ef]:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 30)
+
+
+def k390(rec, r):
+    """0x924e6e: the man he marks (+0xac4) exactly 299 from the far end
+    (00904f50's 300 bound), x in the end box (009050c0 false) so the near
+    branch goes to 0x924ed9; the far one (0x924e90) is decided by
+    farBox / +0x9c1 / the pressure on him."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, ['mark', 'last', 'press', 'deep', 'challenge', 'markx'])
+        p = calls[0][1]
+        if not trial(rec, calls, {0x924e66: 'eax'})[0x924e66]:
+            return calls + [None]
+        q = mc.u32(p + 0xac4)
+        if not q:
+            return calls + [None]
+        own = mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+        d = r.choice([299, 299, 299, 300, 298])
+        y = mc.i32(q + 0x78) - d if own else d
+        x = mc.i32(q + 0x80) + r.randint(-40, 40)
+        for o, v in ((0x48, x), (0x4c, y)):
+            rec.i32(q + o, v)
+        if r.random() < 0.7:
+            rec.i8(q + 0x9c1, 0)
+        if r.random() < 0.5:
+            them = [z for z in w.players if mc.u32(z + 0x6c) != mc.u32(q + 0x6c)]
+            for z in r.sample(them, min(len(them), r.choice([1, 2, 4]))):
+                rec.i32(z + 0x48, x + r.randint(-15, 15))
+                rec.i32(z + 0x4c, y + r.randint(-15, 15))
+        if not trial(rec, calls, {0x924e6e: 'eax'})[0x924e6e]:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 12)
+
+
+SPOT = (0x92480d, 0x92496b, 0x924a76, 0x924c26)
+
+
+def k21(rec, r):
+    """0x92480d / 0x92496b / 0x924a76 / 0x924c26: F+0x10 0 and his
+    distance to the goal centre (00905040) exactly 0x3c (or 0x3d): he is
+    moved along the line to the goal centre until it is."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = base_of(rec, r, ['race', 'chal2', 'race2', 'late', 'loose', k1581, k2143c, 'keeper'])
+        p = calls[0][1]
+        rec.i32(p + 0xb90, -4)
+        rd = {a: (lambda uc: ureg(uc, 'eax')) for a in SPOT}
+        s = trial_fn(rec, calls, rd)
+        if not s:
+            return calls + [None]
+        a = min(s)
+        gx = mc.i32(p + 0x80)
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        want = r.choice([0x3c, 0x3c, 0x3c, 0x3d])
+        px, py = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+        for _ in range(5):
+            dist = s32(s[a])
+            if dist == want:
+                return calls
+            if dist <= 0:
+                return calls + [None]
+            f = want / dist
+            nx = gx + round((px - gx) * f)
+            ny = gy + round((py - gy) * f)
+            if (nx, ny) == (px, py):
+                ny += 1 if want > dist else -1
+            dx, dy = nx - px, ny - py
+            for o in (0x48, 0x38):
+                rec.i32(p + o, mc.i32(p + o) + dx)
+            for o in (0x4c, 0x3c):
+                rec.i32(p + o, mc.i32(p + o) + dy)
+            px, py = nx, ny
+            s = trial_fn(rec, calls, {a: rd[a]})
+            if a not in s:
+                return calls + [None]
+        return calls + [None]
+    return tries(rec, r, build, 12)
+
+
+TURN = {
+    # ret: after 008c6410 (ax his heading to the target, di the ball's);
+    # chk: the compare with 0x69; rng: the 008cd650 call before the -3..3
+    # spread; cmp: the compare of the arrival tick with +0x8d0
+    '12a': dict(ret=0x923e44, chk=0x923e7b, rng=0x923eb2, cmp=0x923ee9, reg='ebp',
+                gens=['race', 'race', k1380b, k1373, k1441]),
+    '258': dict(ret=0x923572, chk=0x9235a9, rng=0x9235fb, cmp=0x923611, reg='ebp', last=0x923646,
+                gens=[k1612, k1612, 'challenge', 'chal2', k1380b]),
+}
+
+
+def kturn(rec, r, site):
+    """The turn steps of 0x922e92-like blocks: the ball's heading +0x3eec
+    set so the folded turn is exactly 0x69 (`> 0x69`; '258': 0x168 - d on
+    the folded side, so 0x2d / 0x69 / 0xa5 there), then the arrival tick
+    one past the bound the steps feed: +0x8d0 + 1 through the -3..3 spread
+    (F+0x10 0, the draw below +0xb8c + 2 0), or ('258') the last man's
+    tick +0x1ec one below ebx + ebp at 0x923646."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    S = TURN[site]
+    def build(rec, r):
+        calls = base_of(rec, r, S['gens'])
+        p = calls[0][1]
+        rec.i32(p + 0xb90, -4)
+        ball = mc.u32(m + 0x68)
+        s = trial_fn(rec, calls, {S['ret']: lambda uc: ureg(uc, 'eax') & 0xffff})
+        if S['ret'] not in s:
+            return calls + [None]
+        h = s[S['ret']]
+        h = h - 0x10000 if h & 0x8000 else h
+        if site == '258':
+            a = r.choice([0x69, 0x69, 0x2d, 0xa5])
+            d = 0x168 - a
+        else:
+            a = d = 0x69
+        opts = [hb for hb in (h - d, h + d) if 0 <= hb < 360]
+        if not opts:
+            return calls + [None]
+        rec.i16(ball + 0x3eec, r.choice(opts))
+        s = trial_fn(rec, calls, {S['chk']: lambda uc: ureg(uc, 'eax') & 0xffff})
+        if s.get(S['chk']) != a:
+            return calls + [None]
+        s = trial_fn(rec, calls, {S['rng']: lambda uc: rnd_index(uc, m)})
+        if S['rng'] not in s:
+            return calls + [None]
+        idx, st = s[S['rng']]
+        if idx < 3:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 1), 0)
+        rec.i32(st + 4 * (idx - 2), cell_lo_hi(r, 6, 0))
+        rd = lambda uc: (s32(ureg(uc, S['reg'])), mc.i32(p + 0x8d0))
+        s = trial_fn(rec, calls, {S['cmp']: rd})
+        if S['cmp'] not in s:
+            return calls + [None]
+        x, t8 = s[S['cmp']]
+        k = t8 + 1 - x
+        if not 0 <= k < 6:
+            return calls + [None]
+        rec.i32(st + 4 * (idx - 2), cell_lo_hi(r, 6, k))
+        s = trial_fn(rec, calls, {S['cmp']: rd, S['chk']: lambda uc: ureg(uc, 'eax') & 0xffff})
+        if S['cmp'] not in s or s[S['cmp']][0] != s[S['cmp']][1] + 1 or s.get(S['chk']) != a:
+            return calls + [None]
+        if site != '258':
+            return calls
+        last = S['last']
+        sum_ = lambda uc: s32((ureg(uc, 'ebx') + ureg(uc, 'ebp')) & 0xffffffff)
+        s = trial_fn(rec, calls, {last: sum_})
+        if last not in s:
+            return calls + [None]
+        t = s[last] - 1
+        if t <= mc.i32(m + 0xb0):
+            return calls + [None]
+        rec.i32(m + 0x1ec, t)
+        q = mc.u32(m + 0x42408)
+        if mc.i32(q + 0x34) > t:
+            rec.i32(q + 0x34, t - r.choice([0, 1, 3]))
+        s = trial_fn(rec, calls, {S['chk']: lambda uc: ureg(uc, 'eax') & 0xffff, S['cmp']: rd, last: sum_})
+        if s.get(S['chk']) != a or S['cmp'] not in s or s[S['cmp']][0] != s[S['cmp']][1] + 1 or s.get(last) != t + 1:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 16)
+
+
+def k12a(rec, r):
+    return kturn(rec, r, '12a')
+
+
+def k258(rec, r):
+    return kturn(rec, r, '258')
+
+
+KILLS_C9 = [k12a, k21, k160, k205, k213, k235, k239, k258, k271, k316, k325, k346, k390]
+
+
+def gen_kill_c9(rec, r):
+    return r.choice(KILLS_C9)(rec, r)
+
+
+for _k in (4, 16, 28):
+    GROUPS[f'm4-p3c4-kill-c9-{_k:02d}'] = (giant_world(_k), gen_kill_c9, 0.5)
+
+
 # -- coverage ---------------------------------------------------------------------
 
 def cover(groups, n, lo, hi):
