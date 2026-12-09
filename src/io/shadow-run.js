@@ -173,6 +173,17 @@ const SQUAD_PADDED_FNS = new Set(['00961ea0', '0095dff0']);
 // walk_off (0095dc60) runs on a MATCH_TEAM and moves every member of its own
 // list +0x4cc (count byte +0x528) through 008f5b80 and 008c8340.
 const OWN_SQUAD_PADDED_FNS = new Set(['0095dc60']);
+// team reselect (0096c760) and the tactical change (009712b0) run on a
+// MATCH_MANAGER and move members of both squads, the bench (+0x44c, count
+// byte +0x564) included, through the path code.
+const MGR_SQUAD_PADDED_FNS = new Set(['0096c760', '009712b0']);
+// apply_referee_decision (008d9950) runs on the MATCH and reaches the
+// tactical change for either side: both squads and benches.
+const MATCH_BENCH_PADDED_FNS = new Set(['008d9950']);
+// play_changes (008e2840) and one change record (008df600) run on the MATCH,
+// gather (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists
+// (+0x4cc, count byte +0x528) and the officials (MATCH +0x70/+0x74/+0x78).
+const MATCH_FULL_PADDED_FNS = new Set(['008e2840', '008df600', '0095d900']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);
@@ -198,6 +209,45 @@ function historyPadding(h, base) {
     persons = squadOf(base, h.ecx >>> 0);
     const opp = persons.length ? readU32(base, persons[0] + 0x70) : null;
     if (opp) persons = persons.concat(squadOf(base, opp));
+  } else if (MATCH_BENCH_PADDED_FNS.has(fn)) {
+    const mt = h.ecx >>> 0;
+    persons = [];
+    for (const t of [readU32(base, mt + 0x88), readU32(base, mt + 0x8c)]) {
+      if (!t) continue;
+      persons.push(...squadOf(base, t));
+      const pg = base.get((t + 0x564) >>> 12);
+      const n = pg ? pg[(t + 0x564) & 0xfff] : 0;
+      for (let i = 0; i < (n < 0x80 ? n : 0); i++) {
+        const q = readU32(base, t + 0x44c + 4 * i);
+        if (q && !persons.includes(q)) persons.push(q);
+      }
+    }
+  } else if (MATCH_FULL_PADDED_FNS.has(fn)) {
+    const mt = fn === '0095d900' ? readU32(base, (h.ecx >>> 0) + 0x62c) : h.ecx >>> 0;
+    persons = [];
+    if (mt) {
+      for (const t of [readU32(base, mt + 0x88), readU32(base, mt + 0x8c)]) {
+        if (!t) continue;
+        const pg = base.get((t + 0x528) >>> 12);
+        const n = pg ? pg[(t + 0x528) & 0xfff] : 0;
+        for (let i = 0; i < n; i++) persons.push(readU32(base, t + 0x4cc + 4 * i));
+      }
+      for (const o of [0x70, 0x74, 0x78]) persons.push(readU32(base, mt + o));
+    }
+    persons = persons.filter(q => q);
+  } else if (MGR_SQUAD_PADDED_FNS.has(fn)) {
+    const g = h.ecx >>> 0;
+    persons = [];
+    for (const t of [readU32(base, g + 0x6c), readU32(base, g + 0x70)]) {
+      if (!t) continue;
+      persons.push(...squadOf(base, t));
+      const pg = base.get((t + 0x564) >>> 12);
+      const n = pg ? pg[(t + 0x564) & 0xfff] : 0;
+      for (let i = 0; i < (n < 0x80 ? n : 0); i++) {
+        const q = readU32(base, t + 0x44c + 4 * i);
+        if (q && !persons.includes(q)) persons.push(q);
+      }
+    }
   } else if (OWN_SQUAD_PADDED_FNS.has(fn)) {
     persons = [];
     const t = h.ecx >>> 0;

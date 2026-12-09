@@ -56,6 +56,15 @@ OWN_SQUAD_PADDED_FNS = {0x0095dc60}
 # treat_injured (008da2f0) runs on the MATCH: the doctors (+0x80/+0x84), each
 # team's physio (+0x448) and own list (+0x4cc, count byte +0x528).
 TREAT_PADDED_FNS = {0x008da2f0}
+# team reselect (0096c760) and the tactical change (009712b0) run on a
+# MATCH_MANAGER: both squads plus the bench (+0x44c, count byte +0x564).
+MGR_SQUAD_PADDED_FNS = {0x0096c760, 0x009712b0}
+# apply_referee_decision (008d9950) runs on the MATCH: both squads and benches.
+MATCH_BENCH_PADDED_FNS = {0x008d9950}
+# play_changes (008e2840), one change record (008df600) on the MATCH, gather
+# (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists and the
+# officials (MATCH +0x70/+0x74/+0x78).
+MATCH_FULL_PADDED_FNS = {0x008e2840, 0x008df600, 0x0095d900}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}
@@ -116,6 +125,41 @@ def padding(mc, call):
     elif fn in OWN_SQUAD_PADDED_FNS:
         n = mc.u8(ecx + 0x528)
         persons = [q for q in (mc.u32(ecx + 0x4cc + 4 * i) for i in range(n)) if q]
+    elif fn in MATCH_BENCH_PADDED_FNS:
+        persons = []
+        for t in (mc.u32(ecx + 0x88), mc.u32(ecx + 0x8c)):
+            if not t:
+                continue
+            n = mc.u32(t + 0x568)
+            if n <= 64:
+                persons += [q for q in (mc.u32(t + 0x534 + 4 * i) for i in range(n)) if q]
+            b = mc.u8(t + 0x564)
+            for i in range(b if b < 0x80 else 0):
+                q = mc.u32(t + 0x44c + 4 * i)
+                if q and q not in persons:
+                    persons.append(q)
+    elif fn in MATCH_FULL_PADDED_FNS:
+        mt = mc.u32(ecx + 0x62c) if fn == 0x0095d900 else ecx
+        persons = []
+        if mt:
+            for t in (mc.u32(mt + 0x88), mc.u32(mt + 0x8c)):
+                if t:
+                    n = mc.u8(t + 0x528)
+                    persons += [q for q in (mc.u32(t + 0x4cc + 4 * i) for i in range(n)) if q]
+            persons += [q for q in (mc.u32(mt + o) for o in (0x70, 0x74, 0x78)) if q]
+    elif fn in MGR_SQUAD_PADDED_FNS:
+        persons = []
+        for t in (mc.u32(ecx + 0x6c), mc.u32(ecx + 0x70)):
+            if not t:
+                continue
+            n = mc.u32(t + 0x568)
+            if n <= 64:
+                persons += [q for q in (mc.u32(t + 0x534 + 4 * i) for i in range(n)) if q]
+            b = mc.u8(t + 0x564)
+            for i in range(b if b < 0x80 else 0):
+                q = mc.u32(t + 0x44c + 4 * i)
+                if q and q not in persons:
+                    persons.append(q)
     elif fn in TREAT_PADDED_FNS:
         persons = [q for q in (mc.u32(ecx + 0x80), mc.u32(ecx + 0x84)) if q]
         for t in (mc.u32(ecx + 0x88), mc.u32(ecx + 0x8c)):
