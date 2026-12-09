@@ -1,0 +1,1272 @@
+// 0094a690 (4.1.0 00939d40) MATCH_PLAYER: what a player does about the ball
+// this tick (P3-C3, the second 4c root, 52,974 bytes). Ported from
+// cm0304.exe 4.1.5 (the target, plan D3) label by label: each jump target
+// of the original is a case of the run loop, written as `at = 0x...;
+// continue;` so tools/match-oracle/groups_p3c3.py can read the frontier
+// (jump targets without a case) from this file.
+//
+// The frame is 0x60 bytes of locals under four saved registers. The port
+// keeps them in a byte image (`F`) addressed as the original addresses
+// them from esp once esi and edi are pushed (0 = saved edi, 0x10 the
+// lowest local, 0x70 the return address). The prologue stores some locals
+// before those two pushes; their offsets here are already moved by 8.
+//
+// Probe cases (test harness only) pass (PROBE, dump): with FRONTIER in the
+// dump's first dword the port runs to the first label without a case and
+// writes the frame bytes it set (0x10..0x6f) to dump + offset and the
+// label to dump + 0x80, as the generator's hook does with the original.
+// Without a probe a missing label throws NotPorted, which the shadow
+// counts as uncovered.
+(function (root) {
+  'use strict';
+  const node = typeof require === 'function';
+  const R = node ? require('./random.js') : root.CMRandom;
+  const A = node ? require('./act-common.js') : root.CMActCommon;
+  const AP = node ? require('./act-player.js') : root.CMActPlayer;
+  const Mv = node ? require('./movement.js') : root.CMMove;
+  const B = node ? require('./ball.js') : root.CMBall;
+  const G = node ? require('./geometry.js') : root.CMGeometry;
+  const Q = node ? require('./query.js') : root.CMQuery;
+  const PT = node ? require('./position-target.js') : root.CMPositionTarget;
+  const KH = node ? require('./kick-helpers.js') : root.CMKickHelpers;
+  const H = node ? require('./fourc-helpers.js') : root.CMFourCHelpers;
+  const L4 = node ? require('./fourc-leaves.js') : root.CMFourCLeaves;
+  const S = node ? require('./shared-leaves.js') : root.CMSharedLeaves;
+  const RT = node ? require('./run-target.js') : root.CMRunTarget;
+  const IP = node ? require('./intercept-point.js') : root.CMInterceptPoint;
+  const KP = node ? require('./kick-plan.js') : root.CMKickPlan;
+  const CH = node ? require('./fourd-root.js') : root.CMFourDRoot;
+  const FD = node ? require('./feet-distance.js') : root.CMFeetDistance;
+  const SL = S;
+  const QC = node ? require('./cached.js') : root.CMCached;
+  const FR = node ? require('./fourc-root.js') : root.CMFourCRoot;
+  const BN = node ? require('./ball-nearest.js') : root.CMBallNearest;
+  const JC = node ? require('./challenge.js') : root.CMChallenge;
+  const { div } = node ? require('./cint.js') : root.CInt;
+
+  const DEBUG = 0x00ea5a8c;   // the original's abs() scratch global
+  const TEMP_A = 0x00dbf118;  // scratch globals the engine leaves draws in
+  const TEMP_B = 0x00dbf11c;
+  const FEET = 0x00dbf120;    // ball-at-feet offsets: (x, y) at +0, +4 of 0x3c bytes per degree
+  const FBASE = 0x0e200000;   // where callees given a local's address see the frame
+  const SIZE = 0x7c;
+  const i16 = v => (v << 16) >> 16;
+  const absd = (m, v) => { m.w32(DEBUG, v | 0); return v > 0 ? v | 0 : -v | 0; };
+  const roll = (m, p, off, add) => R.randLogged(m, p, (m.i32(p + off) + add) | 0);
+  const LATE3 = v => v === 0x1c4 || v === 0x19e || v === 0x19f;
+  const LATE5 = v => LATE3(v) || v === 0x190 || v === 0x191;
+  const LATE6 = v => LATE3(v) || v === 0x190 || v === 0x191 || v === 0x196;
+
+  class Frame {
+    constructor() { this.b = new DataView(new ArrayBuffer(SIZE)); this.seen = new Uint8Array(SIZE); }
+    w32(o, v) { this.b.setInt32(o, v | 0, true); this.seen.fill(1, o, o + 4); }
+    w8(o, v) { this.b.setUint8(o, v & 0xff); this.seen[o] = 1; }
+    i32(o) { return this.b.getInt32(o, true); }
+    u8(o) { return this.b.getUint8(o); }
+  }
+
+  // Memory as callees see it: the frame at FBASE (callees that get the
+  // address of a local), the rest the match memory.
+  function frameMem(m, F) {
+    const fm = Object.create(m);
+    const own = (a, n) => { const o = ((a >>> 0) - FBASE) >>> 0; return o + n <= SIZE ? o : -1; };
+    fm.u8 = a => { const o = own(a, 1); return o < 0 ? m.u8(a) : F.u8(o); };
+    fm.i8 = a => { const o = own(a, 1); return o < 0 ? m.i8(a) : F.b.getInt8(o); };
+    fm.u16 = a => { const o = own(a, 2); return o < 0 ? m.u16(a) : F.b.getUint16(o, true); };
+    fm.i16 = a => { const o = own(a, 2); return o < 0 ? m.i16(a) : F.b.getInt16(o, true); };
+    fm.u32 = a => { const o = own(a, 4); return o < 0 ? m.u32(a) : F.b.getUint32(o, true); };
+    fm.i32 = a => { const o = own(a, 4); return o < 0 ? m.i32(a) : F.i32(o); };
+    fm.w8 = (a, v) => { const o = own(a, 1); if (o < 0) m.w8(a, v); else F.w8(o, v); };
+    fm.w16 = (a, v) => { const o = own(a, 2); if (o < 0) m.w16(a, v); else { F.b.setUint16(o, v & 0xffff, true); F.seen.fill(1, o, o + 2); } };
+    fm.w32 = (a, v) => { const o = own(a, 4); if (o < 0) m.w32(a, v); else F.w32(o, v); };
+    return fm;
+  }
+
+  class NotPorted extends Error {
+    constructor(at) { super(`0094a690: label ${at.toString(16)} not ported`); this.at = at; }
+  }
+
+  function frontierStop(m, F, dump, at) {
+    for (let o = 0x10; o < 0x70; o++) if (F.seen[o]) m.w8((dump + o) >>> 0, F.u8(o));
+    m.w32((dump + 0x80) >>> 0, at);
+  }
+
+  // The whole function (thiscall, no arguments; `dump` only in probe cases).
+  function root4c(m, p, dump) {
+    const F = new Frame();
+    const front = !!dump;   // the dump is always a frontier probe (not read: see readcheck)
+    const at = run(m, p, F);
+    if (at === 0) return 0;
+    if (front) { frontierStop(m, F, dump, at); return 0; }
+    throw new NotPorted(at);
+  }
+
+  // The code as a loop over labels (original addresses); a label without a
+  // case is not ported yet: run returns it (0 when the function returned).
+  function run(m, p, F) {
+    const mt = () => m.u32(p + 0x68);
+    const ball = () => m.u32(mt() + 0x68);
+    const team = () => m.u32(p + 0x6c);
+    const fl = () => m.u8(p + 0x5b) !== 0;
+    const ver = () => m.u16(mt() + 6);
+    // 0094aa80..: the target point for the ball's spot +0x30/+0x34 (kick
+    // flag +0xaa7) into +0x8bc/+0x8c0, y kept 0xb4 inside the attacked
+    // end; with the F+0x24 draw kept within 0x3c of the team's line.
+    const lineTarget = () => {
+      const b = ball();
+      PT.positionTarget(m, p, m.i32(b + 0x30), m.i32(b + 0x34), p + 0x8bc, p + 0x8c0, m.u8(p + 0xaa7), 0);
+    };
+    const clampEnd = () => {
+      let y = m.i32(p + 0x8c0);
+      if (fl()) { if (!(y > 0xb4)) y = 0xb4; } else {
+        const lim = (m.i32(p + 0x78) - 0xb4) | 0;
+        if (y >= lim) y = lim;
+      }
+      m.w32(p + 0x8c0, y);
+    };
+    const clampLine = () => {
+      if (F.i32(0x24) === 0) return;
+      const c = m.i32(team() + 0x578);
+      let y = m.i32(p + 0x8c0);
+      if (y < ((c - 0x3c) | 0)) y = (c - 0x3c) | 0;
+      else if (y > ((c + 0x3c) | 0)) y = (c + 0x3c) | 0;
+      m.w32(p + 0x8c0, y);
+    };
+    // y +0x8c0 at least 0x14 ahead of the player (towards the end +0x5b names).
+    const ahead = () => {
+      const y = m.i32(p + 0x8c0);
+      return fl() ? !(y < ((m.i32(p + 0x4c) + 0x14) | 0)) : !(y > ((m.i32(p + 0x4c) - 0x14) | 0));
+    };
+    const fm = frameMem(m, F);
+    // the ball-at-feet offset for heading h (its low word)
+    const feetX = h => m.i32((FEET + Math.imul(i16(h), 0x3c)) >>> 0);
+    const feetY = h => m.i32((FEET + 4 + Math.imul(i16(h), 0x3c)) >>> 0);
+    // 0094b3cb / 0094cb39: stand off the point +0x8bc/+0x8c0 by the
+    // ball-at-feet offset of the heading to it (of the new heading when
+    // that turns by more than 0x14); F+0x1c, F+0x44, F+0x3c as the original.
+    const standOff = () => {
+      const h = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+      F.w32(0x1c, h);
+      const y0 = m.i32(p + 0x8c0), x0 = m.i32(p + 0x8bc);
+      F.w32(0x44, h);
+      F.w32(0x3c, y0);
+      m.w32(p + 0x8bc, (x0 - feetX(h)) | 0);
+      m.w32(p + 0x8c0, (m.i32(p + 0x8c0) - feetY(F.i32(0x1c))) | 0);
+      const h2 = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+      F.w32(0x1c, h2);
+      if (i16(B.headingDifference(m, h2, F.i32(0x44))) > 0x14) {
+        m.w32(p + 0x8bc, (x0 - feetX(F.i32(0x1c))) | 0);
+        m.w32(p + 0x8c0, (F.i32(0x3c) - feetY(F.i32(0x1c))) | 0);
+      }
+    };
+    // 008c6280 / 008c6300 / 008c6370 by the distance d (over 0x190 / 0xc8).
+    const paceBy = d => (d > 0x190 ? Mv.paceA(m, p) : d > 0xc8 ? Mv.paceB(m, p) : Mv.paceC(m, p));
+    // The ball at rest: to the spot +0x6d0/+0x6d4 less the ball-at-feet
+    // offset of the heading to it, at pace +0x8ec (0x190).
+    const toSpot = () => {
+      const t = mt();
+      const y1 = m.i32(t + 0x6d4), y0 = m.i32(p + 0x4c), x1 = m.i32(t + 0x6d0), x0 = m.i32(p + 0x48);
+      const a = KP.angleFull(m, x0, y0, x1, y1);
+      F.w32(0x1c, a);
+      const fx = feetX(a);
+      m.w32(p + 0x8bc, (m.i32(mt() + 0x6d0) - fx) | 0);
+      m.w32(p + 0x8c0, (m.i32(mt() + 0x6d4) - feetY(F.i32(0x1c))) | 0);
+      m.w32(p + 0x8c4, m.i32(p + 0x8ec));
+      m.w32(p + 0x8d8, 4);
+      m.w32(p + 0x8cc, 0x190);
+    };
+    let ebx = 0;        // live across labels from 0094c30a (a flags word)
+    let esi = 0, ecx = 0;  // the tick and MATCH, live from 0094c5d2 into 0094cc82
+    let pushed = 0;     // an argument pushed before a jump to the call that takes it
+    let at = 0x94a690;
+    for (;;) {
+      switch (at) {
+        // Prologue: the locals, the opponent +0xaa8 dropped unless on the
+        // pitch (+0x8a6 1, 4 or 7), five draws on the player's figures.
+        case 0x94a690: {
+          for (const o of [0x18, 0x14, 0x34, 0x54, 0x58, 0x28, 0x20, 0x38, 0x50, 0x30, 0x4c, 0x60, 0x1c]) F.w32(o, 0);
+          F.w32(0x6c, m.u32((mt() + 0x423e8 + 4 * m.i8(p + 0x74)) >>> 0));
+          F.w8(0x13, m.u8(team() + 0x570));
+          const q = m.u32(p + 0xaa8);
+          F.w32(0x48, 0);
+          F.w32(0x68, -1);
+          F.w32(0x5c, 0);
+          F.w8(0x11, 0);
+          F.w8(0x12, 0);
+          if (q !== 0) {
+            const s = m.u8(q + 0x8a6);
+            if (s !== 1 && s !== 4 && s !== 7) m.w32(p + 0xaa8, 0);
+          }
+          F.w32(0x2c, roll(m, p, 0xb90, 5));
+          F.w32(0x24, roll(m, p, 0xba4, 10));
+          F.w32(0x40, roll(m, p, 0xb8c, 2));
+          F.w32(0x3c, A.rollBac(m, p));
+          F.w32(0x44, roll(m, p, 0xb9c, 2));
+          // A ball in flight (+0x3f06) and still going (+8 past +0x3f20):
+          // a player of the other side than the last kicker (+0x42420),
+          // behind the other side's first man, may wait for it (+0x8cc
+          // 0x1a4) after a draw on the closing distance.
+          const t = mt(), b = m.u32(t + 0x68);
+          if (m.u8(b + 0x3f06) === 0 || !(m.i32(b + 8) > m.i32(b + 0x3f20))) { at = 0x94a8f2; continue; }
+          const v = m.u16(t + 6);
+          if (v >= 0xd2) {
+            const q2 = m.u32(p + 0xac4);
+            if (q2 !== 0 && (A.winningBall(m, q2) & 0xff)) { at = 0x94a8f2; continue; }
+          }
+          if (L4.ballPastLine(m, p, m.u32(p + 0x70)) & 0xff) { at = 0x94a8f2; continue; }
+          if (v >= 0xd2) {
+            let d = (m.i32(b + 0x10) - m.i32(t + 0xb0)) | 0;
+            if (d < 1) d = 1;
+            if (div(m.i32(t + 0x6dc), d) < 0x14) { at = 0x94a8f2; continue; }
+          }
+          if (m.u32(m.u32(t + 0x42420) + 0x6c) === team()) { at = 0x94a8f2; continue; }
+          const lst = A.teamList(m, m.u32((t + 0x88 + 4 * (m.u8(p + 0x74) === 0 ? 1 : 0)) >>> 0), 0);
+          if (!(m.i32(lst + 0x64) > m.i32(p + 0x64))) { at = 0x94a8f2; continue; }
+          const g = mt();
+          if (m.i32(g + 0x1ec) === -1) {
+            if (F.i32(0x2c) === 0) { at = 0x94a8b2; continue; }
+            if (!LATE3(m.i32(p + 0x8f4))) { at = 0x94a8b2; continue; }
+            const now8 = (m.i32(g + 0xb0) + 8) | 0;
+            if (!(m.i32(m.u32(g + 0x68) + 0x10) > now8)) { at = 0x94a8b2; continue; }
+            if (m.u32(g + 0x42408) === 0) { at = 0x94a8b2; continue; }
+          }
+          {
+            const q3 = m.u32(g + 0x42408);
+            if (q3 === 0) { at = 0x94a8f2; continue; }
+            const e = (m.i32(m.u32(g + 0x68) + 0x10) + 2) | 0;
+            if (m.i32(q3 + 0x34) < e) { at = 0x94a8f2; continue; }
+            if (F.i32(0x2c) === 0) { at = 0x94a8f2; continue; }
+          }
+          at = 0x94a8b2; continue;
+        }
+        case 0x94a8b2: {
+          m.w32(TEMP_A, R.randLogged(m, p, 10));
+          if (m.i32(p + 0x64) < 0x32 && A.pressureField(m, p, 0x8b0, false) === 0 &&
+              A.closingDistance(m, p) > m.i32(TEMP_A)) { at = 0x94a8f2; continue; }
+          m.w32(p + 0x8cc, 0x1a4);
+          return 0;
+        }
+        // The keeper of the player's side late in a restart (+0x8f4 one of
+        // three, +0x8f8 at least his tick - 2) and both still slow: wait
+        // (0x1ac). Else a loose ball still to come down is left alone.
+        case 0x94a8f2: {
+          const t = mt();
+          const k = m.u32((t + 0x423e8 + 4 * m.i8(p + 0x74)) >>> 0);
+          if (LATE3(m.i32(k + 0x8f4)) && m.i32(k + 0x8f8) >= ((m.i32(k + 0x34) - 2) | 0) &&
+              m.i32(k + 0x64) < 0x32 && m.i32(p + 0x64) < 0x64) {
+            m.w32(p + 0x8cc, 0x1ac);
+            return 0;
+          }
+          if (m.u32(t + 0x423f8) === 0) {
+            const e = (m.i32(t + 0xb0) + div(F.i32(0x40), 2) - 8) | 0;
+            if (m.i32(m.u32(t + 0x68) + 4) >= e) { at = 0x94aebc; continue; }
+          }
+          if (m.u16(t + 6) >= 0xdc && LATE6(m.i32(p + 0x8f4))) { at = 0x94aebc; continue; }
+          const b = m.u32(t + 0x68);
+          if (!(m.i32(b + 8) > m.i32(b + 0x3f20))) { at = 0x94ace5; continue; }
+          if (F.i32(0x24) === 0 && F.i32(0x2c) === 0) { at = 0x94ace5; continue; }
+          const f = fl();
+          if (G.inAttackedBox(m, p, m.i32(p + 0x80), (m.i32(b + 0x34) + (f ? -0x32 : 0x32)) | 0) & 0xff) { at = 0x94ace5; continue; }
+          if (!(i16(B.headingDifference(m, m.i16(b + 0x3eec), f ? 0xb4 : 0)) > 0x64)) { at = 0x94ace5; continue; }
+          if (!(Q.ballInLast30(m, ball(), team(), true) & 0xff)) { at = 0x94ab81; continue; }
+          if (!(G.inAttackedBox(m, p, m.i32(p + 0x80), m.i32(p + 0x4c)) & 0xff)) { at = 0x94ab81; continue; }
+          // A cross coming down in the box he attacks: run to the target
+          // point, x a third of the way to the goal centre.
+          lineTarget();
+          m.w32(p + 0x8bc, div((m.i32(p + 0x80) + 2 * m.i32(p + 0x8bc)) | 0, 3));
+          clampEnd();
+          if (!ahead()) { at = 0x94aebc; continue; }
+          at = 0x94ab0a; continue;
+        }
+        // Run (+0x8cc 0x1a9) at pace 008c6280; from version 0xd1 no faster
+        // than two thirds of the distance, at least 0x32.
+        case 0x94ab0a: {
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, 0x1a9);
+          if (ver() < 0xd1) { at = 0x957562; continue; }
+          at = 0x94ab3c; continue;
+        }
+        case 0x94ab3c: {
+          const d = Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1);
+          let v = div(Math.imul(d, 2), 3);
+          const c = m.i32(p + 0x8c4);
+          if (!(c >= v)) v = c;
+          if (!(v > 0x32)) v = 0x32;
+          m.w32(p + 0x8c4, v);
+          at = 0x957562; continue;
+        }
+        // A ball deep in his own half (within 0x1c2 of his end): a defender
+        // near his line (or with +0x882 & 6) runs back to the target point
+        // when the ball is far from the line (0xc8, or 0x190 without the
+        // +0xc78 bit).
+        case 0x94ab81: {
+          if (!(A.nearOwnEnd(m, p, m.i32(p + 0x4c), 0x1c2) & 0xff)) { at = 0x94aebc; continue; }
+          if ((A.flag882Any(m, p, 6) & 0xffff) === 0) {
+            if (absd(m, m.i32(team() + 0x578) - m.i32(p + 0x4c)) >= 0xc8) { at = 0x94aebc; continue; }
+          }
+          const d = absd(m, m.i32(team() + 0x578) - m.i32(ball() + 0x34));
+          const lim = (m.u32(p + 0xc78) & 0x10000) ? 200 : 400;
+          if (d <= lim) { at = 0x94aebc; continue; }
+          lineTarget();
+          clampEnd();
+          clampLine();
+          if (!ahead()) { at = 0x94aebc; continue; }
+          at = 0x94ab0a; continue;
+        }
+        // Ahead of the line +0x84 with the +0xc78 bit and the F+0x40 draw:
+        // a player not on an action of the set (008f5860) and with
+        // +0x9ba, while nobody holds the ball with +0x8ad, follows the
+        // opponent he watches (another side's man on +0x8a1 or winning
+        // it) when the ball is far from his line.
+        case 0x94ace5: {
+          if (!(A.shortOf84(m, p, m.i32(p + 0x4c)) & 0xff)) { at = 0x94b04e; continue; }
+          if (!(m.u32(p + 0xc78) & 0x10000)) { at = 0x94b04e; continue; }
+          if (F.i32(0x40) === 0) { at = 0x94b04e; continue; }
+          if (A.actionInSet(m.i32(p + 0x8f4)) & 0xff) { at = 0x94b04e; continue; }
+          if (m.u8(p + 0x9ba) === 0) { at = 0x94b04e; continue; }
+          if (KH.holderFlag8ad(m, mt()) & 0xff) { at = 0x94b04e; continue; }
+          if (AP.watchTarget(m, p) === 0) { at = 0x94b04e; continue; }
+          const q = m.u32(p + 0xac4);
+          const tm = team();
+          if (m.u32(q + 0x6c) === tm) { at = 0x94b04e; continue; }
+          if (m.u8(q + 0x8a1) === 0 && !(A.winningBall(m, q) & 0xff)) { at = 0x94b04e; continue; }
+          if ((A.flag882Any(m, p, 6) & 0xffff) === 0) {
+            if (absd(m, m.i32(tm + 0x578) - m.i32(p + 0x4c)) >= 0xc8) { at = 0x94b04e; continue; }
+          }
+          {
+            const b = ball();
+            if (absd(m, m.i32(team() + 0x578) - m.i32(b + 0x34)) <= 0x12c) { at = 0x94b04e; continue; }
+          }
+          {
+            const t = mt();
+            PT.positionTarget(m, p, m.i32(t + 0x6d0), m.i32(t + 0x6d4), p + 0x8bc, p + 0x8c0, 0, 0);
+          }
+          let y;
+          const c = m.i32(p + 0x8c0);
+          if (fl()) {
+            if (c >= m.i32(p + 0x4c)) {
+              y = (m.i32(mt() + 0x6d4) - 0x64) | 0;
+              if (!(c > y)) y = c;
+            } else y = m.i32(p + 0x4c);
+            if (!(y > 0xb4)) y = 0xb4;
+          } else {
+            y = (m.i32(mt() + 0x6d4) + 0x64) | 0;
+            if (!(c < y)) {
+              y = m.i32(p + 0x4c);
+              if (!(c > y)) y = c;
+            }
+            const lim = (m.i32(p + 0x78) - 0xb4) | 0;
+            if (y >= lim) y = lim;
+          }
+          m.w32(p + 0x8c0, y);
+          clampLine();
+          if (!ahead()) { at = 0x94aebc; continue; }
+          at = 0x94ab0a; continue;
+        }
+        // With the ball-side flag +0xaa7 (and not +0x882 & 2, the F+0x24
+        // draw, +0x9ba, someone to watch, short of +0x84): to the run
+        // target (from 0xdc no further up than the ball's y +0x6d4), kept
+        // within 0xb4 of himself, short of the other side's line +0x578 by
+        // 0x64 and at least 0x3c ahead of him; else on to 0094aebc.
+        case 0x94b04e: {
+          if (m.u8(p + 0xaa7) === 0) { at = 0x94aebc; continue; }
+          if (m.u8(p + 0x882) & 2) { at = 0x94aebc; continue; }
+          if (F.i32(0x24) === 0) { at = 0x94aebc; continue; }
+          if (m.u8(p + 0x9ba) === 0) { at = 0x94aebc; continue; }
+          if (AP.watchTarget(m, p) === 0) { at = 0x94aebc; continue; }
+          if (!(A.shortOf84(m, p, m.i32(p + 0x4c)) & 0xff)) { at = 0x94aebc; continue; }
+          RT.targetPoint(m, p, p + 0x8bc, p + 0x8c0, 0);
+          if (ver() >= 0xdc) {
+            const f = fl();
+            const e = m.i32(mt() + 0x6d4), c = m.i32(p + 0x8c0);
+            m.w32(p + 0x8c0, f ? (c >= e ? e : c) : (c <= e ? e : c));
+          }
+          const f = fl();
+          let y = m.i32(p + 0x8c0);
+          if (f) {
+            if (m.i32(p + 0x4c) >= ((y - 0x3c) | 0)) { at = 0x94aebc; continue; }
+            if (y < m.i32(p + 0x4c)) y = m.i32(p + 0x4c);
+            else {
+              const e = (m.i32(mt() + 0x6d4) - 0x64) | 0;
+              if (!(y <= e)) y = e;
+            }
+            if (!(y > 0xb4)) y = 0xb4;
+          } else {
+            const py = m.i32(p + 0x4c);
+            if (py <= ((y + 0x3c) | 0)) { at = 0x94aebc; continue; }
+            const e = (m.i32(mt() + 0x6d4) + 0x64) | 0;
+            if (y < e) y = e;
+            else if (y > py) y = py;
+            const lim = (m.i32(p + 0x78) - 0xb4) | 0;
+            if (y >= lim) y = lim;
+          }
+          {
+            const py = m.i32(p + 0x4c);
+            if (y < ((py - 0xb4) | 0)) y = (py - 0xb4) | 0;
+            else if (y > ((py + 0xb4) | 0)) y = (py + 0xb4) | 0;
+          }
+          m.w32(p + 0x8c0, y);
+          if (f) {
+            if (y >= ((m.i32(m.u32(p + 0x70) + 0x578) - 0x64) | 0)) { at = 0x94aebc; continue; }
+            if (y <= ((m.i32(p + 0x4c) + 0x3c) | 0)) { at = 0x94aebc; continue; }
+          } else {
+            if (y <= ((m.i32(m.u32(p + 0x70) + 0x578) + 0x64) | 0)) { at = 0x94aebc; continue; }
+            if (y >= ((m.i32(p + 0x4c) - 0x3c) | 0)) { at = 0x94aebc; continue; }
+          }
+          at = 0x94ab0a; continue;
+        }
+        // Nothing yet: unless the MATCH stops play (+0x1f5), the last kicker
+        // (+0x42420) with no man to watch, slow and not one of the other
+        // two touches goes on to the run-on test; so does a player on a
+        // restart order (0x384..0x387, 0x1f4..0x257) while the ball is in
+        // flight. Everybody else goes to 0094b59f.
+        case 0x94aebc: {
+          const t = mt();
+          if (m.u8(t + 0x1f5) === 0) {
+            const last = m.u32(t + 0x42420) === p && m.u32(p + 0xac4) === 0 && m.i32(p + 0x64) < 0x64 &&
+              m.u32(t + 0x42410) !== p && m.u32(t + 0x42414) !== p;
+            if (!last) {
+              const v = m.i32(p + 0x8f4);
+              if (!((v >= 0x384 && v <= 0x387) || (v >= 0x1f4 && v < 0x258))) { at = 0x94b59f; continue; }
+              const b = m.u32(t + 0x68);
+              if (!(m.i32(b + 8) > m.i32(b + 0x3f20))) { at = 0x94b59f; continue; }
+            }
+          }
+          at = 0x94af3b; continue;
+        }
+        // Running on to a ball (+0x8f4 0x1a7 / 0x1a8): while the ball is
+        // high enough for him (+0x6d8 over a third of +0xbb0 + 0x13), his
+        // meeting tick +0x8d0 still to come and before his +0x24, keep
+        // going (0x1a8), or from the tick he meets it go to the ball's
+        // point one tick later (0x1a7).
+        case 0x94af3b: {
+          const t = mt();
+          const v = m.i32(p + 0x8f4);
+          if (v !== 0x1a7 && v !== 0x1a8) { at = 0x94b35e; continue; }
+          const sp = m.i32(p + 0x64);
+          if (sp <= 0xf) {
+            const lim = (div((m.i32(p + 0xbb0) + 2) | 0, 3) + 0x13) | 0;
+            if (!(m.i32(t + 0x6d8) > lim)) { at = 0x94b35e; continue; }
+          }
+          if (sp === 0 && !(m.i32(t + 0x6d8) > S.bb0Third(m, p))) { at = 0x94b35e; continue; }
+          const now = m.i32(t + 0xb0);
+          if (m.i32(p + 0x8d0) < now) { at = 0x94b35e; continue; }
+          const b = m.u32(t + 0x68);
+          if (m.i32(b + 4) >= m.i32(p + 0x24)) { at = 0x94b35e; continue; }
+          let e = m.i32(t + 0x1ec);
+          if (e >= 0) {
+            const c = m.i32(m.u32(t + 0x42408) + 0x34);
+            if (!(e > c)) e = c;
+            if (e < m.i32(p + 0x8d0)) { at = 0x94b35e; continue; }
+          }
+          const r = m.i32(p + 0x34);
+          if (r > now) {
+            if (((r - 1) | 0) > now) { at = 0x94b03f; continue; }
+            const hd = B.headingDifference(m, m.u16(p + 0x58), m.u16(b + 0x3eec));
+            if (!(sp > ((div(i16(hd), 6) + 0x32) | 0))) { at = 0x94b03f; continue; }
+          }
+          const n2 = m.i32(mt() + 0xb0), d0 = m.i32(p + 0x8d0);
+          if (n2 > d0) { at = 0x94b25e; continue; }
+          if (n2 !== d0) { at = 0x94b03f; continue; }
+          if (sp > 0x14) { at = 0x94b25e; continue; }
+          at = 0x94b03f; continue;
+        }
+        case 0x94b03f:
+          m.w32(p + 0x8cc, 0x1a8);
+          at = 0x957562; continue;
+        case 0x94b25e: {
+          const t = mt();
+          m.w32(p + 0x8d0, (m.i32(t + 0xb0) + 1) | 0);
+          B.pointAt(fm, m.u32(t + 0x68), (m.i32(t + 0xb0) + 1) | 0,
+            { x: FBASE + 0x18, y: FBASE + 0x14, h: FBASE + 0x34, tag: FBASE + 0x50 });
+          if (F.i32(0x34) < 0xf) {
+            const a = KP.angleFull(m, m.i32(p + 0x48), m.i32(p + 0x4c), F.i32(0x18), F.i32(0x14));
+            F.w32(0x1c, a);
+            m.w32(p + 0x8bc, (F.i32(0x18) - feetX(a)) | 0);
+            m.w32(p + 0x8c0, (F.i32(0x14) - feetY(F.i32(0x1c))) | 0);
+            const h = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+            F.w32(0x1c, h);
+            if (i16(B.headingDifference(m, h, a)) > 0x14) {
+              m.w32(p + 0x8bc, (F.i32(0x18) - feetX(F.i32(0x1c))) | 0);
+              m.w32(p + 0x8c0, (F.i32(0x14) - feetY(F.i32(0x1c))) | 0);
+            }
+          }
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, 0x1a7);
+          at = 0x957562; continue;
+        }
+        // A ball in the air he can meet (+0x9b8 at most 2, high enough when
+        // slow, the F+0x40 draw): where and when (0090f900, flags 0x1a).
+        case 0x94b35e: {
+          if (m.i8(p + 0x9b8) > 2) { at = 0x94b59f; continue; }
+          if (m.i32(p + 0x64) <= 0xf && !(m.i32(mt() + 0x6d8) > S.bb0Third(m, p))) { at = 0x94b59f; continue; }
+          if (F.i32(0x40) === 0) { at = 0x94b59f; continue; }
+          const r = IP.interceptPoint(fm, p, p + 0x8bc, p + 0x8c0, FBASE + 0x48, 0x1a);
+          m.w32(p + 0x8d0, r);
+          if (r <= -1) { at = 0x94b490; continue; }
+          if (F.i32(0x48) >= 0xf) { at = 0x94b459; continue; }
+          at = 0x94b3cb; continue;
+        }
+        // Met in good time (F+0x48 under 0xf): stand off the point by the
+        // ball-at-feet offset of the heading to it, of the new heading when
+        // that turns by more than 0x14.
+        case 0x94b3cb:
+          standOff();
+          at = 0x94b459; continue;
+        // Go to meet it: 0x1a7 while the MATCH stops play (+0x1f5), else 0x190.
+        case 0x94b459:
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, m.u8(mt() + 0x1f5) !== 0 ? 0x1a7 : 0x190);
+          at = 0x957562; continue;
+        // No meeting point: the ball's point one tick on, when it is low
+        // (under 0xf), less the ball-at-feet offset; the correction for a
+        // turn starts again from the point 0090f900 left.
+        case 0x94b490: {
+          m.w32(p + 0x8d0, (m.i32(mt() + 0xb0) + 1) | 0);
+          const t = mt();
+          B.pointAt(fm, m.u32(t + 0x68), (m.i32(t + 0xb0) + 1) | 0,
+            { x: FBASE + 0x18, y: FBASE + 0x14, h: FBASE + 0x34, tag: FBASE + 0x50 });
+          if (F.i32(0x34) >= 0xf) { at = 0x94b59f; continue; }
+          const a = KP.angleFull(m, m.i32(p + 0x48), m.i32(p + 0x4c), F.i32(0x18), F.i32(0x14));
+          F.w32(0x1c, a);
+          const y0 = m.i32(p + 0x8c0), x0 = m.i32(p + 0x8bc);
+          F.w32(0x44, a);
+          F.w32(0x3c, y0);
+          m.w32(p + 0x8bc, (F.i32(0x18) - feetX(a)) | 0);
+          m.w32(p + 0x8c0, (F.i32(0x14) - feetY(F.i32(0x1c))) | 0);
+          const h = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+          F.w32(0x1c, h);
+          if (i16(B.headingDifference(m, h, F.i32(0x44))) > 0x14) {
+            m.w32(p + 0x8bc, (x0 - feetX(F.i32(0x1c))) | 0);
+            m.w32(p + 0x8c0, (F.i32(0x3c) - feetY(F.i32(0x1c))) | 0);
+          }
+          at = 0x94b459; continue;
+        }
+        // The man to watch is worked out again. Without a restart pending
+        // (MATCH+0x5ec0) the marking target (0093dff0) follows; a ball in
+        // flight that the other side's toucher +0x42408 is pressing him
+        // over (008cd580), or that he is first to (+0x9b8 1, not too fast)
+        // gives it a fresh pick.
+        case 0x94b59f: {
+          AP.watchTarget(m, p);
+          const t = mt();
+          if (m.u32(t + 0x5ec0) === 0) { at = 0x94bb7a; continue; }
+          const b = m.u32(t + 0x68);
+          if (m.i32(b + 8) > m.i32(b + 0x3f20)) {
+            const q = m.u32(t + 0x42408);
+            if ((q !== 0 && (A.pressureField(m, q, 0x8b4, false) >>> 0) === p) ||
+                (m.i8(p + 0x9b8) === 1 && m.i32(p + 0x64) < 0xb4)) { pushed = 1; at = 0x94bb7b; continue; }
+          }
+          at = 0x94b5f5; continue;
+        }
+        case 0x94bb7a:
+          pushed = 0;
+          at = 0x94bb7b; continue;
+        // The marking target (0093dff0, a fresh pick when pushed is 1) to
+        // +0xaac. A ball in flight towards him (the other side's toucher
+        // +0x42414 of his opponents' team, past their line, or a cross of
+        // kind 0x69 / 0x6a / 0x72 outside his own box): a slow player
+        // (+0x64 under 0x14) tries a challenge (0091cd80, 0x259 = none).
+        case 0x94bb7b: {
+          m.w32(p + 0xaac, H.markTarget(m, p, pushed));
+          at = 0x94bb88; continue;
+        }
+        case 0x94bb88: {
+          const t = mt(), b = m.u32(t + 0x68);
+          if (!(m.i32(b + 8) > m.i32(b + 0x3f20))) { at = 0x94bcbb; continue; }
+          const q = m.u32(t + 0x42414);
+          if (!(q !== 0 && m.u32(q + 0x6c) === m.u32(p + 0x70))) {
+            if (!(L4.ballPastLine(m, p, m.u32(p + 0x70)) & 0xff)) {
+              const k = m.i32(b + 0x3f10);
+              if (k !== 0x72 && k !== 0x69 && k !== 0x6a) { at = 0x94bcbb; continue; }
+              if (!(AP.notInOwnEndBox(m, p) & 0xff)) { at = 0x94bcbb; continue; }
+            }
+          }
+          if (m.i32(p + 0x64) < 0x14) {
+            m.w32(p + 0x8d8, 0x10);
+            const r = CH.chooseChallenge(m, p, p + 0x8c8);
+            m.w32(p + 0x8cc, r);
+            if (r !== 0x259 && r !== 0) { at = 0x957562; continue; }
+          }
+          // The ball low (+0x6d8 under 0x14) and far (+0x6dc over 300) on
+          // its way down to him (a late-restart taker only past the line):
+          // within 5 of the spot he takes it (0x2bc).
+          const t2 = mt();
+          if (m.i32(t2 + 0x6d8) >= 0x14) { at = 0x94bcbb; continue; }
+          if (LATE5(m.i32(p + 0x8f4)) && !(L4.ballPastLine(m, p, m.u32(p + 0x70)) & 0xff)) { at = 0x94bcbb; continue; }
+          if (!(Q.ballFlag3f20(m, m.u32(t2 + 0x68)) & 0xff)) { at = 0x94bcbb; continue; }
+          if (!(m.i32(t2 + 0x6dc) > 0x12c)) { at = 0x94bcbb; continue; }
+          m.w32(TEMP_B, 5);
+          {
+            const t3 = mt();
+            if (Mv.distanceTo(m, p, m.i32(t3 + 0x6d0), m.i32(t3 + 0x6d4), 0) >= m.i32(TEMP_B)) { at = 0x94bcbb; continue; }
+          }
+          at = 0x94bca6; continue;
+        }
+        case 0x94bca6:
+          m.w32(p + 0x8c8, 0);
+          m.w32(p + 0x8cc, 0x2bc);
+          at = 0x957562; continue;
+        // A middling player (+0x64 10..40) under a low ball coming far
+        // (+0x6dc over ten times +0x64), not on a late restart and not its
+        // kicker: the ball's point a tick ago against his own then
+        // (008c6af0); when it was low enough for him, take it (0x2bc) if he
+        // was, or is half way, within a few (TEMP_B: 3..10 by draws).
+        case 0x94bcbb: {
+          const e = m.i32(p + 0x64);
+          if (e < 0xa || e > 0x28) { at = 0x94bec5; continue; }
+          const t = mt();
+          if (m.i32(t + 0x6d8) >= 0x1e) { at = 0x94bec5; continue; }
+          if (!(m.i32(t + 0x6dc) > Math.imul(e, 10))) { at = 0x94bec5; continue; }
+          const b = m.u32(t + 0x68);
+          if (!(Q.ballFlag3f20(m, b) & 0xff)) { at = 0x94bec5; continue; }
+          if (LATE5(m.i32(p + 0x8f4))) { at = 0x94bec5; continue; }
+          if (m.u32(t + 0x42420) === p) { at = 0x94bec5; continue; }
+          B.pointAt(fm, b, (m.i32(t + 0xb0) - 1) | 0,
+            { x: FBASE + 0x18, y: FBASE + 0x14, h: FBASE + 0x34, tag: FBASE + 0x50 });
+          S.positionNoByte(fm, p, FBASE + 0x54, FBASE + 0x58, FBASE + 0x1c, FBASE + 0x30, FBASE + 0x4c,
+            (m.i32(mt() + 0xb0) - 1) | 0);
+          if (!(F.i32(0x34) < ((S.bb0Third(m, p) - 5) | 0))) { at = 0x94bec5; continue; }
+          m.w32(TEMP_B, R.randLogged(m, p, 4));
+          if (m.u8(p + 0xaa7) === 0) {
+            m.w32(TEMP_A, R.randLogged(m, p, 0x14));
+            const a = H.rollField(m, p, 0xbf0, 2);
+            const c = m.i32(TEMP_A);
+            if (a > c) m.w32(TEMP_B, 10);
+            else m.w32(TEMP_B, F.i32(0x40) > div(c, 2) ? 5 : 3);
+          }
+          if (B.tableDistance(m, F.i32(0x54), F.i32(0x58), F.i32(0x18), F.i32(0x14)) < m.i32(TEMP_B)) { at = 0x94bca6; continue; }
+          F.w32(0x18, div((m.i32(mt() + 0x6d0) + F.i32(0x18)) | 0, 2));
+          F.w32(0x14, div((m.i32(mt() + 0x6d4) + F.i32(0x14)) | 0, 2));
+          F.w32(0x34, div((m.i32(mt() + 0x6d8) + F.i32(0x34)) | 0, 2));
+          F.w32(0x54, div((m.i32(p + 0x48) + F.i32(0x54)) | 0, 2));
+          F.w32(0x58, div((m.i32(p + 0x4c) + F.i32(0x58)) | 0, 2));
+          if (B.tableDistance(m, F.i32(0x54), F.i32(0x58), F.i32(0x18), F.i32(0x14)) < m.i32(TEMP_B)) { at = 0x94bca6; continue; }
+          at = 0x94bec5; continue;
+        }
+        // Nobody on the ball (+0x423f8), and the ball high enough for a
+        // slow player: a late-restart taker (0x1c4 / 0x19e / 0x19f) who
+        // meets it later (+0x8d0) and before his +0x24 holds on (0x19f)
+        // unless a team-mate claimed it first (+0x423dc, +0x423e0) or the
+        // other side's toucher +0x42408 gets there sooner (0090f5c0).
+        case 0x94bec5: {
+          const t = mt();
+          if (m.u32(t + 0x423f8) !== 0) { at = 0x94cdaa; continue; }
+          const sp = m.i32(p + 0x64);
+          if (sp <= 0xa && !(m.i32(t + 0x6d8) > S.bb0Third(m, p))) { at = 0x94cdaa; continue; }
+          if (!LATE3(m.i32(p + 0x8f4))) { at = 0x94c017; continue; }
+          if (sp < 0xa && !(m.i32(t + 0x6d8) > 0x14)) { at = 0x94c017; continue; }
+          if (sp === 0 && !(m.i32(t + 0x6d8) > S.bb0Third(m, p))) { at = 0x94c017; continue; }
+          const meet = m.i32(p + 0x8d0);
+          if (meet <= m.i32(t + 0xb0)) { at = 0x94c017; continue; }
+          if (m.i32(m.u32(t + 0x68) + 4) >= m.i32(p + 0x24)) { at = 0x94c017; continue; }
+          const c = m.u32(t + 0x423dc);
+          if (c !== 0 && c !== p && m.u32(c + 0x6c) === m.u32(p + 0x6c)) {
+            const e = m.u32(c + 0xaac);
+            if (e !== 0 && e !== m.u32(t + 0x42408)) {
+              const a = m.i32(c + 0x8d0);
+              if (a > meet || m.i32(c + 0x34) > a || F.i32(0x2c) <= 2) { at = 0x94bfb5; continue; }
+            }
+            const s2 = m.i32(t + 0x423e0);
+            if (s2 > -1) {
+              if (s2 >= m.i32(c + 0x34)) { at = 0x94c017; continue; }
+              if (FD.feetDistance(m, c, s2) <= 0xa) { at = 0x94c017; continue; }
+            }
+          }
+          at = 0x94bfb5; continue;
+        }
+        case 0x94bfb5: {
+          const t = mt();
+          const s1 = m.i32(t + 0x1ec);
+          if (s1 >= 0) {
+            const q = m.u32(t + 0x42408);
+            const d = m.i32(q + 0x34);
+            const e = s1 > d ? s1 : d;
+            if (e < m.i32(p + 0x8d0) && d < ((s1 + 4) | 0)) {
+              if (F.i32(0x40) <= 5) { at = 0x94c017; continue; }
+              const a = FD.feetDistance(m, q, m.i32(mt() + 0x1ec));
+              if (a < FD.feetDistance(m, p, s1)) { at = 0x94c017; continue; }
+            }
+          }
+          m.w32(p + 0x8cc, 0x19f);
+          at = 0x957562; continue;
+        }
+        // A late-restart taker who meets the ball now goes to 0094c5d2. So
+        // do the others unless the other side's last kicker +0x42410 is
+        // on a ball still going (with +0x14c for his own team), or the
+        // ball is a cross (MATCH+0x118 0x69 / 0x6a / 0x72) near the far end.
+        case 0x94c017: {
+          if (LATE3(m.i32(p + 0x8f4)) && m.i32(p + 0x64) <= 0xa && m.i32(p + 0x8d0) === m.i32(mt() + 0xb0)) { at = 0x94c5d2; continue; }
+          const t = mt();
+          const k = m.u32(t + 0x42410);
+          if (k !== 0 && m.i32(p + 0x64) <= 0x258 && (Q.ballFlag3f20(m, m.u32(t + 0x68)) & 0xff)) {
+            const q = m.u32(t + 0x42408);
+            if (!(q !== 0 && m.u32(q + 0x6c) === m.u32(p + 0x6c))) {
+              if (m.u32(k + 0x6c) !== m.u32(p + 0x6c)) { at = 0x94c0bb; continue; }
+              if (m.u32(t + 0x14c) === 0) { at = 0x94c0bb; continue; }
+            }
+          }
+          const v = m.i32(t + 0x118);
+          if (v !== 0x72 && v !== 0x69 && v !== 0x6a) { at = 0x94c5d2; continue; }
+          if (!(A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff)) { at = 0x94c5d2; continue; }
+          at = 0x94c0bb; continue;
+        }
+        // Should he go for the ball (F+0x11 set, on to 0094c30a)? The
+        // nearest of his side (008f7250); one close by (under 0xb4) turned
+        // to it within 0x78; in the attacked box near the ball (or on a
+        // cross) when it just bounced and no team-mate (+0x423dc) is
+        // clearly better in the air (+0xbb0); the man he marks has it and
+        // it is close; or, past 0x190 ticks of MATCH+0x128 with a line
+        // order, close to it and nobody of his own side claiming it.
+        case 0x94c0bb: {
+          if (BN.nearestToBall(m, p) & 0xff) { at = 0x94c234; continue; }
+          {
+            const b = ball();
+            if (Mv.distanceTo(m, p, m.i32(b + 0x3c), m.i32(b + 0x40), 1) < 0xb4) {
+              const hd = B.headingDifference(m, m.u16(p + 0x50), m.i16(ball() + 0x3eec));
+              if (i16(hd) > 0x78) { at = 0x94c234; continue; }
+            }
+          }
+          {
+            const k = m.i32(ball() + 0x3f10);
+            if ((k === 0x75 || k === 0x76) && F.i32(0x2c) !== 0 && (H.flag882Mask(m, p, 0x700) & 0xffff) &&
+                !(BN.nearestToBall(m, p) & 0xff)) { at = 0x94c5cd; continue; }
+          }
+          if (!(JC.inAttackedBoxHere(m, p) & 0xff)) { at = 0x94c206; continue; }
+          {
+            const t = mt();
+            const v = m.i32(t + 0x118);
+            if (v !== 0x6a && v !== 0x69 && v !== 0x72) {
+              const b = m.u32(t + 0x68);
+              const by = m.i32(b + 0x34), bx = m.i32(b + 0x30), x = m.i32(p + 0x80);
+              if (B.distanceBetween(x, Mv.endYUnflipped(m, p), bx, by) >= 0xb4) { at = 0x94c206; continue; }
+            }
+          }
+          {
+            const t = mt();
+            if (m.i32(m.u32(t + 0x68) + 4) === ((m.i32(t + 0xb0) - 1) | 0) && !(BN.nearestToBall(m, p) & 0xff) &&
+                !(A.flagWithLine(m, p, 0x882, 6) & 0xffff) && !(m.i32(p + 0xbb0) > 0x14)) {
+              if (!(JC.inAttackedBoxHere(m, p) & 0xff)) { at = 0x94c206; continue; }
+              if (F.i32(0x40) === 0) { at = 0x94c206; continue; }
+            }
+          }
+          {
+            const c = m.u32(mt() + 0x423dc);
+            if (c !== 0 && !(m.i32(p + 0xbb0) > ((m.i32(c + 0xbb0) - 3) | 0))) { at = 0x94c206; continue; }
+          }
+          F.w8(0x11, 1);
+          at = 0x94c30a; continue;
+        }
+        case 0x94c206: {
+          const a = m.u32(p + 0xaac);
+          if (a !== 0 && m.u32(mt() + 0x42408) === a) {
+            const b = ball();
+            if (Mv.distanceTo(m, p, m.i32(b + 0x30), m.i32(b + 0x34), 1) < 0x78) { at = 0x94c234; continue; }
+          }
+          const t = mt();
+          if (!(m.i32(t + 0x128) > 0x190)) { at = 0x94c384; continue; }
+          if (!(A.flagWithLine(m, p, 0x882, 6) & 0xffff)) { at = 0x94c384; continue; }
+          {
+            const b = m.u32(t + 0x68);
+            if (Mv.distanceTo(m, p, m.i32(b + 0x30), m.i32(b + 0x34), 1) >= 0xc8) { at = 0x94c384; continue; }
+          }
+          const t2 = mt();
+          const c = m.u32(t2 + 0x423dc);
+          if (c !== 0 && m.u32(c + 0x6c) !== m.u32(p + 0x70)) { at = 0x94c384; continue; }
+          if (m.u16(t2 + 6) < 0xe0 || F.i32(0x2c) === 0) { at = 0x94c234; continue; }
+          const q = m.u32(t2 + 0x42408);
+          if (q === 0 || q === m.u32(p + 0xaac)) { at = 0x94c234; continue; }
+          if (m.u32(q + 0xac0) === 0) {
+            const b = m.u32(t2 + 0x68);
+            if (!(AP.xNotInOwnEndBox(m, p, m.i32(b + 0x30)) & 0xff)) { at = 0x94c234; continue; }
+          }
+          if (Mv.flag882(m, q) & 0xffff) { at = 0x94c234; continue; }
+          at = 0x94c2f3; continue;
+        }
+        // F+0x11 from 008f7250 (only its al counts); without it on to 0094c5d2.
+        case 0x94c2f3:
+          F.w8(0x11, BN.nearestToBall(m, p));
+          at = 0x94c2fe; continue;
+        case 0x94c2fe:
+          if (F.u8(0x11) === 0) { at = 0x94c5d2; continue; }
+          at = 0x94c30a; continue;
+        case 0x94c234:
+          F.w8(0x11, 1);
+          at = 0x94c30a; continue;
+        // Near his last man (+0x52c of his team, within 0x3c in y), nobody
+        // of his own side claiming the ball and the ball not coming from
+        // behind (heading within 0x96): F+0x11 when he has no man to watch.
+        // With the F+0x2c draw his wing order (+0x882 bit 7, +0x883 bits
+        // 0..2 against the thirds of +0x7c, the goal centre +0x80) says
+        // which side of the ball he takes, else the post orders of +0x888.
+        case 0x94c384: {
+          const k = m.u32(team() + 0x52c);
+          if (k !== p && absd(m, m.i32(p + 0x4c) - m.i32(k + 0x4c)) >= 0x3c) { at = 0x94c5d2; continue; }
+          const t = mt();
+          const c = m.u32(t + 0x423dc);
+          if (c !== 0 && m.u32(c + 0x6c) !== m.u32(p + 0x70)) { at = 0x94c5d2; continue; }
+          const f0 = fl();
+          if (!(i16(B.headingDifference(m, m.i16(m.u32(t + 0x68) + 0x3eec), f0 ? 0xb4 : 0)) < 0x96)) { at = 0x94c5d2; continue; }
+          F.w8(0x11, m.u32(p + 0xac4) === 0 ? 1 : 0);
+          if (F.i32(0x2c) === 0) { at = 0x94c565; continue; }
+          const w = m.u16(p + 0x882);
+          const third = n => div(Math.imul(m.i32(p + 0x7c), n), 3);
+          let take;    // true: 0094c2f3, false: 0094c2fe
+          if (w & 0x80) {
+            const f = fl();
+            const x = m.i32(ball() + 0x30);
+            take = f ? x > m.i32(p + 0x80) : !(x >= m.i32(p + 0x80));
+          } else if (w & 0x100) {
+            const f = fl();
+            if (f) { const l = third(2); take = m.i32(ball() + 0x30) > l; } else {
+              const b = ball(), l = third(1);
+              take = !(m.i32(b + 0x30) >= l);
+            }
+          } else if (w & 0x200) {
+            const x = m.i32(ball() + 0x30);
+            take = (H.shortOfLine(m, p, x) & 0xff) !== 0 || (A.wideAttacking(m, p, x) & 0xff) !== 0;
+          } else if (w & 0x400) {
+            const f = fl();
+            if (f) { const b = ball(), l = third(1); take = m.i32(b + 0x30) < l; } else {
+              const l = third(2);
+              take = !(m.i32(ball() + 0x30) <= l);
+            }
+          } else {
+            const f = fl();
+            const x = m.i32(ball() + 0x30);
+            take = f ? x < m.i32(p + 0x80) : !(x <= m.i32(p + 0x80));
+          }
+          at = take ? 0x94c2f3 : 0x94c2fe; continue;
+        }
+        case 0x94c565: {
+          if (m.u16(p + 0x888) & 0x180) {
+            const b = ball();
+            if ((AP.besidePost(m, p, m.i32(b + 0x30), 0) & 0xff) && !(BN.nearestToBall(m, p) & 0xff)) { at = 0x94c5cd; continue; }
+          }
+          if (!(m.u8(p + 0x889) & 0xc)) { at = 0x94c2fe; continue; }
+          {
+            const b = ball();
+            if (!(AP.besidePost(m, p, m.i32(b + 0x30), 1) & 0xff)) { at = 0x94c2fe; continue; }
+          }
+          if (BN.nearestToBall(m, p) & 0xff) { at = 0x94c2fe; continue; }
+          at = 0x94c5cd; continue;
+        }
+        case 0x94c5cd:
+          F.w8(0x11, 0);
+          at = 0x94c5d2; continue;
+        // Going for it: flags 0x1a, or with no opponent's toucher
+        // (+0x42408) and little pressure (+0x8b0 under a draw below 0x32)
+        // in the attacked half or near the far end 0x8a (0x108a from
+        // version 0xcc).
+        case 0x94c30a: {
+          ebx = 0x1a;
+          m.w32(TEMP_A, R.randLogged(m, p, 0x32));
+          const t = mt();
+          const b = m.u32(t + 0x68);
+          if (!(AP.xNotInOwnEndBox(m, p, m.i32(b + 0x30)) & 0xff) &&
+              !(A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff)) { at = 0x94c765; continue; }
+          if (m.u32(t + 0x42408) !== 0) { at = 0x94c765; continue; }
+          if (A.pressureField(m, p, 0x8b0, false) >= m.i32(TEMP_A)) { at = 0x94c765; continue; }
+          ebx = ver() >= 0xcc ? 0x108a : 0x8a;
+          at = 0x94c7a6; continue;
+        }
+        // On a chase (+0x8f4 0x190 / 0x191), the ball high enough for a
+        // slow player, meeting it (+0x8d0) not before now and before his
+        // +0x24: unless his man (+0xac4, near goal or on +0x9c0) has the
+        // ball or is much quicker, or the other side's toucher +0x42408
+        // gets there first, he keeps on (0x191) while his +0x34 is still
+        // to come, or goes on to 0094cc82 to take it.
+        case 0x94c5d2: {
+          const v = m.i32(p + 0x8f4);
+          if (v !== 0x190 && v !== 0x191) { at = 0x94cd9a; continue; }
+          const sp = m.i32(p + 0x64);
+          ebx = 0xf;
+          if (sp <= 0xf && !(m.i32(mt() + 0x6d8) > S.bb0Third(m, p))) { at = 0x94cd9a; continue; }
+          if (sp === 0 && !(m.i32(mt() + 0x6d8) > S.bb0Third(m, p))) { at = 0x94cd9a; continue; }
+          {
+            const t = mt();
+            if (m.i32(p + 0x8d0) < m.i32(t + 0xb0)) { at = 0x94cd9a; continue; }
+            if (m.i32(m.u32(t + 0x68) + 4) >= m.i32(p + 0x24)) { at = 0x94cd9a; continue; }
+          }
+          const c = m.u32(p + 0xac4);
+          if (c !== 0 && !(m.u8(c + 0x9c0) === 0 && A.toGoal(m, c, false) >= 0xb4)) {
+            const c2 = m.u32(p + 0xac4);
+            if (c2 === m.u32(mt() + 0x423f8)) { at = 0x94cd9a; continue; }
+            if (m.i32(c2 + 0x64) < ((m.i32(p + 0x64) - 0x14) | 0)) { at = 0x94cd9a; continue; }
+          }
+          const t = mt();
+          const e = m.i32(t + 0x1ec);
+          if (e >= 0) {
+            const q = m.u32(t + 0x42408);
+            const d = m.i32(q + 0x34);
+            if (!(d > ((e + 2) | 0))) {
+              const d2 = (d - 2) | 0;
+              if ((e > d2 ? e : d2) < m.i32(p + 0x8d0)) { at = 0x94cd9a; continue; }
+              if (m.u32(q + 0x6c) === m.u32(p + 0x6c)) { at = 0x94cd9a; continue; }
+            }
+          }
+          {
+            const a = m.i32(p + 0x34), now = m.i32(t + 0xb0);
+            if (a > now) {
+              if (((a - 1) | 0) > now) { at = 0x94c744; continue; }
+              const hd = B.headingDifference(m, m.u16(p + 0x58), m.u16(m.u32(t + 0x68) + 0x3eec));
+              if (!(m.i32(p + 0x64) > ((div(i16(hd), 6) + 0x32) | 0))) { at = 0x94c744; continue; }
+            }
+          }
+          {
+            const t2 = mt(), now = m.i32(t2 + 0xb0), d0 = m.i32(p + 0x8d0);
+            esi = now; ecx = t2;
+            if (now > d0) { at = 0x94cc82; continue; }
+            if (now === d0 && m.i32(p + 0x64) > 0x14) { at = 0x94cc82; continue; }
+            if (!(m.i32(p + 0x34) > now) && m.i32(p + 0x64) > ebx) { at = 0x94cc82; continue; }
+          }
+          at = 0x94c744; continue;
+        }
+        case 0x94c744:
+          if (!(m.i32(p + 0x34) > m.i32(mt() + 0xb0))) { at = 0x94cdaa; continue; }
+          m.w32(p + 0x8cc, 0x191);
+          at = 0x957562; continue;
+        // Flags for 0090f900 when not going for it: pressed, 0x100a near
+        // the far end (else 0x1a); unpressed, 0x109a far (over 0xc8) from
+        // the man pressing, else 0x100a.
+        case 0x94c765:
+          if (A.pressureField(m, p, 0x8b0, false) !== 0) {
+            if (A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) ebx = 0x100a;
+          } else {
+            const q = A.pressureField(m, p, 0x8b4, false);
+            if (S.distanceToPerson(m, p, q >>> 0, 1) > 0xc8) ebx = 0x9a;
+            ebx = (ebx & ~0x10) | 0x1000;
+          }
+          at = 0x94c7a6; continue;
+        // The meeting point (0090f900 with the flags; 0x1000 for a fast
+        // player away from both boxes, 0x2000 when the other side's
+        // toucher +0x42408 will be late or near the ball then). None: on
+        // to 0094c5d2.
+        case 0x94c7a6: {
+          const t = mt();
+          const q = m.u32(t + 0x42408);
+          let skip = false;
+          if (q !== m.u32(p + 0xaac)) {
+            const e = m.i32(t + 0x1ec);
+            if (e !== -1 && (q === 0 || e >= m.i32(q + 0x34))) skip = true;
+          }
+          if (!skip && m.i32(p + 0x64) > 0x50 && !(JC.inAttackedBoxHere(m, p) & 0xff) &&
+              !(A.nearOwnEnd(m, p, m.i32(p + 0x4c), 300) & 0xff)) {
+            if (!((A.flagWithLine(m, p, 0x882, 6) & 0xffff) && q === m.u32(p + 0xaac))) ebx = (ebx & ~0x10) | 0x1000;
+          }
+          const e = m.i32(t + 0x1ec);
+          if (e > -1 && q !== 0 && !(e < m.i32(q + 0x34)) && F.i32(0x40) !== 0) ebx |= 0x2000;
+          else if (m.u16(t + 6) >= 0xdc && e > -1 && q !== 0 && FD.feetDistance(m, q, e) < 0x1e) ebx |= 0x2000;
+          const r = IP.interceptPoint(fm, p, p + 0x8bc, p + 0x8c0, FBASE + 0x48, ebx);
+          m.w32(p + 0x8d0, r);
+          if (r <= -1) { at = 0x94c5d2; continue; }
+          at = 0x94c86e; continue;
+        }
+        // A meeting point: the two draws' product F+0x64 (0 = none). With a
+        // line order, a point far behind the goal (008c54d0 to 00905040)
+        // is given up when it is far from his target (00928bc0: 150 / 300).
+        // A team-mate claiming it first (+0x423dc, +0x423e0) or marking the
+        // other side's toucher also gives it up, as does having no draws
+        // left (+0xabc the tick).
+        case 0x94c86e: {
+          const a1 = A.roll(m, p, 0xb8c, 2);
+          F.w32(0x64, Math.imul(A.roll(m, p, 0xb90, 5), a1));
+          if (A.flagWithLine(m, p, 0x882, 6) & 0xffff) {
+            let near = false;
+            const a = m.u32(p + 0xaac);
+            if (a !== 0 && a === m.u32(mt() + 0x42408) &&
+                Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) < 0x64) near = true;
+            if (!near && m.u32(team() + 0x52c) !== p) {
+              const x1 = m.i32(p + 0x80), y1 = Mv.endYUnflipped(m, p);
+              const d = B.distanceBetween(m.i32(p + 0x8bc), m.i32(p + 0x8c0), x1, y1);
+              if (A.toGoal(m, p, true) < d) {
+                const t = H.targetDistance(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+                if (t > (F.i32(0x64) !== 0 ? 150 : 300)) { at = 0x94c5d2; continue; }
+              }
+            }
+          }
+          if (F.i32(0x64) !== 0) {
+            if (m.u8(p + 0xaa7) === 0) {
+              const t = mt(), c = m.u32(t + 0x423dc);
+              if (c !== 0 && c !== p && !(m.i32(t + 0x423e0) > m.i32(p + 0x8d0)) &&
+                  m.u32(c + 0x6c) === m.u32(p + 0x6c)) { at = 0x94c5d2; continue; }
+            }
+            const t = mt(), c = m.u32(t + 0x423dc);
+            if (c !== 0 && c !== p && m.u32(c + 0x6c) === m.u32(p + 0x6c)) {
+              const a = m.u32(c + 0xaac);
+              if (a !== 0 && a === m.u32(t + 0x42408)) { at = 0x94c5d2; continue; }
+            }
+          }
+          if (F.i32(0x40) === 0 && F.i32(0x2c) === 0) {
+            m.w32(p + 0xabc, m.i32(mt() + 0xb0));
+            at = 0x94c5d2; continue;
+          }
+          // His pace, when he gets there (008ca350, a tick or more earlier
+          // for each turn past 0x5a / 0x82 / 0xaa when the ball is low) at
+          // most +0x8d0. A point he can reach (008c6e10) facing the goal
+          // (within 0x2d), in time with the draws, is taken 0x19e (low
+          // ball, standing off it) or 0x1c4; else the plain point.
+          const v = Mv.paceA(m, p);
+          F.w32(0x30, v);
+          m.w32(p + 0x8c4, v);
+          F.w32(0x64, L4.arrivalTick(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), F.i32(0x30), 0));
+          const bh = m.u16(ball() + 0x3eec);
+          const h = Mv.headingTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+          let e = absd(m, i16(h) - i16(bh));
+          F.w32(0x1c, e);
+          if (i16(e) > 0xb4) { e = (0x168 - e) | 0; F.w32(0x1c, e); }
+          let k = i16(e) > 0x5a ? 1 : 0;
+          if (i16(e) > 0x82 && F.i32(0x48) < 0xf) k++;
+          if (i16(e) > 0xaa && F.i32(0x48) < 0xf) k++;
+          let ok = false;
+          if (!(((F.i32(0x64) - k) | 0) > m.i32(p + 0x8d0))) {
+            if ((A.reachable(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), m.i32(p + 0x8d0), 0) & 0xff)) {
+              const h1 = Mv.headingTo(m, p, m.i32(p + 0x80), Mv.endYFlipped(m, p));
+              const h2 = Mv.headingTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+              if (i16(B.headingDifference(m, h2, h1)) < 0x2d) {
+                ok = true;
+                const fast = (F.i32(0x2c) === 0 && m.i32(p + 0x64) > 0x64) || (F.i32(0x24) === 0 && m.i32(p + 0x64) > 0x64);
+                if (!fast && L4.arrivalTick(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), F.i32(0x30), 2) > m.i32(p + 0x8d0)) ok = false;
+              }
+            }
+          } else { at = 0x94c5d2; continue; }
+          if (ok) {
+            if (F.i32(0x48) < 0xf) {
+              const hh = KP.headingToFull(m, p, m.i32(p + 0x80), Mv.endYFlipped(m, p));
+              F.w32(0x1c, hh);
+              m.w32(p + 0x8bc, (m.i32(p + 0x8bc) - feetX(hh)) | 0);
+              m.w32(p + 0x8c0, (m.i32(p + 0x8c0) - feetY(F.i32(0x1c))) | 0);
+            }
+            m.w32(p + 0x8d8, 2);
+          } else {
+            if (F.i32(0x48) < 0xf) standOff();
+            m.w32(p + 0x8d8, 0x10);
+          }
+          // 0094cbd1: 0x19e / 0x1c4 unless the other side's toucher is an
+          // opponent; then 0x190 while he or the draws are ahead of
+          // MATCH+0x1ec, else 0x196 (marked, +0x9c8 the tick).
+          let q = 0;
+          let mine = false;
+          if (m.u8(p + 0xaa7) === 0) {
+            const k2 = m.u32(mt() + 0x42410);
+            if (k2 === 0 || m.u32(k2 + 0x6c) !== m.u32(p + 0x6c)) mine = true;
+          }
+          let t = 0;
+          if (!mine) {
+            t = mt();
+            q = m.u32(t + 0x42408);
+            if (q !== 0 && m.u32(q + 0x6c) === m.u32(p + 0x70)) mine = true;
+          }
+          if (mine) {
+            m.w32(p + 0x8cc, F.i32(0x48) >= 0xf ? 0x1c4 : 0x19e);
+            at = 0x957562; continue;
+          }
+          const e1 = m.i32(t + 0x1ec);
+          if (e1 > -1 && (F.i32(0x64) >= e1 || m.i32(p + 0x8d0) >= e1)) {
+            m.w32(p + 0x8cc, 0x190);
+            at = 0x957562; continue;
+          }
+          m.w32(p + 0x8cc, 0x196);
+          A.setMarked(m, mt(), p, -1);
+          m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+          at = 0x957562; continue;
+        }
+        // Take the ball now (+0x8d0 the tick, 0x190): a ball at rest goes
+        // to the spot +0x6d0/+0x6d4 less the ball-at-feet offset of the
+        // heading to it (pace +0x8ec); a moving one to where 0090f900
+        // (flags 0x52) meets it, standing off it when it is low.
+        case 0x94cc82: {
+          const now = esi;
+          if (Q.ballFlag3f20(m, m.u32(ecx + 0x68)) & 0xff) {
+            const r = IP.interceptPoint(fm, p, p + 0x8bc, p + 0x8c0, FBASE + 0x48, 0x52);
+            m.w32(p + 0x8d0, r);
+            if (F.i32(0x48) < ebx) {
+              const h = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+              F.w32(0x1c, h);
+              m.w32(p + 0x8bc, (m.i32(p + 0x8bc) - feetX(h)) | 0);
+              m.w32(p + 0x8c0, (m.i32(p + 0x8c0) - feetY(F.i32(0x1c))) | 0);
+            }
+            m.w32(p + 0x8c4, Mv.paceA(m, p));
+          } else {
+            m.w32(p + 0x8d0, now);
+            toSpot();
+            at = 0x957562; continue;
+          }
+          m.w32(p + 0x8d8, 4);
+          m.w32(p + 0x8cc, 0x190);
+          at = 0x957562; continue;
+        }
+        case 0x94cd9a: {
+          const t = mt();
+          if (m.u32(t + 0x423dc) === p) H.clearPair(m, t);
+          at = 0x94cdaa; continue;
+        }
+        // A team-mate on the ball (+0x42408, not too slow or not the last
+        // one +0x14c, the ball not out of play): unless he is slow or it is
+        // his kick, when that mate is far from the ball at the next touch
+        // (0090f5c0 over 0x1e) and he is near (or 0x64 nearer), mark
+        // himself free (-1, +0x9c8 the tick) and chase it (00932250).
+        case 0x94cdaa: {
+          if (F.i32(0x40) === 0) { at = 0x94d18c; continue; }
+          const t = mt();
+          const q = m.u32(t + 0x42408);
+          if (q === 0 || m.u32(q + 0x6c) !== m.u32(p + 0x6c)) { at = 0x94d18c; continue; }
+          const sq = m.i32(q + 0x64);
+          if (!(sq > 0x64) && (sq <= 0x1e || m.u32(t + 0x14c) === q)) { at = 0x94d18c; continue; }
+          if (m.i32(m.u32(t + 0x68) + 0x3ef0) !== 0 && m.i32(t + 0x1ec) > -1) { at = 0x94d18c; continue; }
+          const sp = m.i32(p + 0x64);
+          if (sp === 0) { const b3 = SL.bb0Third(m, p); if (m.i32(t + 0x6d8) > b3) { at = 0x94d18c; continue; } }
+          if ((SL.isMatch42410(m, p) & 0xff) && sp <= 0x1e && (Q.ballFlag3f20(m, m.u32(t + 0x68)) & 0xff)) { at = 0x94d18c; continue; }
+          const e = m.i32(t + 0x1ec);
+          if (e > -1) {
+            const a = FD.feetDistance(m, q, e);
+            if (!(a > 0x1e)) { at = 0x94cea4; continue; }
+            const b = FD.feetDistance(m, p, m.i32(mt() + 0x1ec));
+            if (!(b < 0x1e) && ((b + 0x64) | 0) >= a) { at = 0x94cea4; continue; }
+          } else { at = 0x94cea4; continue; }
+          A.setMarked(m, mt(), p, -1);
+          m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+          // 00932250 (P3-C2) is a probe stop until it is committed.
+          at = 0x94ce95; continue;
+        }
+        // A restart: kind 6 (MATCH+0x5ec4) for the side not on the ball:
+        // a winger with a man (+0xaa8) and +0x883 orders goes half way to
+        // that man's position (0x1aa); a line player (+0x882 & 6 or the
+        // 008c54f0 flags) to the run target kept by the other keeper's y
+        // (0x192). Kind 5 with a holder: stand (0).
+        case 0x94b5f5: {
+          const t = mt();
+          const k = m.i32(t + 0x5ec4);
+          if (k === 6 && m.u8(p + 0xaa7) === 0) {
+            if ((m.u8(p + 0x883) & 7) && !(QC.hasFlag60(m, p) & 0xffff) && m.u32(p + 0xaa8) !== 0) {
+              RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+              const q = m.u32(p + 0xaa8);
+              S.positionNoByte(fm, q, p + 0x8bc, p + 0x8c0, FBASE + 0x1c, FBASE + 0x30, FBASE + 0x4c, m.i32(q + 0x34));
+              const f6 = fl();
+              m.w32(p + 0x8c0, (m.i32(p + 0x8c0) + (f6 ? -0x1e : 0x1e)) | 0);
+              m.w32(p + 0x8c0, (div(F.i32(0x20), 2) + div(m.i32(p + 0x8c0), 2)) | 0);
+              const d = Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1);
+              m.w32(p + 0x8c4, paceBy(d));
+              m.w32(p + 0x8d8, 2);
+              m.w32(p + 0x8cc, 0x1aa);
+              m.w8(p + 0x8de, m.u8(m.u32(p + 0xaa8) + 0x830));
+              at = 0x957562; continue;
+            }
+            const wide = (A.flag882Any(m, p, 6) & 0xffff) !== 0;
+            if (wide || (Mv.flag882(m, p) & 0xffff)) {
+              RT.targetPoint(m, p, p + 0x8bc, p + 0x8c0, 0);
+              const f = fl();
+              const g = m.i32(m.u32(m.u32(p + 0x70) + 0x530) + 0x4c);
+              let y = m.i32(p + 0x8c0);
+              if (wide) {
+                if (f) { if (y <= ((g - 0x1e) | 0)) y = (g - 0x1e) | 0; } else if (y >= ((g + 0x1e) | 0)) y = (g + 0x1e) | 0;
+              } else if (f) { if (!(y > g)) y = g; } else if (!(y < g)) y = g;
+              m.w32(p + 0x8c0, y);
+              const d = Mv.distanceTo(m, p, m.i32(p + 0x8bc), y, 1);
+              m.w32(p + 0x8c4, paceBy(d));
+              m.w32(p + 0x8d8, 2);
+              m.w32(p + 0x8cc, 0x192);
+              at = 0x957562; continue;
+            }
+          }
+          if (k === 5 && (m.u32(t + 0x42424) !== 0 || m.u32(t + 0x423f8) !== 0)) {
+            m.w32(p + 0x8cc, 0);
+            at = 0x957562; continue;
+          }
+          // An opponent holding the ball in the far box: a slow player tries
+          // a challenge, else goes to the ball (0x190).
+          const h = m.u8(p + 0xaa7) === 0 ? m.u32(t + 0x423f8) : 0;
+          if (h !== 0 &&
+              (A.farBox(m, h, m.i32(h + 0x48), m.i32(h + 0x4c), 0xb4, 0xdc) & 0xff) &&
+              m.u32(h + 0x6c) !== m.u32(p + 0x6c) && !(m.i8(p + 0x9b8) >= 3 && m.i32(p + 0x64) >= 0x78)) {
+            if (m.i32(p + 0x64) < 0x14) {
+              m.w32(p + 0x8d8, 0x10);
+              const r = CH.chooseChallenge(m, p, p + 0x8c8);
+              m.w32(p + 0x8cc, r);
+              if (r !== 0x259 && r !== 0) { at = 0x957562; continue; }
+            }
+            m.w32(p + 0x8d0, m.i32(mt() + 0xb0));
+            toSpot();
+            at = 0x957562; continue;
+          }
+          // The marking target (fresh). On a free kick order (0x4b0, 0x57d,
+          // 0x57e) with the ball in flight, a quick player meets it in time
+          // (0x19e / 0x1c4) or keeps his old orders (+0x8e4.. copied back).
+          m.w32(p + 0xaac, H.markTarget(m, p, 1));
+          {
+            const v = m.i32(p + 0x8f4);
+            const b = ball();
+            if (!((v === 0x4b0 || v === 0x57d || v === 0x57e) && m.i32(b + 8) > m.i32(b + 0x3f20) &&
+                  m.i32(p + 0x64) > 0x28 && F.i32(0x40) !== 0 && A.roll(m, p, 0xbb0, 2) !== 0)) { at = 0x94baae; continue; }
+          }
+          {
+            const r = IP.interceptPoint(fm, p, p + 0x8bc, p + 0x8c0, FBASE + 0x48, 0x100a);
+            m.w32(p + 0x8d0, r);
+            let late = r <= -1;
+            if (!late) {
+              const sp = Mv.paceA(m, p);
+              let a = L4.arrivalTick(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), sp, 4);
+              if (L4.ballPastLine(m, p, m.u32(p + 0x70)) & 0xff) a = (a - 2) | 0;
+              if (a > m.i32(p + 0x8d0)) late = true;
+              else {
+                const e = m.i32(mt() + 0x1ec);
+                if (e !== -1 && a > e) late = true;
+              }
+            }
+            if (late) {
+              for (let o = 0; o < 0x28; o += 4) m.w32(p + 0x8bc + o, m.i32(p + 0x8e4 + o));
+              at = 0x957562; continue;
+            }
+            if (F.i32(0x48) < 0xf) {
+              const hh = KP.headingToFull(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+              F.w32(0x1c, hh);
+              m.w32(p + 0x8bc, (m.i32(p + 0x8bc) - feetX(hh)) | 0);
+              m.w32(p + 0x8c0, (m.i32(p + 0x8c0) - feetY(F.i32(0x1c))) | 0);
+              m.w32(p + 0x8cc, 0x19e);
+            } else m.w32(p + 0x8cc, 0x1c4);
+            m.w32(p + 0x8c4, Mv.paceA(m, p));
+            m.w32(p + 0x8d8, 4);
+            at = 0x957562; continue;
+          }
+        }
+        // Past his line +0x84: hold the offside line (008ca8c0 into F+0x38)
+        // 0x28 behind it (0x193). Else a set-piece holder (+0x9c4 & 0x5c0)
+        // sends him to his restart move (00928d20); 0x19b / 0x19c wait.
+        case 0x94baae: {
+          if (A.pastOf84(m, p, m.i32(p + 0x4c)) & 0xff) {
+            S.judgeOffside(fm, p, p, FBASE + 0x38, 0);
+            const g = F.i32(0x38);
+            if (g > -0x28) {
+              m.w32(p + 0x8bc, m.i32(p + 0x48));
+              const f = fl(), y = m.i32(p + 0x4c);
+              m.w32(p + 0x8c0, f ? ((y - g - 0x28) | 0) : ((y + g + 0x28) | 0));
+              m.w32(p + 0x8c4, g > 0xa ? Mv.paceB(m, p) : Mv.paceC(m, p));
+              m.w32(p + 0x8d8, 0x10);
+              m.w32(p + 0x8cc, 0x193);
+              at = 0x957562; continue;
+            }
+          }
+          const v = m.i32(p + 0x8f4);
+          if (v === 0x19b || v === 0x19c) { m.w32(p + 0x8cc, 0x19c); at = 0x957562; continue; }
+          const h = m.u32(mt() + 0x423f8);
+          if (h === 0 || !(m.u32(h + 0x9c4) & 0x5c0)) { at = 0x94bb88; continue; }
+          FR.restartMove(m, p, 0);
+          at = 0x957562; continue;
+        }
+        // The common end: with a wall to form (MATCH+0x42680) the wall spot.
+        case 0x957562:
+          if (m.u32(mt() + 0x42680) !== 0) H.wallSpot(m, p);
+          return 0;
+        default:
+          return at;
+      }
+    }
+  }
+
+  const api = { root4c, NotPorted, Frame };
+  if (node && typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CMFourCRoot4c = api;
+})(this);
