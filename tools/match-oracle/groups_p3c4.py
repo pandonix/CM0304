@@ -17,7 +17,7 @@ or PROBE_WHOLE, dump).
     to dump + 0x80, and the call returns.
 
     groups_p3c4.py cover [n] [lo hi]      branch directions in [lo, hi) and the frontier stops
-    groups_p3c4.py samples                real samples that reproduce -> m4-p3c4-real-*
+    groups_p3c4.py samples [--check]      real samples that reproduce -> m4-p3c4-real-*
 """
 import collections
 import glob
@@ -720,6 +720,155 @@ def scenario(rec, r, p, kind):
         race_feet(rec, r, p)
     if kind == 'chal2':
         race_feet(rec, r, p, 'challenge')
+    if kind == 'pend':
+        pend_route(rec, r, p)
+    if kind == 'press2':
+        press_more(rec, r, p)
+    if kind == 'loose2':
+        loose_more(rec, r, p)
+
+
+def loose_more(rec, r, p):
+    """A ball he can get to first near his own goal (0x9245f7) with a
+    holder set after all (+0x423f8, 0x9249bb) or the man he marks dealt
+    with (+0x42680, 0x924f77), his team-mates away (0x924899)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    scenario(rec, r, p, pick(['loose', 'mark', 'last']))
+    team = mc.u32(p + 0x6c)
+    if r.random() < 0.6:
+        rec.i32(m + 0x423f8, pick(w.players))
+    if r.random() < 0.4:
+        rec.i32(m + 0x42680, pick(w.players))
+        rec.i32(m + 0x6d8, pick([0, 5, 0x1d]))
+    if r.random() < 0.3:
+        rec.i32(p + 0x64, pick([0, 5, 0x14]))   # 0x924f3e: slow enough to challenge
+    q = mc.u32(p + 0xac4)
+    if q and r.random() < 0.7:
+        # the man he marks within 0x3c of his own goal point (00905080, 0x92541c)
+        rec.i32(q + 0x48, mc.i32(q + 0x80) + r.randint(-20, 20))
+        rec.i32(q + 0x4c, (mc.i32(q + 0x78) if mc.u8(q + 0x5b) else 0) + r.randint(-20, 20))
+        k = mc.u32(team + 0x52c)
+        if k and r.random() < 0.7:
+            # his team's +0x52c man nearer still (0x9253a3 on to 0x92540a)
+            rec.i32(k + 0x48, mc.i32(k + 0x80))
+            rec.i32(k + 0x4c, mc.i32(k + 0x78) if mc.u8(k + 0x5b) == 0 else 0)
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+    if r.random() < 0.6:
+        # the ball 0x50..0xc8 from his goal point at now + 4 / +0x1ec (0x924704)
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        for t in (now + 4, mc.i32(m + 0x1ec)):
+            if b <= t <= e and t - b < 1000:
+                k = ball + 0x58 + (t - b) * 16
+                bx = mc.i32(p + 0x80) + pick([0x55, 0x70, 0xa0, -0x60])
+                rec.i32(k, bx)
+                rec.i32(k + 4, gy)
+                if r.random() < 0.5:
+                    # standing there already: arrival by +0x8d0 (0x9249af)
+                    rec.i32(p + 0x48, bx + r.randint(-6, 6))
+                    rec.i32(p + 0x4c, gy + r.randint(-6, 6))
+    if r.random() < 0.5:
+        # nobody of his near the point (KH.matesNear 0: roll(0) = 0)
+        for q in w.players:
+            if q != p and mc.u32(q + 0x6c) == team and r.random() < 0.9:
+                rec.i32(q + 0x48, mc.i32(q + 0x48) // 4)
+
+
+def press_more(rec, r, p):
+    """The press (0x9240e6 .. 0x9244d5) with a late run still going
+    (0x9241be / 0x9241ed), the arrival against the claimer's tick
+    (+0x423dc / +0x423e0, 0x9243bd) and the rolls on +0xb8c / +0xb90 /
+    +0xc20 at either end (0x923fb8, 0x9242b7, 0x9243a7)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda x: r.random() < x
+    scenario(rec, r, p, 'press')
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    team = mc.u32(p + 0x6c)
+    if P(0.5):
+        rec.i32(m + 0x42408, 0)
+    if P(0.6):
+        rec.i32(p + 0x8f4, pick(LATE5[:3]))
+        rec.i32(p + 0x8d0, now + pick([1, 2, 5, 10, 30]))
+    if P(0.5):
+        rec.i32(p + 0x24, mc.i32(ball + 4) + pick([1, 5]))
+    if P(0.5):
+        rec.i32(m + 0x423dc, pick(w.players))
+        rec.i32(m + 0x423e0, pick([-1, now, now + 2, now + 10, now + 60]))
+    elif P(0.5):
+        rec.i32(m + 0x423dc, 0)
+    for o, v in ((0xb8c, [-2, 0, 5, 30]), (0xb90, [-5, -3, -3, -2, 0, 5, 30]), (0xc20, [0, 1, 5, 30])):
+        if P(0.4):
+            rec.i32(p + o, pick(v))
+    if P(0.3):
+        rec.i32(p + 0x30, pick([0, 10, 26, 40]))
+    fuzz_more(rec, r, p)
+    if P(0.6):
+        # through 0x9240e6 to 0x924157: +0x6d4 short of his line +0x84, a
+        # quicker man in the field, the ball's last point near him
+        rec.i32(m + 0x6d4, mc.i32(p + 0x84) + pick([-60, -5, 5, 60]))
+        rec.i32(m + 0x6d0, mc.i32(p + 0x48) + r.randint(-200, 200))
+        rec.i32(p + 0x64, pick([0, 5, 0x14]))
+        if P(0.6):
+            # a late run still going (0x9241be -> 0x9241ed)
+            rec.i32(p + 0x8f4, pick(LATE5[:3]))
+            rec.i32(p + 0x8d0, now + pick([2, 5, 10, 30]))
+            rec.i32(m + 0x423e0, pick([-1, -1, now + 40]))
+            rec.i32(p + 0x24, mc.i32(ball + 4) + pick([1, 5, -3]))
+        if P(0.4):
+            rec.i32(p + 0xc20, pick([0, 1]))     # 0x9242b7: the second draw 0
+        if P(0.4):
+            rec.i32(p + 0xb8c, pick([30, 100]))  # 0x9243a7: a draw above 0
+        b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+        if 0 <= e - b < 1000:
+            k = ball + 0x58 + (e - b) * 16
+            rec.i32(k, mc.i32(p + 0x48) + r.randint(-60, 60))
+            rec.i32(k + 4, mc.i32(p + 0x4c) + r.randint(-60, 60))
+
+
+def pend_route(rec, r, p):
+    """0x9226b4 -> 0x922854 -> 0x9229ac: late with no holder, his run
+    (+0x8d0) still going, the last man (+0x42408) due at +0x1ec within it
+    but himself due 8+ ticks later (+0x34), the ball at that man's feet at
+    +0x1ec (0090f5c0), and he the pending man (+0x42684, 008f4420)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    race_feet(rec, r, p, pick(['race', 'challenge']))
+    q = mc.u32(m + 0x42408)
+    if not q:
+        return
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    rec.i32(p + 0x8f4, pick(LATE5[:3]))
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(p + 0x8d0, now + pick([10, 20, 40]))
+    rec.i32(p + 0x34, now + pick([1, 10, 30]))
+    b = mc.i32(ball + 4)
+    rec.i32(p + 0x24, b + pick([1, 5, 30]))
+    t1 = now + pick([1, 2, 3])
+    rec.i32(m + 0x1ec, t1)
+    rec.i32(q + 0x34, t1 + pick([8, 10, 16, 30]))
+    rec.i32(p + 0x64, pick([0x258, 0x320, 0x3e8]))
+    if r.random() < 0.7:
+        rec.i32(m + 0x42684, p)
+    # the ball at his feet at +0x1ec: his history entry there (+0x14, 0x1c
+    # a tick from +0x24) gives the place and heading 008c6af0 reads
+    hist, start = mc.u32(q + 0x14), mc.i32(q + 0x24)
+    if not hist or not (start <= t1 < start + 8):
+        return
+    e = hist + (t1 - start) * 0x1c
+    hq = r.randint(0, 359)
+    dx, dy = mc.i32(e), mc.i32(e + 4)
+    rec.i16(e + 0x10, hq)
+    fx, fy = mc.i32(0xdbf120 + hq * 0x3c), mc.i32(0xdbf124 + hq * 0x3c)
+    if 0 <= t1 - b < 1000:
+        k = ball + 0x58 + (t1 - b) * 16
+        rec.i32(k, dx + fx + r.randint(-5, 5))
+        rec.i32(k + 4, dy + fy + r.randint(-5, 5))
+        rec.i32(k + 8, pick([0, 0, 5]))
 
 
 def race_feet(rec, r, p, base='race'):
@@ -739,7 +888,16 @@ def race_feet(rec, r, p, base='race'):
     if t1 <= now or r.random() < 0.2:
         t1 = now + pick([1, 1, 2, 4])
         rec.i32(m + 0x1ec, t1)
-    tq = t1 + pick([1, 2, 3, 0, -1])            # 0 / -1: both due by now + 1 (0x923740)
+    tq = t1 + pick([1, 2, 3, 0, -1, 9, 12, 16])  # 0 / -1: both due by now + 1 (0x923740);
+    # 9..16: he gets there 8+ ticks before the last man (0x922854 -> 0x9229ac)
+    if r.random() < 0.4:
+        rec.i32(m + 0x42684, p)                 # 008f4420: he is the pending man
+    if r.random() < 0.25:
+        # the last man quick and holding (+0x9c1), he quicker still (0x923418)
+        rec.i8(q + 0x9c0, 0)
+        rec.i8(q + 0x9c1, 1)
+        rec.i32(q + 0x64, pick([0x3e8, 0x320]))
+        rec.i32(p + 0x64, pick([0x258, 0x320, 0x3e8]))
     rec.i32(q + 0x34, tq)
     rec.i8(q + 0x9c0, 0)
     hq = r.randint(0, 359)
@@ -995,6 +1153,14 @@ def fuzz_more(rec, r, p):
     if P(0.2):
         rec.i8(m + 0x144, pick([0, 1]))
         rec.i32(m + 0x42410, pick([0, p] + mates[:2] + them[:2]))
+    if P(0.1):
+        rec.i32(m + 0x42684, p)                 # 008f4420: he is the pending man
+    if P(0.15) and mates:
+        # his own man as the last man (0x9238ac, 0x9240cd)
+        rec.i32(m + 0x42408, pick(mates))
+        rec.i32(m + 0x1ec, pick([-1, now + 1, now + 3, now + 10]))
+    if P(0.15):
+        rec.i32(p + 0x64, pick([0, 5, 0x14, 0x1e, 0x200, 0x258]))
     if P(0.12):
         # someone exactly on his goal-side spot (+0x80, 008c6240): 008d0750
         # has no second answer there (0x922962, 0x9250ed)
@@ -1147,14 +1313,14 @@ for _k in range(3, 35, 4):
 
 def gen_race2(rec, r):
     """The race or the challenge with the last man due late (race_feet)."""
-    return gen_scene(rec, r, r.choice(['race2', 'chal2']))
+    return gen_scene(rec, r, r.choice(['race2', 'chal2', 'pend']))
 
 
 for _k in range(0, 35, 4):
     GROUPS[f'm4-p3c4-race-{_k:02d}'] = (giant_world(_k), gen_race2, 0.5)
 
 
-ALL_KINDS = SCENARIOS + ['markx', 'late', 'race2', 'chal2', 'airc']
+ALL_KINDS = SCENARIOS + ['markx', 'late', 'race2', 'chal2', 'airc', 'pend', 'press2', 'loose2']
 
 
 def gen_combo(rec, r):
@@ -1175,6 +1341,25 @@ def gen_combo(rec, r):
 
 for _k in range(1, 35, 3):
     GROUPS[f'm4-p3c4-combo-{_k:02d}'] = (giant_world(_k), gen_combo, 1.0)
+
+
+def gen_press2(rec, r):
+    """The press with a late run and the rolls at both ends (press_more)."""
+    return gen_scene(rec, r, 'press2')
+
+
+for _k in range(2, 35, 4):
+    GROUPS[f'm4-p3c4-press-{_k:02d}'] = (giant_world(_k), gen_press2, 0.5)
+
+
+def gen_loose2(rec, r):
+    """The loose ball near his own goal with a holder or a dealt-with man
+    (loose_more)."""
+    return gen_scene(rec, r, 'loose2')
+
+
+for _k in range(0, 35, 4):
+    GROUPS[f'm4-p3c4-loose-{_k:02d}'] = (giant_world(_k), gen_loose2, 0.5)
 
 
 def gen_air(rec, r):
@@ -1269,8 +1454,60 @@ def gates(groups, n):
         print('  missing:', ' '.join(missing))
 
 
+# -- real-match samples (P3-C6) -------------------------------------------------------
+
+def samples(recheck=False):
+    """Every traced sample of 00921510 checked on the oracle (cached in
+    match-samples/p3c4-check.json); those that reproduce become the plain
+    (no probe) fixtures m4-p3c4-real-*. Without a probe the port throws
+    NotPorted where the giant hands over to the 4c root 0094a690."""
+    import groups_p3f as PF
+    import check_samples as cs
+    S = PF.SAMPLES
+    check = os.path.join(S, 'p3c4-check.json')
+    done = {} if recheck or not os.path.exists(check) else json.load(open(check))
+    todo = []
+    for f in PF.sample_files():
+        doc = json.load(open(f))
+        for k, c in enumerate(doc.get('cases', ())):
+            key = f'{os.path.relpath(f, S)}:{k}'
+            if c['calls'][0]['fn'] == f'{GIANT415:08x}' and key not in done:
+                todo.append((doc['world_ref'], f, k, key))
+    ck = cs.Checker()
+    for ref, f, k, key in sorted(todo):
+        doc = json.load(open(f))
+        try:
+            done[key] = ck.run(cs.world(ref), doc['cases'][k], ref)
+        except oracle_lib.OracleError as e:
+            done[key] = str(e)[:120]
+    json.dump(done, open(check, 'w'))
+    out_dir = oracle_lib.OUT
+    for old in glob.glob(os.path.join(out_dir, 'm4-p3c4-real-*.json')):
+        os.remove(old)
+    n = files = 0
+    for f in PF.sample_files():
+        doc = json.load(open(f))
+        keep = [c for k, c in enumerate(doc.get('cases', ()))
+                if c['calls'][0]['fn'] == f'{GIANT415:08x}'
+                and done.get(f'{os.path.relpath(f, S)}:{k}', 'x') is None]
+        if not keep:
+            continue
+        keep = [dict(c, calls=[dict(x, ret=None) for x in c['calls']]) for c in keep]
+        name = 'm4-p3c4-real-' + os.path.relpath(f, S).replace(os.sep, '-')[:-5]
+        out = dict(doc, group=name, world_ref='match-samples/' + doc['world_ref'], cases=keep)
+        with open(os.path.join(out_dir, name + '.json'), 'w') as fh:
+            json.dump(out, fh, separators=(',', ':'))
+        n += len(keep)
+        files += 1
+    bad = collections.Counter(str(v).split(':')[0][:60] for v in done.values() if v is not None)
+    print(f'{len(done)} samples of {GIANT415:08x}: {n} reproduce ({files} files); not reproducing: {dict(bad)}')
+
+
 def main(argv):
     oracle_lib.set_target('4.1.5')
+    if argv[:1] == ['samples']:
+        samples('--check' in argv)
+        return
     if argv[:1] == ['gates']:
         groups = [g for g in GROUPS if re.search(argv[2] if len(argv) > 2 else 'giant|scene', g)]
         gates(groups, int(argv[1]) if len(argv) > 1 else 150)
