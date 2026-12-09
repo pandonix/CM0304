@@ -57,8 +57,9 @@ def root_samples():
     return out
 
 
-def root_world(k):
-    class W(L.WorldSnap):
+def root_world(k, events=False):
+    import groups_p2l4 as L4
+    class W(L4.EventWorld if events else L.WorldSnap):
         FN, K = ROOT415, k
 
         def build(self):
@@ -69,7 +70,7 @@ def root_world(k):
             finally:
                 L.sample_cases = orig
             self.dump = self.mc.alloc(0x100)
-    W.__name__ = f'Root4cSnap{k}'
+    W.__name__ = f'Root4c{"Ev" if events else ""}Snap{k}'
     return W
 
 
@@ -1317,6 +1318,374 @@ FOCUS_C5 = [f_hold, f_hold, f_hold, f_hold, f_free, f_meetman, f_meetman, f_side
             f_far, f_far, f_far, f_far]
 for _k in range(1, NS, 3):
     GROUPS[f'm4-p3c3-c5-{_k:02d}'] = (root_world(_k), gen_c5, 0.3)
+
+
+# ---- P3-C7: 00950100 onwards ---------------------------------------------
+
+SET7 = [0x198, 0x1a2, 0x1a6, 0x1a3, 0x19a, 0x1a0, 0x1a1]
+
+
+def _gate(r, *ks):
+    """A version on one of the gates K given: K-1, K or K+1."""
+    k = r.choice(ks)
+    return k + r.choice([-1, 0, 1])
+
+
+def f_c7_head(rec, r, p):
+    """00950100..00950795: the fast-player check, who he presses, the
+    keeper gap, the box checks and the challenge (0091cd80)."""
+    f_far(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    team = mc.u32(p + 0x6c)
+    b = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    rec.i16(m + 6, _gate(r, 0xca, 0xcc, 0xd5, 0xd1))
+    rec.i32(p + 0x64, pick([0, 0, 0xe, 0xf, 0x10, 0x1e, 0x1f, 0x32, 0x33, 0xc7, 0xc8, 0xc9, 0x100]))
+    rec.i8(p + 0x9b8, pick([0, 1, 1, 2, 3, 4]))
+    rec.i32(p + 0x8f4, pick(LATE6 + SET7 + [0, 0, 0x4b0, 0x4b1, 0x194, 0x1a6]))
+    rec.i32(m + 0x6d8, pick([0, 0xa, 0xb, 0xf, 0x10, 0x13, 0x14, 0x1d, 0x1e, 40]))
+    rec.i32(m + 0x6dc, pick([0, 0x12c, 0x12d, 500]))
+    if P(0.3):
+        rec.i32(p + 0xac4, pick(mates[:3] + [0]))
+    if P(0.4):
+        rec.i32(p + 0xaac, pick([0, 0, mc.u32(m + 0x42408)] + them[:2] + mates[:1]))
+    if P(0.4):
+        rec.i32(m + 0x42410, pick([0, p] + mates[:2] + them[:1]))
+        rec.i32(m + 0x14c, pick([0, 1]))
+    if P(0.3):
+        rec.i32(m + 0x42414, pick([0] + mates[:2] + them[:1]))
+    if P(0.4):
+        q = pick(mates[:2] + them[:2] + [0])
+        rec.i32(m + 0x42408, q)
+        if q:
+            rec.i32(q + 0x8f4, pick([0, 0xcd, 0xcf, 0xce]))
+    rec.i8(p + 0xaa7, pick([0, 1, 1]))
+    rec.i32(m + 0x42680, 0 if P(0.9) else 1)
+    rec.i32(m + 0x5ec0, pick([0, 0, 0, 1]))
+    rec.i32(m + 0x423f8, pick([0, 0, 0] + them[:1]))
+    k = mc.u32(team + 0x52c)
+    if k and P(0.4):
+        rec.i32(p + 0x4c, mc.i32(k + 0x4c) + pick([-0xc9, -0xc8, 0xc8, 0xc9, r.randint(-400, 400)]))
+        rec.i8(mc.u32(team + 0x444) + 0x890, pick([0, 0, 1]))
+    if P(0.4):
+        rec.i32(p + 0x8d0, now + pick([-1, 0, 1, 3]))
+        rec.i32(b + 4, mc.i32(p + 0x24) + pick([-1, 0, 1]))
+        rec.i32(m + 0x1ec, now + pick([-1, 0, 1, 5]))
+    if P(0.3):
+        rec.i32(b + 0x10, now + pick([0, 8, 9, 10, 0x10, 0x11, 0x12, 30]))
+    if P(0.3):
+        rec.i16(b + 0x3eec, (mc.u16(p + 0x50) + pick([0x27, 0x28, 0x29, -0x28, 0, 100])) % 360)
+    if P(0.3):
+        rec.i32(p + 0x84, mc.i32(p + 0x4c) + pick([-1, 1, r.randint(-300, 300)]))
+    if P(0.3):
+        rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~7) | pick([0, 1, 2, 4, 6]))
+    if P(0.3):
+        rec.i32(p + 0xb90, pick([-4, -4, 0, 20]))
+    if P(0.3):
+        rec.i32(p + 0x890, pick([0, 0, 1]))
+    if P(0.2):
+        # the +0x11c spot in (or out of) the attacked box
+        L = mc.i32(p + 0x78)
+        own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+        rec.i32(m + 0x11c, mc.i32(p + 0x80) + r.randint(-100, 100))
+        rec.i32(m + 0x120, pick([L - 60, 60, L // 2]) if own else pick([60, L - 60, L // 2]))
+        rec.i32(m + 0x6d8, pick([0xf, 0x10, 30]))
+    if P(0.25):
+        # late, beaten to the ball: the events 0x211d / 0x211e (00950685)
+        rec.i32(p + 0x8f4, pick(LATE6[:3]))
+        rec.i32(p + 0x64, pick([0x10, 0x11, 0x14, 0x20]))
+        rec.i32(p + 0x8d0, now + pick([-1, 0, 0, 1]))
+        rec.i32(m + 0x1ec, now + pick([0, 1, 5, 20]))
+        q = pick(them[:2] + mates[:1]) if them else 0
+        rec.i32(m + 0x42408, q)
+        rec.i32(m + 0x6d8, pick([0xf, 0x10, 30]))
+        rec.i32(p + 0x48, mc.i32(b + 0x30) + pick([-300, 300, 100, 20]))
+        rec.i32(p + 0x4c, mc.i32(b + 0x34) + pick([-300, 300, 100, 20]))
+        rec.i32(p + 0xac4, pick([0, 0] + them[:1]))
+        rec.i32(m + 0x42680, 0)
+        rec.i32(m + 0x42410, 0)
+        rec.i32(m + 0x42414, 0)
+        rec.i32(m + 0x5ec0, 0)
+
+
+def f_c7_wing(rec, r, p):
+    """00950795..00950cd0: pressing his man, then out to the wing (0x1ad,
+    0x1af) by the +0x887 / 0x80 / 0x800 bits and the draws."""
+    f_c7_head(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    if P(0.8):
+        c = pick(them[:4]) if them else 0
+        rec.i32(p + 0xac4, c)
+        rec.i8(p + 0x9b8, pick([2, 3, 4]))
+        rec.i32(p + 0x8f4, pick([0, 0, 0x1a6]))
+        rec.i32(m + 0x42680, 0)
+        rec.i32(p + 0x890, pick([0, 0, 1]))
+        rec.i32(p + 0xbf4, pick([-2, 0, 5, 20]))
+        rec.i8(p + 0x9bb, 1)
+        rec.i32(p + 0x8b0, pick([0, 5, 50]))
+        rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~1) | pick([0, 0, 0, 1]))
+        a = pick([0, 0, c] + them[:2])
+        rec.i32(p + 0xaac, a)
+        if a:
+            rec.i16(a + 0x808, pick([0, 50, 100, 200]))
+            rec.i32(a + 0xa8c, pick([0x1770, 0x1771, 9000, 100]))
+            rec.i32(a + 0x48, mc.i32(p + 0x48) + pick([0x96, 0x97, 50, 300]))
+            rec.i32(a + 0x4c, mc.i32(p + 0x4c))
+        rec.i16(mc.u32(p + 0x6c) + 0x24, pick([50, 100, 150]))
+    rec.i16(m + 6, _gate(r, 0xd5, 0xd1, 0xca))
+    rec.i8(p + 0xaa7, pick([1, 1, 0]))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x8f0) | pick([0, 0x20, 0x40, 0x60, 0x80, 0x800, 0x880, 0x700]))
+    rec.i8(p + 0x887, pick([0, 1, 2, 3, 4, 6]))
+    rec.i32(p + 0xc6c, pick([0, 8, 0x20, 0x28]))
+    rec.i8(p + 0x9ba, pick([0, 1, 1]))
+    L = mc.i32(p + 0x78)
+    own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+    line = mc.i32(mc.u32(p + 0x70) + 0x578)
+    rec.i32(p + 0x4c, line + pick([-0x79, -0x78, -0x77, 0x77, 0x78, 0x79, r.randint(-300, 300)]))
+    rec.i32(m + 0x6d4, line + pick([-0x97, -0x96, -0x95, 0x95, 0x96, 0x97, -400, 400, r.randint(-600, 600)]))
+    rec.i32(m + 0x6d0, pick([0x10, 0x78, 0x100, mc.i32(p + 0x7c) - 0x10, r.randint(0, mc.i32(p + 0x7c))]))
+    rec.i32(p + 0x48, pick([0x10, 0x60, mc.i32(p + 0x7c) - 0x60, r.randint(0, mc.i32(p + 0x7c))]))
+    rec.i32(p + 0xbac, pick([-25, 0, 3, 10]))
+    rec.i32(p + 0x348, pick([0, 5, 20, 40]))
+    rec.i32(p + 0xb94, pick([-2, 0, 5, 20]))
+    rec.i32(p + 0x64, pick([0, 0x14, 0x64, 0xc8, 0xc9]))
+    c = mc.u32(p + 0xac4)
+    if c:
+        rec.i32(c + 0x48, pick([0x30, mc.i32(p + 0x7c) - 0x30, r.randint(0, mc.i32(p + 0x7c))]))
+        rec.i32(c + 0x4c, pick([r.randint(0, 300), L - r.randint(0, 300), r.randint(0, L)]))
+
+
+def f_c7_cell(rec, r, p):
+    """00950cd0..00951487: the open-cell flags, his man near the far end,
+    the draws towards an open cell (00909a90) and 0x194."""
+    f_c7_wing(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    rec.i16(m + 6, _gate(r, 0xd5, 0xd1, 0xca, 0xd5))
+    rec.i8(p + 0x9ba, 0 if P(0.5) else 1)
+    L = mc.i32(p + 0x78)
+    own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+    far = lambda d: L - d if own else d
+    rec.i32(p + 0x4c, pick([far(299), far(300), far(301), far(0x1c1), far(0x1c2), far(0x1c3), far(100), r.randint(0, L)]))
+    if P(0.6):
+        c = pick(mates[:3] + them[:2]) if mates else 0
+        rec.i32(p + 0xac4, c)
+        if c:
+            rec.i8(c + 0x9c0, pick([0, 0, 1]))
+            rec.i32(c + 0x4c, pick([far(299), far(301), far(50), r.randint(0, L)]))
+            rec.i8(c + 0x882, mc.u8(c + 0x882) & ~6 | pick([0, 2]))
+    rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~7) | pick([0, 1, 2, 4, 6, 6]))
+    rec.i32(p + 0xc6c, pick([0, 8, 0x20, 0x28]))
+    rec.i32(p + 0x84, mc.i32(p + 0x4c) + pick([-1, 1, -100, 100]))
+    rec.i32(p + 0xbac, pick([-25, 0, 3, 10]))
+    rec.i32(p + 0xba0, pick([-5, 0, 5, 20]))
+    rec.i32(p + 0xb94, pick([-2, 0, 5, 20]))
+    rec.i32(p + 0xbf4, pick([-2, -2, 0, 5]))
+    rec.i32(p + 0x9bb, 1)
+    rec.i32(p + 0x8b0, pick([0, 20, 50, 100]))
+    rec.i32(p + 0x8f4, pick([0x194, 0x194, 0, 0x1a6]))
+    rec.i32(p + 0x34, mc.i32(m + 0xb0) + pick([0, 1, 5]))
+    rec.i32(p + 0xb90, pick([-4, 0, 20]))
+    rec.i32(p + 0xba4, pick([-9, 0, 20]))
+    tm = mc.u32(p + 0x6c)
+    rec.i8(tm + 0x570, pick([0, 0, 1]))
+    rec.i8(mc.u32(tm + 0x444) + 0x890, pick([0, 0, 1]))
+    rec.i32(m + 0x423f8, pick([0, them[0] if them else 0]))
+    rec.i32(p + 0x64, pick([0, 0x14, 0x64, 0x12c, 0x12d]))
+
+
+def f_c7_restart(rec, r, p):
+    """00951487..00951774: the +0xb8c draw, restarts (+0x5ec0 / 0x5ed0)
+    and the marking set; the far-end / attacked-box exits."""
+    f_c7_head(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    now = mc.i32(m + 0xb0)
+    rec.i32(p + 0xac4, pick([0, 0, 0] + them[:2] + mates[:1]))
+    rec.i32(p + 0xb8c, pick([-1, -1, 0, 5]))
+    rec.i32(p + 0xb90, pick([-4, -4, 0, 20]))
+    rec.i32(p + 0xba4, pick([-9, -9, 0, 20]))
+    rec.i32(p + 0x8f4, pick(SET7 + [0, 0, 0x57b, 0x646, 0x4b6, 0x642, 0x579, 0x57c, 0x644, 0x4b8,
+                                     0x70e, 0x6aa, 0x5df, 0x51b, 0x457]))
+    s = pick([0, 0] + [mc.u32(p + 0x6c), mc.u32(p + 0x70)])
+    rec.i32(m + 0x5ec0, s)
+    rec.i32(m + 0x42424, pick([0, 0, 1]))
+    rec.i32(m + 0x5ed0, now - pick([0x4f, 0x50, 0x51, 0, 10]))
+    rec.i8(p + 0x9ba, pick([0, 1]))
+    rec.i8(mc.u32(p + 0x6c) + 0x570, pick([0, 0, 1]))
+    q = pick(mates[:2] + them[:2] + [0])
+    rec.i32(m + 0x42408, q)
+    if q:
+        rec.i32(q + 0x8f4, pick([0, 0xcd, 0xcf]))
+    a = pick([0, 0] + them[:2] + mates[:1])
+    rec.i32(p + 0xaac, a)
+    if a:
+        rec.i32(a + 0x4c, pick([_y_near(r, mc, a, True), r.randint(0, mc.i32(a + 0x78))]))
+        rec.i8(a + 0x882, mc.u8(a + 0x882) & ~6 | pick([0, 2]))
+    rec.i32(m + 0x6d4, pick([_y_near(r, mc, p, mc.u32(m + 0x5ebc) != mc.u32(p + 0x6c)), r.randint(0, mc.i32(p + 0x78))]))
+    rec.i32(m + 0x6d0, mc.i32(p + 0x80) + r.randint(-200, 200))
+    c = pick(mates[:2] + [0])
+    rec.i32(m + 0x42410, c)
+    if c:
+        rec.i8(c + 0x882, mc.u8(c + 0x882) | pick([0, 1]))
+
+
+def f_c7_man(rec, r, p):
+    """00951774..00951ed5: his man an opponent: the marking checks on
+    +0x9b8 / +0x9b9 / +0xac0 / +0x9c0 / +0x9c1, the keeper pair and the
+    wing posts."""
+    f_c7_restart(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    mates, them = _sides(rec, p)
+    now = mc.i32(m + 0xb0)
+    if not them:
+        return
+    c = pick(them[:5])
+    opp = mc.u32(p + 0x70)
+    if P(0.2) and mc.u32(opp + 0x530):
+        c = mc.u32(opp + 0x530)
+    rec.i32(p + 0xac4, c)
+    rec.i32(m + 0x5ec0, 0)
+    rec.i32(p + 0xb8c, pick([-1, 5]))
+    rec.i16(m + 6, _gate(r, 0xc9, 0xd2, 0xd9, 0xdb, 0xdc))
+    rec.i8(p + 0x9b8, pick([0, 1, 2, 3, 4]))
+    rec.i8(p + 0x9b9, pick([0, 1, 1, 2, 3]))
+    rec.i8(p + 0x9ba, pick([0, 1, 1]))
+    rec.i32(p + 0x64, pick([0, 0x32, 0x3b, 0x3c, 0x3d, 0x63, 0x64, 0x65, 0x77, 0x78, 0x79, 0x95, 0x96, 0xb4, 0xb5, 0xc8, 0xf9, 0xfa]))
+    rec.i32(c + 0xac0, pick([0, 0, 1, 2, 3]))
+    rec.i8(c + 0x9c0, pick([0, 0, 1]))
+    rec.i8(c + 0x9c1, pick([0, 0, 1]))
+    rec.i8(c + 0x8a2, pick([0, 1]))
+    e = pick(them[:3] + mates[:2] + [0, p])
+    rec.i32(c + 0xab0, e)
+    if e:
+        rec.i32(e + 0x64, mc.i32(p + 0x64) + pick([-1, 0, 1]))
+    rec.i32(mc.u32(p + 0x6c) + 0x56c, pick([0, 0, 1, 2]))
+    a = pick([c, c, 0] + them[:2])
+    rec.i32(p + 0xaac, a)
+    rec.i32(p + 0xaa8, pick([a, c, 0]))
+    rec.i32(c + 0x48, mc.i32(p + 0x48) + pick([-0x65, -0x64, 0x64, 0x65, 0x4b, 0x4c, 0x96, -0x97, 0xc8, -0xc7, r.randint(-300, 300)]))
+    rec.i32(c + 0x4c, mc.i32(p + 0x4c) + pick([r.randint(-200, 200), 0x3c, 0x3d, -0x3c]))
+    rec.i32(p + 0x8fc, now + pick([-0x11, -0x10, -0xf, 0]))
+    rec.i32(p + 0x34, now + pick([0, 1]))
+    rec.i8(p + 0x906, pick([mc.u8(c + 0x830), 9]))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x886) | pick([0, 0x80, 0x800, 2, 4]))
+    rec.i8(p + 0x883, pick([0, 2, 4, 8, 0xc]))
+    rec.i16(p + 0x888, pick([0, 0x80, 0x100, 0x200, 0x400, 0x800]))
+    rec.i32(p + 0x890, pick([0, 0, 1]))
+    rec.i32(p + 0x8b4, pick([c, c, 0, p]))
+    rec.i8(p + 0x9bb, pick([1, 1, 0]))
+    rec.i8(c + 0x9bb, pick([1, 0]))
+    rec.i32(c + 0x8b4, pick([p, 0] + mates[:2]))
+    rec.i32(c + 0x8b0, pick([0, 10, 0x14, 0x15, 0x32, 0x33, 60]))
+    rec.i32(c + 0x8b8, pick([0, 1]))
+    if P(0.4):
+        rec.i32(c + 0x3c, _y_near(r, mc, c, True))
+    k = mc.u32(mc.u32(p + 0x6c) + 0x52c)
+    if k and P(0.4):
+        rec.i32(c + 0x4c, mc.i32(k + 0x4c) + pick([-0x64, -0x63, 0x63, 0x64]))
+    rec.i32(p + 0x24, 0)
+    rec.i32(p + 0xba4, pick([-9, -9, 0, 20]))
+    rec.i32(p + 0xb90, pick([-4, 0, 20]))
+
+
+def f_c7_d9(rec, r, p):
+    """00951928: from 0xd9, F+0x2c, another man pressed, an action of the
+    set, over 0x3c, +0x9b9 over 1, his man near his goal and pressed."""
+    f_c7_man(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    c = mc.u32(p + 0xac4)
+    if not c or len(them) < 2:
+        return
+    rec.i16(m + 6, pick([0xd8, 0xd9, 0xda]))
+    rec.i32(p + 0xb90, 20)
+    rec.i32(p + 0xaac, pick([q for q in them if q != c][:3]))
+    rec.i32(p + 0x8f4, 0x1a6)
+    rec.i32(p + 0x64, pick([0x3d, 0x50, 0x80, 0xc0]))
+    rec.i8(p + 0x9b9, pick([2, 3]))
+    rec.i8(p + 0x9b8, pick([0, 1]))
+    rec.i32(c + 0xac0, 0)
+    rec.i8(p + 0xaa7, 0)
+    L = mc.i32(p + 0x78)
+    own = mc.u32(m + 0x5ebc) == mc.u32(p + 0x6c)
+    rec.i32(m + 0x6d4, L // 2)
+    # toGoal(c, false): from the goal at y = +0x78 when his +0x5b is set, else 0
+    Lc = mc.i32(c + 0x78)
+    d = pick([60, 100, 150, 0xb3, 0xb4, 0xb5])
+    rec.i32(c + 0x4c, Lc - d if mc.u8(c + 0x5b) else d)
+    rec.i32(c + 0x48, mc.i32(c + 0x80))
+    rec.i8(c + 0x9bb, 1)
+    rec.i32(c + 0x8b0, pick([0x13, 0x14, 0x15, 60]))
+
+
+def f_c7_posts(rec, r, p):
+    """0095208d..00952398: +0x9b9 1, his man wide (beside a post) in mid
+    pitch, the 0xd2 gate, +0xac0 against 1 / 2 / 3, the wing bits."""
+    f_c7_man(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    c = mc.u32(p + 0xac4)
+    if not c:
+        return
+    rec.i16(m + 6, pick([0xd1, 0xd2, 0xd3]))
+    rec.i32(p + 0xb90, 20)
+    rec.i32(p + 0x8f4, 0)
+    rec.i32(m + 0x5ec0, 0)
+    rec.i8(p + 0xaa7, 0)
+    rec.i8(p + 0x9b9, 1)
+    rec.i8(p + 0x9b8, 4)
+    rec.i8(p + 0x9bb, 0)
+    rec.i32(p + 0x64, pick([0x3c, 0x50, 0x80]))
+    rec.i32(mc.u32(p + 0x6c) + 0x56c, 0)
+    rec.i32(c + 0xac0, pick([0, 0, 1, 2, 3]))
+    rec.i8(c + 0x9bb, 0)
+    rec.i32(p + 0xaac, pick([0, 0, c] + [q for q in them if q != c][:2]))
+    L = mc.i32(p + 0x78)
+    rec.i32(m + 0x6d4, L // 2)
+    rec.i32(c + 0x4c, L // 2 + r.randint(-100, 100))
+    rec.i32(c + 0x3c, L // 2)
+    rec.i32(p + 0x48, mc.i32(p + 0x80) + r.randint(-40, 40))
+    rec.i32(c + 0x48, mc.i32(c + 0x80) + pick([-1, 1]) * pick([0x100, 0x180, 0x200]))
+    rec.i8(p + 0x883, pick([0, 2, 4, 8, 0xc]))
+    rec.i8(p + 0x889, pick([0, 2, 4, 8, 0xc]))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x186) | pick([0, 0x80, 0x100, 0x180]))
+    rec.i16(p + 0x888, pick([0, 0x80, 0x100]))
+    rec.i32(p + 0x890, pick([0, 0, 1]))
+
+
+def gen_c7(rec, r):
+    w = rec.w
+    if r.random() < 0.7:
+        reseed(rec, r, MATCH_RANDOM)
+    else:
+        scripted_draws(rec, r, MATCH_RANDOM, k=20, zero=r.choice([0.2, 0.5]))
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    if r.random() < 0.95:
+        fuzz_head(rec, r, p)
+    r.choice(FOCUS_C7)(rec, r, p)
+    return [probe_call(rec, p)]
+
+
+FOCUS_C7 = [f_c7_head, f_c7_head, f_c7_wing, f_c7_wing, f_c7_cell, f_c7_cell, f_c7_restart, f_c7_man, f_c7_man, f_c7_man,
+            f_c7_d9, f_c7_posts, f_c7_posts]
+for _k in range(2, NS, 3):
+    # with the event-table stand-in of groups_p2l4 (00950685 raises events)
+    GROUPS[f'm4-p3c3-c7-{_k:02d}'] = (root_world(_k, events=True), gen_c7, 0.3)
 
 
 def cover(n, lo, hi):
