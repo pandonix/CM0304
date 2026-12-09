@@ -331,6 +331,64 @@ def f_loft_edge(rec, r, p):
             rec.i32(q + 0x4c, max(0, min(mc.i32(p + 0x78), py + sgn * r.randint(250, 450))))
 
 
+# -- mutation survivors (P3-F3 sampled mutation): forces that put the
+# original right on the boundary a surviving mutant moves
+
+ALLF = [getattr(Q4, n) for n in dir(Q4) if n.startswith('f_')] + \
+       [getattr(Q3, n) for n in dir(Q3) if n.startswith('f_')]
+
+
+def opp_line(mc, p):
+    return mc.i32(mc.u32(p + 0x70) + 0x578)
+
+
+def f_k_line59(rec, r, p):
+    """f_kind1ae, then every receiver 59 / 60 from the opponents' line
+    (+0x578: the 0x3c bound at 0x916637), running (+0x54 150) straight at
+    the goal in state 0x1ae, so the later tests let him through."""
+    f_kind1ae(rec, r, p)
+    mc = rec.mc
+    y = opp_line(mc, p)
+    gx, gy = mc.i32(p + 0x80), Q4.attack_y(mc, p)
+    for q in Q3.mates(rec, p):
+        rec.i32(q + 0x4c, y + r.choice([-59, 59, -60, 60]))
+        rec.i32(q + 0x54, 150)
+        rec.i16(q + 0x58, Q2.heading(mc, q, gx, gy) % 360)
+        rec.i32(q + 0x8f4, 0x1ae)
+
+
+def f_k_head59(rec, r, p):
+    """f_kind1ae, then receivers turned 59 / 60 off the line to the goal
+    (+0x58 against the heading to (+0x80, end)): the 0x3c bound at 0x916670."""
+    f_kind1ae(rec, r, p)
+    mc = rec.mc
+    gx, gy = mc.i32(p + 0x80), Q4.attack_y(mc, p)
+    for q in Q3.mates(rec, p):
+        if r.random() < 0.7:
+            rec.i16(q + 0x58, (Q2.heading(mc, q, gx, gy) + r.choice([-59, 59, -60, 60])) % 360)
+
+
+def f_k_y150(rec, r, p):
+    """f_kind1ae, then the passer on an even y and receivers exactly 150
+    short of it (the +0x96 bound at 0x916698)."""
+    f_kind1ae(rec, r, p)
+    mc = rec.mc
+    py = mc.i32(p + 0x4c) & ~1
+    rec.i32(p + 0x4c, py)
+    sgn = 1 if mc.u8(p + 0x5b) else -1
+    for q in Q3.mates(rec, p):
+        if r.random() < 0.7:
+            rec.i32(q + 0x4c, py - sgn * 150)
+
+
+KILLS = {
+    'k1832': (([f_k_line59], 0x916637, lambda v: v.s('eax') == 59, None), {'tries': 100}),
+    'k1838': (([f_k_head59], 0x916670, lambda v: (v.eax & 0xffff) == 59 and v.f32(0x28) < 0x1e, None), {'tries': 100}),
+    'k1840': (([f_k_y150], 0x916698, lambda v: v.edx == v.ecx and v.ecx % 2 == 0, None), {'tries': 300}),
+    'k1840b': (([f_k_y150], 0x9166ac, lambda v: v.eax == v.edx, None), {'tries': 300}),
+}
+
+
 GROUPS = {}
 SEARCHES = {
     # branch directions no earlier group takes (P3-F3 fixture coverage)
@@ -361,7 +419,7 @@ SEARCHES = {
 
 
 def register_groups():
-    for n, (args, kw) in SEARCHES.items():
+    for n, (args, kw) in list(SEARCHES.items()) + [(k, (a, dict(kw, weight=kw.get('weight', 0.01), snaps=kw.get('snaps', (0, 15, 30))))) for k, (a, kw) in KILLS.items()]:
         kw = dict(kw)
         weight = kw.pop('weight', 0.05)
         snaps = kw.pop('snaps', range(0, F2.NSNAP, 5))
@@ -377,7 +435,7 @@ def hits(n, names):
     for name in names:
         world_cls, gen, _ = GROUPS[name]
         base = name.rsplit('-s', 1)[0][len('m4-p3f3-'):]
-        (forces, addr, pred, vers), kw = SEARCHES[base]
+        (forces, addr, pred, vers), kw = SEARCHES.get(base) or KILLS[base]
         kw = {k: v for k, v in kw.items() if k not in ('weight', 'snaps')}
         if isinstance(addr, str) and kw.get('draws'):
             addr = {'00919e18F': '00919e1cF'}.get(addr, addr)
