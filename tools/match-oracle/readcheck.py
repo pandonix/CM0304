@@ -50,6 +50,12 @@ PADDED_FNS = {0x00972850, 0x00972ad0, 0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c
 SQUAD_PADDED_FNS = {0x00961ea0, 0x0095dff0}
 # send_chaser (008cff50) runs on the MATCH: both teams' squads (MATCH +0x88 / +0x8c).
 MATCH_PADDED_FNS = {0x008cff50}
+# walk_off (0095dc60) runs on a MATCH_TEAM and moves every member of its own
+# list +0x4cc (count byte +0x528).
+OWN_SQUAD_PADDED_FNS = {0x0095dc60}
+# treat_injured (008da2f0) runs on the MATCH: the doctors (+0x80/+0x84), each
+# team's physio (+0x448) and own list (+0x4cc, count byte +0x528).
+TREAT_PADDED_FNS = {0x008da2f0}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}
@@ -97,6 +103,19 @@ def padding(mc, call):
         opp = mc.u32(persons[0] + 0x70) if persons else 0
         if opp:
             persons += squad(opp)
+    elif fn in OWN_SQUAD_PADDED_FNS:
+        n = mc.u8(ecx + 0x528)
+        persons = [q for q in (mc.u32(ecx + 0x4cc + 4 * i) for i in range(n)) if q]
+    elif fn in TREAT_PADDED_FNS:
+        persons = [q for q in (mc.u32(ecx + 0x80), mc.u32(ecx + 0x84)) if q]
+        for t in (mc.u32(ecx + 0x88), mc.u32(ecx + 0x8c)):
+            if not t:
+                continue
+            n = mc.u8(t + 0x528)
+            persons += [q for q in (mc.u32(t + 0x4cc + 4 * i) for i in range(n)) if q]
+            q = mc.u32(t + 0x448)
+            if q:
+                persons.append(q)
     elif fn in MATCH_PADDED_FNS:
         persons = []
         for t in (mc.u32(ecx + 0x88), mc.u32(ecx + 0x8c)):

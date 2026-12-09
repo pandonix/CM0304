@@ -170,6 +170,9 @@ const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
 // through the first player's +0x70).
 // team_knocks (0095dff0) knocks each squad member through the path code too.
 const SQUAD_PADDED_FNS = new Set(['00961ea0', '0095dff0']);
+// walk_off (0095dc60) runs on a MATCH_TEAM and moves every member of its own
+// list +0x4cc (count byte +0x528) through 008f5b80 and 008c8340.
+const OWN_SQUAD_PADDED_FNS = new Set(['0095dc60']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);
@@ -195,6 +198,30 @@ function historyPadding(h, base) {
     persons = squadOf(base, h.ecx >>> 0);
     const opp = persons.length ? readU32(base, persons[0] + 0x70) : null;
     if (opp) persons = persons.concat(squadOf(base, opp));
+  } else if (OWN_SQUAD_PADDED_FNS.has(fn)) {
+    persons = [];
+    const t = h.ecx >>> 0;
+    const pg = base.get((t + 0x528) >>> 12);
+    const n = pg ? pg[(t + 0x528) & 0xfff] : 0;
+    for (let i = 0; i < n; i++) {
+      const q = readU32(base, t + 0x4cc + 4 * i);
+      if (q) persons.push(q);
+    }
+  } else if (fn === '008da2f0') {
+    // treat_injured runs on the MATCH and moves the doctors (MATCH +0x80 /
+    // +0x84), both physios (team +0x448) and players of either own list
+    // (+0x4cc, count byte +0x528); it also copies whole history records.
+    const mt = h.ecx >>> 0;
+    persons = [readU32(base, mt + 0x80), readU32(base, mt + 0x84)];
+    for (const o of [0x88, 0x8c]) {
+      const t = readU32(base, mt + o);
+      if (!t) continue;
+      const pg = base.get((t + 0x528) >>> 12);
+      const n = pg ? pg[(t + 0x528) & 0xfff] : 0;
+      for (let i = 0; i < n; i++) persons.push(readU32(base, t + 0x4cc + 4 * i));
+      persons.push(readU32(base, t + 0x448));
+    }
+    persons = persons.filter(q => q);
   } else if (fn === '008cff50') {
     // send_chaser runs on the MATCH and moves one player of either team
     // (teams at MATCH +0x88 / +0x8c).
