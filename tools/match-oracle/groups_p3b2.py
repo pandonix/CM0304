@@ -475,7 +475,67 @@ RESUME_AT = {
     0x936eab: (0x30, 0x70, 0x2c, None, None),
     0x937176: (0x30, 0x70, 0x2c, None, None),
     0x93727f: (None, None, None, None, None),
+    # P3-B3: the run-up, the pass and the no-shot blocks
+    0x937544: (None, None, 0x10, None, None),
+    0x937fc0: (None, None, None, None, None),
+    0x938230: (None, None, None, None, None),
+    0x938553: (None, None, None, None, None),
+    0x9388bf: (None, 0x50, None, None, None),
+    0x938df1: (None, 0x50, None, None, None),
+    0x939057: (None, None, None, None, None),
+    0x93930c: (None, None, None, None, 0x38),
+    0x939f1b: (None, None, None, None, None),
+    0x93a05c: (None, None, None, None, None),
+    0x93a37e: (None, None, None, None, None),
+    0x93a5bf: (None, None, None, None, None),
+    0x93a723: (None, None, None, None, None),
+    0x93a7ea: (None, 0x1c, 0x54, None, None),
+    # P3-B3: the no-shot ends, the shot choice, the kinds of kick
+    0x93a8cc: (None, None, None, None, None),
+    0x93aa7b: (None, None, None, None, None),
+    0x93aaef: (None, None, None, None, None),
+    0x93ab8c: (None, None, None, None, None),
+    0x93b5ee: (None, None, None, None, None),
 }
+# Flags the later blocks test (set now and then at their labels).
+SHOT_FLAGS = (0x3e, 0x4a, 0x4b, 0x95, 0x96, 0x97)
+
+
+def tweak_shot(rec, r, p, label, fr, vals):
+    """The shot blocks' own inputs: the kind +0x1a0, the target F+0x24 /
+    F+0x44, the headings, the order bits and the match figures."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+
+    def put(o, v):
+        fr[o - 0x10:o - 0x10 + 4] = (v & 0xffffffff).to_bytes(4, 'little')
+    for o in SHOT_FLAGS:
+        fr[o - 0x10] = 1 if r.random() < 0.3 else 0
+    cx, Lh = mc.i32(p + 0x80), mc.i32(p + 0x78)
+    put(0x24, cx + r.randint(-60, 60))
+    put(0x44, pick([r.randint(-30, 10), Lh + r.randint(-10, 30), r.randint(0, Lh)]))
+    for o in (0x98, 0x9c):
+        put(o, r.randint(0, 359))
+    put(0x64, pick([-1, r.randint(0, 359)]))
+    put(0x6c, r.randint(-20, 120) & 0xffff)
+    if r.random() < 0.3:
+        rec.i16(m + 6, pick([0xc8, 0xc9, 0xca, 0xd1, 0xd2, 0xd3, 0xda, 0xdb, 0xdc, 0xdd, 0xe0]))
+    if label == 0x93b5ee:
+        rec.i32(m + 0x1a0, 300 + r.randint(0, 16) if r.random() < 0.95 else pick([299, 317]))
+    rec.i8(m + 0x1c5, pick([0, 0, 1]))
+    rec.i32(m + 0x6d8, pick([0, 0, 1, 2, 3, 4, r.randint(0, 9)]))
+    rec.i32(m + 0x6dc, r.randint(0, 600))
+    for o in range(0x160, 0x188, 4):
+        rec.i32(m + o, r.randint(-50, 900))
+    if r.random() < 0.4:
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) ^ pick([0x80, 0x200, 0x400, 1, 0x100]))
+    if r.random() < 0.15:
+        rec.i32(p + 0x8f4, 0x2c1)
+    if r.random() < 0.3:
+        rec.i8(p + 0x5b, pick([0, 1]))
+    for o in (0xc4c, 0xc50, 0xc54, 0xc10, 0xbd0, 0x9bc):
+        if r.random() < 0.2:
+            rec.i32(p + o, r.randint(0, 20) if o != 0x9bc else r.randint(-200, 900))
 
 
 def gen_resume(label):
@@ -504,6 +564,8 @@ def gen_resume(label):
             put(o, v)
         for o in FRAME_FLAGS:
             fr[o - 0x10] = 1 if r.random() < 0.3 else 0
+        if label >= 0x937544:
+            tweak_shot(rec, r, p, label, fr, vals)
         rec.put(w.dump + 0x10, bytes(fr))
         if r.random() < 0.5:
             # the pressure fields as already worked out (+0x9bb set)
@@ -532,6 +594,8 @@ def gen_resume(label):
         tb = r.randint(-5, 40)
         rec.i32(0xdbf11c, tb)
         rec.i32(w.dump + 0xf8, tb)             # edx: 00936327 has TEMP_B in it
+        if label == 0x93930c:
+            rec.i32(w.dump + 0xf8, vals[0x2c])  # edx: F+0x2c, ecx F+0x38 (loaded before the jump)
         return out
     return gen
 

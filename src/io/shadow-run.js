@@ -166,7 +166,8 @@ const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
 // of both squads through 008f5b80, so the padding of each of their
 // histories is left out too (team list +0x534, count +0x568; the opponents
 // through the first player's +0x70).
-const SQUAD_PADDED_FNS = new Set(['00961ea0']);
+// team_knocks (0095dff0) knocks each squad member through the path code too.
+const SQUAD_PADDED_FNS = new Set(['00961ea0', '0095dff0']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);

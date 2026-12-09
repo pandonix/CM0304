@@ -25,7 +25,7 @@ const PORTS = {
   '008f85b0': (m, ecx, [d, draw]) => KH.rating(m, ecx, s(d), draw & 0xff),  // 4.1.0 008ede60
   '00909910': (m, ecx) => KH.driveFigure(m, ecx),  // 4.1.0 008fedb0
   '00904050': (m, ecx, [xOut, leftOut]) => KH.cornerChoice(m, ecx, xOut >>> 0, leftOut >>> 0),  // 4.1.0 008f97c0
-  // In progress: blocks after P0 throw "not ported" (shadow: uncovered).
+  // Whole function (every label ported, P3-B3); with PROBE, a resume at a label.
   '00933990': (m, ecx, args) => (args.length >= 3 && args[1] === PROBE
     ? KP.kickPlan(m, ecx, args[0], { at: m.u32(args[2]), dump: args[2] })
     : KP.kickPlan(m, ecx, args[0])),  // 4.1.0 009234a0
