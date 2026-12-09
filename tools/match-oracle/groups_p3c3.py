@@ -3380,6 +3380,78 @@ def _c12_groups():
 _c12_groups()
 
 
+# ---- P3-C13: hand-made cases for the directions C12 left ------------------
+
+def gen_c13_570n(rec, r):
+    """gen_c11d (the open-cell draws) with our +0x570 set: the closing
+    distance (008fc210) is then 20 and the 00950ef2 sum (20 - 12)^2 + roll *
+    roll stays above any draw unless the +0xb94 roll (008cd670) is negative,
+    so +0xb94 is made negative and +0xba0 big, the draw at 00950ec5 forced
+    to its top: 009512d6 is reached with +0x570 set (009512f1 falls
+    through)."""
+    calls = gen_c11d(rec, r)
+    p = calls[0][1]
+    mc = rec.mc
+    team = mc.u32(p + 0x6c)
+    rec.i8(team + 0x570, 1)
+    rec.i8(mc.u32(team + 0x444) + 0x890, r.choice([0, 0, 1]))
+    rec.i32(p + 0xb94, r.choice([-3, -10, -100, -1000]))
+    rec.i32(p + 0xba0, r.choice([20, 100]))
+    return _force_draws(rec, r, calls, {0x950ec5: lambda n: n - 1})
+
+
+# Recipes found by P3-C13's scratch searches (as C12_RECIPES: generator,
+# seed, writes, the directions taken). The writes put his man / the man
+# pressed / the holder where the rare side needs them (+0x890 a player
+# while +0x894 is clear, +0xac0 1, a speed of 0 with his man on the goal
+# line, +0x8f4 0x192 with +0x882 bits, +0x8a0 not 0xff so 008f6660 says no
+# with the +0xc68 0x20000 bit, the pressed man next to him).
+C13_RECIPES = {
+    4: [
+        ('gen_c10b', '4:gen_c10b:2077', [(0x100e74b4, 4, 0x0), (0x100e74b0, 4, 0x100e6c20)], '94e0b4T'),
+        ('gen_c12_knobs', '4:gen_c12_knobs:586', [(0x100e6854, 4, 0x192), (0x100d79d0, 1, 0x0), (0x100e67e2, 2, 0x446)],
+         '9547d0F 9547e8F'),
+        ('gen_c12_knobs', '4:gen_c12_knobs:2707', [(0x100eab88, 4, 0x258288a1), (0x100ea7c0, 1, 0x80)], '9535efT'),
+    ],
+    10: [
+        ('gen_c12_knobs', '10:gen_c12_knobs:4242', [(0x10100a80, 4, 0x1)], '951d27T'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:444', [(0x100e5fc4, 4, 0x0), (0x100f8d48, 4, 0x172), (0x100f8d4c, 4, 0x0)],
+         '95305fF 95308aF'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:3740', [(0x100e8e94, 4, 0x192), (0x100d79d0, 1, 0x0), (0x100e8e22, 2, 0x286)],
+         '9547d0F 9547e8T'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:164', [(0x1002a8b5, 1, 0x1), (0x100e6854, 4, 0x1a7), (0x100e6830, 4, 0x5573),
+                                                  (0x100e5f94, 4, 0x0)], '94b306F'),
+        ('gen_c9', '10:gen_c9:131481', [(0x1010660c, 4, 0x257), (0x10106608, 4, 0xfe)], '956831T'),
+    ],
+    # 00951b93: the distance to his target point (00928bc0) at 0x95 / 0x96 / 0x97,
+    # his man's y moved (C12's 951b98T recipe)
+    17: [
+        ('gen_c12_knobs', '17:gen_c12_knobs:18850', [(0x100e85ec, 4, 0x2e6)], '951b93 0x95'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:18850', [(0x100e85ec, 4, 0x2e5)], '951b93 0x96'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:18850', [(0x100e85ec, 4, 0x2e3)], '951b93 0x97'),
+    ],
+}
+
+
+def gen_c13(rec, r):
+    """The world's C13 recipes in turn (r unused)."""
+    w = rec.w
+    todo = C13_RECIPES[w.K]
+    i = w.__dict__.get('c13_next', 0)
+    w.c13_next = i + 1
+    return _c12_replay(rec, *todo[i % len(todo)][:3])
+
+
+def _c13_groups():
+    for k in sorted(C13_RECIPES):
+        GROUPS[f'm4-p3c3-c13-{k:02d}'] = (root_world(k, events=True), gen_c13, (len(C13_RECIPES[k]) + 0.5) / 2000)
+    for k in (4, 10, 17):
+        GROUPS[f'm4-p3c3-c13n-{k:02d}'] = (root_world(k, events=True), gen_c13_570n, 0.1)
+
+
+_c13_groups()
+
+
 # Every compare of the match version (MATCH+6) in 0094a690, keyed by the
 # compare's address: (K, how). 'm' compares the word at MATCH+6 with K;
 # 'm:REG' compares it with REG, which holds K; 'r:REG' compares REG, loaded
