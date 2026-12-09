@@ -6,6 +6,10 @@ Part 1 closes the verification gaps of P3-M2's ports (outer-mid.js) and of
 manager's match has one, MATCH::start makes it), the chaser's ball path end
 far away or behind his arrival, and a moving ball the squad looks ahead to.
 Part 2 adds the new ports (outer-flow.js).
+Part 5 (P3-M8) aims cases of 008e0f80 at single compares (m4-p3m3-actaim,
+m4-p3m3-actnoise); part 6 covers 008d3900 and the STRING functions it
+reaches (outer-strings.js; m4-p3m3-mgr, m4-p3m3-str*), with the CRT's
+_vsnprintf modelled for its one format.
 
   groups_p3m3.py samples [fn415 ...]          real samples -> fixtures m4-p3m3-real-*
   groups_p3m3.py cover <fn415> [n] [prefix,...]  branch-direction coverage (union of the groups)
@@ -29,6 +33,18 @@ FNS = {
     0x008da2f0: (0x008cfbe0, 2243, None),
     0x008cec10: (0x008c46c0, 3987, None),
     0x008e0f80: (0x008d59c0, 5163, 'u8'),
+    # P3-M8: 008d3900 and its STRING subtree (0097c910 and 0097b580 have no
+    # partner in the address map: named by their own address)
+    0x008d3900: (0x008c9240, 1089, None),
+    0x0097ef40: (0x00971370, 90, 'u32'),
+    0x0097d840: (0x0096fd50, 88, None),
+    0x0097cf80: (0x0096f4a0, 61, None),
+    0x0097d810: (0x0096fd20, 46, 'u32'),
+    0x0097cb50: (0x0096f170, 96, 'u32'),
+    0x0097ac50: (0x0096d930, 90, 'u32'),
+    0x0097c910: (0x0097c910, 116, 'u32'),
+    0x0097b580: (0x0097b580, 191, 'u32'),
+    0x00401290: (0x00401280, 79, None),
 }
 RETURNS = dict(M2.RETURNS)
 for _f, (_a, _n, _k) in FNS.items():
@@ -44,7 +60,10 @@ LOG_VT = 0x00be8d68
 
 
 def F(fn415):
-    return ALL_FNS[fn415][0]
+    a = ALL_FNS[fn415][0]
+    if a == fn415:
+        oracle_lib._MAP.setdefault(a, a)
+    return a
 
 
 def set_logger(rec, r, p=0.5):
@@ -591,6 +610,853 @@ def gen_actors(rec, r):
     return M1.draws(rec, r, (F(0x008e0f80), m, [pick([0, 0, 0, 1])]), 2)
 
 
+# -- part 5 (P3-M8): aimed cases for 008e0f80 ---------------------------------------------------
+#
+# Each scenario puts one player (the first of the first squad, so no other
+# player's draws come before his) on a path to one compare of the original
+# and places the compared values exactly on its threshold: draws through
+# their state cells (the draw just before a probed address is the one the
+# compare uses), positions by moving the point compared against until the
+# original's own distance lands on the target. The probes run the call in
+# the original without recording it (as groups_p2l.probe_draws).
+
+RND_ST = L.MATCH_RANDOM + 4
+HOLD_RULE = [0xcd, 0xd2, 0xc8, 0xc9, 0xd6]           # winning-ball actions (008fc2c0)
+
+
+class Aim:
+    def __init__(self, rec, r):
+        self.rec, self.r, self.mc, self.w = rec, r, rec.mc, rec.w
+        self.m = m = rec.w.match
+        self.st = m + RND_ST
+        self.hold = 0
+        self.sq0 = M1.squad(self.mc, self.w.teams[0])
+        self.sq1 = M1.squad(self.mc, self.w.teams[1])
+        set_logger(rec, r, 0.2)
+        if P_(r, 0.5):
+            rec.i32(m + 0xb0, self.mc.i32(m + 0xb0) + r.randint(0, 5))
+        self.t = self.mc.i32(m + 0xb0)
+        # no twist within the call
+        rec.i32(self.st + 0x9c0, r.randint(400, 624))
+        rec.i32(m + 0x423f8, 0)
+
+    def call(self):
+        return (F(0x008e0f80), self.m, [self.hold])
+
+    def trace(self, addrs):
+        """Run the call in the original; return its events: ('d', cell, n)
+        for each draw of the MATCH's RANDOM, ('h', addr, regs) for each
+        probed address reached. Memory is put back to the case's writes."""
+        from unicorn import UC_HOOK_CODE
+        from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX,
+                                       UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP, UC_X86_REG_ESP)
+        rec, mc = self.rec, self.mc
+        names = (('eax', UC_X86_REG_EAX), ('ebx', UC_X86_REG_EBX), ('ecx', UC_X86_REG_ECX),
+                 ('edx', UC_X86_REG_EDX), ('esi', UC_X86_REG_ESI), ('edi', UC_X86_REG_EDI),
+                 ('ebp', UC_X86_REG_EBP), ('esp', UC_X86_REG_ESP))
+        ev, twist = [], [False]
+
+        def on_draw(uc, addr, size, _):
+            st = uc.reg_read(UC_X86_REG_ECX)
+            n = int.from_bytes(uc.mem_read(uc.reg_read(UC_X86_REG_ESP) + 4, 4), 'little', signed=True)
+            idx = int.from_bytes(uc.mem_read(st + 0x9c0, 4), 'little')
+            if idx == 0:
+                twist[0] = True
+            if st == self.st and not twist[0]:
+                ev.append(('d', idx - 1, n))
+
+        def on_hit(uc, addr, size, _):
+            ev.append(('h', addr, {k: uc.reg_read(v) for k, v in names}))
+        uc = mc.uc
+        hs = [uc.hook_add(UC_HOOK_CODE, on_draw, begin=L.RANDOM_GET_415, end=L.RANDOM_GET_415)]
+        hs += [uc.hook_add(UC_HOOK_CODE, on_hit, begin=a, end=a) for a in addrs]
+        fn, ecx, args = self.call()
+        try:
+            mc.call(fn, args, ecx=ecx)
+        except oracle_lib.OracleError:
+            ev.append(('fault',))
+        finally:
+            for h in hs:
+                uc.hook_del(h)
+        for page in rec.dirty:
+            mc.write(page << 12, bytes(rec.reference(page)))
+        for a, hx in rec.writes:
+            mc.write(a, bytes.fromhex(hx))
+        mc.brk = rec.w.end
+        mc.sizes = dict(rec.w.sizes)
+        return ev
+
+    def hit(self, addr, p=None, reg='ebp'):
+        """(regs, the draw before) at the first visit of addr (with reg == p)."""
+        ev = self.trace([addr])
+        last = None
+        for e in ev:
+            if e[0] == 'd':
+                last = e
+            elif e[0] == 'h' and (p is None or e[2][reg] == p):
+                return e[2], last
+        return None, None
+
+    def force(self, draw, v):
+        """The draw ('d', cell, n) returns v."""
+        _, cell, n = draw
+        if n <= 0 or not 0 <= v < n:
+            return False
+        y = -((-v << 31) // n)
+        self.rec.i32(self.st + 4 * cell, L._untemper(y))
+        return True
+
+    def force_at(self, addr, v, p, reg='ebp'):
+        regs, d = self.hit(addr, p, reg)
+        return regs is not None and d is not None and self.force(d, v)
+
+    # -- set-ups -----------------------------------------------------------------
+    def calm(self, p, act=0x18f):
+        """p on the pitch, on his way (+0x34 behind now), no flags, nothing
+        pending: every rule of the pass then reads what the scenario sets."""
+        rec, mc, m, t = self.rec, self.mc, self.m, self.t
+        rec.i8(p + 0x8a6, 1)
+        rec.i8(p + 0x8a7, 0)
+        rec.i32(p + 0x8f4, act)
+        rec.i16(p + 0x882, mc.u16(p + 0x882) & ~0x747)
+        for o in (0x8a1, 0x8a2, 0x9cd):
+            rec.i8(p + o, 0)
+        rec.i8(p + 0x9cc, 1)
+        rec.i32(p + 0x9c8, t + 5)
+        rec.i32(p + 0x8cc, 0)
+        rec.i32(p + 0x34, t - 1)
+        rec.i32(p + 0x24, t - 1)
+        rec.i32(p + 0x940, t - 1)
+        rec.i32(p + 0xaf8, 1)
+        rec.i32(p + 0xaac, 0)
+        rec.i32(p + 0xaa8, 0)
+        rec.i32(p + 0x64, 50)
+        rec.i32(p + 0xabc, t - 100)
+        rec.i32(p + 0x8fc, t - 100)
+        rec.i32(p + 0xb8c, 20)
+        for o in (0x42408, 0x42410, 0x42414, 0x42420, 0x423dc):
+            if mc.u32(m + o) == p:
+                rec.i32(m + o, 0)
+
+    def bystander(self, q):
+        """q on the pitch, counted in the means, then left alone (a later
+        tick due, +0x9cc clear)."""
+        rec = self.rec
+        rec.i8(q + 0x8a6, 1)
+        rec.i32(q + 0x8f4, 0x18f)
+        rec.i16(q + 0x882, self.mc.u16(q + 0x882) & ~0x747)
+        rec.i8(q + 0x8a1, 0)
+        rec.i8(q + 0x9cd, 0)
+        rec.i8(q + 0x9cc, 0)
+        rec.i32(q + 0x9c8, self.t + 50)
+
+    def alone(self, p, keep=()):
+        """Everyone else off the pitch but one bystander, so `ok` (and the
+        list) depend on p alone."""
+        others = [q for q in self.sq0 + self.sq1 if q != p and q not in keep]
+        for q in others:
+            self.rec.i8(q + 0x8a6, 0)
+        if others:
+            self.bystander(others[-1])
+
+    def chase(self, p, on):
+        """mayChase(p) without draws: 0 (MATCH +0x5ed4 not his team) or 1
+        (his team's player at +0x42408 winning the ball)."""
+        rec, mc, m = self.rec, self.mc, self.m
+        rec.i32(m + 0x5ec0, 0)
+        if not on:
+            rec.i32(m + 0x5ed4, 0)
+            return
+        team = mc.u32(p + 0x6c)
+        rec.i32(m + 0x5ed4, team)
+        mate = self.r.choice([q for q in self.sq0 + self.sq1 if q != p and mc.u32(q + 0x6c) == team])
+        rec.i32(m + 0x42408, mate)
+        rec.i32(mate + 0x8f4, self.r.choice(HOLD_RULE))
+        return mate
+
+    def bit9(self, on):
+        v = self.mc.u32(self.m + 0x6c8)
+        self.rec.i32(self.m + 0x6c8, (v | 0x200) if on else (v & ~0x200))
+
+    def due(self, on):
+        b = self.mc.u32(self.m + 0x68)
+        self.rec.i32(self.m + 0xc0, self.mc.i32(b + 4) + (0 if on else self.r.choice([1, -1, 7])))
+
+    def own(self, p):
+        return self.mc.u32(self.m + 0x5ebc) == self.mc.u32(p + 0x6c)
+
+    def to_drawn(self, p):
+        """Past every rule before the drawn ones (008e20c6): bit 9 set (the
+        ball not due), MATCH +0xc8 set, nobody on the ball."""
+        rec, m, t = self.rec, self.m, self.t
+        self.bit9(True)
+        self.due(False)
+        rec.i32(m + 0xc8, 1)
+        rec.i32(m + 0x42408, 0)
+        rec.i32(m + 0xe8, t - 5)
+        rec.i32(p + 0x940, t - 30)
+
+    def dist_to(self, addr, p, target, move, reg='eax', tries=8):
+        """Moves x (move(dx)) until the distance in reg at addr is target."""
+        for _ in range(tries):
+            regs, _ = self.hit(addr, p)
+            if regs is None:
+                return False
+            d = _s32(regs[reg])
+            if d == target:
+                return True
+            move(target - d)
+        regs, _ = self.hit(addr, p)
+        return regs is not None and _s32(regs[reg]) == target
+
+
+def _s32(v):
+    v &= 0xffffffff
+    return v - 0x100000000 if v & 0x80000000 else v
+
+
+def _lag(r):
+    return 4 if r == 0 else 3 if r < 5 else 2 if r < 10 else 1 if r < 15 else 0
+
+
+def sc_wait(a, p):
+    """008e1c2b .. 008e1d4d: the waiting rules. The holder at +0x42408 is
+    p's +0xaac with his +0x24 next to now less the lag of p's draw (every
+    lag step), or p is +0x423dc with +0x423e0 at 0."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.bit9(False)
+    rec.i32(m + 0xc8, 0)
+    rec.i32(p + 0x34, t + 5)
+    rec.i32(p + 0x64, 200)
+    b4 = mc.i32(mc.u32(m + 0x68) + 4)
+    rec.i32(m + 0xe8, t)
+    rec.i32(p + 0x8fc, max(t, b4) + 100)
+    a.chase(p, False)
+    if P_(r, 0.6):
+        a.alone(p)
+    if P_(r, 0.25):
+        rec.i32(m + 0x423dc, p)
+        rec.i32(m + 0x423e0, r.choice([0, 0, -1, 1]))
+        return a.force_at(0x8e12ca, r.randint(0, 21), p)
+    rv = r.choice([0, 1, 4, 4, 5, 5, 9, 9, 10, 10, 14, 14, 15, 15, 16, r.randint(0, 21)])
+    q = r.choice([q for q in a.sq0 + a.sq1 if q != p])
+    rec.i8(q + 0x8a6, 1)
+    rec.i32(m + 0x42408, q)
+    rec.i32(p + 0xaac, q)
+    rec.i32(q + 0x24, t - _lag(rv) + r.choice([0, 1]))
+    if P_(r, 0.2):
+        rec.i32(p + 0x8f4, r.choice(SET_ACTS))
+        rec.i32(p + 0xb9c, -1)
+    return a.force_at(0x8e12ca, rv, p)
+
+
+def sc_tick(a, p):
+    """008e1e0d: now less +0x940 against 0x20 (31 / 32), MATCH +0xc8 with
+    noise in the byte below it; 008e1e2c: +0x8a1 with +0x42680 clear and
+    noise below it."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.chase(p, False)
+    a.bit9(r.random() < 0.2)
+    if P_(r, 0.6):
+        a.alone(p)
+    rec.i32(p + 0xaf8, 0)
+    k = r.random()
+    if k < 0.5:
+        rec.i32(m + 0xc8, r.choice([1, 1, 0]))
+        rec.i32(p + 0x940, t - r.choice([30, 31, 31, 32, 32, 33]))
+    else:
+        rec.i32(m + 0xc8, 0)
+        rec.i32(p + 0x940, t - r.choice([5, 31, 32, 40]))
+    if P_(r, 0.6):
+        rec.i8(m + 0xc7, r.randint(1, 255))
+    if P_(r, 0.4):
+        rec.i8(p + 0x8a1, 1)
+        rec.i32(m + 0x42680, r.choice([0, 0, 1]))
+        rec.i8(m + 0x4267f, r.choice([0, r.randint(1, 255)]))
+        rec.i32(p + 0x9c8, t + r.choice([1, 0, 5]))
+        rec.i32(p + 0xaf8, 1)
+    return True
+
+
+def sc_near(a, p):
+    """008e1e96 .. 008e1ef8: +0xabc + 4 against now (now 3 / 4 ticks after,
+    now even), and +0x34 equal to now read one byte off (the low byte of
+    now below it, the rest above it)."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    if P_(r, 0.5) and t & 1:
+        t = a.t = t + 1
+        rec.i32(m + 0xb0, t)
+    a.calm(p)
+    a.chase(p, False)
+    a.bit9(r.random() < 0.5)
+    rec.i32(m + 0xc8, 0)
+    if P_(r, 0.6):
+        a.alone(p)
+    # the point far away: no distance rule holds
+    rec.i32(m + 0x6d0, mc.i32(p + 0x48) + 2000)
+    rec.i32(m + 0x6d4, mc.i32(p + 0x4c))
+    if P_(r, 0.6):
+        rec.i32(p + 0xabc, t - r.choice([3, 4, 4, 5]))
+        return a.force_at(0x8e12ca, r.randint(4, 21), p)
+    rec.i32(p + 0x8f4, r.choice(RUN_ACTS))
+    rec.i32(p + 0x8d0, t - 50)
+    if P_(r, 0.5):
+        rec.i32(p + 0x34, (t >> 8) | (r.randint(1, 0x7f) << 24))
+        rec.i8(p + 0x33, t & 0xff)
+    else:
+        rec.i32(p + 0x34, (r.randint(3, 255)) | ((t & 0xffffff) << 8))
+        rec.i8(p + 0x38, (t >> 24) & 0xff)
+    return True
+
+
+def sc_point(a, p):
+    """The distance rules on the MATCH's point (+0x6d0/+0x6d4): exactly 50
+    with p chasing (008e1f76); p in his own box with the point at a third,
+    a quarter or a half of the limit (008e204e / 008e2059)."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.bit9(r.random() < 0.5)
+    rec.i32(m + 0xc8, 0)
+    if P_(r, 0.7):
+        a.alone(p, keep=[mc.u32(m + 0x42408)])
+    px, py = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+
+    def move(dx):
+        rec.i32(m + 0x6d0, mc.i32(m + 0x6d0) + dx)
+    k = r.random()
+    if k < 0.3:
+        # chasing, a near action, still arriving (008e1f76 .. 008e1fee)
+        a.chase(p, True)
+        rec.i32(p + 0x8f4, r.choice(NEAR_ACTS))
+        rec.i32(p + 0x34, t + 3)
+        rec.i32(p + 0x24, t - 2)
+        a.due(False)
+        rec.i32(m + 0x6d0, px + 50)
+        rec.i32(m + 0x6d4, py)
+        return a.dist_to(0x8e1f76, p, r.choice([50, 50, 51, 49]), move, 'edi')
+    a.chase(p, P_(r, 0.2))
+    a.due(P_(r, 0.3))
+    if k < 0.75:
+        # in his own box (x at the goal centre, y in the last 60)
+        cx, ln = mc.i32(p + 0x80), mc.i32(p + 0x78)
+        y = r.randint(5, 50) if a.own(p) else ln - r.randint(5, 50)
+        rec.i32(p + 0x48, cx + r.randint(-60, 60))
+        rec.i32(p + 0x4c, y)
+        rec.i32(p + 0x34, t - 3)
+        rec.i32(p + 0x940, t + 10)
+        rec.i32(m + 0x6d0, mc.i32(p + 0x48) + 40)
+        rec.i32(m + 0x6d4, y)
+        regs, _ = a.hit(0x8e204e, p)
+        if regs is None:
+            return False
+        cap = regs['esi']
+        want = r.choice([cap // 3, cap // 3, cap // 3 + 1, cap // 4, cap // 4 + 1, cap // 2, cap // 2 + 1])
+        if want <= 30:
+            want = cap // 3
+        return a.force_at(0x8e12ca, r.randint(0, 21), p) and a.dist_to(0x8e204e, p, want, move, 'edi')
+    # not far: the half of the limit (008e2059)
+    rec.i32(p + 0x940, t - 10)
+    rec.i32(m + 0x6d0, px + 50)
+    rec.i32(m + 0x6d4, py)
+    regs, _ = a.hit(0x8e2052, p)
+    if regs is None:
+        return False
+    cap = regs['esi']
+    return a.dist_to(0x8e2052, p, cap // 2 + r.choice([0, 0, 1, -1]), move, 'edi')
+
+
+def sc_drawn(a, p):
+    """The drawn rules (008e20c6 ..): the holder 49 / 50 away (008e2157),
+    MATCH +0x42408 clear with noise below it, a draw of 1 (or 31) against
+    0x1e (008e21cc), a run action read one byte off (008e2211), the keeper
+    at now less 7 (008e2286), p level with the other keeper (008e22e3)."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.chase(p, False)
+    a.to_drawn(p)
+    rec.i32(m + 0x5ed4, 0)
+    if P_(r, 0.6):
+        a.alone(p, keep=[mc.u32(m + 0x42408)])
+    k = r.random()
+    if k < 0.2:
+        q = r.choice([q for q in a.sq1 if q != p] or [q for q in a.sq0 if q != p])
+        rec.i32(m + 0x42408, q)
+        rec.i32(p + 0x940, t - 10)
+        px = mc.i32(p + 0x48)
+        rec.i32(q + 0x48, px + 49)
+        rec.i32(q + 0x4c, mc.i32(p + 0x4c))
+        if not a.force_at(0x8e12ca, r.randint(0, 21), p):
+            return False
+        return a.dist_to(0x8e2157, p, r.choice([49, 50, 48]), lambda dx: rec.i32(q + 0x48, mc.i32(q + 0x48) + dx))
+    if k < 0.3:
+        rec.i8(m + 0x42407, r.randint(1, 255))
+        rec.i32(p + 0x940, t - 10)
+        return a.force_at(0x8e12ca, r.randint(1, 21), p)
+    if k < 0.5:
+        # 0x1e / r
+        rec.i16(p + 0x882, mc.u16(p + 0x882) | r.choice([2, 4]))
+        rec.i32(p + 0x24, mc.i32(mc.u32(m + 0x68) + 4) + 5)
+        rv = r.choice([1, 1, 31, 2, 3])
+        rec.i32(p + 0xb8c, 40)
+        rec.i32(p + 0x940, t - {1: 31, 31: 1, 2: 16, 3: 11}[rv] + r.choice([0, 0, 1]))
+        if mc.i32(p + 0x24) <= t - 5:
+            rec.i32(m + 0xe8, mc.i32(p + 0x24) - 1)
+        return a.force_at(0x8e12ca, rv, p)
+    if k < 0.65:
+        # a run action with +0x882 bit 0
+        rec.i16(p + 0x882, mc.u16(p + 0x882) | 1)
+        rec.i32(p + 0x8f4, r.choice(RUN_ACTS + [0x19e, 0x19f, 0x18f]))
+        rec.i32(p + 0x34, t + 10)
+        rec.i32(m + 0x42410, 0)
+        rec.i32(mc.u32(m + 0x68) + 0x3ef0, 0)
+        rec.i32(p + 0x8fc, t - 100)
+        return a.force_at(0x8e12ca, r.randint(1, 21), p)
+    if k < 0.8:
+        # the keeper, +0x940 now less 7 (now even)
+        kp = mc.u32(mc.u32(p + 0x6c) + 0x52c)
+        if not kp:
+            return False
+        if t & 1:
+            t = a.t = t + 1
+            rec.i32(m + 0xb0, t)
+        a.calm(kp)
+        a.to_drawn(kp)
+        rec.i32(kp + 0x940, t - r.choice([7, 7, 8, 6]))
+        rec.i32(kp + 0x9c8, t + 5)
+        if kp != p:
+            rec.i8(p + 0x8a6, 0)
+        return a.force_at(0x8e12ca, r.randint(1, 21), kp)
+    # level with the other side's keeper
+    ok_ = mc.u32(mc.u32(p + 0x70) + 0x52c) if mc.u32(p + 0x70) else 0
+    if not ok_:
+        return False
+    rec.i32(p + 0x4c, mc.i32(ok_ + 0x4c) + r.choice([0, 0, 0, 1, -1]))
+    rec.i8(p + 0x5b, r.choice([0, 1]))
+    rec.i32(p + 0x940, t - 30)
+    if not a.force_at(0x8e12ca, r.randint(1, 21), p):
+        return False
+    return a.force_at(0x8e22ae, r.choice([1, 1, 2]), p)
+
+
+def sc_due(a, p):
+    """The ball's moment with bit 9 set (008e13b0 ..): p on the ball
+    (+0x42408) or near the far end at a restart (300 / 299 off it); the
+    draws against the reach to +0x42410 (008e19bd) with the distance on
+    the draw, the facing width (008e19fe) with the angle on half of it, the
+    +0xbbc sum on the draw (008e1a78), and a player in a set action against
+    his +0xaac's draw (008e1941) with the sum on it."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.chase(p, False)
+    a.bit9(True)
+    a.due(True)
+    if P_(r, 0.6):
+        a.alone(p, keep=[mc.u32(m + 0x42410)])
+    others = [q for q in a.sq0 + a.sq1 if q != p]
+    f = r.choice(others)
+    rec.i8(f + 0x8a6, r.choice([1, 0]))
+    k = r.random()
+    if k < 0.15:
+        # near the far end at a restart (00904f50: 300)
+        rec.i32(m + 0x42408, 0)
+        rec.i32(m + 0x42410, f)
+        rec.i32(m + 0x118, r.choice([0x72, 0x69, 0x6a]))
+        ln = mc.i32(p + 0x78)
+        rec.i32(p + 0x4c, (ln - r.choice([299, 300, 301])) if a.own(p) else r.choice([299, 300, 301]))
+        return True
+    if k < 0.3:
+        # a set action against the draw of his +0xaac (u + r against it)
+        rec.i32(m + 0x42408, 0)
+        rec.i32(m + 0x42410, 0)
+        rec.i32(p + 0x8f4, r.choice(SET_ACTS))
+        rec.i32(p + 0xaac, f)
+        rec.i32(f + 0x24, t + 5)
+        rec.i32(p + 0x940, t)
+        rec.i32(f + 0xb94, 60)
+        rec.i32(p + 0xb9c, 20)
+        rv, u = r.randint(1, 10), r.randint(0, 10)
+        g = rv + u + r.choice([0, 0, 1, -1])
+        if g < 0:
+            g = 0
+        return (a.force_at(0x8e12ca, rv, p) and a.force_at(0x8e190f, g, p)
+                and a.force_at(0x8e1935, u, p))
+    # on the ball
+    rec.i32(m + 0x42408, p)
+    rec.i32(m + 0x42420, 0)
+    rec.i32(m + 0x42410, f)
+    rec.i32(p + 0xb94, 10)
+    if k < 0.5:
+        # reach: flag882 on, the distance to f against the draw 100..299
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x747) | 0x140)
+        dx = r.randint(110, 280)
+        rec.i32(f + 0x48, mc.i32(p + 0x48) + r.choice([dx, -dx]))
+        rec.i32(f + 0x4c, mc.i32(p + 0x4c) + r.randint(-30, 30))
+        if not (a.force_at(0x8e12ca, r.randint(1, 21), p) and a.force_at(0x8e1964, r.randint(1, 11), p)):
+            return False
+        regs, _ = a.hit(0x8e19bd, p)
+        if regs is None:
+            return False
+        d = regs['eax']
+        _, dr = a.hit(0x8e1987, p)
+        return dr is not None and a.force(dr, d - 100 + r.choice([0, 1, 1, -1]))
+    rv, g = r.randint(0, 21), r.randint(0, 11)
+    if not (a.force_at(0x8e12ca, rv, p) and a.force_at(0x8e1964, g, p)):
+        return False
+    # no go on the draw below 0x14
+    if not a.force_at(0x8e19d2, 19, p):
+        return False
+    if k < 0.75:
+        # facing: the angle on half the width
+        rec.i32(m + 0x118, 0x71)
+        regs, _ = a.hit(0x8c9944, p, 'esi')
+        if regs is None:
+            return False
+        h = regs['eax'] & 0xffff
+        w = rv + g + 0x3c
+        d = r.choice([w // 2, w // 2, (w + 1) // 2, w // 2 + 1])
+        rec.i16(p + 0x50, (h + r.choice([d, -d])) % 360)
+        return True
+    # the +0xbbc sum against the draw below 0x28 (facing away)
+    rec.i32(m + 0x118, r.choice([0x71, 0x78]))
+    regs, _ = a.hit(0x8c9944, p, 'esi')
+    if regs is None:
+        return False
+    rec.i16(p + 0x50, ((regs['eax'] & 0xffff) + 180) % 360)
+    s = r.randint(0, 19) * 2 + r.choice([0, 0, 1])
+    s = min(s, 39)
+    rec.i32(f + 0xbbc, s - g)
+    return a.force_at(0x8e1a66, s, p)
+
+
+def sc_side(a, p):
+    """Chasing with the 0x1df action, y on the 450 line of the far end
+    (008e1276); the 0x1ec sign read one byte off (008e119d)."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    if P_(r, 0.6):
+        a.alone(p, keep=[mc.u32(m + 0x42408)])
+    if P_(r, 0.6):
+        a.chase(p, True)
+        rec.i32(p + 0x8f4, 0x1df)
+        ln = mc.i32(p + 0x78)
+        rec.i32(p + 0x4c, (ln - r.choice([449, 450, 451])) if a.own(p) else r.choice([449, 450, 451]))
+        return True
+    a.chase(p, False)
+    rec.i8(p + 0x9cd, 1)
+    rec.i16(m + 6, r.choice([0xd1, 0xd2, 0xd3]))
+    rec.i8(p + 0x8a2, 1)
+    rec.i32(m + 0x1ec, r.choice([-0x80000000, 0x00800000, 0x00ff0000, -1, 0x7f000000]))
+    return True
+
+
+def sc_credit(a, p):
+    """flaggedDue to the assist credit (008e1626 ..): MATCH +0x42414 clear
+    with noise above it, the official's +0x88 clear with noise below it,
+    the ball's +0x3ef0 clear (p with no opponent team) with noise below."""
+    rec, r, mc, m, t = a.rec, a.r, a.mc, a.m, a.t
+    a.calm(p)
+    a.chase(p, False)
+    a.bit9(True)
+    a.due(True)
+    rec.i16(p + 0x882, mc.u16(p + 0x882) | 1)
+    b = mc.u32(m + 0x68)
+    rec.i32(m + 0x42408, 0)
+    rec.i32(m + 0x42414, 0)
+    rec.i8(m + 0x42418, r.choice([0, r.randint(1, 255)]))
+    rec.i8(m + 0x145, 1)
+    off = mc.u32(m + 0x78)
+    if off:
+        rec.i32(off + 0x88, 0)
+        rec.i8(off + 0x87, r.choice([0, r.randint(1, 255)]))
+    if P_(r, 0.4):
+        rec.i32(p + 0x70, 0)
+        rec.i32(b + 0x3ef0, 0)
+        rec.i8(b + 0x3eef, r.choice([0, r.randint(1, 255)]))
+    else:
+        rec.i32(b + 0x3ef0, mc.u32(p + 0x70))
+    opp = [q for q in a.sq0 + a.sq1 if mc.u32(q + 0x6c) != mc.u32(p + 0x6c)]
+    c = r.choice(opp)
+    rec.i32(m + 0x42420, c)
+    rec.i32(c + 0x8f4, 0x18f)
+    rec.i32(m + 0x42410, r.choice([0, c]))
+    return True
+
+
+def gen_actors_aim(rec, r):
+    for _ in range(4):
+        a = Aim(rec, r)
+        p = a.sq0[0]
+        sc = r.choices([sc_wait, sc_tick, sc_near, sc_point, sc_drawn, sc_due, sc_side, sc_credit],
+                       [3, 1.5, 1.5, 3, 3, 3, 1, 1])[0]
+        if sc(a, p):
+            return [a.call()]
+        rec.reset()
+    a = Aim(rec, r)
+    return [a.call()]
+
+
+def gen_actors_noise(rec, r):
+    """gen_actors with noise next to the fields the pass reads or clears:
+    the bytes around the means (+0x4279c / +0x427a0) and the list count
+    (+0x42768), below +0x42408 and +0x42680 and +0xc8."""
+    calls = gen_actors(rec, r)
+    mc, m = rec.mc, rec.w.match
+    if P_(r, 0.7):
+        rec.i32(m + 0x427a0, r.getrandbits(32))
+        rec.i32(m + 0x4279c, r.getrandbits(32))
+        rec.i8(m + 0x4279b, r.randint(0, 255))
+        rec.i8(m + 0x42767, r.randint(0, 255))
+        rec.i8(m + 0x42769, r.randint(0, 255))
+    if P_(r, 0.4):
+        if P_(r, 0.5):
+            rec.i32(m + 0x42408, 0)
+        rec.i8(m + 0x42407, r.randint(1, 255))
+    if P_(r, 0.3):
+        rec.i8(m + 0x4267f, r.randint(1, 255))
+    if P_(r, 0.3):
+        rec.i8(m + 0xc7, r.randint(1, 255))
+    return calls
+
+
+# -- part 6 (P3-M8): 008d3900 and the STRINGs of ints ------------------------------------------
+
+import struct                                          # noqa: E402
+import machine                                         # noqa: E402
+import groups_p3h as H                                 # noqa: E402
+
+
+def _vsnprintf(mc, buf, count, fmt, va, *_):
+    """The CRT's _vsnprintf for the one format the engine gives it here
+    ("%ld", 0097cf80 from 0097d840); anything else is an oracle error."""
+    f = machine._cstr(mc, fmt)
+    if f != b'%ld':
+        raise oracle_lib.OracleError(f'_vsnprintf: format {f!r} not modelled')
+    text = str(machine.s32(mc.u32(va))).encode()
+    if len(text) < count:
+        mc.write(buf, text + b'\0')
+        return len(text)
+    mc.write(buf, text[:count])
+    return 0xffffffff
+
+
+machine.CRT.setdefault('_vsnprintf', _vsnprintf)
+
+SMALL_INTS, YEARS, EMPTY_STRING = 0x00eed77c, 0x00eecff8, 0x00eedc3c
+FMT_LONG = 0x00aced94
+
+
+def int_strings(mc):
+    """The STRINGs the game makes at start-up (static constructors the
+    match snapshots do not hold): -99 .. 99, 1950 .. 2010 and the empty
+    STRING, each made by the original's constructor from its decimal."""
+    buf = mc.alloc(16)
+
+    def make(at, text):
+        mc.write(buf, text + b'\0')
+        mc.call(H.F(0x0097cd70), [buf], ecx=at)
+    for v in range(-99, 100):
+        make(SMALL_INTS + 12 * v, str(v).encode())
+    for y in range(1950, 2011):
+        make(YEARS + 12 * (y - 1950), str(y).encode())
+    make(EMPTY_STRING, b'')
+
+
+class StrWorld(H.SnapH):
+    def build(self):
+        super().build()
+        int_strings(self.mc)
+
+
+def mgr_snap(k):
+    base = M1.snap(0x008d3900, k, True)
+
+    def build(self):
+        base.build(self)
+        int_strings(self.mc)
+    return type(f'MgrSnap_{k}', (base,), {'build': build})
+
+
+def int_value(r):
+    k = r.random()
+    if k < 0.25:
+        return r.randint(-99, 99)
+    if k < 0.4:
+        return r.choice([-100, -99, -98, 98, 99, 100, 0, -1, 1])
+    if k < 0.55:
+        return r.choice([1949, 1950, 1951, 2009, 2010, 2011])
+    if k < 0.85:
+        return r.choice([r.randint(100, 99999), r.randint(100000, 0x7fffffff), 433, 44202])
+    return r.choice([r.randint(-99999, -100), -0x80000000, 0x7fffffff, -0x7fffffff])
+
+
+def gen_mgr(rec, r):
+    """008d3900: the tick around the limit (2400 over MATCH +0xa0f48), the
+    managers' human bit, +0xd30 / +0xd2c equal or not (ints of every
+    table range and beyond, sharing their first units or not), the goal
+    difference about +-5/6 with +0x884 about 5/6 and 14/15, the recent
+    event ticks on the managers' +0x8ec, events on or off (+0x41da8)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    set_logger(rec, r, 0.3)
+    if P_(r, 0.4):
+        rec.put(m + 0xa0f48, struct.pack('<d', pick([1.0, 1.5, 2.0, 0.75, 3.0, 1.25, 1.1, 0.9, 1.7])))
+    elif P_(r, 0.3):
+        # a quotient within rounding of a whole tick (every mantissa bit used)
+        rec.put(m + 0xa0f48, struct.pack('<d', 2400.0 / r.randint(800, 3200)))
+    top = struct.unpack('<d', mc.read(0x00c175e0, 8))[0]
+    scale = struct.unpack('<d', mc.read(m + 0xa0f48, 8))[0]
+    lim = int(top / scale)
+    tick = pick([lim - 1, lim, lim, lim + 1, lim + r.randint(2, 4000), r.randint(0, lim)])
+    rec.i32(m + 0xb0, tick)
+    rec.i8(m + 0x41da8, pick([1, 1, 1, 0]))
+    for t in w.teams:
+        g = mc.u32(t + 0x444)
+        if not g:
+            continue
+        rec.i8(g + 0x878, (mc.u8(g + 0x878) & ~1) | (1 if P_(r, 0.2) else 0))
+        a = int_value(r)
+        k = r.random()
+        if k < 0.35:
+            b = a
+        elif k < 0.55:
+            b = a * 10 + r.randint(0, 9) if abs(a) < 0x0ccccccc else a - 1
+        elif k < 0.7:
+            b = pick([a + 1, a - 1, a + 10, a + 100])
+        else:
+            b = int_value(r)
+        b = machine.s32(b)
+        if P_(r, 0.5):
+            a, b = b, a
+        rec.i32(g + 0xd30, a)
+        rec.i32(g + 0xd2c, b)
+        diff = pick([-8, -7, -6, -6, -5, -5, -4, 0, 4, 5, 5, 6, 6, 7, 8])
+        sc = pick([0, 1, 4, 5, 6, 7, 13, 14, 15, 16, 20])
+        rec.i32(g + 0x884, sc)
+        rec.i32(g + 0x888, sc - diff)
+        since = tick - pick([0, 1, 30, 300, 2000])
+        rec.i32(g + 0x8ec, since)
+        for code in (0x1ffa, 0x1ffb, 0x1ffc, 0x2217):
+            if P_(r, 0.6):
+                rec.i32(m + 0x38b70 + 4 * code, since + pick([-1, 0, 1, -500, 500]))
+    return [(F(0x008d3900), m, [])]
+
+
+# -- the STRING functions directly -----------------------------------------------------
+
+def _string(rec, r, sc, node=None):
+    mc = rec.mc
+    s = sc.string()
+    e = mc.u32(H.EMPTY)
+    rec.i32(s, H.VT_STRING)
+    rec.i32(s + 4, node if node is not None else (e if r.random() < 0.2 else H.fake_node(rec, r, sc)))
+    rec.i32(s + 8, 0)
+    return s
+
+
+def _text_string(rec, r, sc):
+    """A STRING over a fresh node whose text is a few units."""
+    n = H.fake_node(rec, r, sc, idx=r.choice([0, 2, 3, 4]), rc=r.choice([1, 1, 2, 0xffff]),
+                    length=None, size=r.choice([0x20, 0x100, 0x800]))
+    ln = r.choice([0, 1, 2, 3, 4, 5, r.randint(6, 0x1f)])
+    rec.i16(n + 4, ln)
+    t = rec.mc.u32(n + 8)
+    rec.put(t, bytes(r.randint(1, 0xff) if i % 2 == 0 else r.choice([0, 0, 1]) for i in range(2 * ln)) + b'\0\0')
+    return _string(rec, r, sc, n)
+
+
+def gen_str_int(fn415):
+    """0097ef40, 0097d840 and 0097cf80 on ints of every range."""
+    def gen(rec, r):
+        sc = H.Scratch(rec)
+        v = machine.s32(int_value(r)) & 0xffffffff
+        if r.random() < 0.15:
+            rec.i16(rec.mc.u32(H.EMPTY), r.choice([0xfffe, 0xffff, 1]))
+        if fn415 == 0x0097ef40:
+            out = sc.string()
+            rec.put(out, r.randbytes(16))
+            return [(F(0x0097ef40), out, [v])]
+        s = _string(rec, r, sc) if r.random() < 0.7 else _text_string(rec, r, sc)
+        if fn415 == 0x0097d840:
+            return [(F(0x0097d840), s, [v])]
+        return [(F(0x0097cf80), 0, [s, FMT_LONG, v])]
+    gen.__name__ = f'gen_str_int_{fn415:08x}'
+    return gen
+
+
+def gen_str_part(fn415):
+    """0097d810, 0097cb50 (bounds about the length), 0097ac50 and
+    0097c910 (units from a buffer, from the empty node's text)."""
+    def gen(rec, r):
+        mc = rec.mc
+        sc = H.Scratch(rec)
+        s = _text_string(rec, r, sc)
+        ln = mc.u16(mc.u32(s + 4) + 4)
+        out = sc.string()
+        rec.put(out, r.randbytes(16))
+        if fn415 == 0x0097d810:
+            n = r.choice([-1, 0, 1, 2, 3, 3, ln - 1, ln, ln + 1, 0x7fffffff, -0x80000000])
+            return [(F(0x0097d810), s, [out, n & 0xffffffff])]
+        if fn415 == 0x0097cb50:
+            a = r.choice([-1, 0, 0, 1, ln - 1, ln, ln + 1, -0x80000000])
+            b = r.choice([a - 1, a, a + 1, ln - 1, ln, ln + 1, 0, 0x7fffffff])
+            return [(F(0x0097cb50), s, [out, a & 0xffffffff, b & 0xffffffff])]
+        if fn415 == 0x0097ac50:
+            src = r.choice([s, s, EMPTY_STRING, SMALL_INTS + 12 * r.randint(-99, 99)])
+            return [(F(0x0097ac50), out, [src])]
+        n = r.choice([0, 1, 2, r.randint(3, 0x40), H.edge(r, 0x7ff, 0x800)])
+        if r.random() < 0.15:
+            src, n = mc.u32(mc.u32(H.EMPTY) + 8), r.choice([0, 1])
+        else:
+            src = sc.unit_buf(2 * n + 4)
+        return [(F(0x0097c910), out, [src, n])]
+    gen.__name__ = f'gen_str_part_{fn415:08x}'
+    return gen
+
+
+def gen_str_units(rec, r):
+    """0097b580 on nodes in the real pools (as P3-H's 0097b4b0 group), the
+    units from a buffer or from inside the node's own text."""
+    mc = rec.mc
+    sc = H.Scratch(rec)
+    if r.random() < 0.3:
+        rec.i8(H.pool(mc, r.choice([0, 4, 2, 3])) + 0xc, r.choice([1, 0x80]))
+    if r.random() < 0.1:
+        # a node with no text: the empty node's count at its cap or not
+        rec.i16(mc.u32(H.EMPTY), r.choice([0xffff, 0xfffe]))
+        return [(F(0x0097b580), H.fake_node(rec, r, sc), [sc.unit_buf(4), 0])]
+    if r.random() < 0.15:
+        n0 = mc.u32(H.EMPTY)
+        if r.random() < 0.3:
+            rec.i16(n0, r.choice([1, 2, 0xffff]))
+    else:
+        n0 = H.fake_node(rec, r, sc)
+    size, length, text = mc.u16(n0 + 6), mc.u16(n0 + 4), mc.u32(n0 + 8)
+    k = r.random()
+    if k < 0.3 and size:
+        d = r.choice([0, 1, r.randint(0, size - 1), size - 1])
+        src = text + 2 * d + r.choice([0, 0, 1, -1])
+        n = r.choice([1, 2, length, r.randint(1, max(1, size - d))])
+    else:
+        n = r.choice([0, 0, 1, 2, H.edge(r, 0x7ff), r.randint(3, 0x40), r.randint(0x41, 0x900), H.edge(r, size)])
+        n = max(n, 0)
+        src = sc.unit_buf(2 * n + 2) if r.random() < 0.85 else text - 2 * r.randint(1, 0x40)
+        if k > 0.95:
+            src = text + 2 * size + r.choice([0, 2, 1])
+    return [(F(0x0097b580), n0, [src, n & 0xffffffff])]
+
+
+def gen_str_dtor(rec, r):
+    """00401290 on STRINGs over fresh nodes, shared nodes, the empty node,
+    with a scratch buffer or not."""
+    sc = H.Scratch(rec)
+    s = _string(rec, r, sc)
+    if r.random() < 0.3:
+        rec.i32(s + 8, sc.unit_buf(0x10))
+    return [(F(0x00401290), s, [])]
+
+
 # -- groups -----------------------------------------------------------------------------------
 
 GROUPS = {}
@@ -611,6 +1477,16 @@ _add('walkoff', 0x0095dc60, gen_walk_off, 1.0)
 _add('treat', 0x008da2f0, gen_treat, 1.5, events=True, snap=treat_snap)
 _add('contest', 0x008cec10, gen_contest, 2.0, every=3)
 _add('actors', 0x008e0f80, gen_actors, 3.0, every=2)
+_add('actaim', 0x008e0f80, gen_actors_aim, 3.0, every=2)
+_add('actnoise', 0x008e0f80, gen_actors_noise, 1.0, every=4)
+for _k in range(0, M1.nsamples(0x008d3900), 2):
+    GROUPS[f'm4-p3m3-mgr-s{_k}'] = (mgr_snap(_k), gen_mgr, 2.0 / 7)
+for _n, _f in (('fromint', 0x0097ef40), ('setint', 0x0097d840), ('long', 0x0097cf80)):
+    GROUPS[f'm4-p3m3-str{_n}'] = (StrWorld, gen_str_int(_f), 1.0)
+for _n, _f in (('left', 0x0097d810), ('sub', 0x0097cb50), ('copy', 0x0097ac50), ('fromunits', 0x0097c910)):
+    GROUPS[f'm4-p3m3-str{_n}'] = (StrWorld, gen_str_part(_f), 1.0)
+GROUPS['m4-p3m3-strunits'] = (StrWorld, gen_str_units, 1.0)
+GROUPS['m4-p3m3-strdtor'] = (StrWorld, gen_str_dtor, 1.0)
 
 
 # -- real samples, coverage ---------------------------------------------------------------------
