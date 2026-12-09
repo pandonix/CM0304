@@ -293,11 +293,10 @@ def gen_air(rec, r):
 
 # -- 00932250 (4.1.0 00914b30): the player's move for the tick ------------------
 #
-# 00932250 may end in a call of 00921510 (not ported yet). Every generated
-# case is a probe case: it passes two extra arguments, PROBE and the address
-# of a dump area (the world's cells). When the original enters 00921510
-# from there, it writes 0x00921510 and ecx to the dump and returns to
-# 00932250 at once; the port (fourc-cycle.js chaseBall) does the same.
+# 00932250 may end in a call of 00921510. Generated cases pass two extra
+# arguments, PROBE and the address of a dump area (the world's cells). Until
+# P3-C6 the original stopped at 00921510 there and noted it in the dump;
+# now the giant is ported and the call runs (fourc-cycle.js calls it too).
 
 CHASE415, CHASE410 = 0x00932250, 0x00914b30
 CHASE_STOP = 0x00921510
@@ -335,7 +334,8 @@ def install_stop(rec):
         uc.reg_write(UC_X86_REG_ESP, esp + 4)
         uc.reg_write(UC_X86_REG_EIP, ret)
     mc.uc.hook_add(UC_HOOK_CODE, entry, begin=CHASE415, end=CHASE415)
-    mc.uc.hook_add(UC_HOOK_CODE, stop, begin=CHASE_STOP, end=CHASE_STOP)
+    # (P3-C6) no stop at CHASE_STOP: 00921510 runs (fourc-giant.js)
+    del stop
 
 
 def chase_path(rec, r, p, ticks):
@@ -694,8 +694,7 @@ def write_real(fns):
                 why = ck.run(w, c, doc['world_ref'])
             except check_samples.OracleError as e:
                 why = str(e)[:100]
-            if why is None and mc.c2_hit and fn == f'{CHASE415:08x}':
-                why = 'reaches 00921510 (not ported)'
+            # (P3-C6) samples that reach 00921510 now count: the giant is ported
             st = stats[fn]
             if why is None:
                 st[0] += 1

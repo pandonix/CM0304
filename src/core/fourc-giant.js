@@ -14,17 +14,14 @@
 // original pushes ebx/esi at once and edi/ebp later, so its esp offsets
 // shift; the offsets here do not.
 //
+// The 4c cycle: a call of 0094a690 (fourc-root4c.js, required lazily: it
+// reaches this function again through chase_ball) and of 00932250
+// (fourc-cycle.js) run for real; each is followed by the return.
+//
 // Probe cases (test harness only) pass (PROBE_FRONT or PROBE_WHOLE, dump):
-//   - a call of 0094a690 (the 4c root, being ported by P3-C3) writes
-//     0x0094a690 and the player to dump + 0x90 and returns from the giant
-//     (every such call is a tail call);
-//   - a call of 00932250 runs chaseBall with its own probe at dump + 0x90
-//     (it writes 0x00921510 and the player there where it would call this
-//     function again);
-//   - with PROBE_FRONT the run stops at the first label without a case:
-//     the frame bytes set so far go to dump + 0x10 + offset, the label to
-//     dump + 0x80.
-// Without a probe those calls throw NotPorted.
+// with PROBE_FRONT the run stops at the first label without a case (none
+// is left): the frame bytes set so far go to dump + 0x10 + offset, the
+// label to dump + 0x80. Without a probe such a label throws NotPorted.
 (function (root) {
   'use strict';
   const node = typeof require === 'function';
@@ -53,9 +50,9 @@
   const TEMP_B = 0x00dbf11c;
   const DEBUG = 0x00ea5a8c;    // the original's abs() scratch global
   const FEET = 0x00dbf120;     // ball-at-feet offsets: (x, y) at +0, +4, 0x3c bytes a heading
-  const ROOT4C = 0x0094a690;
+  // giant -> 0094a690 -> chase_ball -> giant: take the root lazily
+  const rootMod = () => (typeof require === 'function' ? require('./fourc-root4c.js') : root.CMFourCRoot4c);
   const SELF = 0x00921510;
-  const MARK = 0x90;           // dump offset of the stop marker
   const FSIZE = 0x48;
   const i16 = v => (v << 16) >> 16;
   const u16 = v => v & 0xffff;
@@ -129,16 +126,11 @@
     const pastLine = () => L4C.ballPastLine(m, p, m.u32(p + 0x70)) & 0xff;
     // The tail calls of the 4c cycle.
     const root4c = () => {
-      if (probe) {
-        m.w32((probe.dump + MARK) >>> 0, ROOT4C);
-        m.w32((probe.dump + MARK + 4) >>> 0, p);
-        return 0;
-      }
-      throw new NotPorted(ROOT4C);
+      rootMod().root4c(m, p);
+      return 0;
     };
     const chase = () => {
-      if (probe) CY.chaseBall(m, p, { dump: (probe.dump + MARK) >>> 0 });
-      else CY.chaseBall(m, p);
+      CY.chaseBall(m, p);
       return 0;
     };
     const air = () => {
@@ -2364,8 +2356,9 @@
         case 0x924b59: {
           edi = mt();
           ebp = (m.i32(edi + 0xb0) + 4) | 0;
-          eax = B.lastTick(m, m.u32(edi + 0x68));
-          if (eax < ebp) eax = B.lastTick(m, m.u32(edi + 0x68));
+          // 0094c4e0 hands back the holder's +0x34 unsigned; the compare is signed
+          eax = B.lastTick(m, m.u32(edi + 0x68)) | 0;
+          if (eax < ebp) eax = B.lastTick(m, m.u32(edi + 0x68)) | 0;
           else eax = ebp;
           m.w32(p + 0x8d0, eax);
           B.pointAt(fm, m.u32(mt() + 0x68), eax, { x: fa(0x14), y: fa(0x18), h: fa(0xc), tag: fa(0x1c) });

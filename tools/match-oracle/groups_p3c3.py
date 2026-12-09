@@ -12,7 +12,8 @@ before the frontier is compared whole.
 
     groups_p3c3.py cover [n] [lo hi [prefix]]   branch directions in [lo, hi) and the frontier stops
                                                 (groups whose name starts with prefix)
-    groups_p3c3.py gates [n [prefix]]           the (MATCH+6 gate, K-1 / K / K+1) pairs not seen
+    groups_p3c3.py gates [n [prefix]]           the (MATCH+6 gate, K-1 / K / K+1) pairs not seen, and
+                                                the gates whose K -1 / +1 no case's result depends on
                                                 (n cases a group that ran; 0, the default: as its fixture)
 """
 import collections
@@ -60,24 +61,45 @@ def root_samples():
     return out
 
 
+# (P3-C6) with chase_ball's call of 00921510 running, the root reaches
+# 00928d20, whose switch on MATCH +0x5ec4 (0x928fff) reads its jump table
+# at 0x932208, further than groups_p2l4's 0x1000 guard allows.
+FAR_TABLES_C3 = [(0x00932208, 0x00932243)]
+
+
+def guard_code_reads(mc):
+    import groups_p3a as PA
+    from unicorn import UC_HOOK_MEM_READ
+    from unicorn.x86_const import UC_X86_REG_EIP
+    tables = PA.FAR_TABLES + FAR_TABLES_C3
+
+    def hook(uc, access, addr, size, value, _):
+        eip = uc.reg_read(UC_X86_REG_EIP)
+        if abs(addr - eip) > 0x1000 and not any(lo <= addr <= hi for lo, hi in tables):
+            mc.fault = f'reads code memory {addr:#x} as data from eip {eip:#x}'
+            uc.emu_stop()
+    mc.uc.hook_add(UC_HOOK_MEM_READ, hook, begin=0x00401000, end=oracle_lib.IMAGE_LO - 1)
+
+
 def root_world(k, events=False):
     import groups_p2l4 as L4
     class W(L4.EventWorld if events else L.WorldSnap):
         FN, K = ROOT415, k
 
         def build(self):
-            orig = L.sample_cases
+            orig, keep = L.sample_cases, L4.guard_code_reads
             L.sample_cases = lambda fn: root_samples()
+            L4.guard_code_reads = guard_code_reads
             try:
                 super().build()
             finally:
-                L.sample_cases = orig
+                L.sample_cases, L4.guard_code_reads = orig, keep
             self.dump = self.mc.alloc(0x100)
     W.__name__ = f'Root4c{"Ev" if events else ""}Snap{k}'
     return W
 
 
-CHASE_STOP = 0x00921510   # 00932250's call that is not ported yet
+CHASE_STOP = 0x00921510   # 00932250's call of the giant (runs since P3-C6)
 CHASE_DUMP = 0x90         # dump + this: (CHASE_STOP, ecx) when reached (fourc-root4c.js)
 
 
@@ -140,7 +162,8 @@ def install_frontier(rec):
         uc.reg_write(UC_X86_REG_ESP, esp + 4)
         uc.reg_write(UC_X86_REG_EIP, ret)
     mc.uc.hook_add(UC_HOOK_CODE, entry, begin=ROOT415, end=ROOT415)
-    mc.uc.hook_add(UC_HOOK_CODE, chase_stop, begin=CHASE_STOP, end=CHASE_STOP)
+    # (P3-C6) chase_ball's call of 00921510 runs: the giant is ported
+    del chase_stop
     mc.uc.hook_add(UC_HOOK_MEM_WRITE, write)
     mc.uc.hook_add(UC_HOOK_CODE, code, begin=ROOT415, end=ROOT415 + ROOT_SIZE - 1)
 
@@ -2454,9 +2477,10 @@ def cover(n, lo, hi, only=''):
         target, ok = n or max(1, int(2000 * weight)), 0
         faults = 0
         while ok < target and faults <= 10 * target:     # gen_fixtures gives up there too
+            calls = gen(rec, r)             # (a generator may trial-run the case first)
             state['stop'] = 0
             state['seen'] = set()
-            case, err = rec.run(gen(rec, r))
+            case, err = rec.run(calls)
             if case is None:
                 faults += 1
             else:
@@ -2806,6 +2830,556 @@ for _k in range(2, NS, 6):
     GROUPS[f'm4-p3c3-c10c-{_k:02d}'] = (root_world(_k, events=True), gen_c10c, 0.15)
 
 
+# ---- P3-C11: every version gate deciding, and the directions left ---------
+
+def _ver(rec, r, *ks):
+    rec.i16(rec.w.match + 6, _gate(r, *ks))
+
+
+def _start(rec, r, scripted=0.0):
+    w = rec.w
+    if r.random() < scripted:
+        scripted_draws(rec, r, MATCH_RANDOM, k=20, zero=r.choice([0.2, 0.5]))
+    else:
+        reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    fuzz_head(rec, r, p)
+    return p
+
+
+def _any(rec, r, p):
+    w = rec.w
+    f = r.choice(C10_FOCUS + ALL_FOCUS)
+    w.focus = f.__name__
+    f(rec, r, p)
+    _c10_knobs(rec, r, p)
+
+
+def _man_var(rec, r, p):
+    """His man +0xac4: on the ball (+0x8a1), winning it (a WINNING order
+    and MATCH+0x42420), or late (a LATE6 order) with the ticks manTick
+    compares on or round each other."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    c = mc.u32(p + 0xac4)
+    if not c:
+        return
+    k = pick([0, 1, 2, 3])
+    if k == 1:
+        rec.i8(c + 0x8a1, 1)
+    elif k == 2:
+        rec.i32(c + 0x8f4, pick(WINNING))
+        rec.i32(m + 0x42420, c)
+    else:
+        rec.i32(c + 0x8f4, pick(LATE6))
+        rec.i8(c + 0x8a1, 0)
+        rec.i8(c + 0x8a2, pick([0, 1]))
+        rec.i32(c + 0x34, now + pick([2, 5, 9]))
+        rec.i32(m + 0x1ec, mc.i32(c + 0x34) + pick([-1, 0, 1]))
+        if r.random() < 0.5:
+            rec.i32(m + 0x423dc, c)
+            rec.i32(m + 0x423e0, mc.i32(c + 0x34) + pick([-1, 0, 1]))
+        rec.i32(c + 0x9c8, mc.i32(c + 0x34) + pick([-1, 0, 1]))
+
+
+def f_c11_go(rec, r, p):
+    """0094c30a (going for it, 0x8a / 0x108a by the 0xcc gate at 0094c369):
+    no toucher of theirs, no pressure, slow enough (0x50) that 0094c7a6
+    keeps the flag, so 0x1000 (stop at a good enough point) decides the
+    meeting point."""
+    _any(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    rec.i32(m + 0x42408, 0)
+    rec.i32(p + 0x8b0, r.choice([0, 1, 5]))
+    rec.i8(p + 0x9bb, 1)
+    rec.i32(p + 0x64, r.choice([5, 0x20, 0x50]))
+    _ver(rec, r, 0xcc)
+
+
+def f_c11_spun(rec, r, p):
+    """f_c10_spun with a big F+0x3c (+0xbac) and slow, so 0094fb0c goes on
+    to 0094fb4d: the man-late gate 0xc9 at 0094fb50 and manTick's three
+    sources (0094fbc2 / 0094fbd9)."""
+    f_c10_spun(rec, r, p)
+    mc = rec.mc
+    _man_var(rec, r, p)
+    rec.i32(p + 0xbac, r.choice([150, 250, 400, 1000]))
+    rec.i32(p + 0x64, r.choice([0xf, 0x14, 0x20, 0x3b]))
+    rec.i8(p + 0x882, mc.u8(p + 0x882) & ~6)
+    _ver(rec, r, 0xc9, 0xcb, 0xdb)
+
+
+def f_c11_pitch(rec, r, p):
+    """0094fd1d -> 0094ff27 with his man on the ball or winning it (so not
+    late), due in 1..4 ticks, the spot far off the pitch: the extrapolated
+    point goes off it and the 0xcb / 0xdb checks (0094ffad / 0094ffcd)
+    decide; with a run allowed (+0xc68 0x400) and no +0xbf4 draw the
+    point is clamped to the pitch (0094fffd..0095002c)."""
+    f_c10_spun(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    rec.i32(p + 0xbac, pick([1, 2, 3, 5]))
+    now = mc.i32(m + 0xb0)
+    c = mc.u32(p + 0xac4)
+    if c:
+        if r.random() < 0.5:
+            rec.i8(c + 0x8a1, 1)
+        else:
+            rec.i32(c + 0x8f4, pick(WINNING))
+            rec.i32(m + 0x42420, c)
+        rec.i32(c + 0x34, now + pick([1, 2, 3, 3, 4]))
+    W, L = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+    k = r.random()
+    if k < 0.4:
+        rec.i32(m + 0x6d0, pick([-3000, W + 3000]))
+    elif k < 0.8:
+        rec.i32(m + 0x6d4, pick([-3000, L + 3000]))
+    else:
+        rec.i32(m + 0x6d0, pick([-3000, W + 3000]))
+        rec.i32(m + 0x6d4, pick([-3000, L + 3000]))
+    if r.random() < 0.6:
+        rec.i32(p + 0xc68, 0x400)
+        rec.i32(p + 0xbf4, pick([-5, 0, 1]))
+    _ver(rec, r, 0xcb, 0xdb)
+
+
+def f_c11_cells(rec, r, p):
+    """00950cd0 with +0xaa7 and the 8 bit of +0xc6c, near the far end: the
+    0xd1 gates of the open-cell flags (00950cd7 / 00950d5a)."""
+    _any(rec, r, p)
+    mc = rec.mc
+    rec.i8(p + 0xaa7, 1)
+    rec.i32(p + 0xc6c, mc.u32(p + 0xc6c) | 8)
+    L = mc.i32(p + 0x78)
+    rec.i32(p + 0x4c, (L - r.randint(0, 0x1c0)) if mc.u8(p + 0x5b) else r.randint(0, 0x1c0))
+    _ver(rec, r, 0xd1)
+
+
+def f_c11_570(rec, r, p):
+    """00954118 (the man he presses not his man): their +0x570 set, the 6
+    bits and the pressed man within 0x64 past our line (F+0x12), he behind
+    it by 0x3c or more and his man 0x3c or more the other way, so the 0xdb
+    gates at 009542e2 / 00954e6f decide."""
+    _any(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    mates, them = _sides(rec, p)
+    rec.i8(mc.u32(p + 0x70) + 0x570, pick([1, 1, 0]))
+    rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~6) | pick([2, 4, 6]))
+    if r.random() < 0.25:         # 008cd5e0's bits without the 6 bits (F+0x12 clear): 009547d0
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x746) | 0x40 | pick([0x100, 0x200, 0x400]))
+    if r.random() < 0.7:
+        rec.i32(m + 0x42408, 0)
+    c = mc.u32(p + 0xac4)
+    a = pick([q for q in them if q != c] or [0])
+    rec.i32(p + 0xaac, a)
+    rec.i8(p + 0x9ba, 1)
+    if a:
+        line = mc.i32(mc.u32(p + 0x6c) + 0x578)
+        s = -1 if mc.u8(p + 0x5b) else 1
+        rec.i32(a + 0x4c, line + s * r.randint(1, 0x63))
+        rec.i32(p + 0x4c, line + s * pick([0x3c, 0x3d, 0x80]))
+        if c:
+            rec.i32(c + 0x4c, line - s * pick([0x3c, 0x3d, 0x80]))
+            rec.i8(c + 0x9c1, pick([0, 0, 1]))
+    _ver(rec, r, 0xdb)
+
+
+def _path_h(rec, r, hs):
+    """The ball path's heights (entry +8) from now on over 60 ticks."""
+    mc, m = rec.mc, rec.w.match
+    b = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    h = r.choice(hs)
+    for t in range(now, min(mc.i32(b + 8), now + 60) + 1):
+        rec.i32(b + 0x58 + ((t - mc.i32(b + 4)) << 4) + 8, h)
+
+
+def f_c11_fk(rec, r, p):
+    """0094b9xx: a free kick order (0x4b0 / 0x57d / 0x57e) with the ball in
+    flight, quick, the +0xbb0 draw: the meeting point (00920340) with the
+    ball past his line (0094ba09), MATCH+0x1ec, the height over 0xe
+    (0094ba31)."""
+    f_restart(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    b = mc.u32(m + 0x68)
+    rec.i32(m + 0x5ec4, pick([3, 6, 5]))
+    rec.i8(p + 0xaa7, pick([0, 1]))
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(m + 0x42424, 0)
+    rec.i32(p + 0x8f4, pick([0x4b0, 0x57d, 0x57e]))
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([1, 3, 10, 40]))
+    rec.i32(p + 0x64, pick([0x29, 0x50, 100, 150]))
+    rec.i32(p + 0xbb0, pick([20, 50, 100]))
+    if r.random() < 0.5:
+        rec.i32(b + 0x40, mc.i32(p + 0x84) + pick([-300, -50, -1, 0, 1, 50, 300]))
+        rec.i32(b + 0x3ef4, pick([2, 5, 10]))
+    if r.random() < 0.6:
+        _path_h(rec, r, [0xe, 0xf, 0x10, 0x14, 0x30])
+
+
+def _draw_watch(rec, sites):
+    """Code hooks (once per world) on calls of the RANDOM draw 008c68e0:
+    when w.draw_seen is a dict, the first reach of each site notes the read
+    index and the range pushed."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP
+    w, mc = rec.w, rec.mc
+    have = w.__dict__.setdefault('draw_hooks', set())
+    st = w.match + MATCH_RANDOM + 4
+
+    def hook(uc, addr, size, _):
+        seen = getattr(w, 'draw_seen', None)
+        if seen is None or addr in seen:
+            return
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        n = int.from_bytes(uc.mem_read(esp, 4), 'little')
+        idx = int.from_bytes(uc.mem_read(st + 0x9c0, 4), 'little')
+        seen[addr] = (idx, n)
+    for a in sites:
+        if a not in have:
+            have.add(a)
+            mc.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a)
+
+
+def _force_draws(rec, r, calls, sites):
+    """Make the draw at each call site (address -> wanted value, or a
+    function of the range) come out as wanted: a trial run of the case
+    notes the read index there, then that state cell is set to one whose
+    draw is the value (cell 0 for 0). Sites are forced in order, each with
+    a new trial run (forcing one may change the path to the next). The
+    case's own writes are put back after each trial."""
+    w = rec.w
+    _draw_watch(rec, sites)
+    st = w.match + MATCH_RANDOM + 4
+    if rec.mc.u32(st + 0x9c0) < 120:
+        rec.i32(st + 0x9c0, r.randint(120, 624))
+    for a, want in sites.items():
+        saved = list(rec.writes)
+        w.draw_seen = {}
+        try:
+            rec.run(calls)
+        finally:
+            seen, w.draw_seen = w.draw_seen, None
+            for addr, hx in saved:
+                rec.put(addr, bytes.fromhex(hx))
+        if a not in seen:
+            continue
+        idx, n = seen[a]
+        if idx < 1 or n < 1:
+            continue
+        v = want(n) if callable(want) else want
+        if v == 0:
+            c = 0
+        else:
+            for _ in range(20000):
+                c = r.getrandbits(32)
+                if (_temper(c) * 2 * n) >> 32 == v:
+                    break
+            else:
+                continue
+        rec.i32(st + 4 * (idx - 1), c)
+    return calls
+
+
+FOCUS_C11 = [f_c11_go] * 2 + [f_c11_spun] * 3 + [f_c11_pitch] * 4 + [f_c11_cells] * 2 + [f_c11_570] * 3 + \
+    [f_c11_fk] * 2
+
+
+def gen_c11(rec, r):
+    """A C11 scenario (each sets the version round its gate's K)."""
+    w = rec.w
+    p = _start(rec, r)
+    f = r.choice(FOCUS_C11)
+    w.focus = f.__name__
+    f(rec, r, p)
+    return [probe_call(rec, p)]
+
+
+for _k in range(0, NS, 3):
+    GROUPS[f'm4-p3c3-c11-{_k:02d}'] = (root_world(_k, events=True), gen_c11, 1.0)
+
+
+def f_c11_draws(rec, r, p):
+    """00950dc8..0095136a, the draws of the open-cell run (+0xaa7, no +0xc6c
+    8 bit, our +0x570): each draw on the way forced (_force_draws) to 0 or
+    its top, so the zero-draw exits (00950f3e, 00951294 / 009512ad /
+    009512cb, 00951336, 00951348..) are taken."""
+    _any(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    team = mc.u32(p + 0x6c)
+    rec.i8(p + 0xaa7, 1)
+    rec.i32(p + 0xc6c, mc.u32(p + 0xc6c) & ~0x28 | pick([0, 0x20]))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x707) | pick([0, 2, 4, 6]) | pick([0, 0, 0x100, 0x200, 0x400]))
+    # the closing distance (008cd670): 20 with our +0x570, else by +0xc68
+    rec.i8(team + 0x570, pick([0, 0, 1]))
+    rec.i8(mc.u32(team + 0x444) + 0x890, pick([0, 1, 1]))
+    rec.i32(p + 0xc68, (mc.u32(p + 0xc68) & ~0xbc0000) | pick([0x100000, 0x200000, 0x80000, 0x40000, 0]))
+    if mc.u32(team + 0x52c) == p:
+        rec.i32(team + 0x52c, 0)
+    rec.i32(p + 0x64, pick([0x10, 0x12c, 0x12d, 0x200]))
+    if r.random() < 0.5:
+        rec.i32(m + 0x423f8, pick([0, p]))
+    rec.i32(p + 0x4c, r.randint(0, mc.i32(p + 0x78)))
+    if r.random() < 0.6:          # a small +0xb94 * +0xba0 product: 009512d6
+        rec.i32(p + 0xb94, pick([0, 1, 2]))
+        rec.i32(p + 0xba0, pick([0, 1, 2]))
+
+
+C11_DRAWS = [0x950dcc, 0x950e42, 0x950e7a, 0x950e88, 0x950ec5, 0x950f0f, 0x95128d, 0x9512a6, 0x9512c4,
+             0x951307, 0x95134c, 0x95135d]
+
+
+def gen_c11d(rec, r):
+    """f_c11_draws, the draws forced."""
+    w = rec.w
+    p = _start(rec, r)
+    w.focus = 'f_c11_draws'
+    f_c11_draws(rec, r, p)
+    calls = [probe_call(rec, p)]
+    top = lambda n: n - 1
+    sites = {a: r.choice([0, 0, top, lambda n: n // 2]) for a in C11_DRAWS}
+    sites[0x950dcc] = 0
+    sites[0x950e42] = r.choice([top, 1, 0])
+    sites[0x950ec5] = r.choice([top, top, 0])
+    return _force_draws(rec, r, calls, sites)
+
+
+for _k in range(1, NS, 3):
+    GROUPS[f'm4-p3c3-c11d-{_k:02d}'] = (root_world(_k, events=True), gen_c11d, 0.5)
+
+
+# ---- P3-C12: the directions left, as recipes ----------------------------
+
+def gen_c12_chal(rec, r):
+    """Slow (+0x64 under 0x10) with MATCH+0x6d8 under 0x1e, through
+    0091cd80's fields (groups_p3d): reaches 0095058f, where 009505bd and
+    00950678 go their rare ways about once in a thousand."""
+    import groups_p3d as PD
+    w = rec.w
+    reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    fuzz_head(rec, r, p)
+    f = r.choice(C10_FOCUS + ALL_FOCUS)
+    w.focus = f.__name__
+    f(rec, r, p)
+    mc, m = rec.mc, w.match
+    PD.root_fuzz(rec, r, p)
+    r.choice([PD.f_far, PD.f_box, PD.f_8a2, PD.f_lunge, PD.f_holder, PD.f_block, PD.f_lunge_more])(rec, r, p)
+    rec.i32(p + 0x64, r.choice([0, 1, 5, 10, 15]))
+    rec.i32(m + 0x6d8, r.choice([0, 5, 9, 10, 11, 15, 0x1d]))
+    rec.i32(m + 0x42410, 0)
+    rec.i16(m + 6, r.randint(0xc8, 0xe1))
+    return [probe_call(rec, p)]
+
+
+def gen_c12_chal2(rec, r):
+    """gen_c12_chal, then far / +0x8a2 again and MATCH+0x6dc round 0x12c."""
+    import groups_p3d as PD
+    case = gen_c12_chal(rec, r)
+    p = case[0][1]
+    mc, m = rec.mc, rec.w.match
+    k = r.random()
+    if k < 0.4:
+        PD.f_far(rec, r, p)
+    elif k < 0.7:
+        PD.f_8a2(rec, r, p)
+    rec.i32(p + 0x64, r.choice([0, 1, 5, 10, 15]))
+    rec.i32(m + 0x6d8, r.choice([0, 5, 9, 10, 11, 15, 0x13]))
+    rec.i32(m + 0x6dc, r.choice([0x12c, 0x12d, 400, 800]))
+    return case
+
+
+def _c12_knobs(rec, r, p):
+    """The fields behind the directions C11 left open, each now and then on
+    or round its bound: his man's +0x9c0 / +0x9c1 / +0xac0 and spot (in
+    his box or not, 00904df0 / 00904f50), the pressed man +0xaac and
+    +0xaa8 as the man, +0x9b8 / +0x9b9, the +0x882 bits, the speeds on the
+    bounds the late blocks compare (0x3c, 0x78, 0x96, 0xb4, 0xc8), the
+    +0x570 flags."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    c = mc.u32(p + 0xac4)
+    if c and P(0.5):
+        rec.i8(c + 0x9c0, pick([0, 0, 1]))
+        rec.i8(c + 0x9c1, pick([0, 1, 1]))
+        rec.i32(c + 0xac0, pick([0, 1, 2, 3, 5, 6]))
+        if P(0.5):          # in or round his box (the one 00904df0 tests)
+            L = mc.i32(c + 0x78)
+            att = mc.u32(m + 0x5ebc) == mc.u32(c + 0x6c)
+            d = pick([0x10, 0x60, 0xb3, 0xb4, 0xb5, 0x12b, 0x12c, 0x12d, 0x150])
+            rec.i32(c + 0x4c, L - d if att else d)
+            rec.i32(c + 0x48, mc.i32(c + 0x80) + pick([-1, 1]) * pick([0, 0x50, 0xdb, 0xdc, 0x100]))
+    if c and P(0.25):
+        rec.i32(p + 0xaac, c)
+        if P(0.6):
+            rec.i32(p + 0xaa8, c)
+        rec.i8(p + 0x9ba, pick([1, 1, 0]))
+    if P(0.3):
+        rec.i8(p + 0x9b8, pick([0, 1, 2, 3, 4]))
+        rec.i8(p + 0x9b9, pick([0, 1, 2, 3]))
+    if P(0.3):
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x747) | pick([0, 1, 2, 4, 6, 7]) |
+                pick([0, 0, 0x40]) | pick([0, 0x100, 0x200, 0x400]))
+    if P(0.3):
+        rec.i32(p + 0x64, pick([0x3b, 0x3c, 0x77, 0x78, 0x95, 0x96, 0xb3, 0xb4, 0xc7, 0xc8, 0xc9]))
+    if P(0.2):
+        rec.i8(mc.u32(p + 0x6c) + 0x570, pick([0, 1]))
+        rec.i8(mc.u32(p + 0x70) + 0x570, pick([0, 1]))
+    if P(0.15):
+        rec.i32(p + 0x8f4, pick([0x192, 0x194, 0x199, 0x1ab] + LATE6))
+    if P(0.08):         # no keeper of ours in MATCH+0x423e8 (F+0x6c zero at 00955221 / 00956d76)
+        rec.i32(m + 0x423e8 + 4 * mc.i8(p + 0x74), 0)
+
+
+def gen_c12_knobs(rec, r):
+    """gen_c10b (any scenario and the C10 knobs), then the C12 knobs."""
+    case = gen_c10b(rec, r)
+    _c12_knobs(rec, r, case[0][1])
+    return case
+
+
+def gen_c12_neg(rec, r):
+    """gen_c12_knobs with the pressed man +0xaac (now and then his man)
+    just off the pitch: negative x / y now and at his target (+0x38 /
+    +0x3c), so the points taken from his position (F+0x28 / F+0x20)
+    have a top byte set."""
+    case = gen_c12_knobs(rec, r)
+    p = case[0][1]
+    mc = rec.mc
+    a = mc.u32(p + 0xaac) if r.random() < 0.7 else mc.u32(p + 0xac4)
+    if a:
+        pick = r.choice
+        if r.random() < 0.7:
+            x = pick([-1, -2, -5, -30, -100])
+            rec.i32(a + 0x48, x)
+            rec.i32(a + 0x38, x + pick([0, -1, 1, -20]))
+        if r.random() < 0.5:
+            y = pick([-1, -2, -5, -30, -100]) if mc.u8(p + 0x5b) == 0 or r.random() < 0.3 else mc.i32(p + 0x78) + 5
+            rec.i32(a + 0x4c, y)
+            rec.i32(a + 0x3c, y + pick([0, -1, 1, -20]))
+    return case
+
+
+def gen_c12_tie(rec, r):
+    """gen_c12_knobs with the spot MATCH+0x6d0 as far across from the goal
+    middle +0x80 as the pressed man's half-way x (his +0x48 and +0x38
+    halved), give or take one: the tie offsideOut (00956xxx) compares."""
+    case = gen_c12_knobs(rec, r)
+    p = case[0][1]
+    mc, m = rec.mc, rec.w.match
+    a = mc.u32(p + 0xaac)
+    if a:
+        half = lambda v: int(v / 2)
+        h1 = half(mc.i32(a + 0x48)) + half(mc.i32(a + 0x38))
+        x80 = mc.i32(p + 0x80)
+        rec.i32(m + 0x6d0, x80 + r.choice([-1, 1]) * (abs(h1 - x80) + r.choice([-1, 0, 1])))
+    return case
+
+
+# Recipes found by a seeded search over the generators above (search
+# scripts of P3-C12, not kept): world -> [(generator, seed, writes)]. A
+# recipe replays the generator with random.Random(seed), then makes the
+# writes (address, size, value): one case that takes a rare direction of
+# 0094a690 (noted after it). They depend on the generators' code: changing
+# a generator used here moves its recipes off their directions (the
+# fixtures stay valid; `cover` shows what is lost).
+C12_RECIPES = {
+    4: [
+        ('gen_root', '4:gen_root:3513', [], '956a8aF 956a92T'),
+        ('gen_c10b', '4:gen_c10b:1393', [], '956bc2F 956bd2T'),
+        ('gen_c10b', '4:gen_c10b:2077', [(0x100e74b4, 4, 0x1)], '94e0a6T'),
+        ('gen_c11', '4:gen_c11:2235', [], '956577F 956583F 95659bT'),
+        ('gen_c10', '4:gen_c10:2388', [(0x1006caa0, 4, 0x55a1)], '94c94aT'),
+        ('gen_c10c', '4:gen_c10c:4070', [(0x1006caa0, 4, 0x5595)], '94c94aT'),
+        ('gen_c7', '4:gen_c7:976', [], '95234cT'),
+        ('gen_c7', '4:gen_c7:1906', [(0x10100a80, 4, 0x2)], '95234cT'),
+        ('gen_root', '4:gen_root:1387', [], '956a82T'),
+        ('c11:gen_chal', '4:c11:gen_chal:98', [(0x100e67e3, 1, 0x2), (0x10105700, 4, 0x2), (0x100e67e9, 1, 0x2)], '95234cT 952385T'),
+        ('gen_root', '4:gen_root:8203', [], '94b291T'),
+    ],
+    10: [
+        ('gen_c12_chal2', '10:gen_c12_chal2:1475', [], '956bceT'),
+        ('gen_c12_chal', '10:gen_c12_chal:2074', [], '951a1fF'),
+        ('gen_c9', '10:gen_c9:2427', [], '951a1fF'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:4242', [], '951d22F 951d27F'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:4422', [], '952055F'),
+        ('gen_c11', '10:gen_c11:4742', [], '954050T'),
+        ('gen_c12_chal', '10:gen_c12_chal:5314', [], '951b61F'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:13837', [], '951b61F'),
+        ('gen_c12_chal', '10:gen_c12_chal:9454', [], '94bebfT'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:96222', [], '94bebfT'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:17712', [], '956c15T'),
+        ('gen_c12_chal', '10:gen_c12_chal:22216', [], '956c15T'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:23563', [], '955b3dF 955b5dF'),
+        ('gen_c9', '10:gen_c9:79125', [], '955b3dF 955b5dF'),
+        ('gen_c9', '10:gen_c9:23793', [], '953fc3T'),
+        ('gen_c12_chal2', '10:gen_c12_chal2:36515', [], '953fc3T'),
+        ('gen_c12_chal2', '10:gen_c12_chal2:48077', [], '950c1eT'),
+        ('gen_c12_chal', '10:gen_c12_chal:76582', [], '950c1eT'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:49170', [], '952392F'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:72127', [], '956020F'),
+        ('gen_c12_chal2', '10:gen_c12_chal2:80483', [], '95631aT'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:108889', [], '95631aT'),
+        ('gen_c9', '10:gen_c9:125973', [], '956a82T 956a8aF 956a92F'),
+        ('gen_c9', '10:gen_c9:131481', [], '95682cF 956831F'),
+        ('gen_c12_chal', '10:gen_c12_chal:135316', [], '950c25T'),
+        ('gen_c12_chal2', '10:gen_c12_chal2:135611', [], '956c67F 956c6dT 956c75T'),
+        ('gen_c9', '10:gen_c9:229605', [], '956577F 956583F 95659bF'),
+        ('gen_c9', '10:gen_c9:234729', [], '956028F 95602cF'),
+        ('gen_c9', '10:gen_c9:242673', [], '954cc6T'),
+    ],
+    17: [
+        ('c11:gen_chal2', '17:c11:gen_chal2:1019', [], '950678F'),
+        ('gen_c10b', '17:gen_c10b:2677', [], '954050T'),
+        ('c11:gen_chal2', '17:c11:gen_chal2:69', [(0x100e5b98, 4, 0x0)], '950678F'),
+        ('gen_c9', '17:gen_c9:4633', [], '955f89T 955f99F'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:14291', [], '956577F 956583T'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:14645', [], '955fcdT'),
+        ('gen_c9', '17:gen_c9:35508', [], '955fcdT'),
+        ('gen_c9', '17:gen_c9:16238', [], '956bceT'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:18850', [], '951b98T'),
+        ('gen_c9', '17:gen_c9:23753', [], '956577F 956583F 95659bT'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:31240', [], '952055F'),
+        ('gen_c12_knobs', '17:gen_c12_knobs:35755', [], '9545e1T'),
+    ],
+}
+C12_GENS = {'c11:gen_chal': 'gen_c12_chal', 'c11:gen_chal2': 'gen_c12_chal2'}
+
+
+def _c12_replay(rec, gname, seed, writes):
+    import random
+    gen = globals()[C12_GENS.get(gname, gname)]
+    calls = gen(rec, random.Random(seed))
+    for a, size, v in writes:
+        rec.put(a, (v & ((1 << (8 * size)) - 1)).to_bytes(size, 'little'))
+    return calls
+
+
+def gen_c12(rec, r):
+    """The world's recipes in turn (r unused: a recipe is its own seed)."""
+    w = rec.w
+    todo = C12_RECIPES[w.K]
+    i = w.__dict__.get('c12_next', 0)
+    w.c12_next = i + 1
+    return _c12_replay(rec, *todo[i % len(todo)][:3])
+
+
+def _c12_groups():
+    for k in sorted(C12_RECIPES):
+        GROUPS[f'm4-p3c3-c12-{k:02d}'] = (root_world(k, events=True), gen_c12, (len(C12_RECIPES[k]) + 0.5) / 2000)
+    for k in range(2, NS, 6):
+        GROUPS[f'm4-p3c3-c12n-{k:02d}'] = (root_world(k, events=True), gen_c12_neg, 0.15)
+        GROUPS[f'm4-p3c3-c12t-{k:02d}'] = (root_world(k, events=True), gen_c12_tie, 0.15)
+
+
+_c12_groups()
+
+
 # Every compare of the match version (MATCH+6) in 0094a690, keyed by the
 # compare's address: (K, how). 'm' compares the word at MATCH+6 with K;
 # 'm:REG' compares it with REG, which holds K; 'r:REG' compares REG, loaded
@@ -2831,9 +3405,26 @@ GATES = {
 }
 
 
+def _gate_mem(md, decoded, uc, addr):
+    """The base register of a 'm' / 'm:REG' gate compare (cached)."""
+    from unicorn import x86_const as X
+    if addr not in decoded:
+        x = next(md.disasm(bytes(uc.mem_read(addr, 16)), addr))
+        decoded[addr] = (x.reg_name(x.operands[0].mem.base), x.size)
+    return uc.reg_read(getattr(X, 'UC_X86_REG_' + decoded[addr][0].upper())), decoded[addr][1]
+
+
 def gates(n, only=''):
     """The versions each MATCH+6 gate of 0094a690 sees on its path over the
-    groups (name prefix only): the (gate, K-1 / K / K+1) pairs missing."""
+    groups (name prefix only): the (gate, K-1 / K / K+1) pairs missing.
+
+    P3-C11: seeing the version is not enough; it must decide something.
+    Each case that reaches a gate with the version v in K-1..K+1 runs again
+    with that one compare fed v+1 (what the mutant K -> K-1 computes there)
+    and again with v-1 (the mutant K -> K+1). A gate 'decides down' when the
+    first of these changed the case's result (calls or bytes) for some case,
+    'decides up' for the second; a gate that does not decide both ways has a
+    mutant the fixtures cannot kill."""
     import random
     import capstone
     from unicorn import UC_HOOK_CODE
@@ -2845,6 +3436,7 @@ def gates(n, only=''):
     seen = collections.defaultdict(set)
     reach = collections.Counter()
     by = collections.defaultdict(collections.Counter)
+    decides = collections.defaultdict(set)      # gate -> {(-1 | +1, v)}: feeding v+d changed the result
     bad = []
     for group in [g for g in GROUPS if not g.startswith('m4-p3c3-real-') and g.startswith(only)]:
         world_cls, gen, weight = GROUPS[group]
@@ -2854,42 +3446,87 @@ def gates(n, only=''):
         rec = Recorder(w, RETURNS)
         decoded = {}
         case_seen = []
+        feed = {'gate': None, 'd': 0, 'undo': None}
 
         def hook(uc, addr, size, _):
             k, how = GATES[addr]
             ver = mc.u16(w.match + 6)
             if how == 'm' or how.startswith('m:'):
-                if addr not in decoded:
-                    x = next(md.disasm(bytes(uc.mem_read(addr, 16)), addr))
-                    decoded[addr] = x.reg_name(x.operands[0].mem.base)
-                base = uc.reg_read(getattr(X, 'UC_X86_REG_' + decoded[addr].upper()))
+                base, isz = _gate_mem(md, decoded, uc, addr)
                 if base != w.match:
                     bad.append((addr, 'base'))
                 if how.startswith('m:') and uc.reg_read(REG[how[2:]]) != k:
                     bad.append((addr, 'k'))
             else:
+                isz = next(md.disasm(bytes(uc.mem_read(addr, 16)), addr)).size
                 v = uc.reg_read(REG[how[2:]])
                 if v != ver:
                     bad.append((addr, 'reg'))
                 ver = v
             case_seen.append((addr, ver))
+            if feed['gate'] == addr:
+                fed = (ver + feed['d']) & 0xffff
+                if how == 'm' or how.startswith('m:'):
+                    uc.mem_write(w.match + 6, fed.to_bytes(2, 'little'))
+                    feed['undo'] = (addr + isz, 'm', ver)
+                else:
+                    reg = REG[how[2:]]
+                    uc.reg_write(reg, fed)
+                    feed['undo'] = (addr + isz, reg, ver)
+
+        def after(uc, addr, size, _):
+            u = feed['undo']
+            if u is None or u[0] != addr:
+                return
+            feed['undo'] = None
+            if u[1] == 'm':
+                uc.mem_write(w.match + 6, u[2].to_bytes(2, 'little'))
+            else:
+                uc.reg_write(u[1], u[2])
         for a in GATES:
             mc.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a)
+        nexts = set()
+        for a in GATES:
+            x = next(md.disasm(bytes(mc.uc.mem_read(a, 16)), a))
+            nexts.add(a + x.size)
+        for a in nexts:
+            mc.uc.hook_add(UC_HOOK_CODE, after, begin=a, end=a)
+
+        def rerun(case, calls, gate, d):
+            for addr, hx in case['writes']:
+                rec.put(addr, bytes.fromhex(hx))
+            feed.update(gate=gate, d=d, undo=None)
+            try:
+                c2, _ = rec.run(calls)
+            finally:
+                feed.update(gate=None, d=0, undo=None)
+            return c2 is None or c2['calls'] != case['calls'] or c2['changes'] != case['changes']
         # as gen_fixtures.py: n cases that ran (n = 0: the group's fixture
         # size); a faulting case counts for nothing
         target, ok = n or max(1, int(2000 * weight)), 0
         faults = 0
         while ok < target and faults <= 10 * target:     # gen_fixtures gives up there too
+            calls = gen(rec, r)             # (a generator may trial-run the case first)
             case_seen.clear()
-            case, _ = rec.run(gen(rec, r))
+            case, _ = rec.run(calls)
             if case is None:
                 faults += 1
                 continue
             ok += 1
-            for addr, ver in case_seen:
+            here = list(case_seen)
+            for addr, ver in here:
                 seen[addr].add(ver)
                 reach[addr] += 1
                 by[addr][getattr(w, 'focus', '?')] += 1
+            for addr in {a for a, _ in here}:
+                k = GATES[addr][0]
+                vs = {v for a, v in here if a == addr and k - 1 <= v <= k + 1}
+                for v in vs:
+                    for d in (1, -1):
+                        if (d, v) in decides[addr] or (d == 1 and v == k + 1) or (d == -1 and v == k - 1):
+                            continue
+                        if rerun(case, calls, addr, d):
+                            decides[addr].add((d, v))
     merge = os.environ.get('GATES_MERGE')        # a json file: the versions seen by earlier runs, kept
     if merge:
         old = json.load(open(merge)) if os.path.exists(merge) else {}
@@ -2905,6 +3542,16 @@ def gates(n, only=''):
         print('  missing:', ' '.join(missing))
         for a in sorted({int(x.split(':')[0], 16) for x in missing}):
             print(f'  {a:x} by', ' '.join(f'{f}:{c}' for f, c in by[a].most_common(4)))
+    down = [a for a in sorted(GATES) if not any(d == 1 for d, _ in decides[a])]
+    up = [a for a in sorted(GATES) if not any(d == -1 for d, _ in decides[a])]
+    print(f'  decides: K-1 mutant killed at {len(GATES) - len(down)}/{len(GATES)}, '
+          f'K+1 mutant killed at {len(GATES) - len(up)}/{len(GATES)}')
+    print('  decides:', ' '.join(f'{a:x}:' + ','.join(f'{"+" if d > 0 else "-"}{v:x}' for d, v in sorted(decides[a]))
+                                 for a in sorted(GATES)))
+    if down:
+        print('  not deciding (K -> K-1 survives):', ' '.join(f'{a:x}' for a in down))
+    if up:
+        print('  not deciding (K -> K+1 survives):', ' '.join(f'{a:x}' for a in up))
 
 
 def main(argv):

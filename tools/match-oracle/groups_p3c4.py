@@ -5,11 +5,8 @@ Worlds are real match states just before the 4a call samples of 00921510
 (groups_p3g2.snap_any). Every case is a probe case: it passes (PROBE_FRONT
 or PROBE_WHOLE, dump).
 
-  - The call of 0094a690 (the 4c root, P3-C3, not done) is a stop: the
-    hook writes 0x0094a690 and ecx to dump + 0x90 and returns to the giant
-    (each such call is a tail call).
-  - 00932250 (chase_ball, P3-C2) runs; where it would call 00921510 again,
-    the hook writes 0x00921510 and ecx to dump + 0x90 and returns.
+  - 0094a690 (the 4c root, P3-C3) and 00932250 (chase_ball, P3-C2) run,
+    and so does chase_ball's call of 00921510 (no stops since P3-C6).
   - PROBE_FRONT: the original runs until it reaches a label the port has
     no case for (read from fourc-giant.js: jump targets of the run loop
     without a case); there the frame bytes it wrote (offsets 0..0x47 from
@@ -114,14 +111,10 @@ def install(rec):
         if a1 in (PROBE_FRONT, PROBE_WHOLE) and a2 == w.dump:
             st.update(active=True, front=a1 == PROBE_FRONT, esp=esp, mask=set())
             return
-        if st['active']:
-            mark(uc, GIANT415)
-            ret_now(uc)
+        # (P3-C6) a nested entry (0094a690 -> chase_ball -> here) runs
 
     def root(uc, addr, size, _):
-        if st['active']:
-            mark(uc, ROOT4C)
-            ret_now(uc)
+        pass                        # (P3-C6) 0094a690 runs: fourc-root4c.js
 
     def write(uc, access, addr, size, value, _):
         if st['front']:
@@ -854,6 +847,11 @@ def pend_route(rec, r, p):
     rec.i32(p + 0x64, pick([0x258, 0x320, 0x3e8]))
     if r.random() < 0.7:
         rec.i32(m + 0x42684, p)
+    if r.random() < 0.4:
+        # his target exactly 0xc7 / 0xc8 / 0xc9 from his goal point (0x92276f)
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        rec.i32(p + 0x8bc, mc.i32(p + 0x80) + pick([0xc7, 0xc8, 0xc9, -0xc8]))
+        rec.i32(p + 0x8c0, gy)
     # the ball at his feet at +0x1ec: his history entry there (+0x14, 0x1c
     # a tick from +0x24) gives the place and heading 008c6af0 reads
     hist, start = mc.u32(q + 0x14), mc.i32(q + 0x24)
@@ -869,6 +867,16 @@ def pend_route(rec, r, p):
         rec.i32(k, dx + fx + r.randint(-5, 5))
         rec.i32(k + 4, dy + fy + r.randint(-5, 5))
         rec.i32(k + 8, pick([0, 0, 5]))
+
+
+def feet_place(mc, q, t):
+    """Where 008c6af0 puts q at tick t (Mv.positionValues): his history
+    entry (+0x14, 0x1c a tick from +0x24) before +0x34, else his target
+    and heading (+0x38 / +0x3c / +0x42)."""
+    if t < mc.i32(q + 0x34):
+        e = mc.u32(q + 0x14) + max(0, t - mc.i32(q + 0x24)) * 0x1c
+        return mc.i32(e), mc.i32(e + 4), mc.u16(e + 0x10) % 360
+    return mc.i32(q + 0x38), mc.i32(q + 0x3c), mc.u16(q + 0x42) % 360
 
 
 def race_feet(rec, r, p, base='race'):
@@ -892,6 +900,11 @@ def race_feet(rec, r, p, base='race'):
     # 9..16: he gets there 8+ ticks before the last man (0x922854 -> 0x9229ac)
     if r.random() < 0.4:
         rec.i32(m + 0x42684, p)                 # 008f4420: he is the pending man
+    if r.random() < 0.3:
+        # entry draw 0 (F+0x10) and roll(+0xb8c + 2) 0: the +-3 spread on
+        # the arrival tick (0x922e92)
+        rec.i32(p + 0xb90, -5)
+        rec.i32(p + 0xb8c, -2)
     if r.random() < 0.25:
         # the last man quick and holding (+0x9c1), he quicker still (0x923418)
         rec.i8(q + 0x9c0, 0)
@@ -905,15 +918,33 @@ def race_feet(rec, r, p, base='race'):
     fx, fy = mc.i32(0xdbf120 + hq * 0x3c), mc.i32(0xdbf124 + hq * 0x3c)
     dx, dy = mc.i32(q + 0x38), mc.i32(q + 0x3c)
     b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+    exact = r.random() < 0.4      # 0090f5c0 exactly 0x13 / 0x14 / 0x15 (0x923659 `< 0x14`)
     for t in (t1, tq):
         if 0 <= t - b < 1000 and t <= e and r.random() < 0.8:
+            px, py, ph = feet_place(mc, q, t)
+            fx, fy = mc.i32(0xdbf120 + ph * 0x3c), mc.i32(0xdbf124 + ph * 0x3c)
             k = ball + 0x58 + (t - b) * 16
-            rec.i32(k, dx + fx + r.randint(-8, 8))
-            rec.i32(k + 4, dy + fy + r.randint(-8, 8))
-            rec.i32(k + 8, pick([0, 0, 5, 20]))
+            if exact:
+                rec.i32(k, px + fx + pick([0x13, 0x14, 0x15, -0x14]))
+                rec.i32(k + 4, py + fy)
+                rec.i32(k + 8, 0)
+            else:
+                rec.i32(k, px + fx + r.randint(-8, 8))
+                rec.i32(k + 4, py + fy + r.randint(-8, 8))
+                rec.i32(k + 8, pick([0, 0, 5, 20]))
     if r.random() < 0.4:
         rec.i32(m + 0x423dc, pick([q, p] + w.players[:3]))
         rec.i32(m + 0x423e0, pick([-1, now, tq, tq + 5, now + 40]))
+    if r.random() < 0.3:
+        # his target on his own spot: 008c6410 gives his heading +0x50; the
+        # ball's heading +0x3eec 0x2d / 0x69 / 0xa5 / 0xb4 off it, +-1
+        # (0x923585 .. 0x9235b0)
+        rec.i32(p + 0x8bc, mc.i32(p + 0x48))
+        rec.i32(p + 0x8c0, mc.i32(p + 0x4c))
+        hp = r.randint(0, 359)
+        rec.i16(p + 0x50, hp)
+        off = pick([0x2d, 0x69, 0xa5, 0xb4]) + pick([-1, 0, 1])
+        rec.i16(ball + 0x3eec, (hp - off * pick([1, -1])) % 360)
 
 
 def late_route(rec, r, p):
@@ -943,9 +974,9 @@ def late_route(rec, r, p):
         rec.i32(k + 0x64, pick([0x190, 0x258]))
     if them:
         rec.i32(m + 0x42420, pick(them))
-    t = now + pick([7, 8, 9, 10, 12, 20])
+    t = now + pick([7, 8, 9, 10, 12, 20, 2, 3])   # 2 / 3: at the clamp of 0x921662
     rec.i32(ball + 0x10, t)
-    rec.i32(m + 0x1ec, pick([t + 1, t + 3, -1, now + 2]))
+    rec.i32(m + 0x1ec, pick([t + 1, t + 3, -1, now + 2, 0, 0]))   # 0: the `<= -1` bound (0x921834)
     rec.i32(m + 0x1f0, pick([-1, now + 3]))
     x, y, _ = D.box_point(mc, m, p, r)
     rec.i32(p + 0x8e4, x)
@@ -1155,6 +1186,14 @@ def fuzz_more(rec, r, p):
         rec.i32(m + 0x42410, pick([0, p] + mates[:2] + them[:2]))
     if P(0.1):
         rec.i32(m + 0x42684, p)                 # 008f4420: he is the pending man
+    if P(0.1) and mc.u32(opp + 0x534):
+        # their first man slow, little run left: (6dc + 2 * pace - 500) / 100 + 2
+        # under 2 (0x92161c)
+        rec.i8(ball + 0x3f06, 1)
+        rec.i32(mc.u32(opp + 0x534) + 0x64, pick([0, 0x32, 0x64, 0xc8]))
+        rec.i32(m + 0x6dc, pick([0, 1, 50]))
+        # its landing tick right at now + 2 (the clamped bound, 0x92166c)
+        rec.i32(ball + 0x10, mc.i32(m + 0xb0) + pick([1, 2, 2, 3]))
     if P(0.15) and mates:
         # his own man as the last man (0x9238ac, 0x9240cd)
         rec.i32(m + 0x42408, pick(mates))
@@ -1360,6 +1399,64 @@ def gen_loose2(rec, r):
 
 for _k in range(0, 35, 4):
     GROUPS[f'm4-p3c4-loose-{_k:02d}'] = (giant_world(_k), gen_loose2, 0.5)
+
+
+def trial(rec, calls, taps):
+    """Run the case once to see values at some instructions (taps:
+    address -> register name), then put memory back and replay the case's
+    writes: a probe-side search for exact bounds (P3-C6)."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn import x86_const as X
+    mc = rec.mc
+    seen = {a: [] for a in taps}
+    if not hasattr(mc, 'c6_taps'):
+        mc.c6_taps = {}
+
+        def tap(uc, addr, size, _):
+            t = mc.c6_taps.get(addr)
+            if t is not None:
+                t[1].append(uc.reg_read(getattr(X, 'UC_X86_REG_' + t[0].upper())))
+        mc.uc.hook_add(UC_HOOK_CODE, tap, begin=GIANT415, end=GIANT415 + GIANT_SIZE)
+    mc.c6_taps.clear()
+    for a, reg in taps.items():
+        mc.c6_taps[a] = (reg, seen[a])
+    keep = list(rec.writes)
+    try:
+        for fn, ecx, args in calls:
+            mc.call(fn if getattr(mc, 'maps_calls', False) else oracle_lib.A(fn), args, ecx=ecx)
+    except oracle_lib.OracleError:
+        pass
+    mc.c6_taps.clear()
+    rec.reset()
+    for a, hx in keep:
+        rec.put(a, bytes.fromhex(hx))
+    return seen
+
+
+def gen_bound(rec, r):
+    """Exact bounds the scenarios only meet by chance (P3-C6): run the case
+    once, read the value at the compare, then move one input so the compare
+    sees the bound -1 / 0 / +1:
+      - 0x9235a9 .. 0x923585: the folded difference of his heading to his
+        target (008c6410, read at 0x923572) and the ball's +0x3eec;
+      - 0x923424: +0x64 against F+0x34 + 0x5a (F+0x34 + 0x5a at 0x923424)."""
+    w, mc = rec.w, rec.mc
+    calls = gen_scene(rec, r, r.choice(['chal2', 'race2', 'challenge', 'restart']))
+    p = calls[0][1]
+    ball = mc.u32(w.match + 0x68)
+    seen = trial(rec, calls, {0x923572: 'eax', 0x923424: 'eax'})
+    if seen[0x923572] and r.random() < 0.6:
+        h = seen[0x923572][0] & 0xffff
+        h = h - 0x10000 if h & 0x8000 else h
+        off = r.choice([0x2d, 0x69, 0xa5, 0xb4]) + r.choice([-1, 0, 1])
+        rec.i16(ball + 0x3eec, h - off * r.choice([1, -1]))
+    elif seen[0x923424]:
+        rec.i32(p + 0x64, (seen[0x923424][0] + r.choice([-1, 0, 1])) & 0xffffffff)
+    return calls
+
+
+for _k in range(1, 35, 4):
+    GROUPS[f'm4-p3c4-bound-{_k:02d}'] = (giant_world(_k), gen_bound, 0.5)
 
 
 def gen_air(rec, r):

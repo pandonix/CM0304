@@ -466,8 +466,8 @@
   // run options (+0x8d8) and his action code (+0x8cc). On the way it may
   // pass the ball's challenge to 0091f280 / 0091cd80 (a loose ball near
   // him), queue a commentary event, keep track of who chases the ball, and
-  // in one case hand the tick to 00921510, which is not ported: the port
-  // throws NotPorted there unless a probe (fixtures) asks it to stop.
+  // in one case hand the tick to 00921510 (the 4c giant, which may call
+  // chase_ball again: required lazily).
   //
   // Frame image (esp offsets with the four registers pushed, 0x10 .. 0x33):
   //   0x11 byte  the player is the one winning the ball (008fc2c0)
@@ -484,13 +484,14 @@
   // tick of his touch. TABLE holds a step (x, y) per heading, 0x3c apart.
   const TABLE = 0x00dbf120;      // (4.1.0 00da9e78)
   const CHASE_FRAME = 0x34;
-  const CHASE_STOP = 0x00921510;
+  // giant -> chase_ball -> giant: fourc-giant.js requires this file, so take it lazily
+  const giant = () => (node ? require('./fourc-giant.js') : root.CMFourCGiant);
 
   class NotPorted extends Error {
     constructor(at) { super(`00932250: call of ${at.toString(16)} not ported`); this.at = at; }
   }
 
-  function chaseBall(m, p, probe) {
+  function chaseBall(m, p) {
     p >>>= 0;
     const fm = L.frameView(m, CHASE_FRAME);
     const F = L.FRAME;
@@ -934,12 +935,9 @@
           if (q !== 0 && m.u32(q + 0x6c) === m.u32(p + 0x6c)
             && m.u32(m.u32(M3 + 0x423dc) + 0x6c) === m.u32(p + 0x70)) A.setLastTouch(m, M3, q, 0x64);
           L.forgetLastMan(m, mt());
-          if (probe) {
-            m.w32(probe.dump >>> 0, CHASE_STOP);
-            m.w32((probe.dump + 4) >>> 0, p);
-            return;
-          }
-          throw new NotPorted(CHASE_STOP);
+          // 00921510 (the 4c giant, fourc-giant.js), then chase_ball returns
+          giant().giant(m, p);
+          return;
         }
         case 0x9331e3: {
           ver = 0xd4;
