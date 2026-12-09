@@ -43,9 +43,11 @@ PROBE = 0x50334435                # first argument of a stub case (ports-p3d5.js
 
 # 4.1.5 -> 4.1.0, size, return kind
 RESEL, RESEL410, RESEL_SIZE = 0x0096c760, 0x00960000, 923
+TC, TC410, TC_SIZE = 0x009712b0, 0x00964930, 4799
 FNS = {
     HUB: (HUB410, HUB_SIZE, None),
     RESEL: (RESEL410, RESEL_SIZE, None),
+    TC: (TC410, TC_SIZE, None),
 }
 RETURNS = dict(D2.RETURNS)
 for _f, (_a, _n, _k) in FNS.items():
@@ -88,6 +90,112 @@ def lib_world(fn415, k):
     return type(f'LibHubWorld_{fn415:08x}_{k}', (LibHubWorld,), {'FN': fn415, 'K': k})
 
 
+class TcWorld(LibHubWorld):
+    """LibHubWorld with msvcr71.dll mapped and the qsort import slot on the
+    DLL's qsort (groups_p3e.SnapQsort's way): 009712b0 sorts its candidates."""
+
+    def build(self):
+        super().build()
+        mc = self.mc
+        crt = E.P1M.PE(E.P1M.MSVCR)
+        img = crt.image()
+        mc.uc.mem_map(crt.image_base, E.P1M.align(len(img)))
+        mc.uc.mem_write(crt.image_base, bytes(img))
+        mc.write(E.SnapQsort.QSORT_IAT, E.P1M.QSORT.to_bytes(4, 'little'))
+
+
+def install_load_stub(rec):
+    """In a stub case (9712b0 called with PROBE, dump after its argument)
+    load_tactics (00968f30) does not run: its entry writes (00968f30, ecx)
+    to the dump and returns. The port does the same (ports-p3d5.js)."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_ECX
+    w, mc = rec.w, rec.mc
+    if getattr(w, 'load_hooks', False):
+        return
+    w.load_hooks = True
+    st = {'on': False}
+
+    def entry(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        a2, a3 = struct.unpack('<II', bytes(uc.mem_read(esp + 8, 8)))
+        st['on'] = a2 == PROBE and a3 == w.hdump
+
+    def stub(uc, addr, size, _):
+        if not st['on']:
+            return
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        ret = int.from_bytes(uc.mem_read(esp, 4), 'little')
+        if not TC <= ret < TC + TC_SIZE:
+            return                       # 0096c760's own call runs
+        uc.mem_write(w.hdump, struct.pack('<II', addr, uc.reg_read(UC_X86_REG_ECX)))
+        rec.dirty.add(w.hdump >> 12)
+        rec.dirty.add((w.hdump + 7) >> 12)
+        uc.reg_write(UC_X86_REG_ESP, esp + 8)
+        uc.reg_write(UC_X86_REG_EIP, ret)
+    mc.uc.hook_add(UC_HOOK_CODE, entry, begin=TC, end=TC)
+    mc.uc.hook_add(UC_HOOK_CODE, stub, begin=0x00968f30, end=0x00968f30)
+
+
+RATE_TAG = 0x52415445             # second argument of a 0096c760 rating-stub case
+RATING = 0x008f9510              # the selection rating
+RATE_SITES_TC = (0x00971c81,)    # 9712b0's call that picks the best reserve for a place
+RATE_SITES_RS = (0x0096c8c9, 0x0096c8e1)   # 0096c760's lowest-rated search
+
+
+def install_rate_stub(rec):
+    """Rating-stub cases: 9712b0 called with (arg, PROBE, dump, 1), or
+    0096c760 with (PROBE, RATE_TAG). The rating calls at the sites above
+    return the man's word +0xbfc instead of running, so the generator can
+    put two men one apart. The port does the same (ports-p3d5.js)."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_ECX, UC_X86_REG_EAX
+    w, mc = rec.w, rec.mc
+    if getattr(w, 'rate_hooks', False):
+        return
+    w.rate_hooks = True
+    st = {'tc': False, 'rs': False}
+
+    def args(uc, n):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        return struct.unpack('<' + 'I' * n, bytes(uc.mem_read(esp + 4, 4 * n)))
+
+    def tc_entry(uc, addr, size, _):
+        a = args(uc, 4)
+        st['tc'] = a[1] == PROBE and a[2] == w.hdump and a[3] == 1
+
+    def rs_entry(uc, addr, size, _):
+        a = args(uc, 2)
+        st['rs'] = a[0] == PROBE and a[1] == RATE_TAG
+
+    def stub(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        ret = int.from_bytes(uc.mem_read(esp, 4), 'little')
+        if not ((st['tc'] and ret in RATE_SITES_TC) or (st['rs'] and ret in RATE_SITES_RS)):
+            return
+        p = uc.reg_read(UC_X86_REG_ECX)
+        uc.reg_write(UC_X86_REG_EAX, int.from_bytes(uc.mem_read(p + 0xbfc, 4), 'little'))
+        uc.reg_write(UC_X86_REG_ESP, esp + 4 + 0x20)
+        uc.reg_write(UC_X86_REG_EIP, ret)
+    mc.uc.hook_add(UC_HOOK_CODE, tc_entry, begin=TC, end=TC)
+    mc.uc.hook_add(UC_HOOK_CODE, rs_entry, begin=RESEL, end=RESEL)
+    mc.uc.hook_add(UC_HOOK_CODE, stub, begin=RATING, end=RATING)
+
+
+def rate_values(rec, r2, men):
+    """Words +0xbfc of men from a few neighbours, so that some differ by one
+    (the even one first or second)."""
+    base = 2 * r2.randint(5, 9)
+    for q in men:
+        if not q:
+            continue
+        rec.i32(q + 0xbfc, base + r2.choice([0, 1, 1, 2, 3]))
+
+
+def tc_world(fn415, k):
+    return type(f'TcWorld_{fn415:08x}_{k}', (TcWorld,), {'FN': fn415, 'K': k})
+
+
 def install_stubs(rec):
     from unicorn import UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_ECX
@@ -109,8 +217,11 @@ def install_stubs(rec):
         esp = uc.reg_read(UC_X86_REG_ESP)
         n = STUBS[addr]
         uc.mem_write(w.hdump, struct.pack('<II', addr, uc.reg_read(UC_X86_REG_ECX)))
+        if n:
+            # kick_plan's argument goes after them
+            uc.mem_write(w.hdump + 8, bytes(uc.mem_read(esp + 4, 4)))
         rec.dirty.add(w.hdump >> 12)
-        rec.dirty.add((w.hdump + 7) >> 12)
+        rec.dirty.add((w.hdump + 11) >> 12)
         ret = int.from_bytes(uc.mem_read(esp, 4), 'little')
         uc.reg_write(UC_X86_REG_ESP, esp + 4 + n)
         uc.reg_write(UC_X86_REG_EIP, ret)
@@ -183,7 +294,7 @@ def f_watch(rec, r, p):
     rec.i8(p + 0xaa7, r.choice([0, 0, 1]))
     if P_(r, 0.3):
         rec.i32(q + 0x890, p)
-    rec.i16(p + 0x898, r.choice([0, 2, 4, 6, 8, 0x10, 0x20, 0x38, 0x3e, r.getrandbits(16)]))
+    rec.i16(p + 0x898, r.choice([0, 1, 1, 9, 0x41, 2, 4, 6, 8, 0x10, 0x20, 0x38, 0x3e, r.getrandbits(16)]))
     rec.i16(q + 0x882, r.choice([0, 2, 4, 6, 0x40, 0x140, 0x46, 0x746, r.getrandbits(16)]))
     t = mc.u32(p + 0x6c)
     rec.i32(t + 0x59c, r.choice([q, q, 0, p]))
@@ -475,7 +586,8 @@ def f_c7a(rec, r, p):
     rec.i32(m + 0x42410, g)
     rec.i32(m + 0x42408, 0 if P_(r, 0.85) else r.choice(w.players))
     rec.i16(p + 0x882, mc.u16(p + 0x882) & ~1 if P_(r, 0.85) else mc.u16(p + 0x882) | 1)
-    rec.i32(p + 0xb8c, r.choice([0, 1, 2, 3, 50]))
+    # +0xb8c on 1 or 2: TEMP_A lands on 2 and 3 often (the > 2 test)
+    rec.i32(p + 0xb8c, r.choice([0, 1, 1, 2, 2, 3, 50]))
     side = mc.i8(p + 0x74)
     rec.i32(m + 0x423f0 + 4 * side, r.choice([0, p, p, r.choice(w.players)]))
     rec.i32(m + 0x118, r.choice([0x6a, 0x6a, 0x6b, 0x7d, 0x66, 0x73, 0x74, 0x75, 0x60]))
@@ -546,19 +658,26 @@ def f_bac2(rec, r, p):
     +0x42410 of p's side, +0x42408, the state code +0x118 in the set."""
     w, mc, m = rec.w, rec.mc, rec.w.match
     f_path(rec, r, p)
-    if P_(r, 0.5):
+    if P_(r, 0.8):
         # the third draw below 12: 11 one time in twelve (rollBac on 10 / 11)
+        # (+0xbac 8 / 9: rollBac lands on 10 one time in 10 / 11)
         rec.i32(p + 0xbcc, 0)
-        rec.i32(p + 0xbac, 10)
+        rec.i32(p + 0xbac, r.choice([8, 9, 10]))
     else:
         rec.i32(p + 0xbac, r.choice([20, 50, 100]))
         rec.i32(p + 0xbcc, r.choice([0, 1000]))
-    neighbours(rec, r, 0x42408, 0x42410)
+    neighbours(rec, r, 0x42408, 0x42408, 0x42410)
     E_ = ball(mc, m)
     rec.i32(E_ + 0x3f20, mc.i32(E_ + 8) - r.choice([1, 1, 0]))
-    rec.i16(p + 0x882, (mc.u16(p + 0x882) | 0x140) & ~1)
-    rec.i32(m + 0x42410, r.choice([p] + mates(w, mc, p)))
-    rec.i32(m + 0x42408, 0 if P_(r, 0.7) else r.choice(w.players))
+    if P_(r, 0.5):
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) | 0x140) & ~1)
+    else:
+        # nothing after this test chases (bit 0 skips the spot test,
+        # +0x9b8 the far one): only the b > 10 test decides
+        rec.i16(p + 0x882, mc.u16(p + 0x882) | 0x141)
+        rec.i8(p + 0x9b8, 5)
+    rec.i32(m + 0x42410, r.choice([p, p] + mates(w, mc, p)))
+    rec.i32(m + 0x42408, 0 if P_(r, 0.85) else r.choice(w.players))
     rec.i32(m + 0x118, r.choice([0x6b, 0x7d, 0x7c, 0x6e, 0x74, 0x6d, 0x6a, 0x60]))
     side = mc.i8(p + 0x74)
     rec.i32(m + 0x423f0 + 4 * side, r.choice([0, p, p, r.choice(w.players)]))
@@ -602,6 +721,36 @@ def f_bound(rec, r, p):
     rec.i32(m + 0x423f0 + 4 * mc.i8(p + 0x74), p)
 
 
+def f_far2(rec, r, p):
+    """Straight to the last chase test (00957b6a) with its two ways of
+    passing varied: the keeper cell against +0x42420 with +0x42410 clear (or
+    its neighbour bytes set), else the bounce ticks and +0x42420 not p; the
+    ball's point on the limit."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    f_path(rec, r, p)
+    rec.i32(p + 0xb8c, 50)
+    rec.i32(m + 0x42408, 0)
+    rec.i32(m + 0x42410, r.choice([0, 0, 0] + foes(w, mc, p)[:2]))
+    if P_(r, 0.4):
+        rec.i8(m + 0x42414, r.choice([1, 0x80]))
+        rec.i8(m + 0x4240f, r.choice([1, 0x80]))
+    rec.i8(p + 0x9b8, r.choice([0, 3, 4, 4, 5]))
+    side = mc.i8(p + 0x74)
+    keeper = mc.u32(m + 4 * (0x108fb - side))
+    rec.i32(m + 0x42420, r.choice([keeper, keeper, p, p, 0] + mates(w, mc, p)[:2]))
+    E_ = ball(mc, m)
+    now = mc.i32(m + 0xb0)
+    if P_(r, 0.6):
+        rec.i32(E_ + 4, now - r.choice([2, 5, 10]))
+    e4 = mc.i32(E_ + 4)
+    rec.i32(E_ + 0x3ef8, r.choice([e4, e4 + 1, e4 + 1, now - 1, now - 1, now]))
+    own = mc.i32(p + 0x78)
+    rec.i32(p + 0x4c, r.choice([100, own - 100]))
+    lim = lim_edge(rec, r)
+    x, y = exact_target(rec, r, p, lim)
+    put_ball_point(rec, mc.i32(m + 0xd0), x, y)
+
+
 def f_facing2(rec, r, p):
     """The facing test on its edge with everything after it set to chase
     (the far tests hold, the ball's point within the limit)."""
@@ -614,7 +763,7 @@ def f_facing2(rec, r, p):
     rec.i32(m + 0x42420, mc.u32(m + 4 * (0x108fb - side)))
     rec.i8(p + 0x9b8, 0)
     own = mc.i32(p + 0x78)
-    rec.i32(p + 0x4c, r.choice([100, own - 100]))
+    rec.i32(p + 0x4c, r.choice([100, own - 100, 299, 300, 301, own - 299, own - 300, own - 301]))
     fx, fy = feet(mc, p)
     put_ball_point(rec, mc.i32(m + 0xd0), mc.i32(p + 0x48) + fx + 20, mc.i32(p + 0x4c) + fy)
 
@@ -631,7 +780,8 @@ def f_head(rec, r, p):
 MOVERS = [(f_gate, 0.1), (f_onball, 0.2), (f_watch, 0.35), (f_claim, 0.3), (f_restart, 0.3),
           (f_tail1, 0.25), (f_start, 0.2), (f_loose, 0.35), (f_bac, 0.4), (f_facing, 0.1),
           (f_spot, 0.25), (f_far, 0.3), (f_mark, 0.4), (f_off, 0.04), (f_head, 0.3)]
-PATHS = [f_c7a, f_c7b, f_bac2, f_loose2, f_facing2, f_bound]
+# weights pinned: the bac2 and c7a paths carry the b / TEMP_A edge kills
+PATHS = [f_c7a, f_c7a, f_c7b, f_bac2, f_bac2, f_bac2, f_loose2, f_facing2, f_facing2, f_bound, f_far2, f_far2]
 
 
 def gen_hub(stub):
@@ -663,7 +813,7 @@ def manager_of(w, mc, call):
     return call['ecx']
 
 
-def gen_resel(rec, r):
+def gen_resel(rec, r, stub=False):
     """The manager of the sample (or the other side's): statuses +0x8a6 /
     +0x8a7 of the squad so that 9, 10, 11 or 12 may play, the flag +0xd48,
     the place words +0x80c (1 or not), the men's place bytes +0x831, their
@@ -723,7 +873,301 @@ def gen_resel(rec, r):
     if P_(r, 0.3):
         rec.i32(m + 0x5ee4, mc.i32(m + 0xb0) + 0xa0 + r.choice([-1, 0, 1, 100, -100]))
     D2.mask_all(rec)
+    if stub:
+        r2 = random.Random(repr(r.getstate()[1][:8]))
+        rate_values(rec, r2, sq)
+        install_rate_stub(rec)
+        return D2.draws(rec, r, (RESEL410, g, [PROBE, RATE_TAG]), 2)
     return D2.draws(rec, r, (RESEL410, g, []), 2)
+
+
+def gen_resels(rec, r):
+    return gen_resel(rec, r, True)
+
+
+# -- 009712b0 the tactical change ----------------------------------------------------
+
+def f64(mc, a):
+    return struct.unpack('<d', bytes(mc.uc.mem_read(a, 8)))[0]
+
+
+def set_minute(rec, r, minute):
+    """MATCH +0xac so that the minute byte (+0xac * +0xa0f48 / 480 + 0.5,
+    truncated) lands on minute (or one tick either side)."""
+    mc, m = rec.mc, rec.w.match
+    x = f64(mc, m + 0xa0f48)
+    if x <= 0:
+        return
+    ac = int((minute - 0.5) * 480 / x) + r.choice([0, 1, 2, -1])
+    rec.i32(m + 0xac, ac)
+
+
+def gen_tc(stub):
+    def gen(rec, r):
+        return _gen_tc(rec, r, stub)
+    return gen
+
+
+def _gen_tc(rec, r, stub):
+    """The manager of the sample (or the other side's), the argument bits,
+    the gates, the minute on 30 / 31, the change tests' bytes, the counts
+    and the squad's statuses, the substitution events' inputs."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    mgrs = [x for x in w.managers if x]
+    g = w.call['ecx'] if P_(r, 0.6) or not mgrs else r.choice(mgrs)
+    t = mc.u32(g + 0x6c)
+    o = mc.u32(g + 0x70)
+    arg = r.choice([0, 0, 0, 1, 1, 2, 4, 3, 5, 6, 7, 8, 0x80, 0x81])
+    n = mc.u8(t + 0x564)
+    sq = [mc.u32(t + 0x44c + 4 * j) for j in range(n if n < 0x80 else 0)]
+    sq = [q for q in sq if q]
+    # gates
+    if P_(r, 0.03):
+        rec.i8(g + 0x878, mc.u8(g + 0x878) | 1)
+    if P_(r, 0.03):
+        rec.i32(m + 0x18, 0)
+    now = mc.i32(m + 0xb0)
+    rec.i32(m + 0x10c, r.choice([now - 100, now - 1, now, now + 1, now + 100, now - 1000]))
+    if P_(r, 0.1):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x1000000)
+        rec.i8(m + 0x6cc, r.choice([0, 1]))
+    # who has just gone (+0x1f8)
+    if P_(r, 0.4) and sq:
+        q = r.choice(sq + [0])
+        rec.i32(m + 0x1f8, q)
+        if q:
+            rec.i8(q + 0x8a7, r.choice([1, 2, 0, 3]))
+    rec.i8(g + 0xd48, r.choice([0, 0, 1, 2, 3, 5, 7, 11]))
+    rec.i8(g + 0xd49, r.choice([0, 0, 1]))
+    rec.i8(g + 0x8a8, r.choice([0, 0, 1]))
+    # the change tests
+    if P_(r, 0.7):
+        set_minute(rec, r, r.choice([30, 31, 31, 45, 60, 85, 89, 88, 90, 91, 95]))
+    if P_(r, 0.6):
+        a = r.randint(0, 3)
+        rec.i32(g + 0x884, a)
+        rec.i32(g + 0x888, a + r.choice([5, 6, -5, -6, 0, 1, -1]))
+    if P_(r, 0.4):
+        k = r.choice([10, 11, 11])
+        rec.i32(t + 0x568, k)
+        rec.i32(o + 0x568, r.choice([10, 11]))
+    if P_(r, 0.5):
+        ac = mc.i32(m + 0xac)
+        rec.i32(g + 0x8ec, ac - 0x960 + r.choice([-1, 0, 1, -500, 500]))
+    for off in (0x880, 0x890):
+        if P_(r, 0.4):
+            rec.i8(g + off, r.choice([0, 1, 2]))
+    if P_(r, 0.3):
+        # below 0xdd load_tactics reads from disk (a fault): stub cases only
+        rec.i16(m + 6, r.choice([0xda, 0xdb, 0xdc, 0xcd, 0xce, 0xdd, 0xde] if stub else [0xdd, 0xde]))
+    if P_(r, 0.15):
+        rec.i8(m + 8, 1)
+    if P_(r, 0.3):
+        rec.i32(m + 0x44, r.choice([3, 3, 1, 2]))
+    # the squad
+    if P_(r, 0.03):
+        rec.i8(t + 0x564, r.choice([0, 0x80]))
+    if P_(r, 0.15):
+        for q in sq:                     # no bench man may come on
+            rec.i8(q + 0x832, 0)
+    if P_(r, 0.15):
+        for q in sq[:r.choice([4, 6, 11])]:
+            # a man hurt (status 4) who must go, not one of the bench
+            rec.i8(q + 0x8a6, r.choice([4, 1, 7]))
+            rec.i8(q + 0x8a7, r.choice([1, 2, 5, 3, 4, 0]))
+    for q in sq:
+        if P_(r, 0.3):
+            rec.i8(q + 0x8a6, r.choice([1, 1, 4, 7, 8, 8, 2, 3, 5]))
+        if P_(r, 0.2):
+            rec.i8(q + 0x8a7, r.choice([0, 1, 2, 3, 4, 5]))
+        if P_(r, 0.2):
+            rec.i16(q + 0x882, mc.u16(q + 0x882) ^ 1)
+        if P_(r, 0.2):
+            rec.i8(q + 0x832, r.choice([0, 1]))
+        if P_(r, 0.5):
+            rec.i32(q + 0xa8c, r.choice([9000, 8999, 4500, 4499, 10000, 3000]))
+        if P_(r, 0.1):
+            rec.i8(mc.u32(q + 0xc60) + 0x2c, mc.u8(mc.u32(q + 0xc60) + 0x2c) ^ 8)
+    if P_(r, 0.08):
+        # few candidates (five), the rest bench men who may come on, one
+        # change: the reserve places hold bench men only
+        k = r.choice([2, 3, 5])
+        for j, q in enumerate(sq):
+            rec.i8(q + 0x8a6, 1 if j < k else 8)
+            rec.i8(q + 0x832, 1)
+            if P_(r, 0.5):
+                # candidates fit for no place, the bench for every one
+                rec.i16(q + 0x882, 0 if j < k else 0xffff)
+        rec.i8(g + 0xd48, r.choice([1, 2]))
+        rec.i8(g + 0xd49, 0)
+    if P_(r, 0.02):
+        rec.i8(t + 0x564, 0)
+        rec.i8(g + 0xd49, 1)
+        rec.i8(g + 0x8a8, 1)
+    # 0096cb00 needs an outfield man on the pitch (else it reads a stale
+    # stack slot the port does not model)
+    if sum(1 for q in sq[1:] if mc.u8(q + 0x8a6) == 1) < 3:
+        for q in sq[1:4]:
+            rec.i8(q + 0x8a6, 1)
+    if P_(r, 0.3):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ r.choice([1, 0x400, 0x20, 0x40]))
+    if P_(r, 0.2):
+        rec.i8(m + 0x3d, r.choice([0, 1]))
+    elif P_(r, 0.5):
+        rec.i8(m + 0x3d, 0)
+    if P_(r, 0.5):
+        rec.i8(t + 0x26, r.choice([0, 0, 0, 1]))
+        rec.i8(t + 0x27, r.choice([0, 1, 1, 2]))
+        b = mc.u32(m + 0x7c)
+        if b:
+            rec.i32(b + 0x28, r.choice([10000, 10001, 10001]))
+            rec.i32(b + 0x2c, r.choice([10000, 10001, 10001]))
+        for q in sq:
+            if P_(r, 0.5):
+                rec.i32(q + 0xa8c, r.choice([9000, 10000]))
+    # Later movers draw from their own generator, seeded from r's state
+    # without consuming it, so the cases above stay as they were.
+    r2 = random.Random(repr(r.getstate()[1][:8]))
+    if P_(r2, 0.1):
+        # the instructions keep +0xc70 when +0x878 bit 1 is set
+        rec.i8(g + 0x878, (mc.u8(g + 0x878) | 2) & ~1)
+    if P_(r2, 0.03):
+        # the +0x18 gate with the byte below it set
+        rec.i32(m + 0x18, 0)
+        rec.i8(m + 0x17, r2.choice([1, 0x80]))
+    if P_(r2, 0.15) and mc.u8(m + 8) == 0:
+        # minutes left around 5, with and without the extra time at +0xb4
+        x = f64(mc, m + 0xa0f48)
+        if x > 0:
+            b0 = mc.i32(m + 0xb0)
+            rec.i32(m + 0xa0, b0 + int(r2.choice([4, 5, 5, 6]) * 480 / x) + r2.choice([0, 1]))
+            rec.i32(m + 0xb4, r2.choice([0, b0 + int(480 / x), b0 + int(3 * 480 / x)]))
+            rec.i8(g + 0x890, 0)
+    if P_(r2, 0.1) and sq:
+        # the first man of the list hurt and wanting off, an even argument
+        q = sq[0]
+        rec.i8(q + 0x8a6, 4)
+        rec.i8(q + 0x8a7, 1)
+        rec.i16(q + 0x882, mc.u16(q + 0x882) | 1)
+        rec.i8(g + 0xd49, 1)
+        rec.i8(g + 0x8a8, 1)
+        rec.i8(g + 0xd48, r2.choice([2, 3]))
+        arg &= ~1
+    if P_(r2, 0.03):
+        # nobody to bring on; the word before the list (the physio) looks
+        # like a hurt man
+        rec.i8(g + 0xd48, 0)
+        rec.i8(g + 0xd49, 0)
+        rec.i8(g + 0x8a8, 1)
+        ph = mc.u32(t + 0x448)
+        if ph:
+            rec.i8(ph + 0x8a6, 4)
+            rec.i8(ph + 0x8a7, 1)
+    if P_(r2, 0.2):
+        rec.i8(g + 0x8a9, r2.choice([1, 2]))
+    for q in sq:
+        if P_(r2, 0.1):
+            c = mc.u32(q + 0xc60)
+            rec.i8(c + 0x2c, (mc.u8(c + 0x2c) | 1) & ~8)
+    if P_(r2, 0.1):
+        rec.i32(m + 0x6c8, (mc.u32(m + 0x6c8) | 0x402) & ~1)
+    if stub and P_(r2, 0.15):
+        # version 0xcd / 0xce, the bench men's +0x882 bit 0 set and the
+        # +0xc70 copy kept (+0x878 bit 1): both sides of the 0xce gate
+        rec.i16(m + 6, 0xce)
+        rec.i8(m + 8, 0)
+        rec.i8(g + 0x878, (mc.u8(g + 0x878) | 2) & ~1)
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x401)
+        for q in sq:
+            if mc.u8(q + 0x8a6) == 8:
+                rec.i16(q + 0x882, mc.u16(q + 0x882) | 1)
+    if stub and P_(r2, 0.12):
+        # version 0xdb exactly with the formation bytes set before the
+        # update, nothing else asking for a change: the K side of the 0xdb gate
+        rec.i16(m + 6, 0xdb)
+        rec.i8(g + 0x890, r2.choice([1, 2]))
+        rec.i8(g + 0x880, r2.choice([0, 1]))
+        rec.i32(t + 0x568, 11)
+        rec.i32(o + 0x568, 11)
+        set_minute(rec, r2, r2.choice([45, 60, 75]))
+        arg &= ~7
+    if stub and P_(r2, 0.1):
+        # tired men going off in a multiple change, MATCH+0x6c8 with 0x40
+        # and bit 0, without 0x20: subCode's last test
+        rec.i32(m + 0x6c8, (mc.u32(m + 0x6c8) | 0x41) & ~0x20)
+        rec.i8(m + 8, 0)
+        rec.i8(g + 0xd48, r2.choice([2, 3]))
+        for q in sq:
+            rec.i32(q + 0xa8c, 3000)
+    rate = stub and P_(r2, 0.4)
+    if rate:
+        rate_values(rec, r2, sq)
+    r3 = random.Random(repr(r.getstate()[1][8:16]))
+    if stub and P_(r3, 0.25):
+        # as above, more often and on both sides of the gate
+        rec.i16(m + 6, r3.choice([0xcd, 0xce]))
+        rec.i8(m + 8, 0)
+        rec.i8(g + 0x878, (mc.u8(g + 0x878) | 2) & ~1)
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x401)
+        for q in sq:
+            if mc.u8(q + 0x8a6) == 8:
+                rec.i16(q + 0x882, mc.u16(q + 0x882) | 1)
+    if stub and P_(r3, 0.05):
+        # +0x880 clear before the update, the byte after it set, nothing
+        # else asking for a change
+        rec.i8(g + 0x880, 0)
+        rec.i8(g + 0x881, 1)
+        rec.i8(g + 0x890, 0)
+        rec.i32(t + 0x568, 11)
+        rec.i32(o + 0x568, 11)
+        set_minute(rec, r3, r3.choice([45, 60, 75]))
+        arg &= ~7
+    rec.p2l2_mask = D2.all_persons(w)
+    if stub:
+        install_load_stub(rec)
+        if rate:
+            install_rate_stub(rec)
+            return D2.draws(rec, r, (TC410, g, [arg, PROBE, w.hdump, 1]), 2)
+        return D2.draws(rec, r, (TC410, g, [arg, PROBE, w.hdump]), 2)
+    return D2.draws(rec, r, (TC410, g, [arg]), 2)
+
+
+# -- 008d9950 apply_referee_decision ----------------------------------------------
+
+RD, RD410, RD_SIZE = 0x008d9950, 0x008cf240, 664
+FNS[RD] = (RD410, RD_SIZE, None)
+RETURNS[RD410] = None
+
+
+def gen_rd(rec, r):
+    """The decision record (MATCH+0x78): its kind, code, man, other man and
+    reason; the man's +0x882 bit 0 and record byte +0x1a; MATCH+0x5ebc and
+    +0x4242c."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    d = mc.u32(m + 0x78)
+    on = [q for q in w.players if q and mc.u8(q + 0x8a6) == 1] or [q for q in w.players if q]
+    if P_(r, 0.6):
+        rec.i32(d + 0x98, r.choice([1, 2, 3, 4, 4, 0, 5]))
+    if P_(r, 0.5):
+        rec.i32(d + 0x90, r.choice([0x1f4, 0x1f4, 0x1f3, 0x1f5, 0]))
+    if P_(r, 0.4):
+        rec.i32(d + 0x88, r.choice(on))
+    if P_(r, 0.4):
+        rec.i32(d + 0x8c, r.choice([0, 0] + on))
+    if P_(r, 0.3):
+        rec.i8(d + 0xac, r.choice([0, 1, 2, 5, 0x80, 0xff]))
+    p = mc.u32(d + 0x88)
+    if p:
+        if P_(r, 0.4):
+            rec.i16(p + 0x882, mc.u16(p + 0x882) ^ 1)
+        if P_(r, 0.5):
+            rec.i8(mc.u32(p + 0xc60) + 0x1a, r.choice([0, 1]))
+    if P_(r, 0.3):
+        rec.i32(m + 0x5ebc, r.choice([mc.u32(m + 0x88), mc.u32(m + 0x8c)]))
+    if P_(r, 0.3):
+        rec.i32(m + 0x4242c, r.choice([0, 1]))
+    rec.p2l2_mask = D2.all_persons(w)
+    return D2.draws(rec, r, (RD410, m, []), 2)
 
 
 GROUPS = {}
@@ -739,6 +1183,10 @@ def _add(name, fn415, gen, weight, every=1, world=hub_world):
 _add('hub', HUB, gen_hub(True), 3.0, every=2)
 _add('hubfull', HUB, gen_hub(False), 0.6, every=4)
 _add('resel', RESEL, gen_resel, 1.5, world=lib_world)
+_add('resels', RESEL, gen_resels, 1.0, world=lib_world)
+_add('tc', TC, gen_tc(False), 1.5, world=tc_world)
+_add('tcs', TC, gen_tc(True), 1.5, world=tc_world)
+_add('rd', RD, gen_rd, 1.0, world=tc_world)
 
 
 # -- coverage ----------------------------------------------------------------------
@@ -789,6 +1237,51 @@ def main(argv):
         print(__doc__)
 
 
+# A sample whose case loads tactics from the library: the archive's library
+# is a stand-in the fixtures cannot carry (generated cases use LibWorld).
+SKIP_REAL = {('009712b0', 't415-1652-141')}
+PADDED = {f'{TC:08x}', f'{RESEL:08x}', '008d9950'}      # they move squad members through the path code
+
+
+class _HeapReader:
+    """u32 reads of a sample world's heap (the state before the call)."""
+    def __init__(self, w):
+        self.b, self.base = w["heap"], L.HEAP
+
+    def u32(self, a):
+        o = a - self.base
+        if 0 <= o <= len(self.b) - 4:
+            return struct.unpack_from('<I', self.b, o)[0]
+        return 0
+
+    def u8(self, a):
+        o = a - self.base
+        return self.b[o] if 0 <= o < len(self.b) else 0
+
+
+def mask_squads(w, case):
+    """Drop the history padding (stack bytes the original copies in) of both
+    squads of the manager the case runs on, as the shadow's padding mask does."""
+    hr = _HeapReader(w)
+    g = case['calls'][0]['ecx']
+    persons = []
+    teams = (hr.u32(g + 0x6c), hr.u32(g + 0x70))
+    if case['calls'][0]['fn'] == f'{RD:08x}':        # on the MATCH
+        teams = (hr.u32(g + 0x88), hr.u32(g + 0x8c))
+    for t in teams:
+        n = hr.u32(t + 0x568)
+        for i in range(n if n < 64 else 0):
+            q = hr.u32(t + 0x534 + 4 * i)
+            if q and q not in persons:
+                persons.append(q)
+        n = hr.u8(t + 0x564)                 # the whole squad, bench too
+        for i in range(n if n < 0x80 else 0):
+            q = hr.u32(t + 0x44c + 4 * i)
+            if q and q not in persons:
+                persons.append(q)
+    L.mask_padding(hr, case, persons)
+
+
 def write_real(fns):
     """The archived samples of fns that reproduce in the original, as
     m4-p3d5-real-<fn>-<world>.json (groups_p3d2.write_real's way)."""
@@ -808,6 +1301,8 @@ def write_real(fns):
         w = world(doc['world_ref'])
         for c in [c for c in doc['cases'] if c['calls'][0]['fn'] in want]:
             fn = c['calls'][0]['fn']
+            if (fn, os.path.basename(f)[:-5]) in SKIP_REAL or (fn, os.path.basename(doc['world_ref'])[:-5]) in SKIP_REAL:
+                continue
             try:
                 why = ck.run(w, c, doc['world_ref'])
             except check_samples.OracleError as e:
@@ -816,6 +1311,8 @@ def write_real(fns):
             if why is None:
                 st[0] += 1
                 c = dict(c)
+                if fn in PADDED:
+                    mask_squads(w, c)
                 c['calls'] = [dict(c['calls'][0], ret=oracle_lib.ret_value(FNS[int(fn, 16)][2], c['eax']))]
                 out[(fn, doc['world_ref'])].append(c)
             else:

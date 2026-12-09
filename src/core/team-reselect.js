@@ -71,7 +71,7 @@
     return c === 3 || c === 4 || c === 0;
   };
 
-  function reselect(m, g) {
+  function reselect(m, g, rateStub = null) {
     g >>>= 0;
     const F = new Frame();
     const fm = frameMem(m, F);
@@ -112,7 +112,7 @@
             const c = L(ELEVEN + 4 * j);
             if (c === 0) continue;
             const opt = m.u32(g + 0x808);
-            const r = SR.rating(m, c, m.u16(g + 0x80c + 2 * j), opt, 0, 0, 0, 0, 0, 0) | 0;
+            const r = (rateStub ? rateStub(m, c) : SR.rating(m, c, m.u16(g + 0x80c + 2 * j), opt, 0, 0, 0, 0, 0, 0)) | 0;
             if (best === -1 || low > r) { best = j; low = r; }
           }
           const from = ELEVEN + 4 * best;

@@ -155,8 +155,8 @@
     m.w32(M + 0x5ee4, t > cur ? t : cur);
   }
 
-  // `loadStub` (fixture stub cases only) stands in for load_tactics.
-  function change(m0, g, arg, loadStub = null) {
+  // Fixture stub cases only: `loadStub` stands in for load_tactics, `rateStub` for the reserve rating.
+  function change(m0, g, arg, loadStub = null, rateStub = null) {
     arg &= 0xff;
     if (m0.u8(g + 0x878) & 1) return;
     let M = m0.u32(g + 0x68);
@@ -336,7 +336,7 @@
       let q = m.u32(slot);
       if (b8(i) < b8(cap)) {
         const c = m.u8(q + 0x8a6);
-        const c2 = m.u8(q + 0x8a7);
+        const c2 = c === 4 ? m.u8(q + 0x8a7) : 0;   // read only for a hurt man
         if (c === 4 && c2 !== 3 && c2 !== 4 && c2 !== 0) {
           DM.leavePitch(m, q, 5, -1, 0);
           m.w8(S + 0x17, 1);
@@ -373,7 +373,7 @@
             for (let j = cap; b8(j) < b8(total); j = (j + 1) & 0xff) {
               const p = m.u32(out + 4 * b8(j));
               if (m.u8(p + 0x8a6) === 8) continue;
-              const r = SR.rating(m, p, s16(m.u16(pos + 2 * b8(i))), m.u32(g + 0x808), 0, 0, 0, 0, 0, 0) | 0;
+              const r = (rateStub ? rateStub(m, p) : SR.rating(m, p, s16(m.u16(pos + 2 * b8(i))), m.u32(g + 0x808), 0, 0, 0, 0, 0, 0)) | 0;
               if (best === -1 || r > top) { best = j; top = r; }
             }
             m.w32(S + 0x3c, top);
