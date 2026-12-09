@@ -1962,6 +1962,61 @@ def f_c8_mine(rec, r, p):
         rec.i32(a + 0x8a2, 0)
 
 
+
+def f_c8_other(rec, r, p):
+    """00954118..00954408: the man he presses not his man (slot +0x8a0
+    unset): order 0x194, the F+0x11 draws (pressure 0 / 0x1e / 0x14 / 10),
+    F+0x12 (0x64 from our line), F+0x13, our line +0x578 bounds (0x3c)
+    and the 0x60-flag exit."""
+    f_c8_mine(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    a = mc.u32(p + 0xaac)
+    if not a:
+        return
+    rec.i8(p + 0x8a0, 0xff if P(0.8) else (mc.u8(a + 0x830) + 1) & 0x7f)
+    rec.i32(p + 0xc68, mc.u32(p + 0xc68) & ~0x20000 | pick([0, 0x20000]))
+    rec.i32(p + 0xaa8, pick([0, 0, a]))
+    rec.i32(a + 0x8f4, pick([0, 0, 0x194, 0x1a6]))
+    rec.i32(p + 0xbcc, pick([0, 10, 100]))
+    rec.i32(p + 0xbac, pick([-25, -21, 0, 10]))
+    rec.i8(a + 0x9bb, 1)
+    rec.i32(a + 0x8b0, pick([0, 0, 9, 0xa, 0x13, 0x14, 0x1d, 0x1e, 0x40]))
+    rec.i8(mc.u32(a + 0x6c) + 0x570, pick([0, 1]))
+    rec.i32(a + 0xac0, pick([0, 0, 1]))
+    rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x707) | pick([0, 2, 4, 0x102, 0x206]))
+    tm = mc.u32(p + 0x6c)
+    line = mc.i32(tm + 0x578)
+    rec.i32(a + 0x4c, line + pick([-0x65, -0x64, -0x63, 0x63, 0x64, 0x65, -200, 200, r.randint(-500, 500)]))
+    rec.i32(p + 0x4c, line + pick([-0x3d, -0x3c, -0x3b, 0x3b, 0x3c, 0x3d, r.randint(-300, 300)]))
+    c = mc.u32(p + 0xac4)
+    if c and c != a:
+        rec.i8(c + 0x9c1, pick([0, 0, 1]))
+        rec.i32(c + 0x4c, line + pick([-0x3d, -0x3c, -0x3b, 0x3b, 0x3c, 0x3d, r.randint(-300, 300)]))
+    rec.i32(p + 0xc78, mc.u32(p + 0xc78) & ~0x10000 | pick([0, 0, 0x10000]))
+    rec.i8(p + 0x9ba, pick([0, 1, 1]))
+    rec.i8(a + 0x8a2, pick([0, 0, 1]))
+    sgn = -1 if mc.u8(p + 0x5b) else 1
+    if P(0.3):
+        # past his +0x84, mid pitch, pressed 9..0xb (009541f6)
+        rec.i8(mc.u32(a + 0x6c) + 0x570, 0)
+        rec.i32(a + 0x4c, mc.i32(a + 0x78) // 2)
+        rec.i32(a + 0x84, mc.i32(a + 0x4c) + pick([-1, 1]))
+        rec.i32(a + 0x8b0, pick([9, 0xa, 0xb]))
+        rec.i32(p + 0xb90, 20)
+        rec.i32(p + 0xba4, 20)
+    elif P(0.4) and c and c != a:
+        # past our line, behind it exactly 0x3c..0x3e, his man 0x3d beyond (00954315 / 00954323)
+        rec.i32(a + 0x4c, line + sgn * 100)
+        rec.i8(p + 0x9ba, 1)
+        rec.i32(p + 0xba4, 20)
+        rec.i32(p + 0xb90, 20)
+        rec.i32(p + 0xc78, mc.u32(p + 0xc78) & ~0x10000)
+        rec.i32(p + 0x4c, line + sgn * pick([0x3b, 0x3c, 0x3d]))
+        rec.i32(c + 0x4c, line - sgn * pick([0x3b, 0x3c, 0x3d, 0x50]))
+
+
 def gen_c8(rec, r):
     w = rec.w
     if r.random() < 0.7:
@@ -1975,7 +2030,7 @@ def gen_c8(rec, r):
     return [probe_call(rec, p)]
 
 
-FOCUS_C8 = [f_c8_gap, f_c8_wrap, f_c8_wrap, f_c8_wrap, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_press, f_c8_press, f_c8_press, f_c8_claim, f_c8_claim, f_c8_claim]
+FOCUS_C8 = [f_c8_gap, f_c8_other, f_c8_other, f_c8_other, f_c8_other, f_c8_wrap, f_c8_wrap, f_c8_wrap, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_mine, f_c8_press, f_c8_press, f_c8_press, f_c8_claim, f_c8_claim, f_c8_claim]
 for _k in range(0, NS, 3):
     GROUPS[f'm4-p3c3-c8-{_k:02d}'] = (root_world(_k, events=True), gen_c8, 0.3)
 

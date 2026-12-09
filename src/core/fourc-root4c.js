@@ -4135,6 +4135,89 @@
           m.w32(p + 0x8cc, 0x199);
           m.w8(p + 0x8de, m.u8(m.u32(p + 0xaac) + 0x830));
           at = 0x957562; continue;
+        // The man he presses (+0xaac in ebx) not his man: none, his man
+        // or the claimer: 00955208. F+0x11 (he may leave him): on 0x194
+        // with the +0xbac and +0xba4 draws; else with F+0x2c and both
+        // draws, the man not pressed by the other side's +0x570, or near
+        // the far end pressed under 0x1e (0x1c2: under 0x14), or past his
+        // +0x84 pressed under 10. F+0x12: the 6 bits with the man within
+        // 0x64 of our line (+0x578) in y. F+0x13: the +0xb9c draw with the
+        // +0xc68 0x20000 bit. Then (00954273..00954402) the exits to
+        // 00955208: his man +0xac4 with +0x9c1 and the pressed man not
+        // near the far end; the pressed man past our line with +0x9ba,
+        // F+0x24 and F+0x2c, he out of the attacked box (not from 0xdb with
+        // the other side's +0x570 and F+0x12), behind the line by 0x3c (or
+        // +0xc78 0x10000), his man 0x3c past it; with F+0x2c the man not
+        // near the far end with +0xac0 and not our +0xaa8 (or not near
+        // 0x1c2); the 6 bits without F+0x12, the man with the 0x60 flag,
+        // not his man, not on the ball, over 0x3c from our target and past
+        // our run target, nearer his goal than we (less 0x32) are to ours.
+        case 0x954118: {
+          if (ebx === 0 || ebx === m.u32(p + 0xac4) || ebx === m.u32(mt() + 0x42408)) { at = 0x955208; continue; }
+          let f11 = false;
+          if (m.i32(ebx + 0x8f4) === 0x194) {
+            f11 = A.rollBac(m, p) !== 0 && A.roll(m, p, 0xba4, 10) !== 0;
+          } else if (F.i32(0x2c) !== 0 && A.rollBac(m, p) !== 0 && A.roll(m, p, 0xba4, 10) !== 0) {
+            const a = m.u32(p + 0xaac);
+            if (m.u8(m.u32(a + 0x6c) + 0x570) !== 0 && (A.pressureField(m, a, 0x8b0, false) | 0) === 0) f11 = true;
+            if (!f11) {
+              const a1 = m.u32(p + 0xaac);
+              if ((A.nearFarEnd(m, a1, m.i32(a1 + 0x4c), 300) & 0xff) && (A.pressureField(m, a1, 0x8b0, false) | 0) < 0x1e) f11 = true;
+            }
+            if (!f11) {
+              const a2 = m.u32(p + 0xaac);
+              if ((A.nearFarEnd(m, a2, m.i32(a2 + 0x4c), 0x1c2) & 0xff) && (A.pressureField(m, a2, 0x8b0, false) | 0) < 0x14) f11 = true;
+            }
+            if (!f11) {
+              const a3 = m.u32(p + 0xaac);
+              if ((A.pastOf84(m, a3, m.i32(a3 + 0x4c)) & 0xff) && (A.pressureField(m, a3, 0x8b0, false) | 0) < 0xa) f11 = true;
+            }
+          }
+          if (f11) F.w8(0x11, 1);
+          if ((A.flag882Any(m, p, 6) & 0xffff) &&
+              absd(m, (m.i32(m.u32(p + 0xaac) + 0x4c) - m.i32(team() + 0x578)) | 0) < 0x64) F.w8(0x12, 1);
+          if (H.c68Bit20000(m, p) !== 0) F.w8(0x13, (H.rollField(m, p, 0xb9c, 2) | 0) > 0 ? 1 : 0);
+          edi = m.u32(p + 0xac4);
+          if (edi !== 0 && m.u8(edi + 0x9c1) !== 0) {
+            const a = m.u32(p + 0xaac);
+            if (!(A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff)) { at = 0x955208; continue; }
+          }
+          const fl5b = m.u8(p + 0x5b) !== 0;
+          const line = m.i32(team() + 0x578);
+          const ay = m.i32(m.u32(p + 0xaac) + 0x4c);
+          let skip2c = false;
+          if ((fl5b ? ay < line : ay > line) && m.u8(p + 0x9ba) !== 0 && F.i32(0x24) !== 0) {
+            if (F.i32(0x2c) === 0) skip2c = true;
+            else if (!(JC.inAttackedBoxHere(m, p) & 0xff) &&
+                     !(m.u16(mt() + 6) >= 0xdb && m.u8(m.u32(p + 0x70) + 0x570) !== 0 && F.u8(0x12) !== 0)) {
+              let behind = (m.u32(p + 0xc78) & 0x10000) !== 0;
+              if (!behind) behind = fl5b ? m.i32(p + 0x4c) < ((line - 0x3c) | 0) : m.i32(p + 0x4c) > ((line + 0x3c) | 0);
+              if (behind && edi !== 0) {
+                if (fl5b ? m.i32(edi + 0x4c) > ((line + 0x3c) | 0) : m.i32(edi + 0x4c) < ((line - 0x3c) | 0)) { at = 0x955208; continue; }
+              }
+            }
+          }
+          if (!skip2c && F.i32(0x2c) !== 0) {
+            const a = m.u32(p + 0xaac);
+            if (!(A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff) && m.i32(a + 0xac0) !== 0) {
+              if (a !== m.u32(p + 0xaa8)) { at = 0x955208; continue; }
+              if (!(A.nearFarEnd(m, a, m.i32(a + 0x4c), 0x1c2) & 0xff)) { at = 0x955208; continue; }
+            }
+          }
+          if ((A.flag882Any(m, p, 6) & 0xffff) && F.u8(0x12) === 0) {
+            const a = m.u32(p + 0xaac);
+            if ((QC.hasFlag60(m, a) & 0xffff) && a !== edi && m.u8(a + 0x8a2) === 0 &&
+                (H.targetDistance(m, p, m.i32(a + 0x48), m.i32(a + 0x4c)) | 0) > 0x3c) {
+              const a1 = m.u32(p + 0xaac);
+              const t1 = H.targetDistance(m, p, m.i32(a1 + 0x48), m.i32(a1 + 0x4c)) | 0;
+              if (t1 > (FM.distanceToRunTarget(m, p) | 0)) {
+                const g = ((A.toGoal(m, p, true) | 0) - 0x32) | 0;
+                if (g > (A.toGoal(m, m.u32(p + 0xaac), false) | 0)) { at = 0x955208; continue; }
+              }
+            }
+          }
+          at = 0x954408; continue;
+        }
         // The common end: with a wall to form (MATCH+0x42680) the wall spot.
         case 0x957562:
           if (m.u32(mt() + 0x42680) !== 0) H.wallSpot(m, p);
