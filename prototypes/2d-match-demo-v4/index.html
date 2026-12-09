@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CM 03/04 · 比赛日</title>
+<link rel="stylesheet" href="match.css">
+</head>
+<body>
+<div id="cabinet">
+<div id="game">
+  <aside class="rail" aria-label="比赛控制">
+    <div class="period"><span id="half">上半场</span><strong id="minute">0</strong></div>
+    <div class="arrows">
+      <button id="previous" title="重看上个精彩片段" aria-label="重看上个精彩片段">◀</button>
+      <button id="next" title="跳到下个精彩片段" aria-label="跳到下个精彩片段">▶</button>
+    </div>
+    <button class="rail-key primary" id="play">暂停</button>
+    <div class="side-pages">
+      <button class="rail-key" id="allPanels">全部面板</button>
+      <button class="rail-key" data-view="pitch">比赛实况</button>
+      <button class="rail-key" data-view="overview">比赛概况</button>
+      <button class="rail-key" data-view="ratings">球员评分</button>
+      <button class="rail-key" id="tacticalLibrary">战术回放</button>
+      <button class="rail-key" id="archive">经典录像</button>
+      <button class="rail-key primary" id="settings">比赛选项</button>
+    </div>
+    <span class="edition">CM 03/04</span>
+  </aside>
+  <main>
+    <header class="scoreboard" aria-label="比分">
+      <div class="team home"><h1 id="homeName">阿森纳</h1><strong id="homeGoals">0</strong></div>
+      <div class="team away"><h1 id="awayName">切尔西</h1><strong id="awayGoals">0</strong></div>
+    </header>
+    <nav class="tabs upper" aria-label="比赛视图">
+      <button data-view="overview">概况</button><button data-view="stats">比赛统计</button><button data-view="zones">活动区域</button><button data-view="pitch" class="selected">2D 球场</button><button data-view="report">比赛报告</button>
+    </nav>
+    <section id="stage">
+      <div id="field"><canvas id="pitch" aria-label="2D 球场，双方球员、足球和裁判的实时位置"></canvas><time id="clock">00:00</time><div id="sceneCaption" hidden></div></div>
+      <aside id="recentPanel" aria-label="最近事件"><h2>最近事件</h2><ol id="recentList"></ol></aside>
+      <div id="panel" hidden></div>
+      <div id="replayDeck" aria-label="回放控制" hidden>
+        <button id="replayAgain">重播</button><button id="replayPrev">◂ 上一段</button><button id="replayNext">下一段 ▸</button>
+        <select id="replayRate" aria-label="回放速度"><option value=".5">半速</option><option value="1">实时速度</option><option value="2">两倍速</option><option value="4">四倍速</option><option value="8">八倍速</option><option value="16">十六倍速</option></select>
+      </div>
+    </section>
+    <nav class="tabs lower" aria-label="球队视图">
+      <button data-view="homeStats" id="homeTab">阿森纳数据</button><button data-view="ratings">球员评分</button><button data-view="incidents">重大事件</button><button data-view="squads">双方阵容</button><button data-view="awayStats" id="awayTab">切尔西数据</button>
+    </nav>
+    <div id="commentary"><span id="words">双方球员进入场地</span><div id="possession" hidden><small>近五分钟</small><i><b></b></i></div></div>
+    <footer><div class="ticker" id="ticker">海布里球场　·　英格兰超级联赛</div>
+      <label id="replayControls" hidden><span>重播</span><input id="scrub" type="range" min="0" max="10" step="0.01" aria-label="回放进度"><output id="clipTime" for="scrub"></output></label>
+      <button id="slowTactic" hidden>慢镜重看</button><button id="options">选项 ▾</button><button id="homeTactics">阿森纳战术</button><button id="awayTactics">切尔西战术</button><button id="leaveReplay" hidden>返回比赛</button>
+    </footer>
+  </main>
+</div>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle"><form method="dialog"><header><strong id="dialogTitle"></strong><button aria-label="关闭" value="close">×</button></header></form><div id="dialogBody"></div></dialog>
+<script type="application/json" id="motionData">null</script>
+<script src="../2d-match-demo-v3/src/teams.js"></script>
+<!-- Locally generated from the installed game. The public demonstration also runs without it. -->
+<script src="../../copy/exports/cm0304-v4/retail.js"></script>
+<script src="../2d-match-demo-v3/src/motion.js"></script>
+<script src="../2d-match-demo-v3/src/engine.js"></script>
+<script src="../2d-match-demo-v3/src/scenarios.js"></script>
+<script src="tactical-scenes.js"></script>
+<script src="penalty.js"></script>
+<script src="../../src/render/pitch.js"></script>
+<script src="../../src/render/icons.js"></script>
+<script src="pitch.js"></script>
+<script src="presentation.js"></script>
+<script src="match.js"></script>
+</body>
+</html>

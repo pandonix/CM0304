@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CM 03/04 复刻 · 2D 比赛 · 逆向版 v3</title>
+<style>
+  :root {
+    --bg: #0c1626; --panel: #13223a; --panel2: #1a2d4b; --line: #2a4166;
+    --text: #e6edf7; --muted: #8ea3c2; --accent: #f4c430; --good: #3ccf6e; --bad: #ff5a5a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100vh; min-height: 560px; }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: linear-gradient(#1b3358, #10213d); border-bottom: 1px solid var(--line); }
+  .brand { font-size: 13px; color: var(--muted); letter-spacing: .5px; white-space: nowrap; }
+  .brand b { color: var(--text); }
+  .score { flex: 1; display: flex; justify-content: center; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+  .team { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 600; min-width: 120px; }
+  .team.home { justify-content: flex-end; }
+  .chip { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; flex: none; }
+  .goals { font-size: 30px; font-weight: 800; background: #0a1220; border: 1px solid var(--line); border-radius: 6px; padding: 2px 14px; min-width: 96px; text-align: center; }
+  .clock { font-size: 15px; color: var(--accent); min-width: 64px; text-align: left; font-weight: 700; }
+  .wx { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 12px; padding: 3px 10px; white-space: nowrap; }
+  select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .tac h5 { margin: 12px 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .tac .group { width: 100%; }
+  .tac .group button { flex: 1; padding: 7px 4px; }
+  .tac select { width: 100%; }
+  .plist { display: flex; flex-direction: column; gap: 2px; }
+  .plist label { display: grid; grid-template-columns: 18px 24px 1fr 52px 46px; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .plist label:hover { background: var(--panel2); }
+  .plist label.dis { opacity: .4; cursor: default; }
+  .plist input { margin: 0; }
+  .cond { height: 6px; border-radius: 3px; background: #0a1220; overflow: hidden; }
+  .cond i { display: block; height: 100%; }
+  .muted { color: var(--muted); }
+  .primary { background: var(--accent); color: #111; font-weight: 700; border-radius: 6px; width: 100%; margin-top: 8px; padding: 9px; }
+  .primary:disabled { opacity: .4; cursor: default; }
+  .toast { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); color: #fff; font-size: 13px; padding: 6px 14px; border-radius: 14px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; padding: 12px; min-height: 0; }
+  .left { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .pitchWrap { position: relative; flex: 1; min-height: 260px; background: #0a1220; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .loading { background: rgba(10,18,32,.85); font-size: 16px; color: var(--muted); }
+  .skip { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); color: var(--accent); font-size: 13px; padding: 4px 12px; border-radius: 12px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .commentary { background: #000; border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; min-height: 48px; }
+  .commentary .min { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 42px; }
+  .commentary .txt { font-size: 18px; color: #fff; font-weight: 600; }
+  .commentary .txt.goal { color: var(--accent); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .group { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  button { background: var(--panel2); color: var(--text); border: 0; padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .group button + button { border-left: 1px solid var(--line); }
+  button:hover { background: #24406a; }
+  button.on { background: var(--accent); color: #111; font-weight: 700; }
+  .track { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
+  button:disabled { opacity: .45; cursor: default; }
+  .play { min-width: 76px; font-weight: 700; border-radius: 6px; border: 1px solid var(--line); }
+  .label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .seek { position: relative; flex: 1 1 260px; height: 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; min-width: 200px; }
+  .seek .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #24406a; border-radius: 6px 0 0 6px; }
+  .seek .mark { position: absolute; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; }
+  .seek .seg { position: absolute; bottom: 0; height: 3px; background: var(--accent); opacity: .55; }
+  .seek .ht { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); opacity: .6; }
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; background: transparent; padding: 10px 0; color: var(--muted); border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); background: transparent; font-weight: 700; }
+  .pane { flex: 1; overflow: auto; padding: 10px 12px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .stats td { padding: 6px 4px; }
+  .stats td:nth-child(1), .stats td:nth-child(3) { width: 40px; text-align: center; font-weight: 700; font-size: 14px; }
+  .stats td:nth-child(2) { text-align: center; color: var(--muted); }
+  .bar { display: flex; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 3px; background: #0a1220; }
+  .log div { padding: 5px 0; border-bottom: 1px solid #1e3152; display: flex; gap: 8px; line-height: 1.4; }
+  .log .m { color: var(--muted); min-width: 36px; font-variant-numeric: tabular-nums; }
+  .log .goal { color: var(--accent); font-weight: 700; }
+  .log .card { color: #ffd84d; }
+  .log .red { color: var(--bad); }
+  .lineups { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lineups h4 { margin: 0 0 6px; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+  .lineups td { padding: 3px 2px; font-size: 12px; white-space: nowrap; }
+  .lineups td.n { color: var(--muted); width: 20px; }
+  .lineups td.r { text-align: right; font-weight: 700; }
+  .note { color: var(--muted); font-size: 11px; margin-top: 10px; line-height: 1.5; }
+  .replay-library { padding: 12px; border-bottom: 1px solid var(--line); }
+  .replay-library h2, .replay-notes h2 { font-size: 14px; margin: 0 0 8px; }
+  .scene-list { display: flex; flex-wrap: wrap; gap: 5px; }
+  .scene-list button { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+  .replay-notes { padding: 14px 12px; overflow: auto; }
+  .cue { display: grid; grid-template-columns: 42px 1fr; width: 100%; text-align: left; gap: 6px;
+    line-height: 1.5; padding: 8px; background: transparent; border-bottom: 1px solid var(--line); }
+  .cue time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cue[aria-current="true"] { color: var(--accent); background: var(--panel2); }
+  .scene-only { display: none; }
+  body.replay .match-only, body.replay [data-s="4"], body.replay [data-s="8"], body.replay [data-s="16"],
+  body:not(.replay) [data-s="0.5"] { display: none; }
+  body.replay .scene-only { display: block; }
+  #sceneScrub { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { min-height: 320px; }
+    .app { height: auto; }
+    .pitchWrap { min-height: 0; aspect-ratio: 113 / 76; flex: none; }
+    .team { min-width: 0; font-size: 15px; }
+    .brand { display: none; }
+  }
+  @media (max-width: 500px) {
+    header, main { padding: 8px; }
+    .score { flex-wrap: wrap; gap: 6px; }
+    .team { font-size: 14px; }
+    .goals { min-width: 62px; font-size: 22px; padding: 2px 5px; }
+    .clock { min-width: 24px; }
+    .controls { gap: 5px; }
+    .controls button { padding: 7px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><b>CM 03/04 复刻</b> · 2D 比赛 · 逆向版 v3</div>
+    <div class="score">
+      <div class="team home"><span id="hName"></span><span class="chip" id="hChip"></span></div>
+      <div class="goals" id="goals">0 - 0</div>
+      <div class="team away"><span class="chip" id="aChip"></span><span id="aName"></span></div>
+      <div class="clock" id="clock">0'</div>
+      <div class="wx" id="wx"></div>
+    </div>
+  </header>
+  <main>
+    <div class="left">
+      <div class="pitchWrap" id="pitchWrap">
+        <canvas id="pitch"></canvas>
+        <div class="skip" id="skip"></div>
+        <div class="toast" id="toast"></div>
+        <div class="overlay loading" id="loading">正在模拟比赛……</div>
+      </div>
+      <div class="commentary"><span class="min" id="cMin"></span><span class="txt" id="cTxt"></span></div>
+      <div class="controls">
+        <button class="play" id="play">▶ 播放</button>
+        <span class="label">速度</span>
+        <div class="group" id="speeds"></div>
+        <span class="label match-only">观看</span>
+        <div class="group match-only" id="modes"></div>
+        <button class="play scene-only" id="backToMatch">返回比赛</button>
+        <label class="track"><input id="trail" type="checkbox">显示轨迹</label>
+      </div>
+      <div class="controls match-only">
+        <span class="label">定位片段</span>
+        <div class="group"><button id="shotClip">下一次射门</button><button id="crossClip">下一次传中</button><button id="repeatClip" disabled>重看片段</button></div>
+      </div>
+      <div class="controls match-only">
+        <span class="label">执教</span>
+        <select id="mySel"><option value="0">阿森纳</option><option value="1">切尔西</option><option value="-1">观战（双方电脑执教）</option></select>
+        <span class="label">天气</span>
+        <select id="wxSel"></select>
+        <button class="play" id="newMatch" title="用新的随机种子重新模拟一场">↻ 新比赛</button>
+      </div>
+      <input class="scene-only" id="sceneScrub" type="range" min="0" step="0.01" value="0" aria-label="片段进度">
+      <div class="controls match-only"><div class="seek" id="seek"><div class="fill" id="seekFill"></div></div></div>
+    </div>
+    <aside>
+      <section class="replay-library" aria-label="场景回放">
+        <h2>场景回放</h2>
+        <div class="scene-list" id="sceneList"></div>
+      </section>
+      <section class="replay-notes scene-only" aria-label="关键动作">
+        <h2 id="sceneTitle"></h2>
+        <div id="sceneCues"></div>
+      </section>
+      <div class="tabs match-only" id="tabs">
+        <button data-tab="stats" class="on">技术统计</button>
+        <button data-tab="log">文字直播</button>
+        <button data-tab="lineups">阵容</button>
+        <button data-tab="tactics">战术换人</button>
+      </div>
+      <div class="pane match-only" id="pane"></div>
+    </aside>
+  </main>
+</div>
+<script>/*TEAMS*/</script>
+<script id="motionData" type="application/json">/*MOTION_DATA*/</script>
+<script>/*MOTION*/</script>
+<script>/*ENGINE*/</script>
+<script>/*SCENARIOS*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

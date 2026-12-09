@@ -67,10 +67,24 @@
   const LEGACY = { crs: 'pas', mrk: 'tck', otb: 'dec', ftc: 'drb', gka: 'gk', one: 'gk', rush: 'gk', pen: 'fin', fkk: 'lng', crn: 'pas', str: 'hea', wr: 'sta' };
   // 位置适应度影响的能力（站位、判断、盯人、跑位、抢断）
   const POSITIONAL = ['pos', 'dec', 'mrk', 'otb', 'tck'];
-  // 主场优势：主队技术与判断类能力加成（原始 1–20 刻度）
-  const HOME_BONUS = 1.3;
   const POSS_VALUE = 0.01;
-  const HOME_KEYS = ['pas', 'crs', 'fin', 'lng', 'drb', 'tck', 'hea', 'dec', 'pos'];
+  // 裁判宽严：原版取自裁判的一项 1–20 个人属性（默认 10）；演示里没有裁判数据，每场在此范围内随机
+  const REF_L = [1, 20];
+  // 主场优势，按原版结构（cm0304.exe 开球设置 008fcd10 的场地修正）：
+  //   主队球员：加成 (40 + 观众项)/40 个原版缓存点，观众项 = (上座人数/1000 + 50) × 上座率 × 主队球迷占比；
+  //   客队球员：扣减 max(0, (40 − 10)×3 − 客队球迷% − 大赛心态²/10)/40 个缓存点（10 是原版一个未查明的
+  //   球员字段，取中间值）。修正作用于技术与心理类判定，不作用于速度、体能、力量。
+  // 原版缓存值的刻度和本引擎不同，VENUE_UNIT 把 1 个缓存点折算成本引擎的属性点，是唯一的校准量。
+  const VENUE_UNIT = 0.32;
+  const VENUE_KEYS = ['pas', 'crs', 'fin', 'lng', 'drb', 'tck', 'mrk', 'hea', 'dec', 'pos', 'otb', 'ftc',
+    'gk', 'gka', 'one', 'rush', 'pen', 'fkk', 'crn', 'wr'];
+  const VENUE = { attendance: 38000, fill: 1, homeShare: 0.92 };
+  function venueMod(pl, isHome, venue) {
+    const v = { ...VENUE, ...(venue || {}) };
+    if (isHome) return (40 + (v.attendance / 1000 + 50) * v.fill * v.homeShare) / 40 * VENUE_UNIT;
+    const big = (pl.cm && pl.cm.importantMatches) || 10;
+    return -Math.max(0, 30 * 3 - (1 - v.homeShare) * 100 - (big * big) / 10) / 40 * VENUE_UNIT;
+  }
   // 原版 cm0304.exe 的比赛内有效属性（FUN_008ee0b0）：属性序号 12–36（传中……技术，含门将技术与
   // 预判/决断/站位等）取 (比赛评分 + 2×属性)/10，比赛评分 ≈ 150 + CA/2；身体和隐藏属性直接用原值。
   // 换算成属性单位就是“属性 + CA/4 + 常数”，所以这些属性按 (CA − 150)/4 平移：同样 15 的传球，
@@ -137,10 +151,11 @@
         const all = teams[t].players.concat(teams[t].bench || []);
         return all.map((pl, k) => {
           const base = baseAttrs(pl);
-          if (t === 0) for (const key of HOME_KEYS) base[key] += HOME_BONUS;
+          const vm = opts.neutral ? 0 : venueMod(pl, t === 0, opts.venue);
+          for (const key of VENUE_KEYS) base[key] += vm;
           return {
             gid: t * 16 + k, rid: k, team: t, name: pl.name, nat: pl.nat, raw: pl, base, a: null, form: 0, num: pl.num || k + 1,
-            cond: 1, yellow: 0, sentOff: false, played: k < 11, subOff: false, onAt: k < 11 ? 0 : -1, offAt: -1,
+            cond: 1, yellow: 0, warned: false, sentOff: false, played: k < 11, subOff: false, onAt: k < 11 ? 0 : -1, offAt: -1,
             st: { sh: 0, sot: 0, g: 0, as: 0, pa: 0, pc: 0, tk: 0, tkw: 0, fo: 0, sv: 0, kp: 0 },
           };
         });
@@ -153,8 +168,10 @@
         subs: [0, 0], ai: [!!(opts.ai && opts.ai[0]), !!(opts.ai && opts.ai[1])], lastAI: [0, 0],
         tac: [0, 1].map((t) => ({ ...DEFAULT_TAC, formation: teams[t].formation || '4-4-2' })),
         weather: weatherKey || 'sunny', step: 0,
+        refL: 0, // 裁判宽严：每次判罚取 rand(refL)/4 − 5，越大越宽松
         stats: [0, 1].map(() => ({ sh: 0, sot: 0, cor: 0, fo: 0, yc: 0, rc: 0, pa: 0, pc: 0, off: 0, cr: 0, xg: 0, by: { open: [0, 0], out: [0, 0], head: [0, 0], pen: [0, 0], fk: [0, 0] } })),
       };
+      S.refL = Math.round(rr(REF_L[0], REF_L[1]));
       if (!weatherKey) S.weather = pick(['sunny', 'sunny', 'cloudy', 'cloudy', 'rain', 'heavyrain', 'snow', 'wind']);
       // 当场状态：稳定性越低，发挥起伏越大（原始刻度上的整体偏移）
       for (const t of R) for (const r of t) { r.form = gauss() * 2.6 * (20 - r.base.cons) / 20; r.a = attrsFor(r, null); }
@@ -512,19 +529,103 @@
       S.stats[p.team].rc++;
       logRids();
     }
-    function foul(def, att) {
-      def.st.fo++; S.stats[def.team].fo++;
-      const gx = goalX(att.team);
-      const inBox = Math.abs(att.x - gx) < 16.5 && Math.abs(att.y - H / 2) < 20.16;
-      ev('foul', pick([`${def.name}对${att.name}犯规。`, `${def.name}放倒了${att.name}，裁判鸣哨。`]), { team: def.team, ext: inBox });
-      if (rnd() < (inBox ? 0.32 : 0.12) * (0.6 + 0.04 * def.a.dirt)) {
+    // ---------- 犯规判定，按原版流程移植（见 exe-re findings“Fouls and cards”） ----------
+    // 1. 是否鲁莽出脚：原版只在防守者没通过一次决断检定时（rand(决断+5) = 0）才考虑犯规，
+    //    再比 rand(40) < 犯规力度；对方形成单刀时门槛更高（rand(40 + rand(决断+5)×10)）。
+    //    犯规力度 = rand(肮脏度)，离本方球门远时再加 rand(5)；已吃黄牌的球员多数时候收着踢。
+    //    FOUL_GATE 把原版逐帧检定的次数折算到本引擎的对抗次数。
+    // 2. 犯规类型：看防守者相对进攻者的方向（迎面 / 身后 / 侧面）、严重程度和力量。
+    // 3. 裁判按类型查表：可能漏判，或给口头警告、黄牌、直红；单刀被放倒多半直红。
+    //    口头警告过的球员再被警告就是黄牌（原版整场不清除警告）。
+    const FOUL_GATE = 0.34, IN_BOX_CARE = 0.17, SEVERE_SCALE = 0.6;
+    // 原版 rand(n)（RANDOM::get）：n>0 时 0..n-1；n=0 时恒为 0；n<0 时落在 n..-1，永远不等于 0
+    const ri = (n) => (n > 0 ? Math.floor(rnd() * n) : n === 0 ? 0 : n + Math.floor(rnd() * -n));
+    // 原版缓存的决断值：有效属性 (比赛评分 + 2×决断)/10 再 ×3/2，比赛评分 ≈ 150 + CA/2
+    const decOrig = (r) => (r.raw.cm && r.raw.ca ? Math.round(((150 + r.raw.ca / 2 + 2 * (r.raw.cm.decisions || 10)) / 10) * 1.5) : 36);
+    function severity(d) {
+      const far = dist(d.x, d.y, ownGoalX(d.team), H / 2) > 40;
+      // 已吃黄牌：多数时候（没通过 1/(决断+5) 的冲动检定时除外）整个力度降到很低
+      if (d.r.yellow && ri(decOrig(d.r) + 5)) return ri(Math.ceil(d.a.dirt / 8));
+      return ri(d.a.dirt) + (far ? ri(5) : 0);
+    }
+    function isDogso(d, c) {
+      // 被犯规者是否正在形成单刀（原版看被犯规者的单刀状态）：持球直面球门，身前除门将外已无防守者
+      const gx = goalX(c.team), dG = dist(c.x, c.y, gx, H / 2);
+      if (dG > 20 || Math.abs(c.y - H / 2) > 10 || ball.owner !== c.id) return false;
+      return !P.some((q) => q.team === d.team && !q.off && q !== d && q.role !== 'GK' && dist(q.x, q.y, gx, H / 2) < dG);
+    }
+    function foulType(d, c) {
+      const gx = goalX(c.team);
+      // 原版：rand((黄牌数+1)×1000) < 力度。原版力度函数的返回值反编译时丢失，SEVERE_SCALE 补它的刻度
+      const severe = ri((d.r.yellow + 1) * 1000) < severity(d) * SEVERE_SCALE;
+      // 进攻者朝球门方向与“进攻者→防守者”方向的夹角：防守者在身前即迎面，在身后即背后
+      const ax = gx - c.x, ay = H / 2 - c.y, bx = d.x - c.x, by = d.y - c.y;
+      const cos = (ax * bx + ay * by) / ((Math.hypot(ax, ay) * Math.hypot(bx, by)) || 1);
+      if (severe && cos > 0.5) return 0x1f7;           // 迎面的危险动作
+      if (cos < -0.5) return ri(2) ? 0x1f5 : 0x1f8;     // 从身后
+      const str = Math.round((d.r.raw.cm ? d.r.raw.cm.strength || 10 : 12) / 2 + 10);
+      return ri(20) < ri(str + 2) ? 0x1f9 : 0x1f8;      // 侧面：身体对抗或普通犯规
+    }
+    // 返回 { called, card }：card 0 无、1 口头警告、2 黄牌、3 直红、4 破坏得分机会的红牌
+    function refJudge(type, b, yel, dogso) {
+      switch (type) {
+        case 0x1f5:
+          if (ri(3 - Math.trunc(b / 2)) === 0) return { called: false, card: 0 };
+          if (dogso) return { called: true, card: ri(10 - b) ? 4 : ri((10 - b) * 10) ? 2 : ri(100) ? 1 : 0 };
+          return { called: true, card: ri((b + 10) * 1000) === 0 ? 3 : ri((yel + b) * 2 + 2) === 0 ? 2 : ri(10) ? 1 : 0 };
+        case 0x1f7:
+          if (ri((10 - b) * 20) === 0) return { called: false, card: 0 };
+          return { called: true, card: ri(b + 2) ? 3 : ri(b * 3 + 30) ? 2 : ri(50) ? 1 : 0 };
+        case 0x1f8:
+          if (ri((10 - b) * 2) === 0) return { called: false, card: 0 };
+          if (dogso) return { called: true, card: ri(10 - b) ? 4 : ri((10 - b) * 10) ? 2 : ri(10000) ? 1 : 0 };
+          return { called: true, card: ri(b * 900 + 5000) === 0 ? 3 : ri(b + 10 + yel * 20) === 0 ? 2 : ri(yel * 5 + 2) ? 1 : 0 };
+        case 0x1f9:
+          if (ri(7 - Math.trunc(b / 2)) === 0) return { called: false, card: 0 };
+          return { called: true, card: ri(b * 1500 + 10000) === 0 ? 3 : ri((b + yel + 1) * 50) === 0 ? 2 : ri((2 - yel) * 5) ? 0 : 1 };
+      }
+      return { called: true, card: 0 };
+    }
+    // 一次对抗是否被判犯规；被判则处理牌和定位球并返回 true
+    function challengeFoul(d, c) {
+      const gx = goalX(c.team);
+      const inBox = Math.abs(c.x - gx) < 16.5 && Math.abs(c.y - H / 2) < 20.16;
+      const dec = decOrig(d.r);
+      // 决断检定：原版的 1/(决断+5)，以决断 35 为基准折算成相对倍数
+      if (rnd() >= FOUL_GATE * (inBox ? IN_BOX_CARE : 1) * 40 / (dec + 5)) return false;
+      const dogso = isDogso(d, c);
+      if (ri(40 + (dogso ? ri(dec + 5) * 10 : 0)) >= severity(d)) return false;
+      const b = Math.trunc(ri(S.refL) / 4) - 5;
+      const call = refJudge(foulType(d, c), b, d.r.yellow, dogso);
+      if (!call.called) return false;
+      foul(d, c, call.card);
+      return true;
+    }
+    function giveCard(def, card) {
+      if (card === 1 && !def.r.warned) {
+        def.r.warned = true;
+        ev('warn', `裁判把${def.name}叫过去口头警告。`, { team: def.team, pid: def.r.gid });
+        return;
+      }
+      if (card === 1 || card === 2) {
         def.r.yellow++;
         if (def.r.yellow >= 2) {
           ev('red', `${def.name}吃到第二张黄牌，被罚下场！`, { team: def.team, key: true, pid: def.r.gid });
           sendOff(def);
         } else { ev('yellow', `裁判向${def.name}出示黄牌。`, { team: def.team, pid: def.r.gid }); S.stats[def.team].yc++; }
+      } else if (card >= 3) {
+        ev('red', card === 4 ? `${def.name}破坏了明显的进球机会，直接红牌！` : `${def.name}动作危险，裁判直接出示红牌！`, { team: def.team, key: true, pid: def.r.gid });
+        sendOff(def);
       }
-      if (inBox && rnd() < 0.17) {
+    }
+    function foul(def, att, card = 0) {
+      def.st.fo++; S.stats[def.team].fo++;
+      const gx = goalX(att.team);
+      const inBox = Math.abs(att.x - gx) < 16.5 && Math.abs(att.y - H / 2) < 20.16;
+      ev('foul', pick([`${def.name}对${att.name}犯规。`, `${def.name}放倒了${att.name}，裁判鸣哨。`]), { team: def.team, ext: inBox });
+      if (card) giveCard(def, card);
+      // 原版：禁区内的犯规一律判点球
+      if (inBox) {
         ev('pen', '点球！裁判果断指向点球点！', { team: att.team, key: true });
         const s = gx === 0 ? 1 : -1;
         const cand = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.pen - a.a.pen);
@@ -538,7 +639,7 @@
       let taker = att, direct = false, cross = false;
       if (setPiece) {
         taker = P.filter((q) => q.team === att.team && !q.off && q.role !== 'GK').sort((a, b) => b.a.fkk - a.a.fkk)[0];
-        if (central && dG < 30 && rnd() < clamp(0.15 + (taker.a.fkk - 10) * 0.04, 0.08, 0.4)) direct = true;
+        if (central && dG < 30 && rnd() < clamp(0.2 + (taker.a.fkk - 10) * 0.04, 0.1, 0.45)) direct = true;
         else if (rnd() < 0.7) cross = true;
         if (direct || cross) ev('fk', `${teams[att.team].name}在危险区域获得任意球。`, { team: att.team, ext: true });
       }
@@ -546,14 +647,9 @@
     }
     function tackle(d, c) {
       d.st.tk++;
-      const gx = goalX(c.team);
-      const inBox = Math.abs(c.x - gx) < 16.5 && Math.abs(c.y - H / 2) < 20.16;
-      // 禁区内出脚更谨慎
-      const pFoul = clamp(0.064 - d.a.tck * 0.0021, 0.017, 0.06) * (0.7 + 0.03 * d.a.agg) * (d.r.yellow ? 0.4 : 1) * (inBox ? 0.45 : 1);
+      if (challengeFoul(d, c)) return;
       const pWin = clamp(0.42 + (d.a.tck - c.a.drb) * 0.024 + (d.a.str - c.a.str) * 0.008 + (d.r.cond - c.r.cond) * 0.15, 0.15, 0.75);
-      const r = rnd();
-      if (r < pFoul) { foul(d, c); return; }
-      if (r < pFoul + pWin) {
+      if (rnd() < pWin) {
         d.st.tkw++;
         if (rnd() < 0.55) giveBall(d); else looseBall(c.x, c.y, rr(-5, 5), rr(-5, 5), d.team);
         c.beaten = S.t + 0.8;
@@ -715,7 +811,7 @@
               if (tU(team, c.x) > 0.6 && rnd() < 0.35) ev('dribble', pick([`${c.name}晃过了${d.name}！`, `${c.name}一个变向摆脱${d.name}。`]), { team, ext: true });
             } else {
               d.st.tkw++;
-              if (rnd() < 0.035 * (0.7 + 0.03 * d.a.agg) * (d.r.yellow ? 0.4 : 1)) { foul(d, c); break; }
+              if (challengeFoul(d, c)) break;
               if (rnd() < 0.5) giveBall(d); else looseBall(c.x, c.y, rr(-4, 4), rr(-4, 4), d.team);
               c.beaten = S.t + 0.8;
               break;
@@ -798,7 +894,7 @@
         else { looseBall(f.tx, f.ty, rr(-3, 3), rr(-3, 3), team); }
       } else {
         const s = goalX(team) === W ? -1 : 1;
-        if (rnd() < 0.15) {
+        if (rnd() < 0.18) {
           ev('clear', `${win.name}把球顶出了底线。`, { team: win.team });
           S.stats[team].cor++; ev('corner', `${teams[team].name}获得角球。`, { team, ext: true });
           cornerFor(team, f.ty < H / 2 ? 0 : H);
