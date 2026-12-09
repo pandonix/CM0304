@@ -447,22 +447,31 @@
   }
 
   // Run one widget's attachments, then lay out its children in order.
+  // Children are placed in the widget's client rectangle: opts.clientInset
+  // (node) may return { l, t, r, b } to shrink it (a PLAIN_BOX lays out its
+  // children inside its box image's borders, 009dacc0 -> 009d3570).
   function layoutNode(node, parent, opts) {
     const siblings = parent ? parent.children : [];
+    const ins = opts.clientInset ? opts.clientInset(node) : null;
+    node.client = ins ? { x: ins.l, y: ins.t } : null;
+    const inner = () => (ins ? { id: node.id, children: node.children,
+      rect: { x: 0, y: 0, w: node.rect.w - ins.l - ins.r, h: node.rect.h - ins.t - ins.b } } : node);
     for (const lay of ordered(node.layouts)) {
       if (lay.laye) {
-        for (const c of node.children) if (!isHidden(c)) applyOne(lay, c, node, node.children);
+        for (const c of node.children) if (!isHidden(c)) applyOne(lay, c, inner(), node.children);
       } else {
         applyOne(lay, node, parent, siblings);
       }
     }
     if (opts.after) opts.after(node, parent);
-    for (const c of node.children) layoutNode(c, node, opts);
+    const box = inner();
+    for (const c of node.children) layoutNode(c, box, opts);
   }
 
   function absolute(node, ox, oy) {
     node.abs = { x: ox + node.rect.x, y: oy + node.rect.y, w: node.rect.w, h: node.rect.h };
-    for (const c of node.children) absolute(c, node.abs.x, node.abs.y);
+    const cx = node.abs.x + (node.client ? node.client.x : 0), cy = node.abs.y + (node.client ? node.client.y : 0);
+    for (const c of node.children) absolute(c, cx, cy);
   }
 
   // Lay out a tree inside a frame {x, y, w, h}. The root is first given the

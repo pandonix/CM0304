@@ -247,6 +247,7 @@
       const a = align(c, i);
       cell.style.justifyContent = a === 'centre' ? 'center' : a === 'right' ? 'flex-end' : 'flex-start';
       if (spec.fontSize) cell.style.fontSize = spec.fontSize + 'px';
+      if (c && c.fontSize) cell.style.fontSize = c.fontSize + 'px';
       if (spec.cellPad != null && !isHead) cell.style.padding = '0 ' + spec.cellPad + 'px';
       if (c && c.icon) {
         const img = el(doc, 'img', 'cm-icon', cell);
@@ -276,6 +277,7 @@
       if (spec.stripes && j % 2 === 0) re.classList.add('stripe');
       if (r.separator) re.classList.add('sep');
       if (r.tint) re.style.background = r.tint;
+      if (r.lineTop) re.style.boxShadow = 'inset 0 1px 0 rgb(' + r.lineTop.join(',') + ')';
       (r.cells || r).forEach((c, i) => put(re, c, i, 0, rowh, false));
     });
     return tb;
@@ -377,28 +379,54 @@
     shootout_scored: ['penc', '<%string#1 player name> scored'],
     shootout_missed: ['misc', '<%string#1 player name> missed'],
   };
-  // Which incidents are listed (filler 005a5a60): only records whose kind
-  // byte is below 9 -- goal 0, penalty goal 1 / 3, own goal 2, missed
-  // penalty 4, sent off 5, injured 6, shoot-out scored 7 / missed 8 (the
-  // kinds the adder 008c2520 is called with). Bookings are kind 14
-  // (MATCH_PLAYER::book 0090f7e0), so yellow cards never appear; no kind
-  // below 9 is left for substitutions, so they do not appear either. An own
-  // goal is listed under the other team (the side test is reversed for
-  // kind 2).
-  const LISTED = new Set(['goal', 'penalty', 'own_goal', 'missed_penalty', 'red', 'injury', 'shootout_scored', 'shootout_missed']);
+  // Which incidents are listed and in what order (filler 005a5a60, read
+  // from the disassembly). Records are kind bytes below 9: goal 1, penalty
+  // goal 3 (the "goal" kinds, 008c1b70), own goal 2, missed penalty 4, sent
+  // off 5, injured 6, shoot-out scored 7 / missed 8 (the adder 008c2520's
+  // callers). Bookings are kind 14 (0090f7e0) and never appear; there is no
+  // kind below 9 for substitutions. A list holds either the shoot-out kinds
+  // 7 / 8 or everything else (008c1b90 against the list's flag at +0x5c).
+  // Two passes over the records in match order:
+  //   1. goals and own goals, one row per player (players already given a
+  //      row are skipped; goals and own goals are counted separately). The
+  //      row's minutes are every record of the same group, player and team,
+  //      joined by ', '; a penalty goal reads "pen <n>" (005a4710).
+  //   2. every other listed record, one row each with its own minute; a
+  //      missed penalty (kind 4) is dropped when the row added just before
+  //      in this pass is a missed penalty by the same player at the same
+  //      match time (+8, the step).
+  // An own goal is listed under the other team (the side test is reversed
+  // for kind 2).
+  const KIND_NO = { goal: 1, own_goal: 2, penalty: 3, missed_penalty: 4, red: 5, injury: 6, shootout_scored: 7, shootout_missed: 8 };
+  const isGoal = k => k === 1 || k === 3;
+  const isShootout = k => k === 7 || k === 8;
   function incidentSide(i) { return i.type === 'own_goal' ? 1 - i.team : i.team; }
-  function incidentRows(ctx, list) {
-    const out = [], byKey = new Map();
-    for (const i of list) {
-      if (!LISTED.has(i.type)) continue;
-      const kind = INCIDENT_KIND[i.type] || ['incc', null];
-      const name = i.player || '';
-      // a penalty goal joins the player's other goals (its minute reads "pen n")
-      const key = kind[0] + '\u0000' + (kind[1] || (i.type === 'penalty' ? 'goal' : i.type)) + '\u0000' + name;
-      const min = i.type === 'penalty' ? ctx.t('pen <%number#1>', { n1: i.minute }).trim() : String(i.minute);
-      if (byKey.has(key)) { byKey.get(key).minutes.push(min); continue; }
-      const row = { colour: kind[0], text: kind[1] ? ctx.t(kind[1], { s1: name }) : name, minutes: [min] };
-      byKey.set(key, row); out.push(row);
+  function incidentRows(ctx, list, opts) {
+    const shootout = !!(opts && opts.shootout);
+    const recs = list.map(i => ({ i, k: KIND_NO[i.type] })).filter(r => r.k != null && isShootout(r.k) === shootout);
+    const rowOf = (r, minutes) => {
+      const kind = INCIDENT_KIND[r.i.type] || ['incc', null];
+      const name = r.i.player || '';
+      return { colour: kind[0], text: kind[1] ? ctx.t(kind[1], { s1: name }) : name, minutes };
+    };
+    const minuteText = r => (r.k === 3 ? ctx.t('pen <%number#1>', { n1: r.i.minute }).trim() : String(r.i.minute));
+    const out = [];
+    const seen = [new Set(), new Set()];
+    for (const r of recs) {
+      if (!isGoal(r.k) && r.k !== 2) continue;
+      const g = isGoal(r.k) ? 0 : 1, who = r.i.player || '';
+      if (seen[g].has(who)) continue;
+      seen[g].add(who);
+      const same = recs.filter(o => (g === 0 ? isGoal(o.k) : o.k === 2) && (o.i.player || '') === who && o.i.team === r.i.team);
+      out.push(rowOf(r, same.map(minuteText)));
+    }
+    let prev = null;
+    for (const r of recs) {
+      if (isGoal(r.k) || r.k === 2) continue;
+      if (prev && prev.k === 4 && r.k === 4 && prev.i.player === r.i.player &&
+          (prev.i.step != null ? prev.i.step === r.i.step : prev.i.minute === r.i.minute)) continue;
+      out.push(rowOf(r, [String(r.i.minute)]));
+      prev = r;
     }
     return out;
   }
@@ -465,16 +493,22 @@
     const title = t('<%string#1 - Match period, e.g.First Half> Action Zones', { s1: period });
     const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), title);
     const area = at(el(ctx.doc, 'div', 'cm-az-pitch', box.lastChild), { x: 0, y: 0, w: client.w, h: client.h });
-    let field = { x: 0, y: 0, w: client.w, h: client.h };
     if (ctx.mountPitch) {
       const c = at(el(ctx.doc, 'canvas', 'cm-az-canvas', area), { x: 0, y: 0, w: client.w, h: client.h });
-      const r = ctx.mountPitch(c, client.w, client.h);
-      if (r) field = r;       // the touchline rectangle, in canvas pixels
+      ctx.mountPitch(c, client.w, client.h);
     } else area.classList.add('plain');
+    // The row is a child CONTAINER created with the pitch widget's own size
+    // (009a4340 -> 009a3b00 copies the parent's width and height), and
+    // PITCH / PITCH_WITH_PLAYERS keep the default client rect, so the
+    // thirds split the whole widget, not the touchline rectangle. Its
+    // children stick to the top and bottom with inset 4 (STICK_TO_SIDES
+    // 0xc, laye, inset 4, built at 00591213). H for the code path, the
+    // panel itself is on no recording.
+    const field = { x: 0, y: 4, w: client.w, h: Math.max(0, client.h - 8) };
     const z = st.zones || { play: [33, 34, 33], home: [50, 50, 50] };
     const play = Array.isArray(z) ? [0, 1, 2].map(i => Math.round((z[0][i] + z[1][2 - i]) / 2)) : z.play;
     const home = Array.isArray(z) ? [0, 1, 2].map(i => { const a = z[0][i], c = z[1][2 - i]; return a + c ? Math.round(a * 100 / (a + c)) : 50; }) : z.home;
-    // ARRANGE_HORIZONTAL gap 4, offs 4 (00591176)
+    // ARRANGE_HORIZONTAL left, gap 4, offs 4 (00591176)
     const cols = arrangeColumns('-1, 1, -1, 1, -1', field.w, 4, 4);
     const names = ['def', 'mid', 'att'];
     const hc = 'rgb(' + ctx.teams[0].bg.join(',') + ')', ac = 'rgb(' + ctx.teams[1].bg.join(',') + ')';
@@ -534,7 +568,25 @@
   //     columns 4, 7, 9 (12, 14 extended);
   //   row tints from the stage's counts: 'prom' for the top n, 'tppo' after
   //     them, 'rleg' for the bottom n, 'btpo' above those (bcol at btrn).
-  // Row height, fonts and arrow placement are not read from code (L).
+  // From the builder (LEAGUE_STAGE_PANEL 006f6770):
+  //   the team column's font spec is set to 0x104 = text | large (font spec
+  //     names 00c4e090: title 1, control 2, text 4, menu 8, hint 0x10,
+  //     large 0x100, small 0x200) after the cold list is applied, i.e. the
+  //     skin's large text size, txsl 12 pt = 16 px; other cells keep the
+  //     table's normal text size (13 px). H for the spec, M for the size.
+  //   'asrw' (TABLE props: auto-size rows, rowh reset to 4) makes each row
+  //     as tall as its cells; with a 16 px cell that is taken as 16 + 2 =
+  //     18 (the TABLE default of font height + 2). L: no recording shows
+  //     this panel.
+  //   stage byte +0xf, when not negative, is a row index: that row gets a
+  //     line (imod 2) in colour 00d45510 = (200, 200, 200) with picture
+  //     alignment 0x10 = top (alignment names 00c4e040), i.e. a 1 px
+  //     divider along the top of the row (line painter 009f0b00). H.
+  //   Team cells are TEAM_BUTTONs; the human manager's team is drawn in the
+  //     skin's 'selc' (ter.xml: "used for highlighting your team/players"),
+  //     taken from the skin comment, not from the button's paint (M).
+  // Arrow placement is not read from code (L).
+  const LEAGUE_ROWH = 18, LEAGUE_TEAM_PX = 16, LEAGUE_DIVIDER = [200, 200, 200];
   const LEAGUE_STATS = [
     ['Pld<(games played)>', 'Games Played', r => r.p], ['Won<(games won)>', 'Games Won', r => r.w],
     ['Drn<games drawn>', 'Games Drawn', r => r.d], ['Lst<(games lost)>', 'Games Lost', r => r.l],
@@ -555,7 +607,7 @@
   function leagueRows(table, zones) {
     return table.map((r, i) => ({
       pos: i + 1, move: r.prev == null || r.prev === i + 1 ? null : r.prev > i + 1 ? 'up' : 'down',
-      team: r.team, zone: leagueZone(i, table.length, zones),
+      team: r.team, own: !!r.own, zone: leagueZone(i, table.length, zones),
       stats: LEAGUE_STATS.map((c, k) => { const v = c[2](r); return k === 6 && v > 0 ? '+' + v : String(v); }),
     }));
   }
@@ -577,13 +629,14 @@
       const arrow = r.move === 'up' ? up : r.move === 'down' ? down : null;
       const cells = [{ text: t('<%number#1-nth>', { n1: r.pos }), align: 'centre' },
         arrow ? { icon: arrow.url, alt: r.move, align: 'centre' } : {},
-        { text: r.team, span: 2, cls: 'cm-lg-team' }, null]
+        Object.assign({ text: r.team, span: 2, cls: 'cm-lg-team', fontSize: LEAGUE_TEAM_PX }, r.own && ctx.selc ? { colour: ctx.selc } : {}), null]
         .concat(r.stats.map(v => ({ text: v, align: 'centre' })));
       cells.forEach((c, i) => { if (c && lineCols.has(i)) c.lineRight = lineRgb; });
-      return { cells, tint: z && Array.isArray(z.bcol) ? 'rgba(' + z.bcol.join(',') + ',' + (z.btrn == null ? 0.15 : z.btrn) + ')' : null };
+      return { cells, tint: z && Array.isArray(z.bcol) ? 'rgba(' + z.bcol.join(',') + ',' + (z.btrn == null ? 0.15 : z.btrn) + ')' : null,
+        lineTop: st.tableDivider != null && st.tableDivider >= 0 && r.pos - 1 === st.tableDivider ? LEAGUE_DIVIDER : null };
     });
     table(ctx.doc, box.lastChild, { x: 0, y: 0, w: client.w, h: client.h }, {
-      layo: cfg.nlay || LEAGUE_DEFAULT.nlay, header: head, headerHeight: 20, rowh: 20, fontSize: 13,
+      layo: cfg.nlay || LEAGUE_DEFAULT.nlay, header: head, headerHeight: 20, rowh: LEAGUE_ROWH, fontSize: 13,
       rows, label: t('League Table') }, ctx.skin);
   }
 

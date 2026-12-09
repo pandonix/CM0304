@@ -78,7 +78,7 @@ test('pitch markings in yards scaled by s10', () => {
 
 test('grass textures follow the pitch condition', () => {
   const none = () => 0;
-  assert.deepStrictEqual(P.textureNames(0, none), { stripeA: 'lush', stripeB: 'normal', border: 'lush', wear: 'normal' });
+  assert.deepStrictEqual(P.textureNames(0, none), { stripeA: 'normal', stripeB: 'lush', border: 'lush', wear: 'normal' });   // first stripe normal (009d5a80 +0xcc)
   assert.strictEqual(P.textureNames(P.COND.DRY, none).wear, 'dry');
   assert.strictEqual(P.textureNames(P.COND.MUD, none).wear, 'muddy');
   assert.strictEqual(P.textureNames(P.COND.MUD_SOME, () => 6).wear, 'muddy');
@@ -105,8 +105,8 @@ test('fillGrass uses the textures and leaves no hole', () => {
   const g = P.fillGrass(L, tex, { condition: P.COND.MUD });
   const at = (x, y) => Array.from(g.data.slice((y * L.bw + x) * 4, (y * L.bw + x) * 4 + 3));
   assert.deepStrictEqual(at(0, 0), [99, 0, 0]);                       // border: lush * 255 >> 8
-  assert.deepStrictEqual(at(L.margin, L.margin + 1), [99, 0, 0]);     // first stripe, no wear at the line
-  assert.deepStrictEqual(at(L.margin + L.stripeWidth, L.margin + 1), [0, 99, 0]);
+  assert.deepStrictEqual(at(L.margin, L.margin + 1), [0, 99, 0]);     // first stripe normal, no wear at the line
+  assert.deepStrictEqual(at(L.margin + L.stripeWidth, L.margin + 1), [99, 0, 0]);
   assert.throws(() => P.fillGrass(L, { lush: tex.lush }, {}), /missing grass texture/);
 });
 

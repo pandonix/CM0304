@@ -133,7 +133,12 @@
 
   function textureNames(cond, rand) {
     cond = cond | 0;
-    const t = { stripeA: 'lush', stripeB: 'normal', border: 'lush', wear: 'normal' };
+    // The first stripe (from the left goal line) takes PITCH +0xcc =
+    // textures/grass/normal, the next +0xc8 = lush, alternating (009d5a80
+    // fetches +0xcc first; the slots are filled from the static names at
+    // 00f91354 / 00f91330). The 4.1.5 recordings agree: the leftmost
+    // stripe is the darker one.
+    const t = { stripeA: 'normal', stripeB: 'lush', border: 'lush', wear: 'normal' };
     if (cond & COND.DRY) t.wear = 'dry';
     else if (cond & COND.MUD_HEAVY) t.wear = 'muddy';
     else if ((cond & COND.MUD) || ((cond & COND.MUD_SOME) && rand(10) > 5)) t.wear = 'muddy';
@@ -216,7 +221,11 @@
   // stadium with flag bit 0 (+0x1c, the stadium that also keeps the
   // condition flags at 0 in set_weather_flags 009656f0), x1.5 for condition
   // bits 0x26, x1.5 for 0x08, x1.2 below 5 or above 25 degrees (byte +0x12b2
-  // of MATCH+0x90, 15 when absent), x0.8 when both 0x40 and 0x10 are set,
+  // of MATCH_STATS = MATCH+0x90: MATCH::start 008e01d0 copies the dword
+  // MATCH+0x58 to MATCH_STATS+0x12b0, so it is MATCH+0x5a, the match-day
+  // temperature in degrees C, 14 by default (MATCH ctor); start also
+  // turns degrees above 25 into a heat load at MATCH+0x60, and
+  // MATCH_STADIUM reads below 1 as frost), x0.8 when both 0x40 and 0x10 are set,
   // then x(1.25 - capacity / 100000) (stadium +0x30: its capacity, or the
   // two clubs' figures summed and at least 10000 without a stadium,
   // MATCH_STADIUM::setup 00965520), clamped to 1..5. Called from 00595180
@@ -228,7 +237,7 @@
     if (w.covered) v *= 0.5;
     if (cond & 0x26) v *= 1.5;
     if (cond & 0x08) v *= 1.5;
-    const temp = w.temperature == null ? 15 : w.temperature;
+    const temp = w.temperature == null ? 14 : w.temperature;
     if (temp < 5 || temp > 25) v *= 1.2;
     if ((cond & 0x40) && (cond & 0x10)) v *= 0.8;
     v = (1.25 - (w.capacity == null ? 25000 : w.capacity) * 1e-5) * v;

@@ -39,21 +39,31 @@ test('table rows: rowh + rwsp apart (rwsp 1 by default), header row height separ
   assert.deepStrictEqual(t0.children.map(r => r.style.top), ['0px', '25px', '50px']);
 });
 
-test('incident rows: one per player and kind, minutes joined, kind text and colour of 005a4710', () => {
+test('incident rows (005a5a60): goals and own goals first, one row per player; then other kinds one row each', () => {
   const t = (k, v) => k.replace(/<%string#1[^>]*>/, v && v.s1 != null ? v.s1 : '').replace(/<%number#1>/, v && v.n1 != null ? v.n1 : '');
   const rows = P.incidentRows({ t }, [
-    { type: 'goal', player: 'Silva', minute: 2 }, { type: 'goal', player: 'Silva', minute: 40 },
-    { type: 'penalty', player: 'Silva', minute: 70 }, { type: 'own_goal', player: 'Ruiz', minute: 12 },
-    { type: 'red', player: 'Ruiz', minute: 80 }, { type: 'injury', player: 'Bo', minute: 5 }]);
+    { type: 'injury', player: 'Bo', minute: 5, team: 0 }, { type: 'goal', player: 'Silva', minute: 2, team: 0 },
+    { type: 'own_goal', player: 'Ruiz', minute: 12, team: 1 }, { type: 'goal', player: 'Silva', minute: 40, team: 0 },
+    { type: 'injury', player: 'Bo', minute: 50, team: 0 },
+    { type: 'penalty', player: 'Silva', minute: 70, team: 0 }, { type: 'red', player: 'Ruiz', minute: 80, team: 0 }]);
   assert.deepStrictEqual(rows.map(r => [r.text, r.colour, r.minutes.join(', ')]), [
-    ['Silva', 'incc', '2, 40, pen 70'], ['Ruiz own goal', 'ownc', '12'], ['Ruiz sent off', 'redc', '80'], ['Bo injured', 'injc', '5']]);
+    ['Silva', 'incc', '2, 40, pen 70'], ['Ruiz own goal', 'ownc', '12'],
+    ['Bo injured', 'injc', '5'], ['Bo injured', 'injc', '50'], ['Ruiz sent off', 'redc', '80']]);
 });
 
-test('incident list: kinds below 9 only (no bookings, no substitutions); own goals under the other team', () => {
+test('incident rows: a missed penalty repeated by the same player at the same step is listed once', () => {
   const t = (k, v) => k.replace(/<%string#1[^>]*>/, v && v.s1 != null ? v.s1 : '');
-  const rows = P.incidentRows({ t }, [{ type: 'yellow', player: 'A', minute: 3 }, { type: 'substitution', player: 'B', player2: 'C', minute: 60 },
-    { type: 'goal', player: 'D', minute: 9 }, { type: 'shootout_scored', player: 'E', minute: 120 }, { type: 'shootout_missed', player: 'F', minute: 120 }]);
-  assert.deepStrictEqual(rows.map(r => [r.text, r.colour]), [['D', 'incc'], ['E scored', 'penc'], ['F missed', 'misc']]);
+  const mp = (step, player) => ({ type: 'missed_penalty', player, minute: 30, step, team: 0 });
+  const rows = P.incidentRows({ t }, [mp(900, 'A'), mp(900, 'A'), mp(950, 'A'), mp(950, 'B')]);
+  assert.strictEqual(rows.length, 3);
+});
+
+test('incident list: kinds below 9 only (no bookings, no substitutions); shoot-out kinds in their own list; own goals under the other team', () => {
+  const t = (k, v) => k.replace(/<%string#1[^>]*>/, v && v.s1 != null ? v.s1 : '');
+  const list = [{ type: 'yellow', player: 'A', minute: 3 }, { type: 'substitution', player: 'B', player2: 'C', minute: 60 },
+    { type: 'goal', player: 'D', minute: 9 }, { type: 'shootout_scored', player: 'E', minute: 120 }, { type: 'shootout_missed', player: 'F', minute: 120 }];
+  assert.deepStrictEqual(P.incidentRows({ t }, list).map(r => [r.text, r.colour]), [['D', 'incc']]);
+  assert.deepStrictEqual(P.incidentRows({ t }, list, { shootout: true }).map(r => [r.text, r.colour]), [['E scored', 'penc'], ['F missed', 'misc']]);
   assert.strictEqual(P.incidentSide({ type: 'own_goal', team: 0 }), 1);
   assert.strictEqual(P.incidentSide({ type: 'goal', team: 0 }), 0);
 });
@@ -66,4 +76,23 @@ test('league table rows: position moves, G.D. sign, zone tints from the stage co
   assert.deepStrictEqual(r.map(x => x.zone), ['prom', 'tppo', null, 'rleg']);
   assert.deepStrictEqual(r.map(x => x.stats[6]), ['+4', '0', '-2', '-2']);
   assert.strictEqual(P.leagueZone(2, 4, { relegated: 1, relegationPlayoff: 1 }), 'btpo');
+});
+
+test('possession fill recolour (0099d2c0): towards white above the threshold, black below, the colour at it', () => {
+  const SK = require('../ui/skin.js');
+  // white kit, home threshold 178: skin row e6e620 (grey 164) -> 234
+  assert.deepStrictEqual(SK.recolourPixel([255, 255, 255], 164, 178), [234, 234, 234]);
+  assert.deepStrictEqual(SK.recolourPixel([0, 32, 128], 150, 150), [0, 32, 128]);
+  // above: a = trunc(29 * 255 / 105) = 70 -> (128 * 185 + 255 * 70) >> 8 = 162
+  assert.deepStrictEqual(SK.recolourPixel([0, 32, 128], 179, 150), [69, 92, 162]);
+  // below: a = trunc(40 * 255 / 150) = 68 -> c * 187 >> 8
+  assert.deepStrictEqual(SK.recolourPixel([0, 32, 128], 110, 150), [0, 23, 93]);
+});
+
+test('layout: a client inset moves and shrinks the children of a box (PLAIN_BOX client rect)', () => {
+  const L = require('../ui/layout.js');
+  const tree = { kind: 'pbox', id: 'b', props: {}, layouts: [], children: [
+    { kind: 'labl', id: 'c', props: {}, children: [], layouts: [{ kind: 'stks', algn: 0x3, inse: 0 }] }] };
+  L.layout(tree, { x: 10, y: 20, w: 100, h: 40 }, { clientInset: n => (n.kind === 'pbox' ? { l: 3, t: 3, r: 3, b: 3 } : null) });
+  assert.deepStrictEqual(tree.children[0].abs, { x: 13, y: 23, w: 94, h: 20 });
 });

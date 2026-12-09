@@ -58,6 +58,11 @@
   loadScripts(window.CM_RENDER_SCRIPTS || [], function () {
     loadFont(function () {
       var driver = CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
+      // ?kits=ffffff,00208a: home and away background colours (QA against
+      // recordings of other clubs; mock driver only).
+      (params.get('kits') || '').split(',').forEach(function (h, i) {
+        if (/^[0-9a-f]{6}$/i.test(h) && driver.teams[i]) driver.teams[i].bg = [0, 2, 4].map(function (k) { return parseInt(h.substr(k, 2), 16); });
+      });
       var screen = CMMatchScreen.create(app, {
         data: data, driver: driver,
         initialPanel: params.get('panel') || undefined,

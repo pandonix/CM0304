@@ -75,7 +75,7 @@
     };
     const tableTeams = ['Arsenal', 'Chelsea', 'Charlton', 'Leeds', 'Everton', 'Fulham', 'Bolton', 'Wolves', 'Portsmouth', 'Southampton'];
     st.table = tableTeams.map((t, i) => ({ team: t, p: 10, w: 7 - (i >> 1), d: 2, l: 1 + (i >> 1), gf: 20 - i, ga: 8 + i, pts: 3 * (7 - (i >> 1)) + 2,
-      prev: i === 2 ? 4 : i === 3 ? 3 : i === 4 ? 3 : i + 1 }));
+      prev: i === 2 ? 4 : i === 3 ? 3 : i === 4 ? 3 : i + 1, own: t === 'Charlton' }));
     st.tableZones = { promoted: 0, playoff: 0, relegationPlayoff: 0, relegated: 3 };
 
     // Script: one commentary event every 6-14 match seconds, incidents at

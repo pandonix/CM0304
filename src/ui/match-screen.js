@@ -98,8 +98,18 @@
       return Math.ceil(c.measureText(s).width);
     }
 
+    // A PLAIN_BOX ('pbox') places its children inside its box image's
+    // borders: client rect = box rect shrunk by the image's brdl/brdt/
+    // brdr/brdb (009dacc0 -> 009d3570, metrics 009d31a0; ter skin
+    // boxes/plain.xml: 3 on every side). This is the 3 px between the
+    // commentary bar and the possession bar / commentary box.
+    const PLAIN_BORDER = 3;
+    function clientInset(node) {
+      return node.kind === 'pbox' ? { l: PLAIN_BORDER, t: PLAIN_BORDER, r: PLAIN_BORDER, b: PLAIN_BORDER } : null;
+    }
+
     function computeLayout(W, H) {
-      const lay = o => Object.assign({ intrinsic, defaultWidth: L.num(S.dcwd, 128), defaultHeight: L.num(S.dcht, 20) }, o);
+      const lay = o => Object.assign({ intrinsic, clientInset, defaultWidth: L.num(S.dcwd, 128), defaultHeight: L.num(S.dcht, 20) }, o);
       const global = L.clone(data.trees.global);
       L.layout(global, { x: 0, y: 0, w: W, h: H }, lay());
       const menu = L.find(global, 'menu').abs, info = L.find(global, 'info').abs;
@@ -326,7 +336,12 @@
       },
       mbox(node, e) { buildPanels(node, e); return true; },
       pbox(node, e) {
-        if (node.id === 'cmif') e.classList.add('darkened');
+        // The commentary bar shows the ter skin's boxes/plain picture (white
+        // at alpha 0x26 with rounded 6 px corners), measured on the 4.1.5
+        // videos (box over the background = background * 0.85 + 38). The
+        // widget's 'darkened' style (bit 0x40, painter 0098dc00 halves every
+        // channel) is not what the recordings show, so it is not applied.
+        if (node.id === 'cmif') SK.slice9(e, 'boxes/plain');
         if (node.id === 'cmpc') { e.classList.add('thin-border'); ui.refs['cmpc:box'] = e; }
         return false;
       },
@@ -464,21 +479,29 @@
     const argb = c => (0xff000000 | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
     const RI = root.CMRenderIcons;
     // Turf inputs from the match data the screen has. The grain seed is the
-    // kick-off SI_DATE packed by 00995b30, modulo 10 (00595180). With the
-    // raw date (fixture.siDate { day, year, flag }) this is exact; from an
-    // ISO date string the day is taken as the 0-based day of the year and
-    // the byte as 0, which is a guess (L). Wear inputs: wearAmount in
+    // kick-off SI_DATE packed by 00995b30, modulo 10 (00595180). SI_DATE:
+    // +4 day of the year counted from 0 (1 January = 0: the month tables
+    // 00d44270 / 00d44288 start at -1, day of month 00976110), +6 year, +8
+    // the kick-off time slot: 0 = no time, otherwise 06:00 + (slot - 1) x
+    // 15 minutes (date text 009957f0). With the raw date (fixture.siDate
+    // { day, year, flag }) the seed is exact; an ISO string gives the same
+    // values when it carries the kick-off time ("2003-08-16T15:00" -> slot
+    // 37), otherwise the slot is 0. Wear inputs: wearAmount in
     // render/pitch.js (stadium flag, capacity, temperature), when known.
+    function timeSlot(h, min) {
+      const q = (h - 6) * 4 + Math.trunc(min / 15);
+      return q >= 0 && q < 127 ? q + 1 : 0;
+    }
     function turfOptions() {
       const P = root.CMRenderPitch, fx = (driver.state && driver.state.fixture) || {};
       const o = {};
       if (P && P.grassSeedOfDate) {
         let d = fx.siDate;
         if (!d && typeof fx.date === 'string') {
-          const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fx.date);
+          const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(fx.date);
           if (m) {
             const y = +m[1], t0 = Date.UTC(y, 0, 1), t1 = Date.UTC(y, +m[2] - 1, +m[3]);
-            d = { year: y, day: Math.round((t1 - t0) / 86400000), flag: 0 };
+            d = { year: y, day: Math.round((t1 - t0) / 86400000), flag: m[4] ? timeSlot(+m[4], +m[5]) : 0 };
           }
         }
         if (d) o.grassSeed = P.grassSeedOfDate(d.year, d.day, d.flag || 0);
@@ -696,10 +719,11 @@
     // from the left over trunc(w * value / maxv), away over the remaining
     // width from the right, then the dotted centre mark (possession/centre)
     // at trunc(w / 2), as high as the well. Fill colours: hcol / acol.
-    // The widget's content starts 3 px inside the commentary bar on both
-    // sides (4.1.5 videos 02 and 03: well 183..1012 in a bar 95..1015);
-    // that inset is measured, not found in code.
-    const POSS = { inset: 3, gap: 5, wellH: 22, fillIn: 3, fillH: 16 };
+    // The widget itself starts 3 px inside the commentary bar on both sides
+    // because the bar is a PLAIN_BOX (see clientInset); videos 02 and 03:
+    // well 183..1012 in a bar 95..1015.
+    const POSS = { inset: 0, gap: 5, wellH: 22, fillIn: 3, fillH: 16 };
+    const POSS_THRESHOLD = [0xb2, 0x96];
     function buildPossession(node, e) {
       e.classList.add('cm-poss');
       const inse = L.num(node.props.inse, 80);
@@ -718,7 +742,12 @@
       const cen = SK.asset('possession/centre');
       if (cen) centre.style.backgroundImage = 'url("' + cen.url + '")';
       home.style.background = rgb(teams[0].bg); away.style.background = rgb(teams[1].bg);
-      if (SK.slice3Scaled) { SK.slice3Scaled(home, 'possession/home', teams[0].bg); SK.slice3Scaled(away, 'possession/away', teams[1].bg); }
+      // The fill pictures are recoloured to hcol / acol with thresholds 178
+      // (home) and 150 (away) ('rclr' / 'rthr', 009d4a60; routine 0099d2c0).
+      if (SK.slice3Recoloured) {
+        SK.slice3Recoloured(home, 'possession/home', teams[0].bg, POSS_THRESHOLD[0]);
+        SK.slice3Recoloured(away, 'possession/away', teams[1].bg, POSS_THRESHOLD[1]);
+      }
       Object.assign(ui.refs, { 'poss:home': home, 'poss:away': away, 'poss:fill': fill, 'poss:centre': centre });
       well.setAttribute('role', 'meter');
       well.setAttribute('aria-label', t('Last 5 Mins') + ' ' + t('possession'));

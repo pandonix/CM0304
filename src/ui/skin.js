@@ -67,9 +67,9 @@
     layer(box, base + '_top_right', { right: 0, top: 0, width: rw + 'px', height: ch + 'px', backgroundSize: S });
     layer(box, base + '_middle_left', { left: 0, top: ch + 'px', bottom: rh + 'px', width: cw + 'px', backgroundSize: S });
     layer(box, base + '_middle_right', { right: 0, top: ch + 'px', bottom: rh + 'px', width: rw + 'px', backgroundSize: S });
-    layer(box, base + '_bottom_left', { left: 0, bottom: 0, width: cw + 'px', height: rh + 'px', backgroundSize: S });
-    layer(box, base + '_bottom_middle', { left: cw + 'px', right: rw + 'px', bottom: 0, height: rh + 'px', backgroundSize: S });
-    layer(box, base + '_bottom_right', { right: 0, bottom: 0, width: rw + 'px', height: rh + 'px', backgroundSize: S });
+    layer(box, base + '_bottom_left', { top: 'auto', left: 0, bottom: 0, width: cw + 'px', height: rh + 'px', backgroundSize: S });
+    layer(box, base + '_bottom_middle', { top: 'auto', left: cw + 'px', right: rw + 'px', bottom: 0, height: rh + 'px', backgroundSize: S });
+    layer(box, base + '_bottom_right', { top: 'auto', right: 0, bottom: 0, width: rw + 'px', height: rh + 'px', backgroundSize: S });
     return box;
   }
 
@@ -129,14 +129,27 @@
     return box;
   }
 
-  // Possession bar fills: the skin draws them in yellow (R = G, B low) and
-  // the bar recolours them with the team colour (POSSESSION_BAR paint
-  // 009d4a60 sets 'rclr' / 'rthr' on its images; the recolour routine
-  // itself was not decoded). Here the colour is scaled by the picture's red
-  // channel, which keeps its top-to-bottom shading: for a white kit this
-  // gives the grey ramp of the 4.1.5 recording (video 02). Confidence L.
-  async function scaledBy(key, rgb) {
-    const id = 'mul|' + key + '|' + rgb.join(',');
+  // Recolour of a skin picture to a colour ('rclr') around a grey
+  // threshold ('rthr'), routine 0099d2c0 (called per picture from
+  // 009f0e50 when the image set is loaded, 009d2be0). For every pixel:
+  // grey = trunc((r + g + b) / 3); above the threshold the colour is
+  // mixed towards white by a = trunc((grey - thr) * 255 / (255 - thr)),
+  // below it towards black by a = trunc((thr - grey) * 255 / thr), each
+  // channel (c * (255 - a) + target * a) >> 8; at the threshold the colour
+  // itself. The picture keeps its own alpha.
+  function recolourPixel(rgb, grey, thr) {
+    if (grey > thr) {
+      const a = Math.trunc((grey - thr) * 255 / (255 - thr));
+      return rgb.map(c => (c * (255 - a) + 255 * a) >> 8);
+    }
+    if (grey < thr) {
+      const a = Math.trunc((thr - grey) * 255 / thr);
+      return rgb.map(c => (c * (255 - a)) >> 8);
+    }
+    return rgb.slice();
+  }
+  async function recoloured(key, rgb, thr) {
+    const id = 'rclr|' + key + '|' + rgb.join(',') + '|' + thr;
     if (tintCache[id]) return tintCache[id];
     const a = asset(key);
     if (!a) return null;
@@ -149,17 +162,17 @@
     try { d = g.getImageData(0, 0, c.width, c.height); } catch (e) { return null; }
     const p = d.data;
     for (let i = 0; i < p.length; i += 4) {
-      const k = p[i] / 255;
-      for (let ch = 0; ch < 3; ch++) p[i + ch] = Math.round(rgb[ch] * k);
+      const out = recolourPixel(rgb, Math.trunc((p[i] + p[i + 1] + p[i + 2]) / 3), thr);
+      p[i] = out[0]; p[i + 1] = out[1]; p[i + 2] = out[2];
     }
     g.putImageData(d, 0, 0);
     return (tintCache[id] = c.toDataURL());
   }
-  async function slice3Scaled(el, base, rgb) {
+  async function slice3Recoloured(el, base, rgb, thr) {
     const box = slice3(el, base);
     const names = ['_left', '_middle', '_right'];
     for (let i = 0; i < 3; i++) {
-      const url = await scaledBy(base + names[i], rgb);
+      const url = await recoloured(base + names[i], rgb, thr);
       if (url && box.children[i]) box.children[i].style.backgroundImage = 'url("' + url + '")';
     }
     return box;
@@ -167,7 +180,7 @@
 
   const rgbCss = (c, a) => (a == null ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',' + a + ')');
 
-  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, slice3Scaled, tinted, rgbCss };
+  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, slice3Recoloured, recolourPixel, tinted, rgbCss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMSkin = api;
 })(this);
