@@ -6,7 +6,8 @@ Fixture worlds hold every page, so the oracle tests cannot see a port that
 reads a field the original never touches; the shadow run then fails on an
 "untracked read". This replays each sampled case of the chosen fixture
 files in the original (Unicorn, a mem-read hook outside the stack), checks
-the case still reproduces (return values and memory changes), and writes
+the case still reproduces (return values and memory changes, compared as
+final bytes, history padding left out as the shadow does), and writes
 the bytes read per case. tools/match-oracle/readcheck.js then replays the
 same cases on the port and reports every byte the port reads that the
 original neither read nor wrote.
@@ -39,6 +40,51 @@ import check_samples as CS  # noqa: E402  (sets the 4.1.5 target)
 from unicorn import UC_HOOK_MEM_READ  # noqa: E402
 
 FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
+
+# History record padding, left out of the comparison as src/io/shadow-run.js
+# does (PADDED_FNS / SQUAD_PADDED_FNS there; keep the two in step): the path
+# code copies stack leftovers into bytes +9..+0xb and +0x12..+0x13 of each
+# 0x1c-byte record of a person's history (+0x14, 0x10680 bytes), which the
+# fixtures drop (groups_p2l.mask_padding) and nothing reads.
+PADDED_FNS = {0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c8340, 0x0090c0f0, 0x0090f7e0, 0x00911440, 0x0093e8a0}
+SQUAD_PADDED_FNS = {0x00961ea0, 0x0095dff0}
+PAD_OFFSETS = {9, 10, 11, 0x12, 0x13}
+HIST_BYTES = 0x10680
+
+
+def padding(mc, call):
+    """The history padding predicate for a case's first call (read before it runs)."""
+    fn, ecx = int(call['fn'], 16), call['ecx'] & 0xffffffff
+    if fn in PADDED_FNS:
+        persons = [ecx]
+    elif fn in SQUAD_PADDED_FNS:
+        def squad(team):
+            n = mc.u32(team + 0x568)
+            return [] if n > 64 else [q for q in (mc.u32(team + 0x534 + 4 * i) for i in range(n)) if q]
+        persons = squad(ecx)
+        opp = mc.u32(persons[0] + 0x70) if persons else 0
+        if opp:
+            persons += squad(opp)
+    else:
+        return None
+    hists = [h for h in (mc.u32(q + 0x14) for q in persons) if h]
+    return lambda a: any(0 <= a - h < HIST_BYTES and (a - h) % 0x1c in PAD_OFFSETS for h in hists)
+
+
+def without(runs, drop):
+    """runs ([addr, hex]) without the bytes drop(addr) marks."""
+    out = []
+    for a, hx in runs:
+        cur = None
+        for k, v in enumerate(bytes.fromhex(hx)):
+            if drop(a + k):
+                cur = None
+                continue
+            if cur is None:
+                cur = [a + k, bytearray()]
+                out.append(cur)
+            cur[1].append(v)
+    return [[x, bytes(b).hex()] for x, b in out]
 SAMPLES = os.path.join(CS.ROOT, 'copy', 'fixtures')
 
 
@@ -119,6 +165,7 @@ class Reader(CS.Checker):
                 mc.write(a, bytes.fromhex(hx))
             sp, align = case['esp'] + 4 + 4 * len(case['calls'][0]['args']), False
         r = case.get('regs', {})
+        pad = padding(mc, case['calls'][0])
         mc.high_water = max(mc.brk, case.get('brk', 0))
         self.reads = set()
         self.on = True
@@ -138,8 +185,32 @@ class Reader(CS.Checker):
                + page_diff(before_img, mc.read(lo, len(img)), lo))
         for a, b in before_stack:
             got += oracle_lib.diff(b, mc.read(a, len(b)), a)
-        norm = lambda runs: sorted(oracle_lib.merge(sorted([list(x) for x in runs])))
-        if norm(got) != norm(case['changes']):
+        def before(a):
+            if HEAP <= a < HEAP + len(before_heap):
+                return before_heap[a - HEAP]
+            if lo <= a < lo + len(before_img):
+                return before_img[a - lo]
+            for s0, b in before_stack:
+                if s0 <= a < s0 + len(b):
+                    return b[a - s0]
+            return None
+
+        def norm(runs):
+            # Bytes that end as they started are no change: diff runs go on
+            # over short equal gaps, and a recorded change can name the
+            # value the byte already holds (the generator's machine held an
+            # earlier case's value there). The JS tests and the shadow
+            # compare final bytes.
+            vals = {a + k: v for a, hx in runs for k, v in enumerate(bytes.fromhex(hx))}
+            same = lambda a: (pad is not None and pad(a)) or before(a) == vals[a]
+            return sorted(oracle_lib.merge(sorted(without(runs, same))))
+        want = case['changes']
+        if norm(got) != norm(want):
+            if os.environ.get('RC_DEBUG'):
+                gb = {a + k: v for a, hx in norm(got) for k, v in enumerate(bytes.fromhex(hx))}
+                wb = {a + k: v for a, hx in norm(want) for k, v in enumerate(bytes.fromhex(hx))}
+                d = sorted(a for a in set(gb) | set(wb) if gb.get(a) != wb.get(a))
+                print('DEBUG', [(hex(a), gb.get(a), wb.get(a), before(a)) for a in d[:6]])
             return 'memory changes differ', None
         runs = []
         for a in sorted(self.reads):
