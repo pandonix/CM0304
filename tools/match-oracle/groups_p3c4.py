@@ -49,7 +49,15 @@ RETURNS[GIANT410] = None
 JS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core', 'fourc-giant.js')
 LATE5 = [0x1c4, 0x19e, 0x19f, 0x190, 0x191]
 WINNING = [0xcd, 0xd2, 0xd3, 0xc8, 0xd5, 0xd6, 0xc9]
-VERSIONS = [0xc8, 0xc9, 0xcb, 0xcc, 0xcd, 0xce, 0xd2, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xe0]
+# MATCH+6 gates of the giant (4.1.5 address -> K: the branch splits at
+# version K); the fixtures give each gate K-1, K and K+1 on its path.
+GATES = {0x921ba7: 0xd9, 0x921cc3: 0xc9, 0x921d86: 0xd9, 0x921d92: 0xdb, 0x921fc8: 0xd9,
+         0x922041: 0xdc, 0x9220ce: 0xce, 0x9220e7: 0xdc, 0x922109: 0xcc, 0x922122: 0xdc,
+         0x922161: 0xdc, 0x9221a2: 0xdc, 0x9221c2: 0xdc, 0x922b67: 0xd7, 0x922bdc: 0xd7,
+         0x922c2f: 0xdb, 0x922d78: 0xcc, 0x922da6: 0xcc, 0x922dd7: 0xd8, 0x922fbf: 0xd2,
+         0x923346: 0xdb, 0x92335a: 0xd8, 0x9233ba: 0xdb, 0x923c9a: 0xd8, 0x924dd1: 0xdb,
+         0x924e34: 0xda, 0x9252e4: 0xd4, 0x925329: 0xdb}
+VERSIONS = sorted({k + d for k in GATES.values() for d in (-1, 0, 1)} | {0xe0})
 
 
 def frontier():
@@ -195,7 +203,7 @@ def fuzz(rec, r, p):
     now = mc.i32(m + 0xb0)
     Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
     anyone = [0] + mates[:3] + them[:3] + [p]
-    if P(0.4):
+    if P(0.8):
         rec.i16(m + 6, pick(VERSIONS))
     # the entry
     if P(0.15):
@@ -387,6 +395,8 @@ def scenario(rec, r, p, kind):
     if kind == 'mark' and them:
         q = pick(them)
         rec.i32(p + 0xac4, q)
+        if P(0.8):
+            rec.i16(m + 6, pick([0xd3, 0xd4, 0xd4, 0xd4, 0xd5, 0xd9, 0xda, 0xdb, 0xdc]))
         if P(0.6):
             rec.i32(q + 0x8f4, pick(WINNING + [0, 0x1f4]))
         if P(0.4):
@@ -403,8 +413,17 @@ def scenario(rec, r, p, kind):
             rec.i32(q + 0xaa8, pick([0, 0] + them[:3]))
         if P(0.7):
             d = r.randint(20, 450)
-            rec.i32(q + 0x48, cx + r.randint(-200, 200))
-            rec.i32(q + 0x4c, abs(own_y - d))
+            if P(0.35):                              # wide by the line: 0x9252e4 on
+                rec.i32(q + 0x48, pick([r.randint(0, 60), mc.i32(p + 0x7c) - r.randint(0, 60)]))
+                rec.i32(q + 0x4c, abs(pick([own_y, own_y, Lh - own_y]) - r.randint(0, 0x12b)))
+                # 0x9252f8 (00901b00): he goal-side on the line from q (0x924ed9)
+                rec.i8(q + 0x9c1, 1)
+                f = r.uniform(0.2, 0.7)
+                rec.i32(p + 0x48, int(mc.i32(q + 0x48) + f * (cx - mc.i32(q + 0x48))))
+                rec.i32(p + 0x4c, int(mc.i32(q + 0x4c) + f * (own_y - mc.i32(q + 0x4c))))
+            else:
+                rec.i32(q + 0x48, cx + r.randint(-200, 200))
+                rec.i32(q + 0x4c, abs(own_y - d))
             rec.i32(q + 0x38, mc.i32(q + 0x48))
             rec.i32(q + 0x3c, mc.i32(q + 0x4c))
         if P(0.5):
@@ -455,10 +474,15 @@ def scenario(rec, r, p, kind):
         # (0x922c07 on: 0x922ce8, 0x9233d4, 0x924000)
         q = pick(them)
         rec.i32(m + 0x42408, q)
+        if P(0.5):
+            rec.i16(m + 6, pick([0xda, 0xdb, 0xdc, 0xdd, 0xe0]))
+        else:
+            rec.i16(m + 6, pick([0xcb, 0xcc, 0xcd, 0xd7, 0xd8, 0xd9, 0xd1, 0xd2, 0xd3, 0xda, 0xdb, 0xdc]))
         if P(0.7):
-            rec.i16(m + 6, pick([0xdb, 0xdc, 0xe0]))
-        if P(0.7):
-            rec.i32(q + 0x8f4, pick([0, 0x1f4, 0x190, 0x325] + WINNING[:1]))
+            rec.i32(q + 0x8f4, pick([0, 0x1f4, 0x190, 0x325] + WINNING[:3]))
+        if P(0.3):
+            rec.i32(m + 0x42420, q)
+        rec.i32(p + 0xb90, pick([0, 10, 30, 60]))
         rec.i32(m + 0x1ec, pick([-1, now, now + 1, now + 3, now + 6, now + 12]))
         rec.i32(q + 0x34, now + pick([0, 1, 2, 4, 8, 15]))
         rec.i32(ball + 0xc, now + pick([1, 3, 6, 10, 20, 0, -1]))
@@ -549,7 +573,144 @@ def scenario(rec, r, p, kind):
             rec.i32(m + 0x1ec, pick([-1, now, now + 3]))
 
 
-SCENARIOS = ['loose', 'mark', 'last', 'keeper', 'deep', 'challenge', 'challenge', 'chase', 'press', 'press']
+    if kind == 'past':
+        # 0x921afe on: the last man still has the ball coming (+0x1ec), the
+        # ball past his line (fourc-leaves ballPastLine) and later than 16
+        # ticks on, the ball's spot (+0x6d4) in his own end: 0x921ba7
+        q = pick(mates + them)
+        rec.i32(m + 0x42408, q)
+        t = now + pick([-3, -1, 0, 1, 2])
+        rec.i32(m + 0x1ec, t)
+        rec.i32(q + 0x34, t + pick([1, 2, 5]))
+        rec.i32(p + 0x64, pick([0x1f, 0x40, 0x80, 0x100]))
+        rec.i32(p + 0xb8c, pick([5, 10, 20]))
+        other = mc.u32(m + 0x88)
+        if mc.u32(m + 0x5ebc) == other:
+            other = mc.u32(m + 0x8c)
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x20000)
+        beyond = opp != other
+        rec.i32(ball + 0x40, mc.i32(p + 0x84) + (1 if beyond else -1) * r.randint(1, 200))
+        rec.i32(ball + 0x3ef4, pick([10, 20]))
+        rec.i32(m + 0xd0, now + pick([0, 2]))
+        rec.i32(ball + 0x10, now + pick([0x11, 0x14, 0x20, 0x40]))
+        own = mc.u32(m + 0x5ebc) == team
+        rec.i32(m + 0x6d4, r.randint(0, 0x1c1) if own else Lh - r.randint(0, 0x1c1))
+        rec.i16(m + 6, pick([0xd8, 0xd9, 0xda, 0xdb, 0xdc]))
+        if P(0.6):
+            rec.i32(p + 0x8f4, pick([0x1c4, 0x19e, 0x19f, 0x3e9, 0, 0x190, 0x1f4, 0x196]))
+        if P(0.5):
+            rec.i32(m + 0x1f0, now + pick([1, 5]))
+            rec.i32(p + 0xb90, pick([-4, -5, 0]))
+
+
+    if kind == 'restart':
+        # 0x921f8c on, not late: a restart taker (+0x42414) with the kind
+        # 0x13a (+0x1a0) and his +0xc14 draw over F+0x34: 0x922041
+        q = pick(w.players)
+        rec.i32(m + 0x42414, q)
+        rec.i32(q + 0xc14, pick([20, 50, 100]))
+        rec.i32(m + 0x1a0, 0x13a if P(0.8) else pick([0x139, 0x13b]))
+        rec.i32(m + 0x42688, pick([-1, now - 1]))
+        rec.i32(p + 0x8f4, pick([0, 0x1f4, 0x190, 0x325, 0x3e9, 0x3e9]))
+        rec.i32(p + 0x9c8, now - pick([0, 1, 5]))
+        rec.i32(p + 0xbe4, pick([0, 0, 1]))
+        rec.i32(p + 0x64, pick([0x14, 0x15, 0x13, 0x40, 0x80]))
+        rec.i16(m + 6, pick([0xdb, 0xdc, 0xdd, 0xcb, 0xcc, 0xcd, 0xce, 0xcf, 0xd8, 0xd9, 0xda]))
+        if mc.i32(p + 0x8f4) == 0x3e9 and P(0.7):
+            rec.i16(m + 6, pick([0xd8, 0xd9, 0xda]))      # 0x921fc8's gate
+        if P(0.7) and them:
+            q2 = pick(them + mates[:1])
+            rec.i32(m + 0x42408, q2)
+            t = now + pick([1, 5, 15, 30, 60])
+            rec.i32(m + 0x1ec, t)
+            rec.i32(q2 + 0x34, t - pick([0, 1, 3]))
+            rec.i32(p + 0x8d0, now + pick([0, 2, 10]))
+            rec.i8(q2 + 0x9c0, pick([0, 0, 1]))
+            rec.i32(p + 0xb90, pick([0, 5, 15]))
+            if mc.i32(p + 0x8f4) != 0x3e9:
+                rec.i16(m + 6, pick([0xd1, 0xd2, 0xd3, 0xdb, 0xdc, 0xdd, 0xcc, 0xcd]))
+        if P(0.5):
+            rec.i32(ball + 0x3f20, mc.i32(ball + 8) - pick([1, 2]))
+
+
+    if kind == 'race' and them:
+        # 0x922ce8 -> 0x922f6e: the ball comes down near him (a path he can
+        # meet, 0090f900), the opponent last man +0x42408 due a bit later:
+        # 0x922d78 / 0x922dd7 / 0x922fbf
+        q = pick(them)
+        rec.i32(m + 0x42408, q)
+        rec.i32(q + 0x8f4, pick([0, 0x1f4, 0x325]))
+        rec.i32(p + 0x8f4, pick([0, 0x1f4, 0x325]))
+        rec.i32(p + 0xb8c, pick([20, 40]))
+        rec.i32(p + 0xb90, pick([0, 20, 40]))
+        rec.i32(p + 0x64, pick([0x14, 0x1e, 0x3c, 0x64]))
+        rec.i16(m + 6, pick(VERSIONS + [0xd1, 0xd2, 0xd3, 0xd7, 0xd8, 0xda, 0xdb, 0xdc] * 3))
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) - 1)
+        rec.i32(ball + 4, now - pick([4, 6]))
+        base = now - 4
+        dd = pick([60, 60, 150])                    # beyond 0x78 for 0x922dd7
+        if dd > 100:
+            rec.i16(m + 6, pick([0xd7, 0xd8, 0xd9]))       # 0x922dd7's gate
+            rec.i32(p + 0xb90, pick([20, 40]))
+            # both in his own box (0090cbf0, 0090f900's 0x100 rule):
+            # he 0x78+ from where it lands, it 0x64+ from his goal
+            sgn = 1 if own_y == 0 else -1
+            rec.i32(p + 0x48, cx + 90)
+            rec.i32(p + 0x4c, own_y + sgn * 130)
+            lx, ly = cx - 60, own_y + sgn * pick([105, 120, 140])
+        else:
+            lx, ly = mc.i32(p + 0x48) + r.randint(-dd, dd), mc.i32(p + 0x4c) + r.randint(-dd, dd)
+        land = now + pick([4, 8, 12])
+        rec.i32(ball + 0xc, land)
+        rec.i32(ball + 0x30, lx)
+        rec.i32(ball + 0x34, ly)
+        h = pick([0x10, 0x150, 0x100, 0xb4]) if not mc.u8(p + 0x5b) else pick([0x90, 0xb4, 0xd0])
+        rec.i16(ball + 0x3eec, h)
+        b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+        for t in range(now, min(e, now + 30) + 1):
+            if 0 <= t - b < 1000:
+                k = ball + 0x58 + (t - b) * 16
+                f = min(1, (t - now) / max(1, land - now))
+                if dd > 100:                        # in the air over his head first
+                    sx, sy = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+                    rec.i32(k, int(sx + f * (lx - sx)))
+                    rec.i32(k + 4, int(sy + f * (ly - sy)))
+                    rec.i32(k + 8, 0 if t >= land else pick([5, 11, 13, 20]))
+                else:
+                    rec.i32(k, int(lx + (1 - f) * 40))
+                    rec.i32(k + 4, int(ly + (1 - f) * 40))
+                    rec.i32(k + 8, 0 if t >= land else 20)
+        t1 = now + pick([1, 2, 3, 8, 12, 20, 30])       # early: 0090f900's 0x2000 end (0x922df5)
+        rec.i32(m + 0x1ec, t1)
+        rec.i32(q + 0x34, t1 - pick([0, 1, 2]))
+        rec.i32(p + 0x8d0, now + pick([0, 1, 4]))
+        qd = pick([150, 4, 4])                    # on the ball's spot: 0x922fbf's 0090f5c0
+        if dd > 100:                              # further off than he is (0x922d87)
+            qd = 150
+            rec.i32(q + 0x48, lx + pick([-1, 1]) * r.randint(250, 350))
+            rec.i32(q + 0x4c, ly + pick([-1, 1]) * r.randint(250, 350))
+            rec.i16(ball + 0x3eec, pick([0x10, 0x150]) if not mc.u8(p + 0x5b) else pick([0x90, 0xb4, 0xd0]))
+        else:
+            rec.i32(q + 0x48, lx + r.randint(-qd, qd))
+            rec.i32(q + 0x4c, ly + r.randint(-qd, qd))
+        rec.i32(q + 0x38, mc.i32(q + 0x48))
+        rec.i32(q + 0x3c, mc.i32(q + 0x4c))
+        rec.i8(q + 0x9c0, pick([0, 0, 1]))
+        if qd < 10:
+            # his last history tick soon, so positionAt (008c6af0's) gives his
+            # destination (+0x38 / +0x3c) with his feet (heading +0x42) on
+            # the ball's spot: 0090f5c0 within 0xa at 0x922fef
+            rec.i32(q + 0x34, now + 1)
+            rec.i16(m + 6, pick([0xd1, 0xd2, 0xd3]))           # 0x922fbf's gate
+            rec.i8(q + 0x9c0, 0)
+            hq = r.randint(0, 359)
+            rec.i16(q + 0x42, hq)
+            fx, fy = mc.i32(0xdbf120 + hq * 0x3c), mc.i32(0xdbf124 + hq * 0x3c)
+            rec.i32(q + 0x38, lx - fx + r.randint(-4, 4))
+            rec.i32(q + 0x3c, ly - fy + r.randint(-4, 4))
+
+
+SCENARIOS = ['loose', 'mark', 'last', 'keeper', 'deep', 'challenge', 'challenge', 'chase', 'press', 'press', 'past', 'restart']
 
 
 def gen_scene(rec, r, kind=None):
@@ -619,6 +780,32 @@ def gen_nudge(rec, r):
 GROUPS = {}
 for _k in range(1, 35, 3):
     GROUPS[f'm4-p3c4-scene-{_k:02d}'] = (giant_world(_k), gen_scene, 0.15)
+# the scenario whose path holds each gate (0x922df5, 0x923342: the 0xdb
+# flag picks after 0x922dd7 / 0x92335a)
+GATE_SCENE = {0x921ba7: 'past', 0x921cc3: 'past', 0x921d86: 'past', 0x921d92: 'past',
+              0x921fc8: 'restart', 0x922041: 'restart', 0x9220ce: 'restart', 0x9220e7: 'restart',
+              0x922109: 'restart', 0x922122: 'restart', 0x922161: 'restart', 0x9221a2: 'restart',
+              0x9221c2: 'restart', 0x922b67: 'race', 0x922bdc: 'race', 0x922c2f: 'challenge',
+              0x922d78: 'race', 0x922da6: 'race', 0x922dd7: 'race', 0x922df5: 'race',
+              0x922fbf: 'race', 0x923346: 'challenge', 0x92335a: 'challenge', 0x9233ba: 'challenge',
+              0x923c9a: 'challenge', 0x924dd1: 'mark', 0x924e34: 'mark', 0x9252e4: 'mark',
+              0x925329: 'mark'}
+GATE_K = {**GATES, 0x922df5: 0xdb}
+
+
+def gen_gate(rec, r):
+    """Half the cases: one gate's scenario, then MATCH+6 at K-1, K or K+1
+    of that gate; half: the scenarios with their own version picks."""
+    if r.random() < 0.5:
+        return gen_scene(rec, r, r.choice(['challenge', 'race', 'race', 'race', 'mark', 'restart', 'past']))
+    gate = r.choice(sorted(GATE_SCENE))
+    out = gen_scene(rec, r, GATE_SCENE[gate])
+    rec.i16(rec.w.match + 6, GATE_K[gate] + r.choice([-1, 0, 1]))
+    return out
+
+
+for _k in range(2, 35, 3):
+    GROUPS[f'm4-p3c4-gate-{_k:02d}'] = (giant_world(_k), gen_gate, 1.0)
 GROUPS['m4-p3c4-nudge'] = (giant_world(0), gen_nudge, 0.5)
 for _k in range(0, 35, 3):
     GROUPS[f'm4-p3c4-giant-{_k:02d}'] = (giant_world(_k), gen_giant, 0.15)
@@ -675,8 +862,41 @@ def cover(groups, n, lo, hi):
         print('  not taken:', ' '.join(missing))
 
 
+def gates(groups, n):
+    """The versions each MATCH+6 gate sees on its path: the (gate, K-1 / K /
+    K+1) pairs missing."""
+    import random
+    from unicorn import UC_HOOK_CODE
+    from oracle_lib import Recorder, TargetMachine
+    seen = collections.defaultdict(set)
+    reach = collections.Counter()
+    for group in groups:
+        world_cls, gen, _ = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+
+        def hook(uc, addr, size, _):
+            seen[addr].add(mc.u16(w.match + 6))
+            reach[addr] += 1
+        for a in GATES:
+            mc.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a)
+        for _ in range(n):
+            rec.run(gen(rec, r))
+    missing = [f'{a:x}:{k + d:x}' for a, k in sorted(GATES.items()) for d in (-1, 0, 1) if k + d not in seen[a]]
+    print(f'gates: {3 * len(GATES) - len(missing)}/{3 * len(GATES)} (gate, version) pairs')
+    print('  reached:', ' '.join(f'{a:x}:{reach[a]}' for a in sorted(GATES)))
+    if missing:
+        print('  missing:', ' '.join(missing))
+
+
 def main(argv):
     oracle_lib.set_target('4.1.5')
+    if argv[:1] == ['gates']:
+        groups = [g for g in GROUPS if re.search(argv[2] if len(argv) > 2 else 'giant|scene', g)]
+        gates(groups, int(argv[1]) if len(argv) > 1 else 150)
+        return
     if argv[:1] == ['cover']:
         n = int(argv[1]) if len(argv) > 1 else 200
         lo, hi = (int(argv[2], 16), int(argv[3], 16)) if len(argv) > 3 else (GIANT415, GIANT415 + GIANT_SIZE)
