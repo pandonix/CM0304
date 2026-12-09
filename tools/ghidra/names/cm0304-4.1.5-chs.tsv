@@ -588,3 +588,5 @@ address	namespace	name	kind	source	addr_410
 00911440	MATCH_PLAYER	knock	function	user	009062f0
 0095dff0	MATCH_TEAM	team_knocks	function	user	00951cc0
 0090c0f0	MATCH_PLAYER	leave_pitch	function	user	00901170
+0091f280	MATCH_PLAYER	air_challenge	function	user	00913bb0
+00932250	MATCH_PLAYER	chase_ball	function	user	00914b30

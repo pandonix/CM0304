@@ -124,6 +124,10 @@ class ProbeMachine(Machine):
         self.uc.hook_add(UC_HOOK_CODE, self._trap_import, begin=CRT_STUBS, end=CRT_STUBS + n * 16)
         self.real_crt = {slot: self.crt_exports[n.split('!')[1]]
                          for slot, n in self.imports.items() if n.split('!')[1] in REAL_CRT}
+        # User decision D4: _CIpow gives the result a real x87 gives, not
+        # Unicorn's (whose fyl2x / f2xm1 run in host doubles): see groups_p3p.py.
+        import groups_p3p
+        groups_p3p.install(self.uc)
         for addr in SKIP:
             self.uc.hook_add(UC_HOOK_CODE, self._skip, begin=addr, end=addr)
 
