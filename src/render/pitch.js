@@ -211,6 +211,30 @@
     return v % 10;
   }
 
+  // 009d5120: the wear strength (PITCH +0x58) from the generator's first
+  // draw r = random(150) and the match: (r + 200) / 100, halved for a
+  // stadium with flag bit 0 (+0x1c, the stadium that also keeps the
+  // condition flags at 0 in set_weather_flags 009656f0), x1.5 for condition
+  // bits 0x26, x1.5 for 0x08, x1.2 below 5 or above 25 degrees (byte +0x12b2
+  // of MATCH+0x90, 15 when absent), x0.8 when both 0x40 and 0x10 are set,
+  // then x(1.25 - capacity / 100000) (stadium +0x30: its capacity, or the
+  // two clubs' figures summed and at least 10000 without a stadium,
+  // MATCH_STADIUM::setup 00965520), clamped to 1..5. Called from 00595180
+  // with (stadium +0x1c, stadium +0x30, that byte).
+  function wearAmount(draw, cond, w) {
+    w = w || {};
+    cond = cond | 0;
+    let v = (draw + 200) * 0.01;
+    if (w.covered) v *= 0.5;
+    if (cond & 0x26) v *= 1.5;
+    if (cond & 0x08) v *= 1.5;
+    const temp = w.temperature == null ? 15 : w.temperature;
+    if (temp < 5 || temp > 25) v *= 1.2;
+    if ((cond & 0x40) && (cond & 0x10)) v *= 0.8;
+    v = (1.25 - (w.capacity == null ? 25000 : w.capacity) * 1e-5) * v;
+    return v < 1 ? 1 : v > 5 ? 5 : v;
+  }
+
   // 009c6550 + 009c6230: fill the pitch bitmap. Stripes across the length
   // alternate between two textures; each pixel takes a random texel of the
   // stripe texture and blends in a random amount (0..weight x 255) of the
@@ -229,7 +253,7 @@
     // colour key of the icon bitmaps). The stripes stop one row short of the
     // bottom border, so that row keeps it.
     for (let k = 0; k < out.length; k += 4) { out[k] = 0x60; out[k + 1] = 0x6f; out[k + 2] = 0x30; out[k + 3] = 255; }
-    const c60 = wearCoef(L, o.wear == null ? (wearDraw + 200) * 0.01 : o.wear);
+    const c60 = wearCoef(L, o.wear == null ? wearAmount(wearDraw, o.condition, o.wearInputs) : o.wear);
     const blit = (x0, y0, x1, y1, T, U) => {   // inclusive-exclusive, clipped
       x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1);
       const tw = Math.min(T.w, U.w), th = Math.min(T.h, U.h);
@@ -329,7 +353,7 @@
   }
 
   const api = { DEFAULTS, COND, layout, toScreen, toWorld, markings, textureNames,
-    wearCoef, wearWeight, fillGrass, drawMarkings, argbCss, grainRandom, grassSeedOfDate };
+    wearCoef, wearWeight, wearAmount, fillGrass, drawMarkings, argbCss, grainRandom, grassSeedOfDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMRenderPitch = api;
 })(this);

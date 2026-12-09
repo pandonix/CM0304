@@ -124,6 +124,7 @@
   const NAMED = {
     white: [255, 255, 255], black: [0, 0, 0], red: [255, 0, 0], yellow: [255, 255, 0],
     cyan: [0, 255, 255], green: [0, 255, 0], blue: [0, 0, 255],
+    grey: [128, 128, 128],   // name table 009ad8c0 -> 00d45500
   };
   function colourOf(el) {
     const a = el.attrs;

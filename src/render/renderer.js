@@ -16,8 +16,9 @@
 //     sources: null,          // or { 'grass/lush': dataURL, 'icon/yellow card': ... }
 //     pitch: { length: 1100, width: 750, goalDepth: 18 },  // engine units
 //     condition: 0,           // pitch condition flags (CMRenderPitch.COND)
-//     wear: null,             // wear strength 1..5 (PITCH +0x58); null: the
-//                             // generator's first draw, (r + 200) / 100
+//     wear: null,             // wear strength 1..5 (PITCH +0x58); null: from
+//                             // the generator's first draw and wearInputs
+//     wearInputs: null,       // { covered, capacity, temperature } (wearAmount)
 //     grassSeed: 0,           // 0..9: the match date value % 10 (grassSeedOfDate)
 //     teams: [                // index 0 = home (frame players 0..10), 1 = away (11..21)
 //       { kit: { fill, outline, text }, gk: { fill, outline, text },
@@ -138,6 +139,7 @@
       holder: f.holder != null ? f.holder : -1,
       officials: f.officials,
       event: f.event,
+      upSide: f.upSide,      // MATCH +0x5ebc when the frame carries it (ends change at half time)
     };
   }
 
@@ -242,7 +244,7 @@
     }
 
     function buildLayer() {
-      const grass = Pitch.fillGrass(L, assets.grass, { condition: opts.condition, wear: opts.wear, seed: opts.grassSeed });
+      const grass = Pitch.fillGrass(L, assets.grass, { condition: opts.condition, wear: opts.wear, seed: opts.grassSeed, wearInputs: opts.wearInputs });
       const flat = document.createElement('canvas');
       flat.width = L.bw; flat.height = L.bh;
       flat.getContext('2d').putImageData(new ImageData(grass.data, L.bw, L.bh), 0, 0);
@@ -315,7 +317,7 @@
 
     function setOptions(p) {
       const relayout = p && (p.pitch || p.width || p.height || p.devicePixelRatio);
-      const regrass = p && ('condition' in p || 'wear' in p || 'grassSeed' in p);
+      const regrass = p && ('condition' in p || 'wear' in p || 'grassSeed' in p || 'wearInputs' in p);
       opts = Object.assign({}, opts, p || {});
       if (relayout) resize();
       else { if (regrass) layer = null; redraw(); }

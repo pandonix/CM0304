@@ -5,12 +5,18 @@ const test = require('node:test');
 const assert = require('node:assert');
 const P = require('../ui/panels.js');
 
-test('team table columns: 1 px apart inside 5 / 6 px insets match video 04 (left table at x 107, 447 wide)', () => {
-  const c = P.resolveColumns(P.teamColumns(false).layo, 447, { gap: 1, left: 5, right: 6 });
-  assert.deepStrictEqual(c.map(x => 107 + x.x), [112, 143, 159, 434, 495, 522]);
-  assert.deepStrictEqual(c.map(x => x.w), [30, 15, 274, 60, 26, 26]);
-  // without options the old tiling is unchanged
-  assert.deepStrictEqual(P.resolveColumns('120, -1, 30, 120, -1', 900).map(x => x.w), [120, 315, 30, 120, 315]);
+test('team table columns: heading insets 6 / 6 (fcin / lcin from table/heading), 1 px apart', () => {
+  assert.deepStrictEqual(P.HEAD_INSET, { left: 6, right: 6 });
+  const c = P.resolveColumns(P.teamColumns(false).layo, 449, { gap: 1, left: 6, right: 6 });
+  // video 04 (4.1.1): Name text at 160, Rat column from about 495
+  assert.deepStrictEqual(c.map(x => 107 + x.x), [113, 144, 160, 436, 497, 524]);
+  assert.deepStrictEqual(c.map(x => x.w), [30, 15, 275, 60, 26, 26]);
+  // heading cells tile the row: inset and half gaps go to the edge cells
+  const h = P.headingCells(c, 449, 1);
+  assert.strictEqual(h[0].x, 0);
+  for (let i = 1; i < h.length; i++) assert.strictEqual(h[i].x, h[i - 1].x + h[i - 1].w);
+  assert.strictEqual(h[h.length - 1].x + h[h.length - 1].w, 449);
+  assert.deepStrictEqual(h.map(x => x.w), [36, 16, 276, 61, 27, 33]);
 });
 
 function fakeDoc() {
@@ -41,4 +47,23 @@ test('incident rows: one per player and kind, minutes joined, kind text and colo
     { type: 'red', player: 'Ruiz', minute: 80 }, { type: 'injury', player: 'Bo', minute: 5 }]);
   assert.deepStrictEqual(rows.map(r => [r.text, r.colour, r.minutes.join(', ')]), [
     ['Silva', 'incc', '2, 40, pen 70'], ['Ruiz own goal', 'ownc', '12'], ['Ruiz sent off', 'redc', '80'], ['Bo injured', 'injc', '5']]);
+});
+
+test('incident list: kinds below 9 only (no bookings, no substitutions); own goals under the other team', () => {
+  const t = (k, v) => k.replace(/<%string#1[^>]*>/, v && v.s1 != null ? v.s1 : '');
+  const rows = P.incidentRows({ t }, [{ type: 'yellow', player: 'A', minute: 3 }, { type: 'substitution', player: 'B', player2: 'C', minute: 60 },
+    { type: 'goal', player: 'D', minute: 9 }, { type: 'shootout_scored', player: 'E', minute: 120 }, { type: 'shootout_missed', player: 'F', minute: 120 }]);
+  assert.deepStrictEqual(rows.map(r => [r.text, r.colour]), [['D', 'incc'], ['E scored', 'penc'], ['F missed', 'misc']]);
+  assert.strictEqual(P.incidentSide({ type: 'own_goal', team: 0 }), 1);
+  assert.strictEqual(P.incidentSide({ type: 'goal', team: 0 }), 0);
+});
+
+test('league table rows: position moves, G.D. sign, zone tints from the stage counts', () => {
+  const table = [{ team: 'A', p: 2, w: 2, d: 0, l: 0, gf: 5, ga: 1, pts: 6, prev: 2 }, { team: 'B', p: 2, w: 1, d: 0, l: 1, gf: 2, ga: 2, pts: 3, prev: 1 },
+    { team: 'C', p: 2, w: 0, d: 1, l: 1, gf: 1, ga: 3, pts: 1 }, { team: 'D', p: 2, w: 0, d: 1, l: 1, gf: 0, ga: 2, pts: 1, prev: 4 }];
+  const r = P.leagueRows(table, { promoted: 1, playoff: 1, relegated: 1, relegationPlayoff: 0 });
+  assert.deepStrictEqual(r.map(x => x.move), ['up', 'down', null, null]);
+  assert.deepStrictEqual(r.map(x => x.zone), ['prom', 'tppo', null, 'rleg']);
+  assert.deepStrictEqual(r.map(x => x.stats[6]), ['+4', '0', '-2', '-2']);
+  assert.strictEqual(P.leagueZone(2, 4, { relegated: 1, relegationPlayoff: 1 }), 'btpo');
 });

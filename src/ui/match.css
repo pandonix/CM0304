@@ -44,9 +44,8 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .thin-border { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .7); }
 .thin-border .lbl { padding: 0 8px; }
 .cm-poss .lbl { bottom: 0; }
-.cm-poss-well { position: absolute; top: 0; bottom: 0; }
-.cm-poss-home, .cm-poss-away { position: absolute; top: 3px; bottom: 3px; }
-.cm-poss-home { left: 3px; }
+.cm-poss-well, .cm-poss-fill, .cm-poss-centre { position: absolute; }
+.cm-poss-home, .cm-poss-away { position: absolute; top: 0; bottom: 0; }
 
 /* panels box: tab3 bars and the panel body */
 .cm-tabs { position: absolute; }
@@ -68,7 +67,7 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-row { position: absolute; left: 0; }
 .cm-row.stripe { background: rgba(0, 0, 0, .15); }
 .cm-row.sep { border-top: 1px dashed rgba(255, 255, 255, .55); }
-.cm-cell { position: absolute; top: 0; display: flex; align-items: center; padding: 0 3px; white-space: nowrap;
+.cm-cell { position: absolute; top: 0; display: flex; align-items: center; padding: 0; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: #fff; }
 .cm-cell > span { overflow: hidden; text-overflow: ellipsis; }
 .cm-cell.head { font-size: 10px !important; padding: 0 1px; }

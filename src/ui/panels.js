@@ -44,28 +44,70 @@
   }
 
   // TABLE 'layo': a comma list of column widths. Positive = pixels; -n =
-  // n shares of what the fixed columns leave (stats "-1, -6, -1" puts the
-  // value columns at 1/16 and 15/16 of the width, as the 4.1.5 recording
-  // shows). Edges are rounded on the running sum so the columns tile exactly.
-  // Optional o: { gap, left, right }: columns 'gap' apart (TABLE 'cosp',
-  // default 1 in the ctor 009a9280) inside left / right insets.
+  // n shares of what is left. Column resolution as in 009a7ca0:
+  //   avail = width - left inset - right inset
+  //   free  = avail - fixed widths - (n - 1) * gap        (gap = 'cosp')
+  //   share column i: trunc(n_i * free / total shares)
+  // then the pixels the truncation lost are handed out one per share
+  // column, left to right, in whole passes (every share column of the pass
+  // gets one, so a row can end up to (share columns - 1) px wider than
+  // avail). With no share column the passes go to every column. Columns
+  // start at the left inset and are 'gap' apart (cell placement 009a9b60).
+  // o: { gap, left, right }; the TABLE ctor 009a9280 sets cosp 1, and the
+  // insets are 0 unless the table has a heading row (see table()).
   function resolveColumns(layo, width, o) {
     const ws = String(layo).split(',').map(s => Number(s.trim())).filter(n => !Number.isNaN(n));
     const gap = (o && o.gap) || 0, left = (o && o.left) || 0, right = (o && o.right) || 0;
+    const n = ws.length;
+    const avail = width - left - right;
     const fixed = ws.filter(w => w > 0).reduce((a, b) => a + b, 0);
     const shares = ws.filter(w => w < 0).reduce((a, b) => a - b, 0);
-    const free = Math.max(0, width - left - right - gap * Math.max(0, ws.length - 1) - fixed);
-    const out = [];
-    let acc = left, x = left;
-    ws.forEach((w, i) => {
-      acc += w > 0 ? w : (shares ? free * -w / shares : 0);
-      const x1 = Math.round(acc);
-      out.push({ x, w: x1 - x });
-      acc += gap;
-      x = x1 + gap;
-      if (i === ws.length - 1) x = x1;
+    const free = avail - fixed - gap * Math.max(0, n - 1);
+    const out = ws.map(w => (w < 0 ? Math.trunc(-w * free / shares) : w));
+    let left_over = avail - gap * Math.max(0, n - 1) - out.reduce((a, b) => a + b, 0);
+    let stuck = false;
+    while (left_over > 0 && n) {
+      const before = left_over;
+      ws.forEach((w, i) => { if (w < 0 || (stuck && !shares)) { out[i]++; left_over--; } });
+      if (left_over === before) { if (stuck) break; stuck = true; }
+    }
+    let x = left;
+    return out.map(w => { const c = { x, w }; x += w + gap; return c; });
+  }
+  // ARRANGE_HORIZONTAL with a 'layo' (009b6650, sizes 009eff10): children
+  // 'gap' apart from 'offs' in; a share child gets trunc(n * free /
+  // shares) of free = width - 2 offs - gaps - fixed, and the remainders are
+  // summed and turned into an extra pixel only when the sum passes 99 (the
+  // code assumes shares add up to 100), so with small share counts the
+  // spare pixels stay unused at the end.
+  function arrangeColumns(layo, width, gap, offs) {
+    const ws = String(layo).split(',').map(s => Number(s.trim())).filter(n => !Number.isNaN(n));
+    gap = gap || 0; offs = offs || 0;
+    const fixed = ws.filter(w => w > 0).reduce((a, b) => a + b, 0);
+    const shares = ws.filter(w => w < 0).reduce((a, b) => a - b, 0);
+    const free = width - 2 * offs - gap * Math.max(0, ws.length - 1) - fixed;
+    let rem = 0, x = offs;
+    return ws.map(w => {
+      let v = w;
+      if (w < 0) {
+        v = free > 0 && shares ? Math.trunc(-w * free / shares) : 0;
+        if (free > 0 && shares) { rem += (-w * free) % shares; if (rem > 99) { rem -= 100; v++; } }
+      }
+      const c = { x, w: v };
+      x += v + gap;
+      return c;
     });
-    return out;
+  }
+  // Heading cells tile the whole row (009a9b60 with its heading flag): the
+  // first takes the left inset and half a gap, the inner ones one gap, the
+  // last the rest of the gap and the right inset.
+  function headingCells(cols, width, gap) {
+    const h = gap >> 1;
+    return cols.map((c, i) => {
+      const x0 = i === 0 ? 0 : c.x - (gap - h);
+      const x1 = i === cols.length - 1 ? width : c.x + c.w + h;
+      return { x: x0, w: x1 - x0 };
+    });
   }
 
   // MATCH_TEAM_STATS_PANEL columns (005b3630): No., C., Name, Inf. at
@@ -167,8 +209,16 @@
   // Rows are 'rowh' high and 'rwsp' apart (TABLE ctor 009a9280: rwsp 1,
   // rowh font height + 2; height n * (rowh + rwsp) - rwsp, 009a6d10). The
   // header row takes headerHeight; its skin bar is headerBar (17) high.
+  // Column spacing 'cosp' is 1 (ctor 009a9280). A table with a heading row
+  // gets its insets from the heading skin (009ab8f0, first heading cell):
+  // 'fcin' = left image border of table/heading/first, 'lcin' = right image
+  // border of table/heading/last (COLUMN_HEADING 009cb3f0; ter: 6 and 6).
+  // Without a heading row both are 0.
+  const HEAD_INSET = { left: 6, right: 6 };
   function table(doc, parent, rect, spec, skin) {
-    const cols = resolveColumns(spec.layo, rect.w, spec.columns);
+    const gap = spec.cosp == null ? 1 : spec.cosp;
+    const ins = spec.header ? HEAD_INSET : { left: 0, right: 0 };
+    const cols = resolveColumns(spec.layo, rect.w, { gap, left: ins.left, right: ins.right });
     const rowh = spec.rowh;
     const rwsp = spec.rwsp == null ? 1 : spec.rwsp;
     const pitch = rowh + rwsp;
@@ -182,10 +232,17 @@
     tb.setAttribute('role', 'table');
     if (spec.label) tb.setAttribute('aria-label', spec.label);
     const align = (c, i) => (c && c.align) || (spec.align && spec.align[i]) || 'left';
+    const heads = spec.header ? headingCells(cols, rect.w, gap) : null;
+    // A cell may span columns ('clsp'); the columns it covers are null.
+    const spanBox = (list, i, c) => {
+      const last = list[Math.min(list.length - 1, i + ((c && c.span) || 1) - 1)];
+      return { x: list[i].x, w: last.x + last.w - list[i].x };
+    };
     const put = (rowEl, c, i, y, hh, isHead) => {
-      if (!cols[i]) return;
+      if (!cols[i] || c === null) return;
+      const box = spanBox(isHead ? heads : cols, i, c);
       const cell = at(el(doc, 'div', 'cm-cell' + (isHead ? ' head' : '') + (c && c.cls ? ' ' + c.cls : ''), rowEl),
-        { x: cols[i].x, y: 0, w: cols[i].w, h: hh });
+        { x: box.x, y: 0, w: box.w, h: hh });
       cell.setAttribute('role', isHead ? 'columnheader' : 'cell');
       const a = align(c, i);
       cell.style.justifyContent = a === 'centre' ? 'center' : a === 'right' ? 'flex-end' : 'flex-start';
@@ -198,15 +255,17 @@
       if (c && c.text != null) el(doc, 'span', null, cell, c.text);
       if (c && c.colour) cell.style.color = 'rgb(' + c.colour.join(',') + ')';
       if (c && c.hint) cell.title = c.hint;
+      if (c && c.lineRight) cell.style.boxShadow = 'inset -1px 0 0 rgb(' + c.lineRight.join(',') + ')';
     };
     if (spec.header) {
       const hr = at(el(doc, 'div', 'cm-row head', tb), { x: 0, y: 0, w: rect.w, h: barH });
       hr.setAttribute('role', 'row');
       spec.header.forEach((c, i) => {
-        if (!cols[i]) return;
-        const pos = i === 0 ? 'first' : i === cols.length - 1 ? 'last' : 'normal';
-        const bx = i === 0 ? 0 : cols[i].x, bx1 = i === cols.length - 1 ? rect.w : cols[i + 1].x;
-        const bg = at(el(doc, 'div', 'cm-head-bg', hr), { x: bx, y: 0, w: bx1 - bx, h: barH });
+        if (!cols[i] || c === null) return;
+        const end = i + ((c && c.span) || 1) - 1;
+        const pos = i === 0 ? 'first' : end >= cols.length - 1 ? 'last' : 'normal';
+        const hb = spanBox(heads, i, c);
+        const bg = at(el(doc, 'div', 'cm-head-bg', hr), { x: hb.x, y: 0, w: hb.w, h: barH });
         if (skin) skin.slice3(bg, 'table/heading/' + pos);
         put(hr, Object.assign({ align: 'centre' }, c), i, 0, barH, true);
       });
@@ -216,6 +275,7 @@
       re.setAttribute('role', 'row');
       if (spec.stripes && j % 2 === 0) re.classList.add('stripe');
       if (r.separator) re.classList.add('sep');
+      if (r.tint) re.style.background = r.tint;
       (r.cells || r).forEach((c, i) => put(re, c, i, 0, rowh, false));
     });
     return tb;
@@ -273,21 +333,20 @@
     // rowh 0x14 (005b3982), rows 21 apart; the header row takes a full row
     // height (20) under its 17 px bar: on video 04 the bar spans 142..158 and
     // the first row starts at 162, the dashed line (top of row 11) at 393.
-    // Columns 1 px apart (cosp) inside a 5 px left and 6 px right inset, text
-    // 1 px into its cell: measured on video 04 (No. cell 112..141, C. from
-    // 143, Name from 159 with its text at 160, Rat from 495), not read from code.
+    // Columns 1 px apart inside the heading insets (6 / 6, see table()); on
+    // video 04 (4.1.1) the Name text starts at 160 = client 107 + 6 + 30 +
+    // 1 + 15 + 1, the cell's own left edge, so no extra text padding.
     return table(ctx.doc, parent, rect, { layo: cols.layo, header, headerHeight: 20, rowh: 20, stripes: true,
-      columns: { gap: 1, left: 5, right: 6 }, cellPad: 1,
       rows: rows.concat(subs), fontSize: 13, label: team.name }, ctx.skin);
   }
 
   function playerRatings(ctx, b) {
     const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), ctx.t('Player Ratings'));
-    // Two half panels, arrange horizontal "-1, -1" (005b3200). On video 04
-    // they are 447 wide, 1 px apart, and leave 3 px free on the right
-    // (measured: 107..553 and 555..1002 in a 107..1004 client).
-    const hw = Math.floor((client.w - 4) / 2);
-    [0, 1].forEach(side => teamTable(ctx, box.lastChild, { x: side ? hw + 1 : 0, y: 0, w: hw, h: client.h }, side, false));
+    // Two half panels side by side: ARRANGE_HORIZONTAL built in code
+    // (005b3200 -> 009b6e80) with algn left, gap 0, offs 0 and layo "-1, -1",
+    // so each half is trunc(w / 2) wide and they touch.
+    const hw = Math.trunc(client.w / 2);
+    [0, 1].forEach(side => teamTable(ctx, box.lastChild, { x: side ? hw : 0, y: 0, w: hw, h: client.h }, side, false));
   }
 
   function teamStats(ctx, b, side) {
@@ -315,12 +374,25 @@
     missed_penalty: ['misc', '<%string#1 player name> missed penalty'],
     red: ['redc', '<%string#1 player name> sent off'],
     injury: ['injc', '<%string#1 player name> injured'],
+    shootout_scored: ['penc', '<%string#1 player name> scored'],
+    shootout_missed: ['misc', '<%string#1 player name> missed'],
   };
+  // Which incidents are listed (filler 005a5a60): only records whose kind
+  // byte is below 9 -- goal 0, penalty goal 1 / 3, own goal 2, missed
+  // penalty 4, sent off 5, injured 6, shoot-out scored 7 / missed 8 (the
+  // kinds the adder 008c2520 is called with). Bookings are kind 14
+  // (MATCH_PLAYER::book 0090f7e0), so yellow cards never appear; no kind
+  // below 9 is left for substitutions, so they do not appear either. An own
+  // goal is listed under the other team (the side test is reversed for
+  // kind 2).
+  const LISTED = new Set(['goal', 'penalty', 'own_goal', 'missed_penalty', 'red', 'injury', 'shootout_scored', 'shootout_missed']);
+  function incidentSide(i) { return i.type === 'own_goal' ? 1 - i.team : i.team; }
   function incidentRows(ctx, list) {
     const out = [], byKey = new Map();
     for (const i of list) {
+      if (!LISTED.has(i.type)) continue;
       const kind = INCIDENT_KIND[i.type] || ['incc', null];
-      const name = i.type === 'substitution' && i.player2 ? i.player + ' / ' + i.player2 : (i.player || '');
+      const name = i.player || '';
       // a penalty goal joins the player's other goals (its minute reads "pen n")
       const key = kind[0] + '\u0000' + (kind[1] || (i.type === 'penalty' ? 'goal' : i.type)) + '\u0000' + name;
       const min = i.type === 'penalty' ? ctx.t('pen <%number#1>', { n1: i.minute }).trim() : String(i.minute);
@@ -340,19 +412,20 @@
     const fixRect = { x: 0, y: r.y + r.h - fixtureH, w: r.w, h: fixtureH };
     const incRect = { x: 0, y: r.y, w: r.w, h: r.h - fixtureH - 4 };
     const inc = titledBox(ctx.doc, ctx.root, incRect, t('Match Incidents'));
-    const cols = resolveColumns('-1, 10, -1', inc.client.w);
+    // home list, 10 px, away list: ARRANGE_HORIZONTAL gap 0, offs 0 (005a30eb)
+    const cols = arrangeColumns('-1, 10, -1', inc.client.w, 0, 0);
     const st = ctx.state;
     const lab = ctx.colours;
     // Rows sit 5 px inside the list on the left, top and right (measured on
     // video 02 0:08: first name ink at x 116, y 152; the minutes at 480).
     const ROW_INSET = 5;
     [0, 2].forEach((c, side) => {
-      const rows = incidentRows(ctx, st.incidents.filter(i => i.team === side)).map(r => {
+      const rows = incidentRows(ctx, st.incidents.filter(i => incidentSide(i) === side)).map(r => {
         const col = lab[r.colour] || [255, 255, 255];
         return [{ text: r.text, colour: col }, { text: r.minutes.join(', '), colour: col }];
       });
       table(ctx.doc, inc.box.lastChild, { x: cols[c].x + ROW_INSET, y: ROW_INSET, w: cols[c].w - 2 * ROW_INSET, h: inc.client.h - 24 - ROW_INSET },
-        { layo: '-1, 70', rowh: 20, rows, fontSize: 13, label: ctx.teams[side].name }, ctx.skin);
+        { layo: '-1, 70', rowh: 20, rows, fontSize: 13, cellPad: 3, label: ctx.teams[side].name }, ctx.skin);
     });
     if (st.half >= 2 && st.halfTimeScore) {
       const hl = at(el(ctx.doc, 'div', 'cm-hfts', inc.box.lastChild), { x: 0, y: inc.client.h - 24, w: inc.client.w, h: 24 });
@@ -362,7 +435,10 @@
     const fix = titledBox(ctx.doc, ctx.root, fixRect, t('Fixture'), { collapsable: true });
     const val = v => ({ text: v == null || v === '' ? '-' : String(v), colour: ctx.selc });
     const white = s => ({ text: t(s), colour: [255, 255, 255] });
-    table(ctx.doc, fix.box.lastChild, { x: 0, y: 0, w: fix.client.w, h: fix.client.h }, {
+    // The table sits 4 px in from both sides (STICK_TO_SIDES horizontal,
+    // inset 4, built at 005a3890); cells 1 px apart. On video 02 this puts
+    // the four text columns at 112 / 233 / 573 / 694 as recorded.
+    table(ctx.doc, fix.box.lastChild, { x: 4, y: 0, w: fix.client.w - 8, h: fix.client.h }, {
       layo: '120, -1, 30, 120, -1', rowh, rwsp: 0, fontSize: 13, vcentre: true, label: t('Fixture'), rows: [
         [white('Competition'), val(fx.competition), {}, white('Date'), val(fx.date)],
         [white('Referee'), val(fx.referee || t('Unknown<COMMENT referee>')), {}, white('Weather'), val(fx.weather)],
@@ -398,7 +474,8 @@
     const z = st.zones || { play: [33, 34, 33], home: [50, 50, 50] };
     const play = Array.isArray(z) ? [0, 1, 2].map(i => Math.round((z[0][i] + z[1][2 - i]) / 2)) : z.play;
     const home = Array.isArray(z) ? [0, 1, 2].map(i => { const a = z[0][i], c = z[1][2 - i]; return a + c ? Math.round(a * 100 / (a + c)) : 50; }) : z.home;
-    const cols = resolveColumns('-1, 1, -1, 1, -1', field.w);
+    // ARRANGE_HORIZONTAL gap 4, offs 4 (00591176)
+    const cols = arrangeColumns('-1, 1, -1, 1, -1', field.w, 4, 4);
     const names = ['def', 'mid', 'att'];
     const hc = 'rgb(' + ctx.teams[0].bg.join(',') + ')', ac = 'rgb(' + ctx.teams[1].bg.join(',') + ')';
     cols.forEach((c, i) => {
@@ -415,9 +492,12 @@
       lab.style.color = 'rgb(' + AZ_LINE.join(',') + ')';
       const bar = el(ctx.doc, 'div', 'cm-az-bar', third);
       if (ctx.skin && ctx.skin.slice3) ctx.skin.slice3(bar, 'possession/well');
-      const h = el(ctx.doc, 'div', 'cm-poss-home', bar), a = el(ctx.doc, 'div', 'cm-poss-away', bar);
+      // fills 3 px inside the well, as in the POSSESSION_BAR paint (009d4a60)
+      const fill = el(ctx.doc, 'div', 'cm-poss-fill', bar);
+      Object.assign(fill.style, { left: '3px', right: '3px', top: '3px', bottom: '3px' });
+      const a = el(ctx.doc, 'div', 'cm-poss-away', fill), h = el(ctx.doc, 'div', 'cm-poss-home', fill);
       h.style.background = hc; a.style.background = ac;
-      h.style.width = 'calc(' + home[k] + '% - 3px)'; a.style.left = home[k] + '%'; a.style.right = '3px';
+      h.style.left = '0'; h.style.width = home[k] + '%'; a.style.right = '0'; a.style.width = (100 - home[k]) + '%';
       bar.setAttribute('role', 'meter');
       bar.setAttribute('aria-valuenow', home[k]);
       bar.setAttribute('aria-label', names[k] + ' ' + home[k] + '%');
@@ -437,20 +517,74 @@
     }, ctx.skin);
   }
 
-  // MATCH_LEAGUE_TABLE_PANEL (vf5 006f84e0): not decoded beyond its class;
-  // drawn as a standard table in the same widgets. Own team in 'selc'.
+  // MATCH_LEAGUE_TABLE_PANEL. The panel (006f84e0) refreshes through
+  // 006f8080 when a score changes or every 2400 steps, which posts request
+  // 0xd (00596790); the reply 0x1d (006f94e0 -> 006f90d0) applies the live
+  // scores to each league stage and builds one LEAGUE_STAGE_PANEL per stage
+  // (006f6770) in a titled box named after the stage (fixture name, long).
+  // LEAGUE_STAGE_PANEL, from panels/league stage.xml (read at build) and
+  // the builder:
+  //   columns 'nlay' (normal; 'xlay' with home/away splits): Pos, Inf, Team
+  //     (its heading "Team" spans the team and nation columns; rows span
+  //     them too unless nations are shown), then the stat columns of list
+  //     00d1ef04: Pld Won Drn Lst For Ag G.D. Pts (labels and hints 007e1250);
+  //   Pos "<%number#1-nth>"; Inf an up / down arrow (league table/up, /down)
+  //     when the position differs from the one before; G.D. above 0 gets '+';
+  //   'cold': team column 'title, large'; a grey line on the right of
+  //     columns 4, 7, 9 (12, 14 extended);
+  //   row tints from the stage's counts: 'prom' for the top n, 'tppo' after
+  //     them, 'rleg' for the bottom n, 'btpo' above those (bcol at btrn).
+  // Row height, fonts and arrow placement are not read from code (L).
+  const LEAGUE_STATS = [
+    ['Pld<(games played)>', 'Games Played', r => r.p], ['Won<(games won)>', 'Games Won', r => r.w],
+    ['Drn<games drawn>', 'Games Drawn', r => r.d], ['Lst<(games lost)>', 'Games Lost', r => r.l],
+    ['For<(goals for)>', 'Goals For', r => r.gf], ['Ag<(goals against)>', 'Goals Against', r => r.ga],
+    ['G.D.<(goals difference)>', 'Goal Difference', r => r.gf - r.ga], ['Pts<(points)>', 'Points', r => r.pts],
+  ];
+  const LEAGUE_DEFAULT = { nlay: '50, 20, -1, 50, 50, 50, 50, 50, 50, 50, 50, 50', cold: [] };
+  // Row tint per position: zones { promoted, playoff, relegationPlayoff, relegated }.
+  function leagueZone(i, n, z) {
+    if (!z) return null;
+    const pr = z.promoted || 0, po = z.playoff || 0, rl = z.relegated || 0, rp = z.relegationPlayoff || 0;
+    if (i < pr) return 'prom';
+    if (i < pr + po) return 'tppo';
+    if (i >= n - rl) return 'rleg';
+    if (i >= n - rl - rp) return 'btpo';
+    return null;
+  }
+  function leagueRows(table, zones) {
+    return table.map((r, i) => ({
+      pos: i + 1, move: r.prev == null || r.prev === i + 1 ? null : r.prev > i + 1 ? 'up' : 'down',
+      team: r.team, zone: leagueZone(i, table.length, zones),
+      stats: LEAGUE_STATS.map((c, k) => { const v = c[2](r); return k === 6 && v > 0 ? '+' + v : String(v); }),
+    }));
+  }
   function leagueTable(ctx, b) {
     const t = ctx.t, st = ctx.state;
-    const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), t('League Table'));
-    const head = ['Pos', 'Team', 'Played', 'Won', 'Drawn', 'Lost', 'For', 'Against', 'Points'].map(k => ({ text: t(k) }));
+    const cfg = ctx.leagueStage || LEAGUE_DEFAULT;
+    const fx = st.fixture || {};
+    const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), fx.competition || t('League Table'));
+    const lineCols = new Set((cfg.cold || []).filter(c => String(c.lsty) === 'right').map(c => Number(c.indx)));
+    const lineCol = (cfg.cold || []).find(c => String(c.lsty) === 'right');
+    const lineRgb = lineCol && Array.isArray(lineCol.bcol) ? lineCol.bcol : [128, 128, 128];
+    const head = [{ text: t('Pos<(league position)>'), hint: t('League Position') }, { text: t('Inf<(league info)>') },
+      { text: t('Team'), span: 2 }, null]
+      .concat(LEAGUE_STATS.map(c => ({ text: t(c[0]), hint: t(c[1]) })));
+    const up = ctx.skin && ctx.skin.asset && ctx.skin.asset('league table/up');
+    const down = ctx.skin && ctx.skin.asset && ctx.skin.asset('league table/down');
+    const rows = leagueRows(st.table || [], st.tableZones).map(r => {
+      const z = r.zone && cfg[r.zone];
+      const arrow = r.move === 'up' ? up : r.move === 'down' ? down : null;
+      const cells = [{ text: t('<%number#1-nth>', { n1: r.pos }), align: 'centre' },
+        arrow ? { icon: arrow.url, alt: r.move, align: 'centre' } : {},
+        { text: r.team, span: 2, cls: 'cm-lg-team' }, null]
+        .concat(r.stats.map(v => ({ text: v, align: 'centre' })));
+      cells.forEach((c, i) => { if (c && lineCols.has(i)) c.lineRight = lineRgb; });
+      return { cells, tint: z && Array.isArray(z.bcol) ? 'rgba(' + z.bcol.join(',') + ',' + (z.btrn == null ? 0.15 : z.btrn) + ')' : null };
+    });
     table(ctx.doc, box.lastChild, { x: 0, y: 0, w: client.w, h: client.h }, {
-      layo: '40, -1, 50, 50, 50, 50, 50, 50, 60', header: head, rowh: 20, stripes: true, fontSize: 13,
-      align: ['centre', 'left', 'centre', 'centre', 'centre', 'centre', 'centre', 'centre', 'centre'],
-      rows: st.table.map((r, i) => {
-        const own = ctx.teams.some(tm => tm.name === r.team) ? ctx.selc : null;
-        return [i + 1, r.team, r.p, r.w, r.d, r.l, r.gf, r.ga, r.pts].map(v => ({ text: String(v), colour: own }));
-      }),
-    }, ctx.skin);
+      layo: cfg.nlay || LEAGUE_DEFAULT.nlay, header: head, headerHeight: 20, rowh: 20, fontSize: 13,
+      rows, label: t('League Table') }, ctx.skin);
   }
 
   // MATCH_REPORT_PANEL (005a9b40, 005aa8f0): 'Match Report', table
@@ -477,7 +611,7 @@
     mltp: leagueTable, mtrp: report, hfms: (c, b) => teamStats(c, b, 0), afms: (c, b) => teamStats(c, b, 1),
   };
 
-  const api = { STAT_ROWS, statValue, statsRows, resolveColumns, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
+  const api = { STAT_ROWS, statValue, statsRows, resolveColumns, arrangeColumns, headingCells, HEAD_INSET, leagueRows, leagueZone, incidentSide, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPanels = api;
 })(this);

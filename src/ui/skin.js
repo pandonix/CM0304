@@ -129,9 +129,45 @@
     return box;
   }
 
+  // Possession bar fills: the skin draws them in yellow (R = G, B low) and
+  // the bar recolours them with the team colour (POSSESSION_BAR paint
+  // 009d4a60 sets 'rclr' / 'rthr' on its images; the recolour routine
+  // itself was not decoded). Here the colour is scaled by the picture's red
+  // channel, which keeps its top-to-bottom shading: for a white kit this
+  // gives the grey ramp of the 4.1.5 recording (video 02). Confidence L.
+  async function scaledBy(key, rgb) {
+    const id = 'mul|' + key + '|' + rgb.join(',');
+    if (tintCache[id]) return tintCache[id];
+    const a = asset(key);
+    if (!a) return null;
+    const im = await loadImage(a.url);
+    const c = document.createElement('canvas');
+    c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(im, 0, 0);
+    let d;
+    try { d = g.getImageData(0, 0, c.width, c.height); } catch (e) { return null; }
+    const p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const k = p[i] / 255;
+      for (let ch = 0; ch < 3; ch++) p[i + ch] = Math.round(rgb[ch] * k);
+    }
+    g.putImageData(d, 0, 0);
+    return (tintCache[id] = c.toDataURL());
+  }
+  async function slice3Scaled(el, base, rgb) {
+    const box = slice3(el, base);
+    const names = ['_left', '_middle', '_right'];
+    for (let i = 0; i < 3; i++) {
+      const url = await scaledBy(base + names[i], rgb);
+      if (url && box.children[i]) box.children[i].style.backgroundImage = 'url("' + url + '")';
+    }
+    return box;
+  }
+
   const rgbCss = (c, a) => (a == null ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',' + a + ')');
 
-  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, tinted, rgbCss };
+  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, slice3Scaled, tinted, rgbCss };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMSkin = api;
 })(this);

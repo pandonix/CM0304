@@ -38,15 +38,34 @@ test('match stats values: off target = shots - on target, ratios truncate, "-" w
   assert.strictEqual(P.statValue(P.STAT_ROWS[0], null), '0');  // missing record shows 0, as -1 does
 });
 
-test('table columns: fixed widths, shares of the rest, exact tiling', () => {
+test('table columns (009a7ca0): truncated shares, lost pixels handed out in whole passes', () => {
+  // 908 / 8 = 113.5: each share truncates, one pixel is left, and the pass
+  // gives one to every share column, so the row ends 2 px wider.
   const c = P.resolveColumns('-1, -6, -1', 908);
-  assert.strictEqual(c.length, 3);
-  assert.strictEqual(c.reduce((a, x) => a + x.w, 0), 908);
-  assert.deepStrictEqual(c.map(x => x.x), [0, 114, 795]);
+  assert.deepStrictEqual(c.map(x => x.w), [114, 682, 114]);
+  assert.deepStrictEqual(c.map(x => x.x), [0, 114, 796]);
+  // match stats: 898 wide, cosp 1 -> exact, centres 56 / 449+... as on video 01
+  const m = P.resolveColumns('-1, -6, -1', 898, { gap: 1 });
+  assert.deepStrictEqual(m.map(x => [x.x, x.w]), [[0, 112], [113, 672], [786, 112]]);
   const f = P.resolveColumns('120, -1, 30, 120, -1', 900);
   assert.deepStrictEqual(f.map(x => x.w), [120, 315, 30, 120, 315]);
   const tc = P.resolveColumns(P.teamColumns(false).layo, 450);
   assert.deepStrictEqual(tc.map(x => x.w), [30, 15, 293, 60, 26, 26]);
+  // all fixed and short of the width: every column grows per pass
+  assert.deepStrictEqual(P.resolveColumns('10, 10', 23).map(x => x.w), [12, 12]);
+});
+
+test('fixture table: 4 px in from both sides, cells 1 px apart (text columns 112 / 233 / 573 / 694 on video 02)', () => {
+  const f = P.resolveColumns('120, -1, 30, 120, -1', 898 - 8, { gap: 1 });
+  // client x 107, table at +4, glyph ink 1 px into the cell
+  assert.deepStrictEqual([0, 1, 3, 4].map(i => 107 + 4 + f[i].x + 1), [112, 233, 573, 694]);
+});
+
+test('arrange horizontal with layo (009b6650 / 009eff10): shares truncate, spare pixels stay at the end', () => {
+  assert.deepStrictEqual(P.arrangeColumns('-1, 10, -1', 897, 0, 0).map(x => [x.x, x.w]), [[0, 443], [443, 10], [453, 443]]);
+  const az = P.arrangeColumns('-1, 1, -1, 1, -1', 700, 4, 4);
+  assert.deepStrictEqual(az.map(x => x.w), [224, 1, 224, 1, 224]);
+  assert.deepStrictEqual(az.map(x => x.x), [4, 232, 237, 465, 470]);
 });
 
 test('team stats columns: half = Rat, Gls; full = the 20 of 0xd17ec0 in its order', () => {
@@ -135,4 +154,16 @@ test('titled box: frame 3 px in, client area 11 / 24 / 8 (plain.xml brd 3)', () 
   const doc = fakeDoc(), root = doc.createElement('div');
   const { client } = P.titledBox(doc, root, { x: 96, y: 126, w: 920, h: 525 }, 'T');
   assert.deepStrictEqual([client.x, client.y, client.w, client.h], [11, 24, 920 - 22, 525 - 24 - 8]);
+});
+
+test('mock frames change ends at half time (upSide, bench row follows)', () => {
+  const M = require('../ui/mock-driver.js');
+  const d = M.create({ seed: 5 });
+  d.advance(10);
+  assert.strictEqual(d.frame().upSide, 0);
+  const homeKeeperFirst = d.frame().players[0].y;
+  d.advance(50 * 60);
+  assert.strictEqual(d.state.half, 2);
+  assert.strictEqual(d.frame().upSide, 1);
+  assert.ok(homeKeeperFirst < 550 && d.frame().players[0].y > 550);
 });

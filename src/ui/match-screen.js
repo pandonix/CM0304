@@ -454,7 +454,7 @@
             assetBase: data.renderAssetBase, sources: data.renderSources || null,
             teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: true,
             letters: iconLetters(), sideline: { upSide: 0 },
-          }, opts.renderOptions || {}));
+          }, turfOptions(), opts.renderOptions || {}));
           if (ui.renderer.ready && ui.renderer.ready.catch) ui.renderer.ready.catch(err => console.error(err));
         } catch (err) { console.error('CMRender.create failed', err); ui.renderer = null; }
       }
@@ -463,6 +463,31 @@
     // Team colours and numbers in the renderer's format (0xAARRGGBB).
     const argb = c => (0xff000000 | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
     const RI = root.CMRenderIcons;
+    // Turf inputs from the match data the screen has. The grain seed is the
+    // kick-off SI_DATE packed by 00995b30, modulo 10 (00595180). With the
+    // raw date (fixture.siDate { day, year, flag }) this is exact; from an
+    // ISO date string the day is taken as the 0-based day of the year and
+    // the byte as 0, which is a guess (L). Wear inputs: wearAmount in
+    // render/pitch.js (stadium flag, capacity, temperature), when known.
+    function turfOptions() {
+      const P = root.CMRenderPitch, fx = (driver.state && driver.state.fixture) || {};
+      const o = {};
+      if (P && P.grassSeedOfDate) {
+        let d = fx.siDate;
+        if (!d && typeof fx.date === 'string') {
+          const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(fx.date);
+          if (m) {
+            const y = +m[1], t0 = Date.UTC(y, 0, 1), t1 = Date.UTC(y, +m[2] - 1, +m[3]);
+            d = { year: y, day: Math.round((t1 - t0) / 86400000), flag: 0 };
+          }
+        }
+        if (d) o.grassSeed = P.grassSeedOfDate(d.year, d.day, d.flag || 0);
+      }
+      if (fx.covered != null || fx.capacity != null || fx.temperature != null)
+        o.wearInputs = { covered: !!fx.covered, capacity: fx.capacity, temperature: fx.temperature };
+      if (fx.condition != null) o.condition = fx.condition;
+      return o;
+    }
     function renderTeams() {
       return teams.map((tm, side) => {
         const list = driver.active ? driver.active(side) : tm.players;
@@ -617,6 +642,7 @@
         active: side => (driver.active ? driver.active(side) : teams[side].players),
         formatReport: ev => { const f = formatCommentary(ev, 'report'); return f ? f.lines.map(l => l.text).join(' ') : ''; },
         mountPitch: mountZonesPitch,
+        leagueStage: data.trees.leagueStage ? data.trees.leagueStage.props : null,
       };
     }
     // Action zones: an empty 2D pitch (grass and markings, no players or
@@ -630,7 +656,7 @@
         const v = R.create(c, Object.assign({
           assetBase: data.renderAssetBase, sources: data.renderSources || null,
           teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: false,
-        }, opts.renderOptions || {}));
+        }, turfOptions(), opts.renderOptions || {}));
         const paint = () => { try { v.draw(null); } catch (err) { console.error(err); } };
         paint();
         if (v.ready && v.ready.then) v.ready.then(paint, () => {});
@@ -661,22 +687,55 @@
       return CM.format(ev, commentaryDb, teams, o) || CM.format(ev, placeholderDb, teams, o);
     }
 
+    // POSSESSION_BAR (paint 009d4a60, props via PROGRESS_BAR 009dc5c0 /
+    // 009dcb80). 'inse' is the width of the label column, the text centred
+    // in it; 'gap ' is the space between label and bar, but the paint
+    // resets it to 5 every time, so the XML's 40 has no effect. The well
+    // (possession/well, 22 high) fills the rest of the width, centred
+    // vertically; the fills sit 3 px inside it (16 high, centred): home
+    // from the left over trunc(w * value / maxv), away over the remaining
+    // width from the right, then the dotted centre mark (possession/centre)
+    // at trunc(w / 2), as high as the well. Fill colours: hcol / acol.
+    // The widget's content starts 3 px inside the commentary bar on both
+    // sides (4.1.5 videos 02 and 03: well 183..1012 in a bar 95..1015);
+    // that inset is measured, not found in code.
+    const POSS = { inset: 3, gap: 5, wellH: 22, fillIn: 3, fillH: 16 };
     function buildPossession(node, e) {
       e.classList.add('cm-poss');
-      const lab = label(e, t(node.props.text || 'Last 5 Mins'), fonts.control, textColour, 'right');
-      // Label to the left of the bar; the bar starts `inse` px in from the
-      // right of the label column and leaves `gap` px (props of ls5m).
-      const inse = L.num(node.props.inse, 80), gap = L.num(node.props.gap, 40);
-      lab.style.width = (inse + 60) + 'px'; lab.style.right = 'auto';
+      const inse = L.num(node.props.inse, 80);
+      const lab = label(e, t(node.props.text || 'Last 5 Mins'), fonts.control, textColour, 'centre');
+      Object.assign(lab.style, { left: POSS.inset + 'px', width: inse + 'px', right: 'auto' });
       const well = el('div', 'cm-poss-well', e);
-      Object.assign(well.style, { left: (inse + 60 + gap / 2) + 'px', right: (inse + 60 + gap / 2) + 'px' });
+      Object.assign(well.style, { left: (POSS.inset + inse + POSS.gap) + 'px', right: POSS.inset + 'px',
+        top: 'calc(50% - ' + (POSS.wellH >> 1) + 'px)', height: POSS.wellH + 'px' });
       SK.slice3(well, 'possession/well');
-      const home = el('div', 'cm-poss-home', well), away = el('div', 'cm-poss-away', well);
+      const fill = el('div', 'cm-poss-fill', well);
+      Object.assign(fill.style, { left: POSS.fillIn + 'px', right: POSS.fillIn + 'px',
+        top: ((POSS.wellH >> 1) - (POSS.fillH >> 1)) + 'px', height: POSS.fillH + 'px' });
+      const away = el('div', 'cm-poss-away', fill), home = el('div', 'cm-poss-home', fill);
+      const centre = el('div', 'cm-poss-centre', well);
+      Object.assign(centre.style, { top: '0', height: POSS.wellH + 'px', width: '1px' });
+      const cen = SK.asset('possession/centre');
+      if (cen) centre.style.backgroundImage = 'url("' + cen.url + '")';
       home.style.background = rgb(teams[0].bg); away.style.background = rgb(teams[1].bg);
-      ui.refs['poss:home'] = home; ui.refs['poss:away'] = away;
+      if (SK.slice3Scaled) { SK.slice3Scaled(home, 'possession/home', teams[0].bg); SK.slice3Scaled(away, 'possession/away', teams[1].bg); }
+      Object.assign(ui.refs, { 'poss:home': home, 'poss:away': away, 'poss:fill': fill, 'poss:centre': centre });
       well.setAttribute('role', 'meter');
       well.setAttribute('aria-label', t('Last 5 Mins') + ' ' + t('possession'));
       ui.refs['poss:well'] = well;
+    }
+    // Widths in whole pixels, as the paint computes them.
+    function setPossession(v) {
+      const r = ui.refs, w = r['poss:fill'].clientWidth;
+      if (!w) {   // not laid out yet: proportional fallback
+        r['poss:home'].style.cssText += ';left:0;width:' + v + '%';
+        r['poss:away'].style.cssText += ';right:0;width:' + (100 - v) + '%';
+        return;
+      }
+      const hw = Math.min(w, Math.trunc(w * v / 100));
+      Object.assign(r['poss:home'].style, { left: '0', width: hw + 'px' });
+      Object.assign(r['poss:away'].style, { right: '0', width: (w - hw) + 'px' });
+      r['poss:centre'].style.left = (POSS.fillIn + (w >> 1)) + 'px';
     }
 
     function showCommentary(ev, part) {
@@ -765,9 +824,7 @@
       }
       if (r['poss:home']) {
         const h = Math.round(st.last5[0]);
-        r['poss:home'].style.width = h + '%';
-        r['poss:away'].style.left = h + '%';
-        r['poss:away'].style.width = (100 - h) + '%';
+        setPossession(h);
         r['poss:well'].setAttribute('aria-valuenow', h);
         r['poss:well'].setAttribute('aria-valuetext', teams[0].short + ' ' + h + '% / ' + teams[1].short + ' ' + (100 - h) + '%');
       }

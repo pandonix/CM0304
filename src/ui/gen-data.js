@@ -43,6 +43,9 @@ function main() {
     menuBar: L.parse(readText(need(path.join(skinDir, 'panels/cm4 menu bar.xml')))),
     infoBar: L.parse(readText(need(path.join(skinDir, 'panels/infobar.xml')))),
     titleBar: L.parse(readText(need(path.join(skinDir, 'panels/match title bar.xml')))),
+    // LEAGUE_STAGE_PANEL properties (nlay / xlay, row styles, column styles):
+    // the match league table panel builds one of these per stage (006f6770).
+    leagueStage: L.parse(readText(need('panels/league stage.xml'))),
   };
   const events = C.parseEventsCfg(readText(need('match events/events.cfg')));
   // The original's Chinese interface strings (only the Chinese edition has

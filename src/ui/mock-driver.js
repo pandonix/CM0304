@@ -74,7 +74,9 @@
       table: [],
     };
     const tableTeams = ['Arsenal', 'Chelsea', 'Charlton', 'Leeds', 'Everton', 'Fulham', 'Bolton', 'Wolves', 'Portsmouth', 'Southampton'];
-    st.table = tableTeams.map((t, i) => ({ team: t, p: 10, w: 7 - (i >> 1), d: 2, l: 1 + (i >> 1), gf: 20 - i, ga: 8 + i, pts: 3 * (7 - (i >> 1)) + 2 }));
+    st.table = tableTeams.map((t, i) => ({ team: t, p: 10, w: 7 - (i >> 1), d: 2, l: 1 + (i >> 1), gf: 20 - i, ga: 8 + i, pts: 3 * (7 - (i >> 1)) + 2,
+      prev: i === 2 ? 4 : i === 3 ? 3 : i === 4 ? 3 : i + 1 }));
+    st.tableZones = { promoted: 0, playoff: 0, relegationPlayoff: 0, relegated: 3 };
 
     // Script: one commentary event every 6-14 match seconds, incidents at
     // fixed minutes so every colour of match.xml shows up.
@@ -241,17 +243,21 @@
       // player 0..10 home, 11..21 away). Positions are made up.
       frame() {
         const ph = st.time / 7;
+        // Ends change at half time: the home side plays in the low-y half
+        // first, then in the high-y half (upSide, MATCH +0x5ebc).
+        const upSide = st.half >= 2 ? 1 : 0;
         const players = [];
         for (let s = 0; s < 2; s++) {
           for (let i = 0; i < 11; i++) {
             if (!active[s][i]) { players.push(null); continue; }
             const col = i === 0 ? 0 : 1 + Math.floor((i - 1) / 4);
             const row = i === 0 ? 1.5 : (i - 1) % 4;
-            const along = s === 0 ? 0.04 + col * 0.14 : 0.96 - col * 0.14;
+            const low = s === upSide;
+            const along = low ? 0.04 + col * 0.14 : 0.96 - col * 0.14;
             players.push({
               x: Math.round(750 * (0.14 + row * 0.24 + 0.03 * Math.cos(ph * 1.3 + i))),
               y: Math.round(1100 * (along + 0.03 * Math.sin(ph + i))),
-              heading: s === 0 ? 0 : 180,
+              heading: low ? 0 : 180,
             });
           }
         }
@@ -259,7 +265,7 @@
           t: Math.floor(st.time * 8),   // 8 steps per second, as the renderer's clock expects
           players,
           ball: { x: Math.round(375 + 250 * Math.cos(ph / 4)), y: Math.round(550 + 330 * Math.sin(ph / 3)), z: 0 },
-          holder: -1, mock: true,
+          holder: -1, mock: true, upSide,
         };
       },
     };

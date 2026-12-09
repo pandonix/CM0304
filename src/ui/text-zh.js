@@ -87,6 +87,7 @@
     'Unknown Stadium', 'Unknown<COMMENT referee>', 'Score at half time: <%number#1>-<%number#2>',
     'pen <%number#1>', '<%string#1 player name> injured', '<%string#1 player name> own goal',
     '<%string#1 player name> missed penalty', '<%string#1 player name> sent off',
+    '<%string#1 player name> scored', '<%string#1 player name> missed',
     // highlights bar (MATCH_HIGHLIGHTS_PANEL) and viewing
     'Replay', 'Previous', '< Previous', 'Next >', 'Real Time', 'End Highlight', 'Stop Highlights',
     'Exit Highlight', 'Exit Highlights', 'Exit Replay', 'Very Slow', 'Slow', 'Fast', 'Very Fast', 'Highlights',
@@ -94,6 +95,11 @@
     'Match Report', 'Waiting for match report...', 'There is no match report available.', '<%number#1> min',
     '<%string#1 - Match period, e.g.First Half> Action Zones', 'Overall', '<%comp#1-short> Latest',
     'Pos', 'Played', 'Won', 'Drawn', 'Lost', 'For', 'Against', 'Points', 'Goal Difference',
+    // LEAGUE_STAGE_PANEL (006f6770) headings and hints (007e1250)
+    'Pos<(league position)>', 'League Position', 'Inf<(league info)>', '<%number#1-nth>',
+    'Pld<(games played)>', 'Won<(games won)>', 'Drn<games drawn>', 'Lst<(games lost)>', 'For<(goals for)>',
+    'Ag<(goals against)>', 'G.D.<(goals difference)>', 'Pts<(points)>', 'Games Played', 'Games Won',
+    'Games Drawn', 'Games Lost', 'Goals For', 'Goals Against',
     // pitch icon letters (009f84d0, 009f8570)
     'R<COMMENT - referee pitch icon>', 'A<COMMENT - assistant referee pitch icon>', 'P<COMMENT - physio pitch icon>',
   ];

@@ -55,3 +55,26 @@ test('grass generator: the exe MT19937 variant, the same sequence as the engine 
   assert.strictEqual(P.grassSeedOfDate(2003, 302, 0), (((2003 << 9 | 302) << 8) >>> 0) % 10);
   assert.ok(P.grassSeedOfDate(2003, 1, -1) >= 0 && P.grassSeedOfDate(2003, 1, -1) < 10);
 });
+
+test('turf wear strength (009d5120): factors, capacity term and the 1..5 clamp', () => {
+  const P = require('../render/pitch.js');
+  assert.strictEqual(P.wearAmount(0, 0, {}), 2);                         // (0 + 200) / 100, capacity default 25000 -> x1
+  assert.strictEqual(P.wearAmount(149, 0, {}), 3.49 * 1.0);
+  assert.strictEqual(P.wearAmount(0, 0, { covered: true }), 1);          // halved
+  assert.strictEqual(P.wearAmount(0, 0, { capacity: 50000 }), 1.5);      // x0.75
+  assert.ok(Math.abs(P.wearAmount(0, 0, { temperature: 30 }) - 2.4) < 1e-12);
+  assert.ok(Math.abs(P.wearAmount(0, 0x02, {}) - 3) < 1e-12);           // bits 0x26: x1.5
+  assert.strictEqual(P.wearAmount(149, 0x0a, { temperature: 0, capacity: 0 }), 5);   // clamped
+  assert.strictEqual(P.wearAmount(0, 0, { covered: true, capacity: 60000 }), 1);     // floor 1
+});
+
+test('ends change at half time: frame upSide passes through fromEngine and moves the bench', () => {
+  const R = require('../render/renderer.js');
+  const f = R.fromEngine({ ball: [0, 0, 0], players: [], clock: 0, upSide: 1 });
+  assert.strictEqual(f.upSide, 1);
+  const subs = [[{ slot: 11 }], [{ slot: 11 }]];
+  const a = R.sidelinePeople({ length: 1100 }, 0, subs).filter(p => p.kind === 'sub');
+  const b = R.sidelinePeople({ length: 1100 }, 1, subs).filter(p => p.kind === 'sub');
+  assert.deepStrictEqual(a.map(p => p.y), [530, 570]);
+  assert.deepStrictEqual(b.map(p => p.y), [570, 530]);
+});
