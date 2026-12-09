@@ -27,6 +27,8 @@ P_ = M1.P_
 FNS = {
     0x0095dc60: (0x00951930, 197, None),
     0x008da2f0: (0x008cfbe0, 2243, None),
+    0x008cec10: (0x008c46c0, 3987, None),
+    0x008e0f80: (0x008d59c0, 5163, 'u8'),
 }
 RETURNS = dict(M2.RETURNS)
 for _f, (_a, _n, _k) in FNS.items():
@@ -325,6 +327,270 @@ def gen_treat(rec, r):
     return M1.draws(rec, r, (F(0x008da2f0), m, []), 2)
 
 
+# -- part 3 (P3-M5): the contests of 008cec10 ------------------------------------------------
+
+# Action states on and around every edge of the families the contests use
+# (outer-duels.js), the beaten states, and a common real one (0x192).
+CONTEST_EDGES = [
+    0x63, 0x64, 0x65, 0x66, 0x72, 0x73, 0x74, 0x7d, 0x7e, 0xc7, 0xc8, 0xcb, 0xcc, 0xcd,
+    0xce, 0xcf, 0xd3, 0xd4, 0xd6, 0xd7, 0x12b, 0x12c, 0x13c, 0x13d,
+    0x1f3, 0x1f4, 0x1f5, 0x1ff, 0x200, 0x2bb, 0x2bc, 0x2c4, 0x2c5,
+    0x31f, 0x320, 0x321, 0x322, 0x323, 0x324, 0x325, 0x326, 0x327,
+    0x383, 0x384, 0x385, 0x386, 0x387, 0x3e7, 0x3e8, 0x3e9,
+    0x25a, 0x25b, 0x25c, 0x25d, 0x192, 0, -1,
+]
+# one state of each family, for cases built around a pair
+CONTEST_FAMILIES = [
+    [0x64, 0x70, 0x7d, 0xc8, 0xce, 0xd6, 0x12c, 0x13c, 0x100],
+    [0x1f4, 0x1f5, 0x1fa, 0x1ff], [0x2bc, 0x2c0, 0x2c4], [0x320, 0x324, 0x325],
+    [0x321, 0x322, 0x323], [0x326, 0x384, 0x385, 0x386], [0x3e8],
+]
+
+
+def contest_state(r):
+    k = r.random()
+    if k < 0.55:
+        return r.choice(CONTEST_EDGES)
+    if k < 0.85:
+        return r.choice(r.choice(CONTEST_FAMILIES))
+    return r.choice([r.randint(0x60, 0xd8), r.randint(0x12a, 0x13e), r.randint(0x2ba, 0x328),
+                     r.randint(0x382, 0x3ea), r.randint(-5, 0x1000)])
+
+
+def gen_contest(rec, r):
+    """008cec10: the contest list MATCH +0x426a0 (count +0x42768) filled
+    with players of both squads (now and then a gap, the same player twice,
+    or a count of 0, 1 or a negative byte); their states on the family
+    edges, strengths +0x8c8 small and tied, negative or zero, the +0x8a1
+    byte, the shirt marks +0x8df / +0x8e0 free (0xff) or used; the engine
+    version +6 at 0xcb / 0xcc / 0xcd (the 0x320 family's gate) or as it
+    is."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    k = r.random()
+    if k < 0.04:
+        n = pick([0, 1, -1, -0x80])
+    elif k < 0.6:
+        n = pick([2, 2, 3, 3, 4])
+    else:
+        n = r.randint(5, 14)
+    rec.i8(m + 0x42768, n)
+    rec.i32(m + 0x423e4, pick([0, r.getrandbits(32)]))
+    if P_(r, 0.6):
+        rec.i16(m + 6, pick([0xcb, 0xcc, 0xcd]))
+    pool = list(w.players)
+    tie = pick([0, 1, 5, 100, r.randint(-50, 700)])
+    lst = []
+    for i in range(max(0, n)):
+        if lst and P_(r, 0.05):
+            p = pick(lst)
+        elif P_(r, 0.04):
+            p = 0
+        else:
+            p = pick(pool)
+        lst.append(p)
+        rec.i32(m + 0x426a0 + 4 * i, p)
+    for p in {q for q in lst if q}:
+        rec.i32(p + 0x8cc, contest_state(r))
+        v = r.random()
+        if v < 0.3:
+            s = tie
+        elif v < 0.5:
+            s = tie + pick([-1, 1])
+        else:
+            s = pick([0, -1, 1, -100, 50, r.randint(-1000, 1000), r.randint(-2 ** 31, 2 ** 31 - 1)])
+        rec.i32(p + 0x8c8, s)
+        rec.i8(p + 0x8a1, pick([0, 0, 1, 0xff, r.randint(0, 255)]))
+        rec.i8(p + 0x8df, pick([0xff, 0xff, 0, r.randint(0, 255)]))
+        rec.i8(p + 0x8e0, pick([0xff, 0xff, 0, r.randint(0, 255)]))
+        rec.i8(p + 0x830, r.randint(0, 255))
+        if P_(r, 0.1):
+            # the other team's pointer, or a third one
+            rec.i32(p + 0x6c, pick(list(w.teams) + [r.getrandbits(32)]))
+    return [(F(0x008cec10), m, [])]
+
+
+# -- part 4 (P3-M5): the actor pass of 008e0f80 -----------------------------------------------
+
+RUN_ACTS = [0x1c4, 0x19e, 0x19f, 0x190, 0x191]
+NEAR_ACTS = [0x192, 0x1ad, 0x1ae, 0x1af, 0x1b0, 0x194, 0x195]
+SET_ACTS = [0x197, 0x199, 0x1a6, 0x643, 0x70e]
+ACTOR_ACTS = RUN_ACTS + NEAR_ACTS + SET_ACTS + [0x1de, 0x1df, 0x1c2, 0x1c3, 0x1c3, 0x1a9, 0x3eb, 0x193, 0x1c5, 0x18f]
+
+
+def gen_actors(rec, r):
+    """008e0f80: the MATCH's state around the ball (the holders +0x42408 /
+    +0x42410 / +0x42414 / +0x42420, the ball's due tick +4 against +0xc0,
+    +0x6c8 bit 9, +0x118 / +0x1a0 kinds, +0x1ec, +0xe8, +0xc8, the engine
+    version at 0xd0..0xd3, the waiting player +0x423f8 on a tick of either
+    remainder mod 6) and, for a few players of both squads, the fields the
+    rules read: down/on (+0x8a6/+0x8a7), the action +0x8f4 from every set
+    the rules name, arrival ticks (+0x34, +0x24, +0x8f8, +0x8fc, +0x940,
+    +0x9c8, +0x8d0, +0xabc) around now, the flag words +0x882, the bytes
+    +0x8a1 / +0x8a2 / +0x9cc / +0x9cd, small draw ranges (+0xb8c..+0xbe4)
+    so the drawn rules go both ways; the argument byte 0 or 1."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    set_logger(rec, r, 0.3)
+    ball = mc.u32(m + 0x68)
+    tick = mc.i32(m + 0xb0)
+    sq = [q for t in w.teams for q in M1.squad(mc, t)]
+    if P_(r, 0.5):
+        tick += r.randint(0, 5)
+        rec.i32(m + 0xb0, tick)
+    if P_(r, 0.25):
+        k = pick(sq)
+        rec.i32(m + 0x423f8, k)
+        rec.i32(k + 0x8f4, pick([0x1c2, 0x1c3, 0x1c2, 0x1c3, 0x1c4]))
+        rec.i32(k + 0x34, tick + pick([-1, 0, 1, 5]))
+    elif P_(r, 0.3):
+        rec.i32(m + 0x423f8, 0)
+    if P_(r, 0.6):
+        rec.i16(m + 6, pick([0xd0, 0xd1, 0xd2, 0xd3]))
+    if P_(r, 0.6):
+        rec.i32(m + 0xc0, mc.i32(ball + 4) + pick([0, 0, 0, 1, -1]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 0x200)
+    persons = list(sq)
+    for o in (0x42408, 0x42410, 0x42414, 0x42420, 0x423dc):
+        if P_(r, 0.5):
+            rec.i32(m + o, pick(persons + [0, 0]))
+    for o in (0x42408, 0x42420):
+        q = mc.u32(m + o)
+        if q and P_(r, 0.4):
+            # in a ball-winning action (008fc2c0)
+            rec.i32(q + 0x8f4, pick([0xcd, 0xd2, 0xc8, 0xc9, 0xd6]))
+    if P_(r, 0.4):
+        rec.i32(ball + 0x3f10, pick([0x137, 0x138, 0x139, 0x13a, 0x13b, 0x13c]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x1ec, pick([-1, -2, 0, tick - 1, tick, tick + 1, tick + 2]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x423e0, pick([-1, -2, tick, tick + 1, tick + 2]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x118, pick([0x72, 0x69, 0x6a, 0x75, 0x76, 0x77, 0x71, 0x78]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x1a0, pick([0x137, 0x138, 0x139, 0x13a, 0x13b, 0x12f, 0x12f, 0x130]))
+        rec.i32(m + 0x1c0, r.randint(0, 10))
+    if P_(r, 0.4):
+        rec.i8(m + 0x145, pick([0, 1]))
+    off = mc.u32(m + 0x78)
+    if off and P_(r, 0.4):
+        rec.i32(off + 0x88, pick([0, 0, 1]))
+    if P_(r, 0.5):
+        rec.i32(ball + 0x3ef0, pick([0, mc.u32(pick(sq) + 0x70), mc.u32(pick(sq) + 0x6c)]))
+    if P_(r, 0.4):
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) + pick([-1, 0, 1]))
+    if P_(r, 0.5):
+        rec.i32(m + 0xe8, tick + pick([-1, -1, 0, 1, -5]))
+    if P_(r, 0.5):
+        rec.i32(m + 0xc8, pick([0, 0, 1]))
+    if P_(r, 0.4):
+        rec.i32(m + 0x42680, pick([0, 1]))
+    if P_(r, 0.5):
+        q = pick(sq)
+        d = pick([0, 10, 30, 31, 33, 34, 40, 49, 50, 51, 60, 66, 67, 75, 99, 100, 101, 149, 150, 151, 199,
+                  200, 201, 299, 300, 301, 500])
+        rec.i32(m + 0x6d0, mc.i32(q + 0x48) + d)
+        rec.i32(m + 0x6d4, mc.i32(q + 0x4c))
+    elif P_(r, 0.3):
+        ln = mc.i32(sq[0] + 0x78)
+        rec.i32(m + 0x6d4, pick([10, 200, 299, 300, 301, 449, 450, 451, ln - 300, ln - 450, ln - 10]))
+    near = lambda: tick + pick([-41, -40, -39, -9, -8, -7, -2, -1, 0, 1, 2, 3, 4, 8, 16, 20, 40])
+    for q in r.sample(sq, min(len(sq), pick([1, 2, 3, 4, 6, len(sq)]))):
+        if P_(r, 0.2):
+            rec.i8(q + 0x8a6, pick([4, 4, 0, 2, 1]))
+            rec.i8(q + 0x8a7, pick([0, 0, 1]))
+            rec.i32(q + 0x9c8, tick - pick([0, 1, 100, 479, 480, 481, 1000]))
+        if P_(r, 0.7):
+            rec.i32(q + 0x8f4, pick(ACTOR_ACTS))
+        for o in (0x34, 0x24, 0x8f8, 0x8fc, 0x940, 0x9c8, 0x8d0, 0xabc, 0x8d4):
+            if P_(r, 0.3):
+                rec.i32(q + o, near())
+        if P_(r, 0.5):
+            rec.i16(q + 0x882, (mc.u16(q + 0x882) & ~0x747) | r.choice([0, 1, 2, 4, 6, 7, 0x41, 0x140, 0x46]))
+        for o in (0x8a1, 0x8a2, 0x9cc, 0x9cd, 0x5b):
+            if P_(r, 0.25):
+                rec.i8(q + o, pick([0, 0, 1]))
+        if P_(r, 0.2):
+            rec.i32(q + 0x894, pick([0, 1]))
+        if P_(r, 0.15):
+            rec.i32(q + 0x8cc, 2000)
+        for o in (0xb8c, 0xb90, 0xb94, 0xb9c, 0xbe4, 0xbd0, 0xbbc):
+            if P_(r, 0.3):
+                rec.i32(q + o, pick([-2, -1, 0, 1, 3, 8, 13, 20]))
+        if P_(r, 0.3):
+            rec.i32(q + 0x64, pick([99, 100, 101, 200]))
+        if P_(r, 0.3):
+            rec.i32(q + 0xaf8, pick([0, 1]))
+        if P_(r, 0.3):
+            a = pick(sq + [0])
+            rec.i32(q + 0xaac, a)
+            if a:
+                rec.i32(a + 0xac0, pick([0, 1, 2]))
+                rec.i32(a + 0x24, near())
+        if P_(r, 0.2):
+            rec.i32(q + 0xaa8, pick([mc.u32(m + 0x42408), pick(sq)]))
+        if P_(r, 0.2):
+            rec.i32(q + 0x3c, mc.i32(ball + 0x34) + pick([-1, 0, 1]))
+    k = r.random()
+    if k < 0.12:
+        # the assist credit: nobody credited yet, the official's +0x88 clear,
+        # the ball's +0x3ef0 clear or a team's
+        rec.i32(m + 0x42414, 0)
+        if off:
+            rec.i32(off + 0x88, pick([0, 0, 0, 1]))
+        rec.i32(ball + 0x3ef0, pick([0, 0, mc.u32(pick(sq) + 0x70)]))
+        rec.i32(m + 0xc0, mc.i32(ball + 4))
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x200)
+        rec.i8(m + 0x145, pick([0, 1, 1]))
+        for q in r.sample(sq, 3):
+            rec.i16(q + 0x882, mc.u16(q + 0x882) | 1)
+            if P_(r, 0.2):
+                # no opponent team (+0x70): with the ball's +0x3ef0 clear the
+                # credit takes its kind-4 form
+                rec.i32(q + 0x70, 0)
+                rec.i32(ball + 0x3ef0, 0)
+    elif k < 0.2:
+        # nearly everybody off the pitch: one or two players left, one of
+        # them waiting with +0x8a1 (listed alone, or with one other)
+        keep = r.sample(sq, pick([1, 1, 2]))
+        for q in sq:
+            if q not in keep:
+                rec.i8(q + 0x8a6, 0)
+        q = keep[0]
+        rec.i8(q + 0x8a6, 1)
+        rec.i8(q + 0x8a1, 1)
+        rec.i8(q + 0x9cc, 0)
+        rec.i8(q + 0x9cd, 0)
+        rec.i32(q + 0x9c8, tick + pick([1, 5]))
+        rec.i32(q + 0x8f4, pick([0x192, 0x1c2, 0x1c4, 0x197]))
+        rec.i16(q + 0x882, mc.u16(q + 0x882) & ~1)
+        rec.i32(m + 0x423f8, 0)
+        rec.i32(m + 0x42420, 0)
+    elif k < 0.23:
+        rec.i8(pick(w.teams) + 0x528, 0)
+    elif k < 0.33:
+        # a player at his own keeper's spot (in his own box) with the
+        # MATCH's point 31..70 away, still arriving: the distance rule
+        # against a third of the limit
+        q = pick(sq)
+        kp = mc.u32(mc.u32(q + 0x6c) + 0x52c)
+        if kp and kp != q:
+            x, y = mc.i32(kp + 0x48) + pick([0, 5, -5]), mc.i32(kp + 0x4c) + pick([0, 5, -5])
+            rec.i32(q + 0x48, x)
+            rec.i32(q + 0x4c, y)
+            rec.i32(m + 0x6d0, x + pick([31, 33, 34, 40, 50, 51, 66, 67, 70]))
+            rec.i32(m + 0x6d4, y)
+            rec.i32(q + 0x34, tick - pick([1, 5]))
+            rec.i32(q + 0x940, tick + pick([5, 20]))
+            rec.i16(q + 0x882, mc.u16(q + 0x882) & ~1)
+            for o in (0x8a1, 0x8a2, 0x9cd):
+                rec.i8(q + o, 0)
+            rec.i32(m + 0xc8, 0)
+    rec.p2l2_mask = list(sq)
+    return M1.draws(rec, r, (F(0x008e0f80), m, [pick([0, 0, 0, 1])]), 2)
+
+
 # -- groups -----------------------------------------------------------------------------------
 
 GROUPS = {}
@@ -343,6 +609,8 @@ _add('chaser', 0x008cff50, gen_chaser_m3, 1.5)
 _add('squadmove', 0x0095d4a0, gen_squad_upkeep_moving, 1.5, every=2)
 _add('walkoff', 0x0095dc60, gen_walk_off, 1.0)
 _add('treat', 0x008da2f0, gen_treat, 1.5, events=True, snap=treat_snap)
+_add('contest', 0x008cec10, gen_contest, 2.0, every=3)
+_add('actors', 0x008e0f80, gen_actors, 3.0, every=2)
 
 
 # -- real samples, coverage ---------------------------------------------------------------------
