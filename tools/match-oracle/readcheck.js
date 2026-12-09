@@ -70,10 +70,13 @@ for (const [k, n] of [['w8', 1], ['w16', 2], ['w32', 4]]) {
   const f = Mem.prototype[k];
   Mem.prototype[k] = function (a, v) {
     a >>>= 0;
+    // Mark the page only once the write has landed: a write to an unmapped
+    // address throws, and its page must not be restored later.
+    const r = f.call(this, a, v);
     const d = dirtyOf.get(this);
     if (d) { d.add(a >>> 12); d.add((a + n - 1) >>> 12); }
     if (st.on) for (let i = 0; i < n; i++) st.written.add((a + i) >>> 0);
-    return f.call(this, a, v);
+    return r;
   };
 }
 const { PORTS } = require(path.join(SRC, 'test/ports.js'));

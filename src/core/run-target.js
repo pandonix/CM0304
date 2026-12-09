@@ -250,11 +250,14 @@
       const team = m.u32(p + 0x6c);
       if ((m.i32(m.u32(team + 0x444) + 0x8c8) < 3 || (m.u8(p + 0x883) & 2) !== 0) &&
           P.notInOwnEndBox(m, p)) {
-        const q = m.u32(p + 0xac4);
-        if (A.actionInSet(m.i32(p + 0x8f4)) && q !== 0 && m.u8(p + 0x906) === m.u8(q + 0x830) &&
-            d >= 0x64 && m.u32(team + 0x59c) === 0) {
-          m.w32(team + 0x59c, p);
-          return;
+        // The order is tested first; +0xac4 is read only when it is in the set.
+        if (A.actionInSet(m.i32(p + 0x8f4))) {
+          const q = m.u32(p + 0xac4);
+          if (q !== 0 && m.u8(p + 0x906) === m.u8(q + 0x830) &&
+              d >= 0x64 && m.u32(team + 0x59c) === 0) {
+            m.w32(team + 0x59c, p);
+            return;
+          }
         }
       }
     }
