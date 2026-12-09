@@ -669,8 +669,95 @@ def f_after(rec, r, p):
     rec.i32(m + 0x42410, pick([0, 0, p]))
 
 
+def _temper(c):
+    """The RANDOM's output step on a state cell (as src/core/random.js)."""
+    y = c ^ (c >> 11)
+    y ^= ((y & 0xff3a58ad) << 7) & 0xffffffff
+    y ^= ((y & 0xffffdf8c) << 15) & 0xffffffff
+    return ((y >> 18) ^ y) & 0x7fffffff
+
+
+def _cell_for(r, k):
+    """A state cell whose draw is k below 0x5a and k + 1 below 0x5b (so a
+    compare against k tells the two ranges apart)."""
+    while True:
+        c = r.getrandbits(32)
+        y = _temper(c)
+        if (y * 180) >> 32 == k and (y * 182) >> 32 == k + 1:
+            return c
+
+
+@functools.lru_cache(maxsize=None)
+def _cells(k):
+    import random
+    rr = random.Random(f'p3c3-cells-{k}')
+    return tuple(_cell_for(rr, k) for _ in range(8))
+
+
+def f_turn(rec, r, p):
+    """0094d043..0094d085: the ball's heading against the mate's line to
+    him, compared with a draw below 0x5a. The mate stands on him (heading
+    0), the ball heads k, and every draw is one that is k below 0x5a but
+    k + 1 below 0x5b."""
+    f_mate(rec, r, p)
+    f_after(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    q = mc.u32(m + 0x42408)
+    if not q:
+        return
+    b = mc.u32(m + 0x68)
+    sp = r.randint(0x32, 0x50)
+    rec.i32(p + 0x64, sp)
+    rec.i32(q + 0x64, sp + r.randint(max(1, 0x65 - sp), 0xc7))
+    rec.i32(m + 0x1ec, -1)
+    rec.i16(m + 6, pick([0xc8, 0xc8, 0xcb, 0xe0]))
+    rec.i32(m + 0x42410, 0)
+    rec.i32(b + 0x3ef0, 0)
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([1, 5, 40]))
+    rec.i32(q + 0x48, mc.i32(p + 0x48))
+    rec.i32(q + 0x4c, mc.i32(p + 0x4c))
+    k = r.randint(0, 89)
+    rec.i16(b + 0x3eec, k if r.random() < 0.7 else (360 - k) % 360)
+    st = m + MATCH_RANDOM + 4
+    idx = r.randint(41, 624)
+    rec.i32(st + 0x9c0, idx)
+    cells = _cells(k)
+    for j in range(40):
+        rec.i32(st + 4 * (idx - 1 - j), cells[j % len(cells)])
+
+
+def f_race(rec, r, p):
+    """0094d18c..0094d269: first to the ball against his man (+0xac4)."""
+    f_mate(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    team = mc.u32(p + 0x6c)
+    them = [q for q in rec.w.players if mc.u32(q + 0x6c) != team]
+    h = mc.u32(m + 0x423f8)
+    if h and r.random() < 0.8:
+        rec.i8(h + 0x8ad, 0)
+    elif h:
+        rec.i8(h + 0x8ad, 1)
+    rec.i8(p + 0x9b8, pick([1, 1, 1, 0, 2]))
+    c = pick(them + [0]) if them else 0
+    rec.i32(p + 0xac4, c)
+    b = mc.u32(m + 0x68)
+    rec.i32(b + 0x3c, mc.i32(p + 0x48) + r.randint(-200, 200))
+    rec.i32(b + 0x40, mc.i32(p + 0x4c) + r.randint(-200, 200))
+    rec.i16(p + 0x50, r.randint(0, 359))
+    rec.i32(p + 0x348, r.randint(0, 20))
+    rec.i32(p + 0x64, r.randint(0, 120))
+    if c:
+        rec.i32(c + 0x48, mc.i32(p + 0x48) + r.randint(-60, 60))
+        rec.i32(c + 0x4c, mc.i32(p + 0x4c) + r.randint(-60, 60))
+        rec.i16(c + 0x50, r.randint(0, 359))
+        rec.i32(c + 0x348, r.randint(0, 20))
+        rec.i32(c + 0x64, r.randint(0, 120))
+
+
 FOCUS = [f_follow, f_runon, f_meet, f_pick, f_low, f_late, f_go, f_side, f_chase,
-         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate]
+         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate, f_turn, f_turn, f_race, f_race]
 
 
 def gen_root(rec, r):

@@ -1365,6 +1365,41 @@
           if (hd < ((m.i32(TEMP_A) + 0x1e) | 0)) { at = 0x94d0be; continue; }
           at = 0x94d18c; continue;
         }
+        // A holder with +0x8ad set goes to 0094d488. First to the ball
+        // (+0x9b8 1) with a man +0xac4: when the man's heading to where the
+        // ball comes down (+0x3c/+0x40, F+0x5c) and his own (F+0x68) are
+        // within 0x5a, he wins the race when half his turn plus his speed
+        // less twice +0x348 beats the man's: F+0x12 set, on to 0094d643.
+        case 0x94d18c: {
+          const t = mt();
+          const h = m.u32(t + 0x423f8);
+          if (h !== 0 && m.u8(h + 0x8ad) !== 0) { at = 0x94d488; continue; }
+          if (m.i8(p + 0x9b8) !== 1) { at = 0x94d269; continue; }
+          const c = m.u32(p + 0xac4);
+          if (c === 0) { at = 0x94d269; continue; }
+          {
+            const b = m.u32(t + 0x68);
+            const y = m.i32(b + 0x40), x = m.i32(b + 0x3c);
+            const h1 = KP.headingToFull(m, c, x, y);
+            F.w32(0x5c, h1);
+            const b2 = m.u32(mt() + 0x68);
+            const y2 = m.i32(b2 + 0x40), x2 = m.i32(b2 + 0x3c);
+            const h2 = KP.headingToFull(m, p, x2, y2);
+            F.w32(0x68, h2);
+            if (i16(B.headingDifference(m, h2, h1)) >= 0x5a) { at = 0x94d269; continue; }
+            const q = m.u32(p + 0xac4);
+            const c50 = m.u16(q + 0x50);
+            const d1 = div(i16(B.headingDifference(m, c50, h1)), 2);
+            const a = (d1 + ((m.i32(q + 0x64) - (m.i32(q + 0x348) << 1)) | 0)) | 0;
+            const p50 = m.u16(p + 0x50);
+            const d2 = div(i16(B.headingDifference(m, p50, h2)), 2);
+            const k = m.i32(p + 0x348);
+            const v = (((d2 - (k << 1)) | 0) + m.i32(p + 0x64)) | 0;
+            if (v >= a) { at = 0x94d269; continue; }
+            F.w8(0x12, 1);
+            at = 0x94d643; continue;
+          }
+        }
         // The common end: with a wall to form (MATCH+0x42680) the wall spot.
         case 0x957562:
           if (m.u32(mt() + 0x42680) !== 0) H.wallSpot(m, p);
