@@ -75,8 +75,19 @@
   }
 
   class Stop extends Error {
-    constructor() { super('probe stop'); }
+    constructor(at, regs) { super('probe stop'); this.at = at; this.regs = regs; }
   }
+
+  // Resume probes (test harness only, P3-F4; tools/match-oracle/groups_p3f4.py):
+  // with RESUME in the dump's first dword the call skips everything before
+  // the label in dump+0xe8 and enters it with the frame 0x10..0xe7 from the
+  // dump and ebx, esi, edi, eax, ecx from dump+0xec..0xfc (ebp is the player
+  // throughout the original). It then runs on to the return, or stops at the
+  // first label of dump+4 / dump+8 it reaches (0 = none): there the whole
+  // frame goes back to the dump, the label to dump+0xe8 and, by the mask in
+  // dump+0xc (1 ebx, 2 esi, 4 edi), those registers to dump+0xec.., and the
+  // call returns 0. A real call never passes a probe.
+  const RESUME = 0xfffffffe;
 
   // Block tests: with `probe` ({at, dump}) the port stops where label `at`
   // starts and writes the frame bytes it has set (0x10..0xe7) to dump +
@@ -91,11 +102,27 @@
     const fm = frameMem(m, F);
     F.w32(0xec, out);
     F.w32(0xf0, flag);
+    let resume = null;
+    if (probe && (probe.at >>> 0) === RESUME) {
+      const d = probe.dump >>> 0;
+      for (let o = 0x10; o < 0xe8; o++) F.b.setUint8(o, m.u8((d + o) >>> 0));
+      const r = k => m.i32((d + 0xec + 4 * k) >>> 0);
+      resume = { at: m.u32((d + 0xe8) >>> 0), ebx: r(0), esi: r(1), edi: r(2), eax: r(3), ecx: r(4),
+        stops: [m.u32((d + 4) >>> 0), m.u32((d + 8) >>> 0)].filter(a => a !== 0) };
+    }
     try {
-      return run(m, fm, F, p, out >>> 0, flag & 0xff, probe);
+      return run(m, fm, F, p, out >>> 0, flag & 0xff, probe, resume);
     } catch (e) {
       if (!(e instanceof Stop)) throw e;
-      dumpFrame(m, F, probe);
+      if (!resume) {
+        dumpFrame(m, F, probe);
+        return 0;
+      }
+      const d = probe.dump >>> 0;
+      for (let o = 0x10; o < 0xe8; o++) m.w8((d + o) >>> 0, F.u8(o));
+      m.w32((d + 0xe8) >>> 0, e.at);
+      const mask = m.u32((d + 0xc) >>> 0);
+      ['ebx', 'esi', 'edi'].forEach((n, k) => { if (mask & (1 << k)) m.w32((d + 0xec + 4 * k) >>> 0, e.regs[n]); });
       return 0;
     }
   }
@@ -104,9 +131,13 @@
     for (let k = 0; k < 0x44; k += 4) m.w32((out + k) >>> 0, F.i32(0x34 + k));
   }
 
-  function run(m, fm, F, p, out, flag, probe) {
+  function run(m, fm, F, p, out, flag, probe, resume) {
     const at0 = probe ? probe.at : -1;
-    const lab = a => { if (a === at0) throw new Stop(); };
+    const stops = resume ? resume.stops : [];
+    const lab = a => {
+      if (a === at0) throw new Stop();
+      if (stops.length && stops.includes(a)) throw new Stop(a, { ebx, esi, edi });
+    };
     const mt = () => m.u32(p + 0x68);
     const ver = () => m.u16(mt() + 6);
     // The width of the facing test of the crosses: F+0x9c (short), at
@@ -299,6 +330,7 @@
     const clampX = x => (x < 0xa ? 0xa : (x > ((m.i32(p + 0x7c) - 0xa) | 0) ? (m.i32(p + 0x7c) - 0xa) | 0 : x));
     const clampY = y => (y < 0xa ? 0xa : (y > ((m.i32(p + 0x78) - 0xa) | 0) ? (m.i32(p + 0x78) - 0xa) | 0 : y));
     let ecx = 0;
+    if (resume) ({ at, ebx, esi, edi, eax, ecx } = resume);
     for (;;) {
       switch (at) {
         case 0x912020: {
@@ -2187,9 +2219,10 @@
           } else edi = F.i32(0x28);
           // a long ball for a runner when time is short (F+0x14 above 3000 kept)
           {
-            const team = m.u32(p + 0x6c);
-            if (m.u8(p + 0x8ad) || !(ebx < 4000) || m.u8(p + 0x8af) || m.u8(m.u32(team + 0x444) + 0x890) ||
-                m.u8(team + 0x570) || F.u8(0x12)) { at = 0x917649; continue; }
+            // the team (+0x6c) is read only once the player's own tests pass
+            const team = () => m.u32(p + 0x6c);
+            if (m.u8(p + 0x8ad) || !(ebx < 4000) || m.u8(p + 0x8af) || m.u8(m.u32(team() + 0x444) + 0x890) ||
+                m.u8(team() + 0x570) || F.u8(0x12)) { at = 0x917649; continue; }
           }
           if (A.pressureField(m, p, 0x8b0, false) !== 0 && !(A.pressureField(m, p, 0x8b0, false) < edi)) { at = 0x917649; continue; }
           if ((A.flagWithLine(m, esi, 0x882, 0x38) & 0xffff) && edi < 0x1e && m.u8(p + 0xb28) === 0) { at = 0x917649; continue; }

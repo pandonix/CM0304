@@ -38,7 +38,10 @@ const inDump = b => st.dumps.some(d => b >= d && b < d + DUMP_SIZE);
 // A resume probe (dump dword 0 RESUME) enters the port at a label; the
 // original, replayed by readcheck.py without the generator's hook, runs
 // from the start instead, so its reads say nothing about the port's.
+// readcheck.py does put the hooks of 00912020's resume probes (P3-F4,
+// groups_p3f3.plain_hooks) on its machine: those cases are checked.
 const RESUME = 0xfffffffe;
+const RESUMED_OK = new Set(['00912020']);
 const inRange = a => { for (let i = 0; i < st.lo.length; i++) if (a >= st.lo[i] && a < st.hi[i]) return true; return false; };
 // The innermost three src/core frames, memory-view wrappers (mm.i32,
 // fm.u32, Frame.i32 ...) skipped. null for a read made by the test harness
@@ -163,7 +166,7 @@ for (const f of fs.readdirSync(out).filter(x => x.endsWith('.reads.json')).sort(
     for (const [a, hx] of c.changes) for (let i = 0; i < hx.length / 2; i++) st.ok.add(a + i);
     st.written = new Set();
     st.extra = [];
-    if (c.calls.some(call => probeDumps(call.args).some(d => m.u32(d) === RESUME))) { resumed++; continue; }
+    if (c.calls.some(call => !RESUMED_OK.has(call.fn) && probeDumps(call.args).some(d => m.u32(d) === RESUME))) { resumed++; continue; }
     let err = null;
     for (const call of c.calls) {
       const port = PORTS[call.fn];

@@ -68,8 +68,18 @@ HIST_BYTES = 0x10680
 NUDGE_PROBE = (0x00921510, 0x50334336, 0x008d0750)
 
 
+# The resume probes of groups_p3f3 (P3-F4): a call of 00912020 with (out,
+# flag, PROBE, dump) and RESUME in the dump enters at a label with the
+# dump's frame; the generator's hooks do it, put on the bare machine here.
+PASS_PROBE = (0x00912020, 0x50334632, 0xfffffffe)
+
+
 def call_case(mc, call, **kw):
     fn, args = int(call['fn'], 16), call['args']
+    if (fn == PASS_PROBE[0] and len(args) == 4 and args[2] == PASS_PROBE[1]
+            and mc.u32(args[3]) == PASS_PROBE[2]):
+        import groups_p3f3
+        groups_p3f3.plain_hooks(mc)
     if fn == NUDGE_PROBE[0] and len(args) == 7 and args[0] == NUDGE_PROBE[1]:
         eax, x = mc.call(NUDGE_PROBE[2], args[2:], ecx=call['ecx'], **kw)
         mc.write(args[1], (eax & 0xffffffff).to_bytes(4, 'little'))
