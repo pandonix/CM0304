@@ -362,6 +362,422 @@
     };
     let eax = 0;        // +0x8f4 from 00950759 into 0094cc1a
     let pushed = 0;     // an argument pushed before a jump to the call that takes it
+    // ---- 0095399d..009573fd: the man he presses (+0xaac) -------------------
+    // The original repeats these pieces (his man / not his man, the line
+    // flag, the restart orders); each copy's own differences stay in its case.
+    //
+    // The tick to place him at: the ball's last tick (00958740) or his
+    // +0x34, the later; where he is then (008c6af0) into F+0x28 / F+0x20.
+    const lateTick = () => {
+      const s34 = m.i32(m.u32(p + 0xaac) + 0x34);
+      return (B.lastTick(m, ball()) | 0) > s34 ? B.lastTick(m, ball()) | 0 : s34;
+    };
+    const manPoint = t => S.positionNoByte(fm, m.u32(p + 0xaac), FBASE + 0x28, FBASE + 0x20, FBASE + 0x60,
+      FBASE + 0x30, FBASE + 0x4c, t);
+    // y (esi, F+0x20) drawn towards his own y when he is goal-side of it
+    // (the +0xb9c draw: all the way), then with him near the far end kept
+    // short of our y and of the spot / 0xb4 from the end.
+    const manY = () => {
+      const a = m.u32(p + 0xaac);
+      esi = F.i32(0x20);
+      const ay = m.i32(a + 0x4c);
+      if (m.u8(a + 0x5b) !== 0) {
+        if (ay > esi) {
+          if (H.rollField(m, p, 0xb9c, 2) !== 0) esi = m.i32(m.u32(p + 0xaac) + 0x4c);
+          else {
+            const r = R.randLogged(m, p, (m.i32(m.u32(p + 0xaac) + 0x4c) - F.i32(0x20)) | 0);
+            esi = (F.i32(0x20) + r) | 0;
+          }
+          F.w32(0x20, esi);
+        }
+        edi = m.i32(p + 0x4c);
+        if (esi < edi && (A.nearFarEnd(m, m.u32(p + 0xaac), m.i32(m.u32(p + 0xaac) + 0x4c), 300) & 0xff)) {
+          const sy = m.i32(mt() + 0x6d4), e = (m.i32(p + 0x78) - 0xb4) | 0;
+          const hi = sy > e ? sy : e;
+          const lim = edi < hi ? edi : hi;
+          if (!(esi > lim)) { esi = lim; F.w32(0x20, esi); }
+        }
+      } else {
+        if (ay < esi) {
+          if (H.rollField(m, p, 0xb9c, 2) !== 0) esi = m.i32(m.u32(p + 0xaac) + 0x4c);
+          else {
+            const y = m.i32(m.u32(p + 0xaac) + 0x4c);
+            const r = R.randLogged(m, p, (F.i32(0x20) - y) | 0);
+            esi = (F.i32(0x20) - r) | 0;
+          }
+          F.w32(0x20, esi);
+        }
+        edi = m.i32(p + 0x4c);
+        if (esi > edi && (A.nearFarEnd(m, m.u32(p + 0xaac), m.i32(m.u32(p + 0xaac) + 0x4c), 300) & 0xff)) {
+          const sy = m.i32(mt() + 0x6d4);
+          const lo = sy > 0xb4 ? 0xb4 : sy;
+          const lim = edi > lo ? edi : lo;
+          if (!(esi < lim)) { esi = lim; F.w32(0x20, esi); }
+        }
+      }
+    };
+    // ebx = F+0x28. On 0x199 F+0x24 at least 1; else without F+0x24 he
+    // goes to the point itself (true) when it is in the attacked box or
+    // without F+0x2c.
+    const manPick = () => {
+      ebx = F.i32(0x28);
+      if (m.i32(p + 0x8f4) === 0x199 && !(F.i32(0x24) > 1)) { F.w32(0x24, 1); return false; }
+      if (F.i32(0x24) !== 0) return false;
+      return (G.inAttackedBox(m, p, ebx, esi) & 0xff) !== 0 || F.i32(0x2c) === 0;
+    };
+    // The share of 100 for his point (ebx, esi) against a goal-side one:
+    // within 0xb4 of our goal 0x55 with our man of theirs at the crossing
+    // point (else 0x5f); farther 0x5f (with the +0xba4 draw, more as he
+    // faces our goal) less four times the pace he lacks with F+0x24.
+    const manShare = () => {
+      const x80 = m.i32(p + 0x80);
+      const d = B.distanceBetween(ebx, esi, x80, Mv.endYUnflipped(m, p)) | 0;
+      if (d < 0xb4) {
+        const c = m.u32(p + 0xac4);
+        return c !== 0 && m.u32(c + 0x6c) === m.u32(p + 0x70) && (KH.atCrossingPoint(m, c) & 0xff) ? 0x55 : 0x5f;
+      }
+      let v = 0x5f;
+      if (A.roll(m, p, 0xba4, 10) !== 0) {
+        const ey = Mv.endYUnflipped(m, p);
+        const h = Mv.headingTo(m, m.u32(p + 0xaac), m.i32(p + 0x80), ey);
+        const hd = i16(B.headingDifference(m, m.u16(m.u32(p + 0xaac) + 0x50), h));
+        v = (div((0xb4 - hd) | 0, 40) + 0x5f) | 0;
+      }
+      const a = m.u32(p + 0xaac);
+      const ps = m.i32(p + 0x348), as = m.i32(a + 0x348);
+      if (ps < as && F.i32(0x24) !== 0) v = (v + Math.imul((ps - as) | 0, 4)) | 0;
+      return v;
+    };
+    // Over 0x3c from him: 0xc - a fifth of the distance more.
+    const shareNear = v => {
+      const dd = S.distanceToPerson(m, p, m.u32(p + 0xaac), 1) | 0;
+      return dd > 0x3c ? (v + 0xc - div(dd, 5)) | 0 : v;
+    };
+    // The other side's +0x570 with his point outside the attacked box and
+    // a draw (F+0x24 or F+0x2c): 10 less.
+    const shareBox = v => {
+      ebx = m.u32(p + 0x70);
+      if (m.u8(ebx + 0x570) !== 0 && !(G.inAttackedBox(m, p, F.i32(0x28), F.i32(0x20)) & 0xff) &&
+          ((F.i32(0x24) + F.i32(0x2c)) | 0) !== 0) return (v - 0xa) | 0;
+      return v;
+    };
+    // At least 0x5a for his man (008f6660) or our +0xaa8 with the +0xc68
+    // 0x20000 bit, else at least 0x50.
+    const shareFloor = v => {
+      const a = m.u32(p + 0xaac);
+      if (H.isMyMan(m, p, a) & 0xff) return v > 0x5a ? v : 0x5a;
+      if (H.c68Bit20000(m, p) !== 0 && a === m.u32(p + 0xaa8)) return v > 0x5a ? v : 0x5a;
+      return v > 0x50 ? v : 0x50;
+    };
+    // The goal-side x (F+0x3c the end y): between him and the goal middle
+    // (half way when he is near the far end over 0x64 from it, else a
+    // third), with `wide` over 1 the spin drift 0x28 towards the spot, else
+    // the middle (with `cross` moved 0x28 to the spot's side for our man of
+    // theirs at the crossing point).
+    const manGoalX = (wide, cross) => {
+      F.w32(0x3c, Mv.endYUnflipped(m, p));
+      const a = m.u32(p + 0xaac);
+      if (AP.notInOwnEndBox(m, a) & 0xff) {
+        if ((A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff) &&
+            absd(m, (m.i32(a + 0x4c) - Mv.endYFlipped(m, a)) | 0) > 0x64) {
+          return div((m.i32(m.u32(p + 0xaac) + 0x48) + m.i32(p + 0x80)) | 0, 2);
+        }
+        const ax = m.i32(m.u32(p + 0xaac) + 0x48);
+        return div((ax + m.i32(p + 0x80) * 2) | 0, 3);
+      }
+      if (wide > 1) {
+        const t = mt();
+        const sy = m.i32(t + 0x6d4), sx = m.i32(t + 0x6d0);
+        ebx = m.i32(p + 0x80);
+        return (B.spinDriftX(m, KP.angleFull(m, ebx, F.i32(0x3c), sx, sy), 0x28) + ebx) | 0;
+      }
+      if (!cross) return m.i32(p + 0x80);
+      const c = m.u32(p + 0xac4);
+      let x = m.i32(p + 0x80);
+      if (c !== 0 && m.u32(c + 0x6c) === m.u32(p + 0x70) && (KH.atCrossingPoint(m, c) & 0xff)) {
+        const sx = m.i32(mt() + 0x6d0);
+        ebx = m.i32(p + 0x80);
+        x = (x + (sx >= ebx ? 0x28 : -0x28)) | 0;
+      }
+      return x;
+    };
+    // The mix of his point and the goal-side one by `share` into +0x8bc /
+    // +0x8c0 (returned).
+    const manMix = (share, x) => {
+      const ec = (0x64 - share) | 0;
+      m.w32(p + 0x8bc, div((Math.imul(ec, x) + Math.imul(share, F.i32(0x28))) | 0, 100));
+      const y = div((Math.imul(ec, F.i32(0x3c)) + Math.imul(share, F.i32(0x20))) | 0, 100);
+      m.w32(p + 0x8c0, y);
+      return y;
+    };
+    // Half way to the run target (009260a0 into F+0x28 / F+0x20).
+    const halfway = () => {
+      RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+      m.w32(p + 0x8bc, (div(m.i32(p + 0x8bc), 2) + div(F.i32(0x28), 2)) | 0);
+      m.w32(p + 0x8c0, (div(F.i32(0x20), 2) + div(m.i32(p + 0x8c0), 2)) | 0);
+    };
+    // y +0x8c0 kept k (0x3c, 0x78 without +0xc78 0x10000) behind the spot
+    // (or the spot and the ball's +0x34 with the ball's 0x3f20 flag) and,
+    // from 0xd5, ahead of the run target's y (F+0x5c, 009260a0 into F+0x6c
+    // / F+0x5c), before 0xd5 within 0xc8 of the end.
+    const clampD5 = () => {
+      const k = (m.u32(p + 0xc78) & 0x10000) ? 0x3c : 0x78;
+      const late = m.u16(mt() + 6) >= 0xd5;
+      if (late) RT.targetPoint(fm, p, FBASE + 0x6c, FBASE + 0x5c, 0);
+      const t = mt();
+      const b = m.u32(t + 0x68);
+      let y = m.i32(p + 0x8c0);
+      if (fl()) {
+        let e;
+        if (Q.ballFlag3f20(m, b) & 0xff) {
+          const sy = m.i32(t + 0x6d4), by = m.i32(b + 0x34);
+          e = ((sy < by ? sy : by) - k) | 0;
+        } else e = (m.i32(t + 0x6d4) - k) | 0;
+        const c = late ? F.i32(0x5c) : 0xc8;
+        const lim = e < c ? e : c;
+        y = m.i32(p + 0x8c0);
+        if (!(y > lim)) y = lim;
+      } else {
+        let e;
+        if (Q.ballFlag3f20(m, b) & 0xff) {
+          const sy = m.i32(t + 0x6d4), by = m.i32(b + 0x34);
+          e = ((sy > by ? sy : by) + k) | 0;
+        } else e = (m.i32(t + 0x6d4) + k) | 0;
+        const c = late ? F.i32(0x5c) : (m.i32(p + 0x78) - 0xc8) | 0;
+        const lim = e > c ? e : c;
+        y = m.i32(p + 0x8c0);
+        if (!(y < lim)) y = lim;
+      }
+      m.w32(p + 0x8c0, y);
+    };
+    // 00954408 / 0095620b: with the line flag, the man's x half way to
+    // his +0x38 outside his own end box, or that point 0x12c or more from
+    // the spot in x and farther from our middle than the spot (with
+    // F+0x2c): he is dropped (true) beyond 0x78 of our run target, or (the
+    // man he presses not us) pressed by someone pressed by him back, or
+    // within 0x14 of him, or pressed over 0x14, with +0x9b8 over 1.
+    const reachOut = () => {
+      if (!(A.flagWithLine(m, p, 0x882, 6) & 0xffff)) return false;
+      const c = m.u32(p + 0xaac);
+      const hx = (div(m.i32(c + 0x48), 2) + div(m.i32(c + 0x38), 2)) | 0;
+      if (!(AP.xNotInOwnEndBox(m, c, hx) & 0xff)) {
+        if (absd(m, (hx - m.i32(mt() + 0x6d0)) | 0) < 0x12c) return false;
+        const c1 = m.u32(p + 0xaac);
+        const h1 = (div(m.i32(c1 + 0x48), 2) + div(m.i32(c1 + 0x38), 2)) | 0;
+        const a = absd(m, (h1 - m.i32(p + 0x80)) | 0);
+        const b = absd(m, (m.i32(mt() + 0x6d0) - m.i32(p + 0x80)) | 0);
+        if (!(a > b) || F.i32(0x2c) === 0) return false;
+      }
+      {
+        const a = m.u32(p + 0xaac);
+        if ((H.targetDistance(m, p, m.i32(a + 0x48), m.i32(a + 0x4c)) | 0) > 0x78) return true;
+      }
+      if ((A.pressureField(m, m.u32(p + 0xaac), 0x8b4, false) >>> 0) === p) return false;
+      const e = m.u32(p + 0xaac);
+      const f = A.pressureField(m, e, 0x8b4, false) >>> 0;
+      if ((A.pressureField(m, f, 0x8b4, false) >>> 0) !== e) {
+        const g = A.pressureField(m, e, 0x8b4, false) >>> 0;
+        if (!((S.distanceToPerson(m, m.u32(p + 0xaac), g, 1) | 0) < 0x14) &&
+            !((A.pressureField(m, m.u32(p + 0xaac), 0x8b0, false) | 0) > 0x14)) return false;
+      }
+      return m.i8(m.u32(p + 0xaac) + 0x9b8) > 1;
+    };
+    // 00954570 / 00956344: he stays on the man a (true) when a is the
+    // other side's +0x530 past his +0x84 with our +0x56c under 5, or we act
+    // on him (the set, +0x906), or a restart order is pending; else only
+    // with the other side's +0x570, a not near his own end, within 0xb4
+    // of us (and in y).
+    const stayOn = a => {
+      if (a === m.u32(m.u32(p + 0x70) + 0x530) && (A.pastOf84(m, a, m.i32(a + 0x4c)) & 0xff) &&
+          m.i32(team() + 0x56c) < 5) return true;
+      if ((A.actionInSet(m.i32(p + 0x8f4)) & 0xff) && m.u8(p + 0x906) === m.u8(a + 0x830)) return true;
+      if (m.i32(mt() + 0x5ec0) !== 0) {
+        const v = m.i32(p + 0x8f4);
+        if (v === 0x70e || v === 0x6aa || v === 0x5df || v === 0x51b || v === 0x457) return true;
+      }
+      if (m.u8(m.u32(p + 0x70) + 0x570) === 0) return false;
+      if (A.nearOwnEnd(m, a, m.i32(a + 0x4c), 0x1c2) & 0xff) return false;
+      if ((S.distanceToPerson(m, p, a, 1) | 0) > 0xb4) return false;
+      return !(absd(m, (m.i32(m.u32(p + 0xaac) + 0x4c) - m.i32(p + 0x4c)) | 0) > 0xb4);
+    };
+    // 00954661 / 00956438 (without the line flag): the spot not short of
+    // his +0x84 (without the 0x60 flag) nor near our end, no F+0x44 act on
+    // him, and no other side's +0x570: false (drop him).
+    const spotOn = () => {
+      if (!(QC.hasFlag60(m, p) & 0xffff) && (A.shortOf84(m, p, m.i32(mt() + 0x6d4)) & 0xff)) return true;
+      if (A.nearOwnEnd(m, p, m.i32(mt() + 0x6d4), 0x1c2) & 0xff) return true;
+      if (F.i32(0x44) !== 0 && (A.actionInSet(m.i32(p + 0x8f4)) & 0xff) &&
+          m.u8(p + 0x906) === m.u8(m.u32(p + 0xaac) + 0x830)) return true;
+      return m.u8(m.u32(p + 0x70) + 0x570) !== 0;
+    };
+    // 009546fb / 009564c6: the offside judgement on him (008ca8c0 into
+    // F+0x38): dropped (true) over 10 facing him within 0x4b, or over -10
+    // with him 10 past our line.
+    const offsideOut = () => {
+      S.judgeOffside(fm, p, m.u32(p + 0xaac), FBASE + 0x38, 0);
+      const a = m.u32(p + 0xaac);
+      const f = A.facing(m, p, m.i32(a + 0x48), m.i32(a + 0x4c), 0x4b, 0) & 0xff;
+      const g = F.i32(0x38);
+      if (f && g > 0xa) return true;
+      if (!(g > -0xa)) return false;
+      if (fl()) return m.i32(m.u32(p + 0xaac) + 0x4c) < ((m.i32(team() + 0x578) - 0xa) | 0);
+      return m.i32(m.u32(p + 0xaac) + 0x4c) > ((m.i32(team() + 0x578) + 0xa) | 0);
+    };
+    // 009547ee / 009565a1: dropped (true) when, his +0x3c near the far end
+    // with F+0x24, he faces over 0x5a away from our goal (+0x58) without
+    // the 0x60 flag or without our man near the far end; when his +0x38 is
+    // over 0x78 from his x and ours; or with the spot's y and our middle in
+    // the attacked box, the spot outside our end box, a man of ours, he
+    // over 0xfa from his goal, outside the far box at +0x38 / +0x3c, with
+    // the line flag.
+    const turnedOut = () => {
+      {
+        const a = m.u32(p + 0xaac);
+        if ((A.nearFarEnd(m, p, m.i32(a + 0x3c), 300) & 0xff) && F.i32(0x24) !== 0) {
+          const x80 = m.i32(p + 0x80);
+          const h = Mv.headingTo(m, a, x80, Mv.endYUnflipped(m, p));
+          if (i16(B.headingDifference(m, m.u16(m.u32(p + 0xaac) + 0x58), h)) > 0x5a) {
+            if (!(QC.hasFlag60(m, m.u32(p + 0xaac)) & 0xffff)) return true;
+            const c = m.u32(p + 0xac4);
+            if (c === 0 || !(A.nearFarEnd(m, c, m.i32(c + 0x4c), 300) & 0xff)) return true;
+          }
+        }
+      }
+      {
+        const b = m.u32(p + 0xaac);
+        if (absd(m, (m.i32(b + 0x38) - m.i32(b + 0x48)) | 0) > 0x78) {
+          const b1 = m.u32(p + 0xaac);
+          if (absd(m, (m.i32(b1 + 0x38) - m.i32(p + 0x48)) | 0) > 0x78) return true;
+        }
+      }
+      const t = mt();
+      const sy = m.i32(t + 0x6d4);
+      if (!(G.inAttackedBox(m, p, m.i32(p + 0x80), sy) & 0xff)) return false;
+      if (!(AP.xNotInOwnEndBox(m, p, m.i32(t + 0x6d0)) & 0xff)) return false;
+      if (m.u32(p + 0xac4) === 0) return false;
+      if (!((A.toGoal(m, m.u32(p + 0xaac), false) | 0) > 0xfa)) return false;
+      const a2 = m.u32(p + 0xaac);
+      if (A.farBox(m, a2, m.i32(a2 + 0x38), m.i32(a2 + 0x3c), 0xb4, 0xdc) & 0xff) return false;
+      return (A.flag882Any(m, p, 6) & 0xffff) !== 0;
+    };
+    // 00955235 / 00956d8f: our keeper k (F+0x6c) to the line (true):
+    // without the kick flag, the spot near our end, k out of his box, the
+    // ball in our box, k over 0x64 nearer his goal than we are to ours, or
+    // our man of theirs farther from his goal than we (under 0x96) are.
+    const keeperGo = k => {
+      if (m.u8(p + 0xaa7) !== 0) return false;
+      if (!(A.nearOwnEnd(m, p, m.i32(mt() + 0x6d4), 0x1c2) & 0xff)) return false;
+      const g = A.toGoal(m, p, true) | 0;
+      if (S.ownBox(m, k, m.i32(k + 0x48), m.i32(k + 0x4c)) & 0xff) return false;
+      if (!(Q.ballInBox(m, ball(), m.u32(p + 0x6c), true) & 0xff)) return false;
+      if (((g - 0x64) | 0) < (A.toGoal(m, k, true) | 0)) return true;
+      const c = m.u32(p + 0xac4);
+      if (c === 0 || m.u32(c + 0x6c) !== m.u32(p + 0x70)) return false;
+      return g < (A.toGoal(m, c, false) | 0) && g < 0x96;
+    };
+    // To the line in front of the keeper: x scaled 0x3c over the width
+    // less 0x1e, y our end.
+    const keeperLine = () => {
+      m.w32(p + 0x8bc, (div(Math.imul(F.i32(0x28), 0x3c), m.i32(p + 0x7c)) + m.i32(p + 0x80) - 0x1e) | 0);
+      m.w32(p + 0x8c0, Mv.endYUnflipped(m, p));
+    };
+    // 009552ff / 00956e48: the pace to the point F+0x28 / F+0x20: full
+    // (008c6280) on the 0x400000 instruction with the kick flag, the other
+    // side's +0x570 near the far end, the far box, the attacked box, with
+    // the line flag nearer our goal than we are (F+0x3c), over 0x12c away,
+    // or with F+0x2c past us and the other side's +0x530 with our +0x52c
+    // within 0x32 of us in y; else 008c6300.
+    const pickPace = () => {
+      if ((A.managerInstruction(m, p, 0x400000, 0x2000000) & 0xff) && m.u8(p + 0xaa7) !== 0) return Mv.paceA(m, p);
+      const y = F.i32(0x20);
+      if (m.u8(team() + 0x570) !== 0 && (A.nearFarEnd(m, p, y, 0x1c2) & 0xff)) return Mv.paceA(m, p);
+      const x = m.i32(p + 0x8bc);
+      if (A.farBox(m, p, x, y, 0xb4, 0xdc) & 0xff) return Mv.paceA(m, p);
+      if (G.inAttackedBox(m, p, x, y) & 0xff) return Mv.paceA(m, p);
+      if ((A.flag882Any(m, p, 6) & 0xffff) && m.u8(p + 0xaa7) === 0 && F.i32(0x3c) !== 0) {
+        const x80 = m.i32(p + 0x80);
+        const d = B.distanceBetween(x, y, x80, Mv.endYUnflipped(m, p)) | 0;
+        if (d < (A.toGoal(m, p, true) | 0)) return Mv.paceA(m, p);
+      }
+      if ((Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) > 0x12c) return Mv.paceA(m, p);
+      const k = m.u32(team() + 0x52c);
+      if (absd(m, (m.i32(k + 0x4c) - m.i32(p + 0x4c)) | 0) < 0x32) {
+        const yy = m.i32(p + 0x8c0);
+        const past = fl()
+          ? yy > m.i32(p + 0x4c) && yy > m.i32(m.u32(m.u32(p + 0x70) + 0x530) + 0x4c)
+          : yy < m.i32(p + 0x4c) && yy < m.i32(m.u32(m.u32(p + 0x70) + 0x530) + 0x4c);
+        if (past && F.i32(0x2c) !== 0) return Mv.paceA(m, p);
+      }
+      return Mv.paceB(m, p);
+    };
+    // 00955485 / 00956fce: the distance d to the point (F+0x44, returned):
+    // the pace eased by d under 0xb4 with the kick flag (else under 0x78),
+    // from 0xd1 at most two thirds of d, at least 0x32, at most full.
+    const paceNear = () => {
+      const d = Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0;
+      F.w32(0x44, d);
+      if (m.u8(p + 0xaa7) !== 0 && d < 0xb4) {
+        const s = m.i32(p + 0x8c4);
+        m.w32(p + 0x8c4, div((div(Math.imul(s, d), 180) + s) | 0, 2));
+      } else if (d < 0x78) {
+        const s = (m.i32(p + 0x8c4) << 1) | 0;
+        m.w32(p + 0x8c4, div((div(Math.imul(s, d), 120) + s) | 0, 3));
+      }
+      if (m.u16(mt() + 6) >= 0xd1) {
+        const e = div((d + d) | 0, 3);
+        let v = m.i32(p + 0x8c4);
+        if (v >= e) v = e;
+        m.w32(p + 0x8c4, v);
+        if (!(v > 0x32)) v = 0x32;
+        m.w32(p + 0x8c4, v);
+        const pa = Mv.paceA(m, p) | 0;
+        const c = m.i32(p + 0x8c4);
+        m.w32(p + 0x8c4, c >= pa ? pa : c);
+      }
+      return d;
+    };
+    // 009557ea / 00957235: order 0x192; with the +0xb94 draw and the point
+    // past his +0x84, the margin to our line (008ccfc0, F+0x38) capped at
+    // 0xc8 (0x64 with our +0x570, or our man of theirs outside his end box
+    // near the far end), over -10: where the ball comes down from tick + 8
+    // (F+0x18 / F+0x14, 009581a0) and the heading to the point (F+0x1c,
+    // returned); the gap from the point to the line (or the ball, the
+    // farther) plus 10 in TEMP_B, at most the larger of F+0x38 and F+0x44;
+    // `pushed` the gap (0 under 0). null: to 00957562.
+    const lineDrift = () => {
+      m.w32(p + 0x8cc, 0x192);
+      if (A.roll(m, p, 0xb94, 2) === 0) return null;
+      if (!(A.pastOf84(m, p, m.i32(p + 0x8c0)) & 0xff)) return null;
+      const g = H.lineMargin(m, p, m.u32(p + 0x6c), p + 0x8c0, 0) | 0;
+      F.w32(0x38, g);
+      let tight = m.u8(team() + 0x570) !== 0;
+      if (!tight) {
+        const c = m.u32(p + 0xac4);
+        tight = c !== 0 && (AP.notInOwnEndBox(m, c) & 0xff) !== 0 &&
+          (A.nearFarEnd(m, c, m.i32(c + 0x4c), 0x1c2) & 0xff) !== 0;
+      }
+      const cap = tight ? 0x64 : 0xc8;
+      if (g >= cap) F.w32(0x38, cap);
+      else if (!(g > -0xa)) return null;
+      const t = mt();
+      const now8 = (m.i32(t + 0xb0) + 8) | 0;
+      const b = m.u32(t + 0x68);
+      const e = m.i32(b + 8);
+      B.pointAt(fm, b, now8 > e ? now8 : e, { x: FBASE + 0x18, y: FBASE + 0x14, h: FBASE + 0x34, tag: FBASE + 0x50 });
+      const h = Mv.headingTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0));
+      F.w32(0x1c, h);
+      const line = m.i32(m.u32(p + 0x70) + 0x578);
+      const f14 = F.i32(0x14);
+      let v;
+      if (fl()) v = (m.i32(p + 0x8c0) - (f14 > line ? f14 : line) + 0xa) | 0;
+      else v = ((f14 >= line ? line : f14) - m.i32(p + 0x8c0) + 0xa) | 0;
+      m.w32(TEMP_B, v);
+      const f38 = F.i32(0x38), f44 = F.i32(0x44);
+      const mx = f38 > f44 ? f38 : f44;
+      if (!(v < mx)) { v = mx; m.w32(TEMP_B, v); }
+      pushed = v < 0 ? 0 : v;
+      return h;
+    };
     let at = 0x94a690;
     for (;;) {
       switch (at) {
@@ -3052,6 +3468,10 @@
           if (m.u8(team() + 0x570) !== 0) { at = 0x951636; continue; }
           if (m.u8(p + 0x9ba) !== 0) { at = 0x951636; continue; }
           if (((m.i32(ebx + 0xb0) - m.i32(ebx + 0x5ed0)) | 0) >= 0x50) { at = 0x951636; continue; }
+          at = 0x951607; continue;
+        }
+        // The target jittered by -20..20 (also from 009559d6).
+        case 0x951607: {
           const r = R.randRangeLogged(m, p, -0x14, 0x14);
           edi = (m.i32(p + 0x8bc) + r) | 0;
           m.w32(p + 0x8bc, edi);
@@ -3956,141 +4376,32 @@
             if (!(A.actionInSet(m.i32(p + 0x8f4)) & 0xff)) { at = 0x954118; continue; }
             if (m.u8(p + 0x906) !== m.u8(ebx + 0x830)) { at = 0x954118; continue; }
           }
-          {
-            const s34 = m.i32(m.u32(p + 0xaac) + 0x34);
-            let t;
-            if ((B.lastTick(m, ball()) | 0) > s34) t = B.lastTick(m, ball()) | 0;
-            else t = s34;
-            S.positionNoByte(fm, m.u32(p + 0xaac), FBASE + 0x28, FBASE + 0x20, FBASE + 0x60, FBASE + 0x30, FBASE + 0x4c, t);
-          }
-          {
-            const a = m.u32(p + 0xaac);
-            esi = F.i32(0x20);
-            const ay = m.i32(a + 0x4c);
-            if (m.u8(a + 0x5b) !== 0) {
-              if (ay > esi) {
-                if (H.rollField(m, p, 0xb9c, 2) !== 0) esi = m.i32(m.u32(p + 0xaac) + 0x4c);
-                else {
-                  const r = R.randLogged(m, p, (m.i32(m.u32(p + 0xaac) + 0x4c) - F.i32(0x20)) | 0);
-                  esi = (F.i32(0x20) + r) | 0;
-                }
-                F.w32(0x20, esi);
-              }
-              edi = m.i32(p + 0x4c);
-              if (esi < edi && (A.nearFarEnd(m, m.u32(p + 0xaac), m.i32(m.u32(p + 0xaac) + 0x4c), 300) & 0xff)) {
-                const sy = m.i32(mt() + 0x6d4), e = (m.i32(p + 0x78) - 0xb4) | 0;
-                const hi = sy > e ? sy : e;
-                const lim = edi < hi ? edi : hi;
-                if (!(esi > lim)) { esi = lim; F.w32(0x20, esi); }
-              }
-            } else {
-              if (ay < esi) {
-                if (H.rollField(m, p, 0xb9c, 2) !== 0) esi = m.i32(m.u32(p + 0xaac) + 0x4c);
-                else {
-                  const y = m.i32(m.u32(p + 0xaac) + 0x4c);
-                  const r = R.randLogged(m, p, (F.i32(0x20) - y) | 0);
-                  esi = (F.i32(0x20) - r) | 0;
-                }
-                F.w32(0x20, esi);
-              }
-              edi = m.i32(p + 0x4c);
-              if (esi > edi && (A.nearFarEnd(m, m.u32(p + 0xaac), m.i32(m.u32(p + 0xaac) + 0x4c), 300) & 0xff)) {
-                const sy = m.i32(mt() + 0x6d4);
-                const lo = sy > 0xb4 ? 0xb4 : sy;
-                const lim = edi > lo ? edi : lo;
-                if (!(esi < lim)) { esi = lim; F.w32(0x20, esi); }
-              }
-            }
-          }
-          ebx = F.i32(0x28);
-          if (m.i32(p + 0x8f4) === 0x199 && !(F.i32(0x24) > 1)) F.w32(0x24, 1);
-          else if (F.i32(0x24) === 0) {
-            if ((G.inAttackedBox(m, p, ebx, esi) & 0xff) || F.i32(0x2c) === 0) {
-              m.w32(p + 0x8bc, ebx);
-              at = 0x956d2d; continue;
-            }
-          }
+          manPoint(lateTick());
+          manY();
+          if (manPick()) { m.w32(p + 0x8bc, ebx); at = 0x956d2d; continue; }
           at = 0x953c36; continue;
         }
         // The share edi of 100 for the man's point (F+0x28, esi) against a
-        // goal-side one: 0x55 near our goal with our man of theirs at the
-        // crossing point, 0x5f (from toGoal-like heading terms and pace)
-        // farther than 0xb4; then by the distance to him, less 10 with the
-        // other side's +0x570 out of the box; at least 0x5a.
-        case 0x953c36: {
-          const x80 = m.i32(p + 0x80);
-          const d = B.distanceBetween(ebx, esi, x80, Mv.endYUnflipped(m, p)) | 0;
-          if (d < 0xb4) {
-            const c = m.u32(p + 0xac4);
-            if (c !== 0 && m.u32(c + 0x6c) === m.u32(p + 0x70) && (KH.atCrossingPoint(m, c) & 0xff)) edi = 0x55;
-            else edi = 0x5f;
-            at = 0x953d2d; continue;
-          }
-          edi = 0x5f;
-          if (A.roll(m, p, 0xba4, 10) !== 0) {
-            const ey = Mv.endYUnflipped(m, p);
-            const h = Mv.headingTo(m, m.u32(p + 0xaac), m.i32(p + 0x80), ey);
-            const hd = i16(B.headingDifference(m, m.u16(m.u32(p + 0xaac) + 0x50), h));
-            edi = (div((0xb4 - hd) | 0, 40) + 0x5f) | 0;
-          }
-          {
-            const a = m.u32(p + 0xaac);
-            const ps = m.i32(p + 0x348), as = m.i32(a + 0x348);
-            if (ps < as && F.i32(0x24) !== 0) edi = (edi + Math.imul((ps - as) | 0, 4)) | 0;
-          }
+        // goal-side one (manShare).
+        case 0x953c36:
+          edi = manShare();
           at = 0x953d2d; continue;
-        }
         // Then the goal-side point: x between the goal middle and him (by
         // his gap to his end over 0x64), or the spin drift towards the spot
         // (F+0x24 over 1), or the middle moved 0x28 to the spot's side for
         // our man of theirs at the crossing point; a +-0x14 draw without
         // the F+0x24 draw. The mix into +0x8bc / +0x8c0, y kept 0x3c (0x78
         // without +0xc78 0x10000) behind the spot or ball, within 0xc8 of
-        // the end; without F+0x24 009560e3, without the kick flag 0095607a;
-        // with it (the man not near the far end) halfway to the target point.
-        case 0x953d2d: {
-          {
-            const dd = S.distanceToPerson(m, p, m.u32(p + 0xaac), 1) | 0;
-            if (dd > 0x3c) edi = (edi + 0xc - div(dd, 5)) | 0;
-          }
-          ebx = m.u32(p + 0x70);
-          if (m.u8(ebx + 0x570) !== 0 && !(G.inAttackedBox(m, p, F.i32(0x28), F.i32(0x20)) & 0xff) &&
-              ((F.i32(0x24) + F.i32(0x2c)) | 0) !== 0) edi = (edi - 0xa) | 0;
+        // the end; without F+0x24 009560e3, without the kick flag 0095607a,
+        // else 00954074. (00955d37 is the same code.)
+        case 0x953d2d:
+        case 0x955d37: {
+          edi = shareNear(edi);
+          edi = shareBox(edi);
           if (!(edi > 0x5a)) edi = 0x5a;
-          F.w32(0x3c, Mv.endYUnflipped(m, p));
-          esi = m.u32(p + 0xaac);
-          {
-            const a = esi;
-            if (AP.notInOwnEndBox(m, a) & 0xff) {
-              if ((A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff) &&
-                  absd(m, (m.i32(a + 0x4c) - Mv.endYFlipped(m, a)) | 0) > 0x64) {
-                esi = div((m.i32(m.u32(p + 0xaac) + 0x48) + m.i32(p + 0x80)) | 0, 2);
-              } else {
-                const ax = m.i32(m.u32(p + 0xaac) + 0x48);
-                esi = div((ax + m.i32(p + 0x80) * 2) | 0, 3);
-              }
-            } else if (F.i32(0x24) > 1) {
-              const t = mt();
-              const sy = m.i32(t + 0x6d4), sx = m.i32(t + 0x6d0);
-              ebx = m.i32(p + 0x80);
-              esi = (B.spinDriftX(m, KP.angleFull(m, ebx, F.i32(0x3c), sx, sy), 0x28) + ebx) | 0;
-            } else {
-              const c = m.u32(p + 0xac4);
-              esi = m.i32(p + 0x80);
-              if (c !== 0 && m.u32(c + 0x6c) === ebx && (KH.atCrossingPoint(m, c) & 0xff)) {
-                const sx = m.i32(mt() + 0x6d0);
-                ebx = m.i32(p + 0x80);
-                esi = (esi + (sx >= ebx ? 0x28 : -0x28)) | 0;
-              }
-            }
-          }
+          esi = manGoalX(F.i32(0x24), true);
           if (A.roll(m, p, 0xba4, 10) === 0) esi = (esi + R.randRangeLogged(m, p, -0x14, 0x14)) | 0;
-          {
-            const ec = (0x64 - edi) | 0;
-            m.w32(p + 0x8bc, div((Math.imul(ec, esi) + Math.imul(edi, F.i32(0x28))) | 0, 100));
-            esi = div((Math.imul(ec, F.i32(0x3c)) + Math.imul(edi, F.i32(0x20))) | 0, 100);
-            m.w32(p + 0x8c0, esi);
-          }
+          esi = manMix(edi, esi);
           if (m.u8(m.u32(p + 0xaac) + 0x8a2) === 0) {
             F.w32(0x48, 0x3c);
             if (!(m.u32(p + 0xc78) & 0x10000)) F.w32(0x48, 0x78);
@@ -4119,20 +4430,25 @@
           }
           if (F.i32(0x24) === 0) { at = 0x9560e3; continue; }
           if (m.u8(p + 0xaa7) === 0) { at = 0x95607a; continue; }
-          {
-            const a = m.u32(p + 0xaac);
-            if (A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff) { at = 0x9560e3; continue; }
-          }
-          RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
-          m.w32(p + 0x8bc, (div(m.i32(p + 0x8bc), 2) + div(F.i32(0x28), 2)) | 0);
-          m.w32(p + 0x8c0, (div(F.i32(0x20), 2) + div(m.i32(p + 0x8c0), 2)) | 0);
+          at = 0x954074; continue;
+        }
+        // With the man near the far end 009560e3; else half way to the run
+        // target.
+        case 0x954074: {
+          const a = m.u32(p + 0xaac);
+          if (A.nearFarEnd(m, a, m.i32(a + 0x4c), 300) & 0xff) { at = 0x9560e3; continue; }
+          halfway();
           at = 0x9560e3; continue;
         }
         // (from 0095610a) 0x199 at 4 with +0x9ba (0x1400 without), his
         // +0x830.
         case 0x9540db:
           m.w32(p + 0x8d8, m.u8(p + 0x9ba) !== 0 ? 4 : 0x1400);
+          at = 0x9540f7; continue;
+        case 0x9540f7:
           m.w32(p + 0x8cc, 0x199);
+          at = 0x954101; continue;
+        case 0x954101:
           m.w8(p + 0x8de, m.u8(m.u32(p + 0xaac) + 0x830));
           at = 0x957562; continue;
         // The man he presses (+0xaac in ebx) not his man: none, his man
@@ -4217,6 +4533,403 @@
             }
           }
           at = 0x954408; continue;
+        }
+        // The man he presses (not his man, F+0x11..0x13 set): out of reach
+        // with the line flag (reachOut): 00955208.
+        case 0x954408:
+          if (reachOut()) { at = 0x955208; continue; }
+          at = 0x954534; continue;
+        // He stays on him near the far end, with F+0x11 / 0x12 / 0x13, or
+        // as stayOn says; else 00955208.
+        case 0x954534: {
+          ebx = m.u32(p + 0xaac);
+          if (A.nearFarEnd(m, ebx, m.i32(ebx + 0x4c), 300) & 0xff) { at = 0x954651; continue; }
+          if (F.u8(0x11) !== 0 || F.u8(0x12) !== 0 || F.u8(0x13) !== 0) { at = 0x954651; continue; }
+          if (!stayOn(ebx)) { at = 0x955208; continue; }
+          at = 0x954651; continue;
+        }
+        // Without the line flag nor F+0x11, spotOn; then offsideOut; on
+        // 0x192 (the man not near the far end, no other side's +0x570, no
+        // F+0x11..0x13) only with the line flag and he nearer his goal than
+        // we are to ours; then turnedOut. Each drops him: 00955208.
+        case 0x954651: {
+          if (!(A.flag882Any(m, p, 6) & 0xffff) && F.u8(0x11) === 0 && !spotOn()) { at = 0x955208; continue; }
+          if (offsideOut()) { at = 0x955208; continue; }
+          esi = m.u32(p + 0xaac);
+          if (!(A.nearFarEnd(m, esi, m.i32(esi + 0x4c), 300) & 0xff) && m.i32(p + 0x8f4) === 0x192 &&
+              m.u8(m.u32(p + 0x70) + 0x570) === 0 && F.u8(0x11) === 0 && F.u8(0x13) === 0 && F.u8(0x12) === 0) {
+            if (!(A.flag882Any(m, p, 6) & 0xffff)) { at = 0x955208; continue; }
+            const tg = A.toGoal(m, esi, false) | 0;
+            if (!((A.toGoal(m, p, true) | 0) > tg)) { at = 0x955208; continue; }
+          }
+          if (turnedOut()) { at = 0x955208; continue; }
+          // where he is when the ball comes down, the y draw (as 009539ad)
+          manPoint(lateTick());
+          manY();
+          if (manPick()) { at = 0x954b5f; continue; }
+          at = 0x954af5; continue;
+        }
+        // The share (esi) as at 00953c36, the distance and +0x570 terms,
+        // at least 0x5a (his man, or our +0xaa8 with +0xc68 0x20000) or
+        // 0x50; the goal-side x (edi) with a +-0x14 draw; the mix; with
+        // F+0x24 (and without the +0xc68 bit or with the kick flag) the
+        // point not near the far end for him, and not from 0xdb with the
+        // other side's +0x570 and F+0x12: half way to the run target. Then
+        // without his +0x8a2 the y bounds (clampD5): 009560e3.
+        case 0x954af5: {
+          esi = manShare();
+          esi = shareNear(esi);
+          esi = shareBox(esi);
+          esi = shareFloor(esi);
+          edi = manGoalX(F.i32(0x24), true);
+          if (A.roll(m, p, 0xba4, 10) === 0) edi = (edi + R.randRangeLogged(m, p, -0x14, 0x14)) | 0;
+          esi = manMix(esi, edi);
+          if (F.i32(0x24) !== 0 && (H.c68Bit20000(m, p) === 0 || m.u8(p + 0xaa7) !== 0) &&
+              !(A.nearFarEnd(m, m.u32(p + 0xaac), esi, 300) & 0xff) &&
+              !(m.u16(mt() + 6) >= 0xdb && m.u8(m.u32(p + 0x70) + 0x570) !== 0 && F.u8(0x12) !== 0)) halfway();
+          if (m.u8(m.u32(p + 0xaac) + 0x8a2) !== 0) { at = 0x9560e3; continue; }
+          clampD5();
+          at = 0x9560e3; continue;
+        }
+        // To his point (ebx, F+0x20) at full pace, 0x197 at 0x10.
+        case 0x954b5f:
+          m.w32(p + 0x8bc, ebx);
+          m.w32(p + 0x8c0, F.i32(0x20));
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, 0x197);
+          at = 0x954b90; continue;
+        case 0x954b90:
+          m.w8(p + 0x8de, m.u8(m.u32(p + 0xaac) + 0x830));
+          at = 0x957562; continue;
+        // No man to press: to the run target (F+0x28 / F+0x20); our keeper
+        // (F+0x6c) out with the ball in our box: to the line in front of
+        // him, 0x1ab.
+        case 0x955208: {
+          RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+          edi = F.i32(0x6c);
+          if (edi !== 0 && keeperGo(edi >>> 0)) {
+            keeperLine();
+            m.w32(p + 0x8cc, 0x1ab);
+            at = 0x9552e3; continue;
+          }
+          m.w32(p + 0x8bc, F.i32(0x28));
+          m.w32(p + 0x8c0, F.i32(0x20));
+          m.w32(p + 0x8c4, pickPace());
+          edi = paceNear();
+          at = 0x95557c; continue;
+        }
+        case 0x9552e3:
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x1000);
+          at = 0x957562; continue;
+        // +0x8d8 (edi the distance): near the far end (with the other
+        // side's +0x570, or the 0x60 flag and the kick flag) 0x1000 within
+        // 0x78, else 0x4010.
+        case 0x95557c:
+          if (m.u8(team() + 0x570) === 0) {
+            if (!(QC.hasFlag60(m, p) & 0xffff)) { at = 0x9555d4; continue; }
+            if (m.u8(p + 0xaa7) === 0) { at = 0x9555de; continue; }
+          }
+          if (!(A.nearFarEnd(m, p, m.i32(p + 0x8c0), 0x1c2) & 0xff)) { at = 0x9555d4; continue; }
+          m.w32(p + 0x8d8, edi <= 0x78 ? 0x1000 : 0x4010);
+          at = 0x9557ea; continue;
+        case 0x9555d4:
+          if (m.u8(p + 0xaa7) !== 0) { at = 0x955621; continue; }
+          at = 0x9555de; continue;
+        // The wing flag, facing the point within 0x78 and under 0xc8 to it: 2.
+        case 0x9555de:
+          if ((Mv.flag882(m, p) & 0xffff) && (A.facing(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 0x78, 0) & 0xff) &&
+              (Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) < 0xc8) { at = 0x9557e0; continue; }
+          at = 0x955621; continue;
+        // With F+0x24, our +0x52c (or without the kick flag with the line
+        // flag and +0x9b9 under 3): y kept 0x1e short of his +0x84, 2 with
+        // the kick flag (0x1000 without).
+        case 0x955621: {
+          if (F.i32(0x24) !== 0) {
+            let go = m.u32(team() + 0x52c) === p;
+            if (!go && m.u8(p + 0xaa7) === 0 && (A.flag882Any(m, p, 6) & 0xffff) && m.i8(p + 0x9b9) < 3) go = true;
+            if (go) {
+              let y = m.i32(p + 0x8c0);
+              const a = m.i32(p + 0x84);
+              if (fl()) { const lim = (a - 0x1e) | 0; if (y >= lim) y = lim; }
+              else { const lim = (a + 0x1e) | 0; if (y <= lim) y = lim; }
+              m.w32(p + 0x8c0, y);
+              m.w32(p + 0x8d8, m.u8(p + 0xaa7) !== 0 ? 2 : 0x1000);
+              at = 0x9557ea; continue;
+            }
+          }
+          at = 0x955697; continue;
+        }
+        // Without +0x882 bit 1 nor the kick flag: near the far end with the
+        // spot near our line and under 0xc8 to the point 2; short of his
+        // +0x84 with +0x9ba over 0xc8 from the spot and +0x9b8 over 2: 4;
+        // else 0x1000.
+        case 0x955697:
+          if ((m.u8(p + 0x882) & 1) || m.u8(p + 0xaa7) !== 0) { at = 0x955778; continue; }
+          if (A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) {
+            const t = mt();
+            if ((B.nearOwnLine(m, m.u32(t + 0x68), m.i32(p + 0x6c), m.i32(t + 0x6d4)) & 0xff) &&
+                (Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) < 0xc8) { at = 0x9557e0; continue; }
+          }
+          if ((A.shortOf84(m, p, m.i32(p + 0x4c)) & 0xff) && m.u8(p + 0x9ba) !== 0 &&
+              absd(m, (m.i32(p + 0x4c) - m.i32(mt() + 0x6d4)) | 0) > 0xc8 && m.i8(p + 0x9b8) > 2) {
+            m.w32(p + 0x8d8, 4);
+            at = 0x9557ea; continue;
+          }
+          if (m.u8(p + 0xaa7) === 0) A.shortOf84(m, p, m.i32(mt() + 0x6d4));  // (its answer is not used)
+          m.w32(p + 0x8d8, 0x1000);
+          at = 0x9557ea; continue;
+        // Over 0xc8 away with F+0x2c 0x5000; without +0xb28 (or from 0xd1
+        // without the 0x40000 instruction) 2; else 4 under 0x64, 0x1000
+        // under 0xc8, 2.
+        case 0x955778:
+          if (edi > 0xc8 && F.i32(0x2c) !== 0) { m.w32(p + 0x8d8, 0x5000); at = 0x9557ea; continue; }
+          if (m.u16(mt() + 6) >= 0xd1 && !(A.managerInstruction(m, p, 0x40000, 0x400000) & 0xff)) { at = 0x9557e0; continue; }
+          if (m.u8(p + 0xb28) === 0) { at = 0x9557e0; continue; }
+          m.w32(p + 0x8d8, edi < 0x64 ? 4 : edi >= 0xc8 ? 2 : 0x1000);
+          at = 0x9557ea; continue;
+        case 0x9557e0:
+          m.w32(p + 0x8d8, 2);
+          at = 0x9557ea; continue;
+        // 0x192 and the drift off the line (lineDrift).
+        case 0x9557ea: {
+          const h = lineDrift();
+          if (h === null) { at = 0x957562; continue; }
+          eax = h;
+          at = 0x957376; continue;
+        }
+        // (eax the heading, `pushed` the gap) both spin drifts off the point.
+        case 0x957375:
+          eax = edi;
+          at = 0x957376; continue;
+        case 0x957376: {
+          const dx = B.spinDriftX(m, eax, pushed);
+          m.w32(p + 0x8bc, (m.i32(p + 0x8bc) - dx) | 0);
+          const g = m.i32(TEMP_B);
+          const dy = B.spinDriftY(m, F.i32(0x1c), g < 0 ? 0 : g);
+          m.w32(p + 0x8c0, (m.i32(p + 0x8c0) - dy) | 0);
+          at = 0x957562; continue;
+        }
+        // (from 00951526, edi MATCH, esi +0x8f4) a restart pending: the
+        // restart move unless 0x50 ticks after it (without +0x42424): to
+        // 009559dc. None: on 0x4b6 / 0x642 / 0x579 (or with the line flag
+        // 0x57c / 0x644 / 0x4b8) without +0x570 nor +0x9ba within 0x50
+        // ticks: 00951607 (the jitter).
+        case 0x955943: {
+          if (m.u32(edi + 0x5ec0) !== 0) {
+            if (m.u32(edi + 0x42424) === 0 && ((m.i32(edi + 0xb0) - m.i32(edi + 0x5ed0)) | 0) >= 0x50) { at = 0x9559dc; continue; }
+            FR.restartMove(m, p, 0);
+            at = 0x957562; continue;
+          }
+          if (!(esi === 0x4b6 || esi === 0x642 || esi === 0x579)) {
+            if (!(Mv.flag882(m, p) & 0xffff)) { at = 0x9559dc; continue; }
+            if (!(esi === 0x57c || esi === 0x644 || esi === 0x4b8)) { at = 0x9559dc; continue; }
+          }
+          if (m.u8(team() + 0x570) !== 0 || m.u8(p + 0x9ba) !== 0) { at = 0x9559dc; continue; }
+          if (((m.i32(edi + 0xb0) - m.i32(edi + 0x5ed0)) | 0) < 0x50) { at = 0x951607; continue; }
+          at = 0x9559dc; continue;
+        }
+        // With the kick flag, without F+0x2c and F+0x40, with +0x882 bit 1
+        // or no man pressed: 00956d5d. Not his man (or no act on him
+        // without F+0x44): 0095611f. Else as 009539ad.
+        case 0x9559dc:
+          if (m.u8(p + 0xaa7) !== 0) { at = 0x956d5d; continue; }
+          if (F.i32(0x2c) === 0 && F.i32(0x40) === 0) { at = 0x956d5d; continue; }
+          if (m.u8(p + 0x882) & 1) { at = 0x956d5d; continue; }
+          ebx = m.u32(p + 0xaac);
+          if (ebx === 0) { at = 0x956d5d; continue; }
+          if (!(H.isMyMan(m, p, ebx) & 0xff)) { at = 0x95611f; continue; }
+          if (F.i32(0x44) === 0) {
+            if (!(A.actionInSet(m.i32(p + 0x8f4)) & 0xff)) { at = 0x95611f; continue; }
+            if (m.u8(p + 0x906) !== m.u8(ebx + 0x830)) { at = 0x95611f; continue; }
+          }
+          manPoint(lateTick());
+          manY();
+          if (manPick()) { m.w32(p + 0x8bc, ebx); at = 0x956d2d; continue; }
+          at = 0x955c40; continue;
+        case 0x955c40:
+          edi = manShare();
+          at = 0x955d37; continue;
+        // 00954074's twin without the man near the far end test: with
+        // 0xd9, F+0x2c, the point's x outside our end box and the line
+        // flag, x half way to the run target.
+        case 0x95607a: {
+          if (m.u16(mt() + 6) >= 0xd9 && F.i32(0x2c) !== 0 &&
+              (AP.xNotInOwnEndBox(m, p, m.i32(p + 0x8bc)) & 0xff) && (A.flagWithLine(m, p, 0x882, 6) & 0xffff)) {
+            RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+            m.w32(p + 0x8bc, (div(m.i32(p + 0x8bc), 2) + div(F.i32(0x28), 2)) | 0);
+          }
+          at = 0x9560e3; continue;
+        }
+        // Full pace; over 0x3c away 0x199 at 0x410, else 009540db.
+        case 0x9560e3:
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          if (!((Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) > 0x3c)) { at = 0x9540db; continue; }
+          m.w32(p + 0x8d8, 0x410);
+          at = 0x9540f7; continue;
+        // The man he presses (ebx) not his man: as 00954118 without
+        // F+0x11..0x13 (the line test there only decides whether F+0x2c is
+        // read again); then reachOut, stayOn, spotOn, offsideOut, the 0x192
+        // test and turnedOut, each to 00956d5d.
+        case 0x95611f: {
+          if (ebx === 0) { at = 0x956d5d; continue; }
+          {
+            const y = m.i32(ebx + 0x4c), line = m.i32(team() + 0x578);
+            if ((fl() ? y < line : y > line) && m.u8(p + 0x9ba) !== 0) F.i32(0x24);
+          }
+          if (F.i32(0x2c) !== 0 && !(A.nearFarEnd(m, ebx, m.i32(ebx + 0x4c), 300) & 0xff) && m.i32(ebx + 0xac0) !== 0) {
+            if (ebx !== m.u32(p + 0xaa8)) { at = 0x956d5d; continue; }
+            if (!(A.nearFarEnd(m, ebx, m.i32(ebx + 0x4c), 0x1c2) & 0xff)) { at = 0x956d5d; continue; }
+          }
+          if ((A.flag882Any(m, p, 6) & 0xffff) && (QC.hasFlag60(m, ebx) & 0xffff) && m.u8(ebx + 0x8a2) === 0 &&
+              (H.targetDistance(m, p, m.i32(ebx + 0x48), m.i32(ebx + 0x4c)) | 0) > 0x3c) {
+            const a1 = m.u32(p + 0xaac);
+            const t1 = H.targetDistance(m, p, m.i32(a1 + 0x48), m.i32(a1 + 0x4c)) | 0;
+            if (t1 > (FM.distanceToRunTarget(m, p) | 0)) {
+              const g = ((A.toGoal(m, p, true) | 0) - 0x32) | 0;
+              if (g > (A.toGoal(m, m.u32(p + 0xaac), false) | 0)) { at = 0x956d5d; continue; }
+            }
+          }
+          at = 0x95620b; continue;
+        }
+        case 0x95620b:
+          if (reachOut()) { at = 0x956d5d; continue; }
+          at = 0x95632f; continue;
+        case 0x95632f: {
+          ebx = m.u32(p + 0xaac);
+          if (!(A.nearFarEnd(m, ebx, m.i32(ebx + 0x4c), 300) & 0xff) && !stayOn(ebx)) { at = 0x956d5d; continue; }
+          if (!(A.flag882Any(m, p, 6) & 0xffff) && !spotOn()) { at = 0x956d5d; continue; }
+          if (offsideOut()) { at = 0x956d5d; continue; }
+          esi = m.u32(p + 0xaac);
+          if (!(A.nearFarEnd(m, esi, m.i32(esi + 0x4c), 300) & 0xff) && m.i32(p + 0x8f4) === 0x192 &&
+              m.u8(m.u32(p + 0x70) + 0x570) === 0) {
+            if (!(A.flag882Any(m, p, 6) & 0xffff)) { at = 0x956d5d; continue; }
+            const tg = A.toGoal(m, esi, false) | 0;
+            if (!((A.toGoal(m, p, true) | 0) > tg)) { at = 0x956d5d; continue; }
+          }
+          if (turnedOut()) { at = 0x956d5d; continue; }
+          at = 0x9566d1; continue;
+        }
+        // Where he is at tick + 4; ebx F+0x24 (at least 1 on 0x199; none:
+        // 00956d23). The share: 0x62 within 0xb4 of our goal, else 0x5f
+        // (more as he faces our goal with the +0xba4 draw) less four times
+        // the pace he lacks; the distance term; the floor; the goal-side x
+        // (no crossing point) with a +-0x3c draw; the mix; half way to the
+        // run target (without the +0xc68 bit or with the kick flag, the
+        // point not near the far end for him); the y bounds without his
+        // +0x8a2.
+        case 0x9566d1: {
+          manPoint((m.i32(mt() + 0xb0) + 4) | 0);
+          ebx = F.i32(0x24);
+          if (m.i32(p + 0x8f4) === 0x199 && !(ebx > 1)) ebx = 1;
+          else if (ebx === 0) { at = 0x956d23; continue; }
+          {
+            const x80 = m.i32(p + 0x80);
+            const ey = Mv.endYUnflipped(m, p);
+            const d = B.distanceBetween(F.i32(0x28), F.i32(0x20), x80, ey) | 0;
+            if (d < 0xb4) esi = 0x62;
+            else {
+              esi = 0x5f;
+              if (A.roll(m, p, 0xba4, 10) !== 0) {
+                const ey2 = Mv.endYUnflipped(m, p);
+                const h = Mv.headingTo(m, m.u32(p + 0xaac), m.i32(p + 0x80), ey2);
+                const hd = i16(B.headingDifference(m, m.u16(m.u32(p + 0xaac) + 0x50), h));
+                esi = (div((0xb4 - hd) | 0, 40) + 0x5f) | 0;
+              }
+              const ps = m.i32(p + 0x348), as = m.i32(m.u32(p + 0xaac) + 0x348);
+              if (ps < as) esi = (esi + Math.imul((ps - as) | 0, 4)) | 0;
+            }
+          }
+          esi = shareNear(esi);
+          esi = shareFloor(esi);
+          edi = manGoalX(ebx, false);
+          if (A.roll(m, p, 0xba4, 10) === 0) edi = (edi + R.randRangeLogged(m, p, -0x3c, 0x3c)) | 0;
+          esi = manMix(esi, edi);
+          if ((H.c68Bit20000(m, p) === 0 || m.u8(p + 0xaa7) !== 0) &&
+              !(A.nearFarEnd(m, m.u32(p + 0xaac), esi, 300) & 0xff)) halfway();
+          if (m.u8(m.u32(p + 0xaac) + 0x8a2) === 0) clampD5();
+          at = 0x956cb8; continue;
+        }
+        // Full pace, 0x199: over 0x3c away at 0x410, else 4 with +0x9ba
+        // (0x1400 without); his +0x830.
+        case 0x956cb8:
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          if ((Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) > 0x3c) m.w32(p + 0x8d8, 0x410);
+          else m.w32(p + 0x8d8, m.u8(p + 0x9ba) !== 0 ? 4 : 0x1400);
+          m.w32(p + 0x8cc, 0x199);
+          at = 0x954b90; continue;
+        case 0x956d23:
+          m.w32(p + 0x8bc, F.i32(0x28));
+          at = 0x956d2d; continue;
+        // To his point (+0x8bc, F+0x20) at full pace, 0x197 at 0x10.
+        case 0x956d2d:
+          m.w32(p + 0x8c0, F.i32(0x20));
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, 0x197);
+          at = 0x954101; continue;
+        // No man to press (the restart-order side): to the run target; on
+        // 0x1ab our keeper out (keeperGo): the line in front of him; else
+        // the pace, +0x8d8 and the drift as from 009552ff.
+        case 0x956d5d: {
+          RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+          edi = F.i32(0x6c);
+          if (edi !== 0 && m.i32(p + 0x8f4) === 0x1ab && keeperGo(edi >>> 0)) {
+            keeperLine();
+            m.w32(p + 0x8cc, 0x1ab);
+            at = 0x9552e3; continue;
+          }
+          m.w32(p + 0x8bc, F.i32(0x28));
+          m.w32(p + 0x8c0, F.i32(0x20));
+          m.w32(p + 0x8c4, pickPace());
+          edi = paceNear();
+          at = 0x9570c2; continue;
+        }
+        // +0x8d8: as 0095557c; then the wing flag facing the point (2);
+        // +0x882 bit 1 (2); near the far end with the spot near our line
+        // and under 0xc8 to the point (2); short of his +0x84 with +0x9ba
+        // and +0x9b8 over 2 (4); else 0x1000.
+        case 0x9570c2:
+          if (m.u8(team() + 0x570) === 0) {
+            if (!(QC.hasFlag60(m, p) & 0xffff)) { at = 0x95711a; continue; }
+            if (m.u8(p + 0xaa7) === 0) { at = 0x957124; continue; }
+          }
+          if (!(A.nearFarEnd(m, p, m.i32(p + 0x8c0), 0x1c2) & 0xff)) { at = 0x95711a; continue; }
+          m.w32(p + 0x8d8, edi <= 0x78 ? 0x1000 : 0x4010);
+          at = 0x957235; continue;
+        case 0x95711a:
+          if (m.u8(p + 0xaa7) !== 0) { at = 0x957172; continue; }
+          at = 0x957124; continue;
+        case 0x957124:
+          if ((Mv.flag882(m, p) & 0xffff) && (A.facing(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 0x78, 0) & 0xff) &&
+              (Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) < 0xc8) {
+            m.w32(p + 0x8d8, 2);
+            at = 0x957235; continue;
+          }
+          at = 0x957172; continue;
+        case 0x957172:
+          if (m.u8(p + 0x882) & 1) { m.w32(p + 0x8d8, 2); at = 0x957235; continue; }
+          if (A.nearFarEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) {
+            const t = mt();
+            if ((B.nearOwnLine(m, m.u32(t + 0x68), m.i32(p + 0x6c), m.i32(t + 0x6d4)) & 0xff) &&
+                (Mv.distanceTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), 1) | 0) < 0xc8) {
+              m.w32(p + 0x8d8, 2);
+              at = 0x957235; continue;
+            }
+          }
+          if ((A.shortOf84(m, p, m.i32(p + 0x4c)) & 0xff) && m.u8(p + 0x9ba) !== 0 && m.i8(p + 0x9b8) > 2) {
+            m.w32(p + 0x8d8, 4);
+            at = 0x957235; continue;
+          }
+          if (m.u8(p + 0xaa7) === 0) A.shortOf84(m, p, m.i32(mt() + 0x6d4));  // (its answer is not used)
+          m.w32(p + 0x8d8, 0x1000);
+          at = 0x957235; continue;
+        case 0x957235: {
+          const h = lineDrift();
+          if (h === null) { at = 0x957562; continue; }
+          edi = h;
+          at = 0x957375; continue;
         }
         // The common end: with a wall to form (MATCH+0x42680) the wall spot.
         case 0x957562:
