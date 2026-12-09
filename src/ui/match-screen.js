@@ -416,6 +416,7 @@
       }
       if (id === 'hilg') mountPitch();
       renderPanel(id);
+      if (ui.commentary) paintCommentary();
       if (focus) {
         const tab = stage.querySelector('.cm-tab[data-panel="' + id + '"]');
         if (tab) tab.focus();
@@ -452,6 +453,7 @@
           ui.renderer = R.create(c, Object.assign({
             assetBase: data.renderAssetBase, sources: data.renderSources || null,
             teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: true,
+            letters: iconLetters(), sideline: { upSide: 0 },
           }, opts.renderOptions || {}));
           if (ui.renderer.ready && ui.renderer.ready.catch) ui.renderer.ready.catch(err => console.error(err));
         } catch (err) { console.error('CMRender.create failed', err); ui.renderer = null; }
@@ -470,8 +472,17 @@
             : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) },
           gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
           numbers: list.map(p => p.num), names: list.map(p => p.name.split(' ').slice(1).join(' ')), gkSlot: 0,
+          // Unused substitutes keep their shirt slot (11 + bench order).
+          subs: (tm.bench || []).map((p, i) => (list.includes(p) || p.used ? null : { slot: 11 + i, num: p.num, keeper: p.pos === 'GK' }))
+            .filter(Boolean),
         };
       });
+    }
+    // Official and physio letters are translated strings of the original
+    // (the Chinese edition draws 裁 / 边 / 医 from its .ltf).
+    function iconLetters() {
+      return { referee: t('R<COMMENT - referee pitch icon>'), assistant: t('A<COMMENT - assistant referee pitch icon>'),
+        physio: t('P<COMMENT - physio pitch icon>') };
     }
     function drawPlaceholderPitch(c) {
       const g = c.getContext('2d');
@@ -638,6 +649,7 @@
       if (build) build(panelCtx(box), ui.bodySize);
       const again = box.querySelector('.cm-scroll');
       if (again) again.scrollTop = scroll;
+      if (id === 'bmin') paintCommentary();
     }
 
     // ------------------------------------------------------ commentary ---
@@ -677,17 +689,47 @@
       ui.commentary.shownAt = nowMs();
       paintCommentary();
     }
+    // While the Overview is the current panel the commentary goes to the
+    // overview's own box instead of the bar under the panels (00599ac0: view
+    // 'bmin' -> that panel's 'cmpc' / 'cmnt'; the bar stays hidden, so the
+    // possession bar shows).
     function paintCommentary() {
       const box = ui.refs['cmpc:box'], txt = ui.refs['cmnt:text'];
       const c = ui.commentary;
       const line = c.lines[c.idx];
       if (!box || !txt) return;
-      if (!line) { box.hidden = true; if (ui.refs.ls5m) ui.refs.ls5m.hidden = false; return; }
+      const onOverview = ui.panel === 'bmin';
+      paintOverviewBanner(onOverview ? line : null);
+      if (!line || onOverview) { box.hidden = true; if (ui.refs.ls5m) ui.refs.ls5m.hidden = false; return; }
       box.hidden = false;
       if (ui.refs.ls5m) ui.refs.ls5m.hidden = true;
       box.style.background = rgb(line.bg);
       txt.style.color = rgb(line.fg);
       txt.textContent = line.text + (c.placeholder ? '  ' + t('commentary_placeholder') : '');
+    }
+    // BOTH_MATCH_INCIDENTS_PANELS' commentary box (005a42f7): 'cmpc' style 4,
+    // 65 high, 50 in from both sides (009b7a90 args), centred on the panel
+    // body; label 'cmnt' 17 pt, centred. Video 02 (0:08) shows it at
+    // 146..966 x 352..416 in the team's commentary colours.
+    const OV_BANNER = { h: 65, side: 50 };
+    function paintOverviewBanner(line) {
+      const p = ui.panels.bmin;
+      if (!p) return;
+      let b = p.el.querySelector('.cm-ovcm');
+      if (!line) { if (b) b.hidden = true; return; }
+      if (!b) {
+        b = el('div', 'cm-ovcm thin-border', p.el);
+        const W = ui.bodySize.w, H = ui.bodySize.h;
+        Object.assign(b.style, { position: 'absolute', left: OV_BANNER.side + 'px', width: (W - 2 * OV_BANNER.side) + 'px',
+          top: (4 + Math.floor((H - 2 * 4 - OV_BANNER.h) / 2)) + 'px', height: OV_BANNER.h + 'px' });
+        b.setAttribute('role', 'status');
+        label(b, '', pt(17), null, 'centre');
+      }
+      b.hidden = false;
+      b.style.background = rgb(line.bg);
+      const s = b.querySelector('.lbl');
+      s.style.color = rgb(line.fg);
+      s.textContent = line.text + (ui.commentary.placeholder ? '  ' + t('commentary_placeholder') : '');
     }
     // Successive '|' lines each stay for the event's duration (scaled by
     // speed); the last one stays until the next event or three durations.
@@ -859,7 +901,8 @@
       if (e && e.importance > 0) markMoment(ev, e.importance);
     });
     driver.on('tick', () => update());
-    driver.on('incident', inc => { markMoment(inc, inc.type === 'goal' || inc.type === 'own_goal' || inc.type === 'penalty' || inc.type === 'red' ? 2 : 1); update(); });
+    driver.on('incident', inc => { if (inc.type === 'substitution' && ui.renderer) ui.renderer.setOptions({ teams: renderTeams() });
+      markMoment(inc, inc.type === 'goal' || inc.type === 'own_goal' || inc.type === 'penalty' || inc.type === 'red' ? 2 : 1); update(); });
     driver.on('state', () => {
       if (driver.state.mode === 0) ui.pendingMoments.length = 0;   // Full Match: nothing queued for replay
       update(); if (driver.state.finished) selectPanel(ui.panel, false);

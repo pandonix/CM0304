@@ -16,13 +16,20 @@
 //     sources: null,          // or { 'grass/lush': dataURL, 'icon/yellow card': ... }
 //     pitch: { length: 1100, width: 750, goalDepth: 18 },  // engine units
 //     condition: 0,           // pitch condition flags (CMRenderPitch.COND)
-//     wear: 2.6,              // wear strength 1..5 (PITCH +0x58)
-//     grassSeed: 1,
+//     wear: null,             // wear strength 1..5 (PITCH +0x58); null: the
+//                             // generator's first draw, (r + 200) / 100
+//     grassSeed: 0,           // 0..9: the match date value % 10 (grassSeedOfDate)
 //     teams: [                // index 0 = home (frame players 0..10), 1 = away (11..21)
 //       { kit: { fill, outline, text }, gk: { fill, outline, text },
 //         numbers: [11 squad numbers], names: [11 names], gkSlot: 0 },
 //       { ... } ],
 //     officials: { fill, outline, text },   // optional, default black / white
+//     letters: { referee, assistant, physio },   // optional icon letters
+//     sideline: { upSide: 0 },  // optional: draw substitutes, physios and
+//                             // doctors beside the pitch (teams[i].subs:
+//                             // [{ slot: 11.., num, keeper }]); upSide = the
+//                             // team playing in the low-y half (frame.upSide
+//                             // overrides)
 //     fontFamily: 'Tahoma, Verdana, Arial, sans-serif',
 //     showClock: true,
 //     ticksPerMinute: 480,    // clock: 480 engine steps per match minute
@@ -76,7 +83,42 @@
       numbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], names: [], gkSlot: 0 },
   ];
 
+  // Letters of the official and medical icons (009f84d0, 009f8570): the
+  // referee, assistant and physio letters are translated strings (the match
+  // screen passes the Chinese ones through options.letters); the doctor's '+'
+  // is a fixed string.
   const OFFICIAL_LETTER = { referee: 'R', assistant: 'A', physio: 'P', doctor: '+' };
+
+  // People beside the pitch, placed by the engine's own rules (engine units,
+  // x across, y along; heading 90):
+  //   - substitutes (kick-off placing 009614f0, players not in the eleven): x -50,
+  //     y = halfLength +/- (slot - 10) * 20, slot = shirt slot 11, 12 ...;
+  //     the side that plays in the low-y half (MATCH +0x5ebc) sits on the
+  //     low-y side, the other on the high-y side, slot 11 nearest the middle;
+  //   - each team's physio (team +0x448, 00973f60): x -20, y = halfLength;
+  //   - the two doctors (MATCH +0x80 / +0x84, 00972800): x -40, y = length
+  //     - 40 and y = length.
+  // halfLength is the match info's +0x14 (length / 2).
+  // Returns [{ x, y, heading, side, slot, kind }] in the icon list's order
+  // (subs after their team's players, then doctors, then physios).
+  function sidelinePeople(pitch, upSide, subs) {
+    const P = Object.assign({ length: 1100, width: 750 }, pitch || {});
+    const cy = trunc(P.length / 2);
+    const out = [];
+    [0, 1].forEach(side => {
+      (subs && subs[side] || []).forEach(s => {
+        if (!s) return;
+        const slot = s.slot | 0;
+        const d = Math.imul(slot - 10, 20);
+        out.push({ kind: 'sub', side, slot, x: -50, y: side === upSide ? cy - d : cy + d, heading: 90 });
+      });
+    });
+    out.push({ kind: 'doctor', x: -40, y: P.length - 40, heading: 90 });
+    out.push({ kind: 'doctor', x: -40, y: P.length, heading: 90 });
+    out.push({ kind: 'physio', side: 0, x: -20, y: cy, heading: 90 });
+    out.push({ kind: 'physio', side: 1, x: -20, y: cy, heading: 90 });
+    return out;
+  }
 
   function colour(c) {
     if (typeof c === 'number') return c >>> 0;
@@ -107,17 +149,44 @@
     const teams = o.teams || DEFAULT_TEAMS;
     const out = [];
     const offKit = kitOf(o.officials || Icons.DEFAULT_OFFICIALS);
-    const offs = (frame && frame.officials) || [];
+    const letters = Object.assign({}, OFFICIAL_LETTER, o.letters || {});
+    // Sideline people: from the frame when the engine provides them, else
+    // placed by the engine's rules when options.sideline is set.
+    let beside = (frame && frame.sideline) || null;
+    if (!beside && o.sideline) {
+      const up = frame && frame.upSide != null ? frame.upSide : (o.sideline.upSide | 0);
+      beside = sidelinePeople(L, up, teams.map(t => t && t.subs));
+    }
+    const staff = beside ? beside.filter(q => q.kind !== 'sub') : [];
+    const offs = ((frame && frame.officials) || []).concat(staff);
     for (let i = offs.length - 1; i >= 0; i--) {
       const f = offs[i];
       if (!f) continue;
       const p = Pitch.toScreen(L, f.x, f.y);
       const medical = f.kind === 'physio' || f.kind === 'doctor';
       out.push({ type: 'person', x: p.x, y: p.y, heading: f.heading, lift: f.lift,
-        kit: medical ? Icons.MEDICAL : offKit, text: OFFICIAL_LETTER[f.kind] || '?', index: -1 - i });
+        kit: medical ? Icons.MEDICAL : offKit, text: letters[f.kind] || '?', index: -1 - i });
     }
+    // Substitutes follow their team's players in the icon list, so they are
+    // drawn before (under) them; away before home.
+    const subsOf = s => beside ? beside.filter(q => q.kind === 'sub' && q.side === s) : [];
+    const pushSubs = s => {
+      const t = teams[s] || DEFAULT_TEAMS[s];
+      const list = subsOf(s);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const q = list[i];
+        const info = (t.subs || []).find(u => u && u.slot === q.slot) || {};
+        const p = Pitch.toScreen(L, q.x, q.y);
+        out.push({ type: 'person', x: p.x, y: p.y, heading: q.heading, lift: q.lift,
+          kit: kitOf(info.keeper ? t.gk : t.kit), text: info.num != null ? info.num : q.slot + 1,
+          label: 0, index: 100 + s * 50 + q.slot });
+      }
+    };
     const players = (frame && frame.players) || [];
+    pushSubs(1);
+    if (players.length <= 10) pushSubs(0);
     for (let i = players.length - 1; i >= 0; i--) {
+      if (i === 10) pushSubs(0);
       const f = players[i];
       if (!f) continue;
       const side = i < 11 ? 0 : 1, slot = i % 11;
@@ -264,7 +333,7 @@
     return api;
   }
 
-  const api = { create, plan, clockText, fromEngine, DEFAULT_TEAMS };
+  const api = { create, plan, clockText, fromEngine, sidelinePeople, DEFAULT_TEAMS };
   if (isNode) module.exports = api;
   else root.CMRender = api;
 })(this);

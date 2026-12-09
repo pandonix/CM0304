@@ -47,19 +47,24 @@
   // n shares of what the fixed columns leave (stats "-1, -6, -1" puts the
   // value columns at 1/16 and 15/16 of the width, as the 4.1.5 recording
   // shows). Edges are rounded on the running sum so the columns tile exactly.
-  function resolveColumns(layo, width) {
+  // Optional o: { gap, left, right }: columns 'gap' apart (TABLE 'cosp',
+  // default 1 in the ctor 009a9280) inside left / right insets.
+  function resolveColumns(layo, width, o) {
     const ws = String(layo).split(',').map(s => Number(s.trim())).filter(n => !Number.isNaN(n));
+    const gap = (o && o.gap) || 0, left = (o && o.left) || 0, right = (o && o.right) || 0;
     const fixed = ws.filter(w => w > 0).reduce((a, b) => a + b, 0);
     const shares = ws.filter(w => w < 0).reduce((a, b) => a - b, 0);
-    const free = Math.max(0, width - fixed);
+    const free = Math.max(0, width - left - right - gap * Math.max(0, ws.length - 1) - fixed);
     const out = [];
-    let acc = 0, x = 0;
-    for (const w of ws) {
+    let acc = left, x = left;
+    ws.forEach((w, i) => {
       acc += w > 0 ? w : (shares ? free * -w / shares : 0);
       const x1 = Math.round(acc);
       out.push({ x, w: x1 - x });
-      x = x1;
-    }
+      acc += gap;
+      x = x1 + gap;
+      if (i === ws.length - 1) x = x1;
+    });
     return out;
   }
 
@@ -136,7 +141,9 @@
     const t = el(doc, 'div', 'cm-tbox-title', box, title);
     const tx = FRAME_INSET + 8;
     t.style.left = tx + 'px';
-    t.style.top = (lineY - (fh >> 1)) + 'px';
+    // The glyphs sit 1 px lower than a box centred on the line: measured on
+    // the 4.1.5 recordings (title ink rows 122..135, videos 01 and 02).
+    t.style.top = (lineY - (fh >> 1) + 1) + 'px';
     t.style.height = fh + 'px';
     t.style.lineHeight = fh + 'px';
     t.style.fontSize = fh + 'px';
@@ -157,12 +164,18 @@
   // first/normal/last), fixed or automatic row height, stripes ('tstr',
   // skin table/stripe: black at 0.15, on rows 0, 2, 4 ...). Cells take
   // { text, colour, align, icon, cls }.
+  // Rows are 'rowh' high and 'rwsp' apart (TABLE ctor 009a9280: rwsp 1,
+  // rowh font height + 2; height n * (rowh + rwsp) - rwsp, 009a6d10). The
+  // header row takes headerHeight; its skin bar is headerBar (17) high.
   function table(doc, parent, rect, spec, skin) {
-    const cols = resolveColumns(spec.layo, rect.w);
+    const cols = resolveColumns(spec.layo, rect.w, spec.columns);
     const rowh = spec.rowh;
+    const rwsp = spec.rwsp == null ? 1 : spec.rwsp;
+    const pitch = rowh + rwsp;
     const headH = spec.header ? spec.headerHeight || 17 : 0;
+    const barH = Math.min(headH, spec.headerBar || 17);
     const rows = spec.rows || [];
-    let h = headH + rows.length * rowh + (spec.separatorAfter != null ? 0 : 0);
+    const h = headH + Math.max(0, rows.length * pitch - rwsp);
     let y0 = rect.y;
     if (spec.vcentre) y0 = rect.y + Math.max(0, Math.floor((rect.h - h) / 2));
     const tb = at(el(doc, 'div', 'cm-tab-table', parent), { x: rect.x, y: y0, w: rect.w, h: Math.min(h, rect.h) });
@@ -177,6 +190,7 @@
       const a = align(c, i);
       cell.style.justifyContent = a === 'centre' ? 'center' : a === 'right' ? 'flex-end' : 'flex-start';
       if (spec.fontSize) cell.style.fontSize = spec.fontSize + 'px';
+      if (spec.cellPad != null && !isHead) cell.style.padding = '0 ' + spec.cellPad + 'px';
       if (c && c.icon) {
         const img = el(doc, 'img', 'cm-icon', cell);
         img.src = c.icon; img.alt = c.alt || '';
@@ -186,18 +200,19 @@
       if (c && c.hint) cell.title = c.hint;
     };
     if (spec.header) {
-      const hr = at(el(doc, 'div', 'cm-row head', tb), { x: 0, y: 0, w: rect.w, h: headH });
+      const hr = at(el(doc, 'div', 'cm-row head', tb), { x: 0, y: 0, w: rect.w, h: barH });
       hr.setAttribute('role', 'row');
       spec.header.forEach((c, i) => {
         if (!cols[i]) return;
         const pos = i === 0 ? 'first' : i === cols.length - 1 ? 'last' : 'normal';
-        const bg = at(el(doc, 'div', 'cm-head-bg', hr), { x: cols[i].x, y: 0, w: cols[i].w, h: headH });
+        const bx = i === 0 ? 0 : cols[i].x, bx1 = i === cols.length - 1 ? rect.w : cols[i + 1].x;
+        const bg = at(el(doc, 'div', 'cm-head-bg', hr), { x: bx, y: 0, w: bx1 - bx, h: barH });
         if (skin) skin.slice3(bg, 'table/heading/' + pos);
-        put(hr, Object.assign({ align: 'centre' }, c), i, 0, headH, true);
+        put(hr, Object.assign({ align: 'centre' }, c), i, 0, barH, true);
       });
     }
     rows.forEach((r, j) => {
-      const re = at(el(doc, 'div', 'cm-row', tb), { x: 0, y: headH + j * rowh, w: rect.w, h: rowh });
+      const re = at(el(doc, 'div', 'cm-row', tb), { x: 0, y: headH + j * pitch, w: rect.w, h: rowh });
       re.setAttribute('role', 'row');
       if (spec.stripes && j % 2 === 0) re.classList.add('stripe');
       if (r.separator) re.classList.add('sep');
@@ -219,8 +234,10 @@
       { text: r.home }, { text: ctx.t(r.label), colour: r.colour ? ctx.colours[r.colour] : null }, { text: r.away }]);
     // 'mstb': layo "-1, -6, -1", cells 15 pt (spec 0x204, size 15, asiz 12),
     // columns 0 and 2 centred (algn 3), stripes, centred in the box (cenp).
+    // Rows 25 apart as on the 4.1.5 recording: rowh 24 plus the default
+    // rwsp 1, which also puts the text where video 01 has it.
     table(ctx.doc, box.lastChild, { x: 0, y: 0, w: client.w, h: client.h },
-      { layo: '-1, -6, -1', rowh: 25, fontSize: 20, stripes: true, vcentre: true, align: ['centre', 'centre', 'centre'], rows, label: ctx.t('Match Stats') }, ctx.skin);
+      { layo: '-1, -6, -1', rowh: 24, fontSize: 20, stripes: true, vcentre: true, align: ['centre', 'centre', 'centre'], rows, label: ctx.t('Match Stats') }, ctx.skin);
   }
 
   function teamTable(ctx, parent, rect, side, full) {
@@ -240,7 +257,9 @@
       const cells = [{ text: String(p.num), align: 'centre' }, card ? { icon: ctx.icon(card), alt: t(card) } : {},
         { text: name, colour: isSub ? sub : null }, inf ? { icon: ctx.icon(inf), alt: inf } : {}];
       for (const s of cols.stats) {
-        const c = { text: isSub && !p.played ? '' : playerStat(p, s.key), align: 'centre' };
+        // Goals stay blank while 0 (video 04: an empty Gls column at kick-off).
+        const v = isSub && !p.played ? '' : playerStat(p, s.key);
+        const c = { text: s.key === 'goals' && v === '0' ? '' : v, align: 'centre' };
         if (s.key === 'rating' && p.mom) c.colour = mom;
         if (s.key === 'goals' && p.goals) c.colour = goal;
         cells.push(c);
@@ -251,15 +270,24 @@
     const rows = active.map(p => row(p, false));
     const subs = bench.map(p => row(p, true));
     if (subs.length) subs[0].separator = true;
-    return table(ctx.doc, parent, rect, { layo: cols.layo, header, headerHeight: 17, rowh: 20, stripes: true,
+    // rowh 0x14 (005b3982), rows 21 apart; the header row takes a full row
+    // height (20) under its 17 px bar: on video 04 the bar spans 142..158 and
+    // the first row starts at 162, the dashed line (top of row 11) at 393.
+    // Columns 1 px apart (cosp) inside a 5 px left and 6 px right inset, text
+    // 1 px into its cell: measured on video 04 (No. cell 112..141, C. from
+    // 143, Name from 159 with its text at 160, Rat from 495), not read from code.
+    return table(ctx.doc, parent, rect, { layo: cols.layo, header, headerHeight: 20, rowh: 20, stripes: true,
+      columns: { gap: 1, left: 5, right: 6 }, cellPad: 1,
       rows: rows.concat(subs), fontSize: 13, label: team.name }, ctx.skin);
   }
 
   function playerRatings(ctx, b) {
     const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), ctx.t('Player Ratings'));
-    // Two half panels side by side, arrange horizontal "-1, -1" (005b3200).
-    const halves = resolveColumns('-1, -1', client.w);
-    [0, 1].forEach(side => teamTable(ctx, box.lastChild, { x: halves[side].x + (side ? 2 : 0), y: 0, w: halves[side].w - 2, h: client.h }, side, false));
+    // Two half panels, arrange horizontal "-1, -1" (005b3200). On video 04
+    // they are 447 wide, 1 px apart, and leave 3 px free on the right
+    // (measured: 107..553 and 555..1002 in a 107..1004 client).
+    const hw = Math.floor((client.w - 4) / 2);
+    [0, 1].forEach(side => teamTable(ctx, box.lastChild, { x: side ? hw + 1 : 0, y: 0, w: hw, h: client.h }, side, false));
   }
 
   function teamStats(ctx, b, side) {
@@ -274,18 +302,33 @@
   // shown from half time), then the collapsable 'Fixture' box whose table
   // 'fxdt' is "120, -1, 30, 120, -1": Competition/Date, Referee/Weather,
   // Venue/Attendance; labels white (0xd454fc).
-  const INCIDENT_COLOUR_ID = {
-    goal: 'goac', own_goal: 'ownc', penalty: 'penc', missed_penalty: 'misc', yellow: 'yelc',
-    red: 'redc', injury: 'injc', substitution: 'subc', man_of_match: 'momc', other: 'incc',
+  // Incident rows (005a4710): one row per player and incident kind, the
+  // player's text in a label that takes the free width and the minutes,
+  // joined by ', ', in a 70 px label after it. Text and colour by kind
+  // (incident byte +6, jump table 0x5a4fcc): own goal 'ownc' "<p> own goal",
+  // missed penalty 'misc' "<p> missed penalty", sent off 'redc', injured
+  // 'injc', penalty scored in a shoot-out 'penc' "<p> scored", missed 'misc'
+  // "<p> missed"; anything else (a goal) just the name in 'incc'. A penalty
+  // goal's minute reads "pen <n>".
+  const INCIDENT_KIND = {
+    own_goal: ['ownc', '<%string#1 player name> own goal'],
+    missed_penalty: ['misc', '<%string#1 player name> missed penalty'],
+    red: ['redc', '<%string#1 player name> sent off'],
+    injury: ['injc', '<%string#1 player name> injured'],
   };
-  function incidentText(ctx, i) {
-    const t = ctx.t;
-    switch (i.type) {
-      case 'penalty': return i.player + ' (' + t('pen <%number#1>', { n1: i.minute }).trim() + ')';
-      case 'injury': return t('<%string#1 player name> injured', { s1: i.player });
-      case 'substitution': return i.player + (i.player2 ? ' / ' + i.player2 : '');
-      default: return i.player || '';
+  function incidentRows(ctx, list) {
+    const out = [], byKey = new Map();
+    for (const i of list) {
+      const kind = INCIDENT_KIND[i.type] || ['incc', null];
+      const name = i.type === 'substitution' && i.player2 ? i.player + ' / ' + i.player2 : (i.player || '');
+      // a penalty goal joins the player's other goals (its minute reads "pen n")
+      const key = kind[0] + '\u0000' + (kind[1] || (i.type === 'penalty' ? 'goal' : i.type)) + '\u0000' + name;
+      const min = i.type === 'penalty' ? ctx.t('pen <%number#1>', { n1: i.minute }).trim() : String(i.minute);
+      if (byKey.has(key)) { byKey.get(key).minutes.push(min); continue; }
+      const row = { colour: kind[0], text: kind[1] ? ctx.t(kind[1], { s1: name }) : name, minutes: [min] };
+      byKey.set(key, row); out.push(row);
     }
+    return out;
   }
   function overview(ctx, b) {
     const t = ctx.t, fx = ctx.state.fixture || {};
@@ -300,13 +343,16 @@
     const cols = resolveColumns('-1, 10, -1', inc.client.w);
     const st = ctx.state;
     const lab = ctx.colours;
+    // Rows sit 5 px inside the list on the left, top and right (measured on
+    // video 02 0:08: first name ink at x 116, y 152; the minutes at 480).
+    const ROW_INSET = 5;
     [0, 2].forEach((c, side) => {
-      const rows = st.incidents.filter(i => i.team === side).map(i => {
-        const col = lab[INCIDENT_COLOUR_ID[i.type] || 'incc'] || [255, 255, 255];
-        return [{ text: i.minute + "'", colour: col, align: 'right' }, { text: incidentText(ctx, i), colour: col }];
+      const rows = incidentRows(ctx, st.incidents.filter(i => i.team === side)).map(r => {
+        const col = lab[r.colour] || [255, 255, 255];
+        return [{ text: r.text, colour: col }, { text: r.minutes.join(', '), colour: col }];
       });
-      table(ctx.doc, inc.box.lastChild, { x: cols[c].x, y: 0, w: cols[c].w, h: inc.client.h - 24 },
-        { layo: '30, -1', rowh: 20, rows, fontSize: 13, label: ctx.teams[side].name }, ctx.skin);
+      table(ctx.doc, inc.box.lastChild, { x: cols[c].x + ROW_INSET, y: ROW_INSET, w: cols[c].w - 2 * ROW_INSET, h: inc.client.h - 24 - ROW_INSET },
+        { layo: '-1, 70', rowh: 20, rows, fontSize: 13, label: ctx.teams[side].name }, ctx.skin);
     });
     if (st.half >= 2 && st.halfTimeScore) {
       const hl = at(el(ctx.doc, 'div', 'cm-hfts', inc.box.lastChild), { x: 0, y: inc.client.h - 24, w: inc.client.w, h: 24 });
@@ -317,7 +363,7 @@
     const val = v => ({ text: v == null || v === '' ? '-' : String(v), colour: ctx.selc });
     const white = s => ({ text: t(s), colour: [255, 255, 255] });
     table(ctx.doc, fix.box.lastChild, { x: 0, y: 0, w: fix.client.w, h: fix.client.h }, {
-      layo: '120, -1, 30, 120, -1', rowh, fontSize: 13, vcentre: true, label: t('Fixture'), rows: [
+      layo: '120, -1, 30, 120, -1', rowh, rwsp: 0, fontSize: 13, vcentre: true, label: t('Fixture'), rows: [
         [white('Competition'), val(fx.competition), {}, white('Date'), val(fx.date)],
         [white('Referee'), val(fx.referee || t('Unknown<COMMENT referee>')), {}, white('Weather'), val(fx.weather)],
         [white('Venue'), val(fx.venue || t('Unknown Stadium')), {}, white('Attendance'), val(fx.attendance)],
@@ -431,7 +477,7 @@
     mltp: leagueTable, mtrp: report, hfms: (c, b) => teamStats(c, b, 0), afms: (c, b) => teamStats(c, b, 1),
   };
 
-  const api = { STAT_ROWS, statValue, statsRows, resolveColumns, teamColumns, playerStat, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
+  const api = { STAT_ROWS, statValue, statsRows, resolveColumns, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPanels = api;
 })(this);

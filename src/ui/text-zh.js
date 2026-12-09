@@ -85,7 +85,8 @@
     // BOTH_MATCH_INCIDENTS_PANELS (005a2d00, 005a4ff0, 005a4710)
     'Match Incidents', 'Fixture', 'Competition', 'Date', 'Referee', 'Venue', 'Weather', 'Attendance',
     'Unknown Stadium', 'Unknown<COMMENT referee>', 'Score at half time: <%number#1>-<%number#2>',
-    'pen <%number#1>', '<%string#1 player name> injured',
+    'pen <%number#1>', '<%string#1 player name> injured', '<%string#1 player name> own goal',
+    '<%string#1 player name> missed penalty', '<%string#1 player name> sent off',
     // highlights bar (MATCH_HIGHLIGHTS_PANEL) and viewing
     'Replay', 'Previous', '< Previous', 'Next >', 'Real Time', 'End Highlight', 'Stop Highlights',
     'Exit Highlight', 'Exit Highlights', 'Exit Replay', 'Very Slow', 'Slow', 'Fast', 'Very Fast', 'Highlights',
@@ -93,6 +94,8 @@
     'Match Report', 'Waiting for match report...', 'There is no match report available.', '<%number#1> min',
     '<%string#1 - Match period, e.g.First Half> Action Zones', 'Overall', '<%comp#1-short> Latest',
     'Pos', 'Played', 'Won', 'Drawn', 'Lost', 'For', 'Against', 'Points', 'Goal Difference',
+    // pitch icon letters (009f84d0, 009f8570)
+    'R<COMMENT - referee pitch icon>', 'A<COMMENT - assistant referee pitch icon>', 'P<COMMENT - physio pitch icon>',
   ];
 
   let ORIG = {};

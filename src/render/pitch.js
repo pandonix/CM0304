@@ -165,15 +165,50 @@
     return (a * a + px * px) * py * py * c60;
   }
 
-  // Small deterministic generator for the grass grain. The original uses the
-  // pitch's own MT19937 seeded from the stadium; the exact grain is noise and
-  // is not reproduced.
+  // The pitch's own RANDOM (PITCH +0xd8), the game's MT19937 variant
+  // (RANDOM::mt_seed 009827c0, mt_twist 00982670, get 00982720 in 4.1.5):
+  // the state is read from the top down with the index decremented first,
+  // the twist leaves the index at 625 (so the first draw after a twist reads
+  // the index cell, 624, as a state word), the tempering masks are the
+  // exe's own, and a draw below n is the high half of y * 2n (y 31 bits).
+  // random(0) still uses up a draw.
   function grainRandom(seed) {
-    let s = (seed >>> 0) || 0x9e3779b9;
-    return n => {
-      s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0;
-      return n > 0 ? s % n : 0;
+    const N = 624, M = 397;
+    const st = new Uint32Array(N + 1);       // st[624] is the index cell
+    const mix = (a, b, c) => ((((((a ^ b) & 0x7ffffffe) ^ a) >>> 1) ^ ((-(b & 1)) & 0x9908b0df) ^ c) >>> 0);
+    const twist = () => {
+      let i = 0;
+      for (; i < N - M; i++) st[i] = mix(st[i], st[i + 1], st[i + M]);
+      for (; i < N - 1; i++) st[i] = mix(st[i], st[i + 1], st[i + M - N]);
+      st[N - 1] = mix(st[N - 1], st[0], st[M - 1]);
+      st[N] = 625;
     };
+    st[0] = seed >>> 0;
+    for (let i = 1; i < N; i++) st[i] = (Math.imul((st[i - 1] >>> 30) ^ st[i - 1], 0x6c078965) + i) >>> 0;
+    st[N] = 0;
+    twist();
+    return n => {
+      if (st[N] === 0) twist();
+      const i = st[N] - 1;
+      st[N] = i;
+      let y = st[i];
+      y = (y ^ (y >>> 11)) >>> 0;
+      y = (y ^ ((y & 0xff3a58ad) << 7)) >>> 0;
+      y = (y ^ ((y & 0xffffdf8c) << 15)) >>> 0;
+      y = ((y >>> 18) ^ y) & 0x7fffffff;
+      return n > 0 ? Math.floor(y * 2 * n / 4294967296) : 0;
+    };
+  }
+
+  // The seed (00595180 -> 009d55e0 -> RANDOM::set_seeds): the match date's
+  // packed value ((year << 9 | day) << 8 | byte +8, SI_DATE vf5 00995b30)
+  // modulo 10 seeds the generator, so a pitch shows one of ten grains. The
+  // first draw then goes to the wear amount (009d5120: random(150), 2.00 ..
+  // 3.49 before the condition factors), the rest to the grass, pixel by
+  // pixel: texel row, texel column, blend amount.
+  function grassSeedOfDate(year, day, slot) {
+    const v = ((((year & 0xffff) << 9) | (day & 0xffff)) << 8 | (slot << 24 >> 24)) >>> 0;
+    return v % 10;
   }
 
   // 009c6550 + 009c6230: fill the pitch bitmap. Stripes across the length
@@ -183,7 +218,8 @@
   // texture. `tex` maps texture names to {w, h, data} (RGBA bytes).
   function fillGrass(L, tex, opts) {
     const o = opts || {};
-    const rand = grainRandom(o.seed == null ? 1 : o.seed);
+    const rand = grainRandom(o.seed == null ? 0 : o.seed);
+    const wearDraw = rand(150);               // 009d5120 runs first on the same generator
     const names = textureNames(o.condition || 0, rand);
     const A = need(tex, names.stripeA), B = need(tex, names.stripeB);
     const C = need(tex, names.wear), D = need(tex, names.border);
@@ -193,7 +229,7 @@
     // colour key of the icon bitmaps). The stripes stop one row short of the
     // bottom border, so that row keeps it.
     for (let k = 0; k < out.length; k += 4) { out[k] = 0x60; out[k + 1] = 0x6f; out[k + 2] = 0x30; out[k + 3] = 255; }
-    const c60 = wearCoef(L, o.wear == null ? 2.6 : o.wear);
+    const c60 = wearCoef(L, o.wear == null ? (wearDraw + 200) * 0.01 : o.wear);
     const blit = (x0, y0, x1, y1, T, U) => {   // inclusive-exclusive, clipped
       x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(w, x1); y1 = Math.min(h, y1);
       const tw = Math.min(T.w, U.w), th = Math.min(T.h, U.h);
@@ -293,7 +329,7 @@
   }
 
   const api = { DEFAULTS, COND, layout, toScreen, toWorld, markings, textureNames,
-    wearCoef, wearWeight, fillGrass, drawMarkings, argbCss, grainRandom };
+    wearCoef, wearWeight, fillGrass, drawMarkings, argbCss, grainRandom, grassSeedOfDate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMRenderPitch = api;
 })(this);
