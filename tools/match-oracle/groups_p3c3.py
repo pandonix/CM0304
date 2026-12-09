@@ -3583,6 +3583,131 @@ def _c14_groups():
 _c14_groups()
 
 
+# ---- P3-C15: the last sampled mutants of 0094a690 ---------------------------
+# Cases for the 1/40 mutant samples of fourc-root4c.js that P3-C14 left
+# alive (sample s1 offset 0, s2 offset 20; the tag names the mutant), as
+# C14_KILLS: generator, seed, absolute writes. The writes put the value the
+# mutated line decides on exactly where the mutant goes the other way: a
+# distance or speed on its bound (positions, +0x84 or a speed moved), a
+# draw made exact by setting the RANDOM word it takes (s1-55, s2-225 draw
+# F+0x24 = 2^24 with +0xba4 2^29 - 10; s2-307 the 0x14 draw against TEMP_A),
+# or the match tick moved so +0x8d0 is odd (s2-226). Each was checked to
+# fail its mutant and to pass the port.
+C15_KILLS = {
+    10: [
+        # s1-47: reachOut: his x (+0x48 / +0x38) even and as far from our goal centre as the spot
+        ('gen_root', '10:gen_root:2', [(0x10108c48, 4, 520), (0x10108c38, 4, 520), (0x1002ad90, 4, 220)], 's1-47'),
+        ('gen_root', '10:gen_root:150', [(0x10100008, 4, 520), (0x100ffff8, 4, 520), (0x1002ad90, 4, 220)], 's1-47'),
+        ('gen_root', '10:gen_root:430', [(0x10104c88, 4, 520), (0x10104c78, 4, 520), (0x1002ad90, 4, 220)], 's1-47'),
+        # s1-55: turnedOut: F+0x24 drawn as 2^24 (+0xba4 2^29 - 10, the RANDOM word set), its low 3 bytes 0
+        ('gen_root', '10:gen_root:172', [(0x101097a4, 4, 0x1ffffff6), (0x1006d2e8, 4, 0x4809112)], 's1-55'),
+        # s1-99: 0094af3b: speed 21 / 30 with +0x8d0 now and +0x34 now + 1 (the heading bound)
+        ('gen_root', '10:gen_root:3', [(0x100e6854, 4, 424), (0x100e5fc4, 4, 21), (0x100e6830, 4, 21875),
+                                       (0x100e5f94, 4, 21876), (0x1002a8ac, 4, -1), (0x100e5f84, 4, 0x7fff0000)], 's1-99'),
+        ('gen_c9', '10:gen_c9:23', [(0x100e6854, 4, 423), (0x100e5fc4, 4, 30), (0x100e6830, 4, 21875),
+                                    (0x100e5f94, 4, 21876), (0x1002a8ac, 4, -1), (0x100e5f84, 4, 0x7fff0000)], 's1-99'),
+        # s1-122: 0094bec5: the claimer 10 from the ball at MATCH+0x423e0 (his history entry moved)
+        ('gen_c12_neg', '10:gen_c12_neg:3179', [(0x1040e8cc, 4, 184)], 's1-122'),
+        ('gen_c12_neg', '10:gen_c12_neg:3915', [(0x1040e8e8, 4, 142)], 's1-122'),
+        # s1-136: 0094c384: the ball x at two thirds of the width (+0x882 0x100, flipped)
+        ('gen_root', '10:gen_root:1587', [(0x100cc940, 4, 492), (0x100e74a2, 2, 1280)], 's1-136'),
+        ('gen_c5', '10:gen_c5:1790', [(0x100cc940, 4, 492), (0x100e8e22, 2, 296)], 's1-136'),
+        ('gen_c7', '10:gen_c7:259', [(0x100cc940, 4, 492), (0x100e67e2, 2, 352)], 's1-136'),
+        # s1-247: 0094e8f2: his man exactly his +0x64 + 100 from him
+        ('gen_root', '10:gen_root:268', [(0x100f8d64, 4, 42)], 's1-247'),
+        ('gen_c11d', '10:gen_c11d:399', [(0x100f8d64, 4, 229)], 's1-247'),
+        ('gen_c12_chal', '10:gen_c12_chal:803', [(0x100f8d64, 4, 115)], 's1-247'),
+        # s1-289: 0095036b: speed 0 at y 180 (the far box depth) on the goal centre
+        ('gen_root', '10:gen_root:110', [(0x1010a5e4, 4, 0), (0x1010a5cc, 4, 180), (0x1010a5c8, 4, 370)], 's1-289'),
+        ('gen_root', '10:gen_root:203', [(0x100fe6a4, 4, 0), (0x100fe68c, 4, 180), (0x100fe688, 4, 370)], 's1-289'),
+        ('gen_root', '10:gen_root:223', [(0x10100024, 4, 0), (0x1010000c, 4, 180), (0x10100008, 4, 370)], 's1-289'),
+        # s1-372: 00951dfc: the man pressed exactly 51 (+0x8b0, +0x9bb kept)
+        ('gen_root', '10:gen_root:600', [(0x10106f7b, 1, 1), (0x10106e70, 4, 51)], 's1-372'),
+        ('gen_c5', '10:gen_c5:532', [(0x1010097b, 1, 1), (0x10100870, 4, 51)], 's1-372'),
+        ('gen_c10b', '10:gen_c10b:540', [(0x10106f7b, 1, 1), (0x10106e70, 4, 51)], 's1-372'),
+        # s1-373: 00951ed5: our goal distance even and one short of his
+        ('gen_root', '10:gen_root:172', [(0x10108c48, 4, 308)], 's1-373'),
+        ('gen_root', '10:gen_root:522', [(0x100e792c, 4, 263)], 's1-373'),
+        ('gen_root', '10:gen_root:704', [(0x100e5fa8, 4, 178)], 's1-373'),
+        # s1-414: 00952524 (00952f53): base case
+        ('gen_c10b', '10:gen_c10b:60', [], 's1-414'),
+        # s1-481: 0095607a: +0x890 a man (the formation reads him unless own)
+        ('gen_c11', '10:gen_c11:1808', [(0x1002a6c6, 2, 217), (0x100fa250, 4, 0x100e52a0)], 's1-481'),
+        ('gen_c11', '10:gen_c11:1808', [(0x1002a6c6, 2, 217), (0x100fa250, 4, 0x100e6c20)], 's1-481'),
+        # s2-22: spotExtrap: y pushed on to exactly 0 (the spot y moved)
+        ('gen_c10c', '10:gen_c10c:200', [(0x1002ad94, 4, 186)], 's2-22'),
+        ('gen_c12_neg', '10:gen_c12_neg:291', [(0x1002ad94, 4, 1075)], 's2-22'),
+        # s2-28: postsOut: +0x888 bit 0 only, +0x890 clear
+        ('gen_c7', '10:gen_c7:12', [(0x100e67e8, 2, 1), (0x100e67f0, 4, 0)], 's2-28'),
+        ('gen_c7', '10:gen_c7:12', [(0x100e67e8, 2, 1), (0x100e67f0, 4, 0), (0x100e67e2, 2, 1089)], 's2-28'),
+        ('gen_c7', '10:gen_c7:153', [(0x100feec8, 2, 1025), (0x100feed0, 4, 0)], 's2-28'),
+        # s2-51: stayOn: the man exactly 180 from him
+        ('gen_c5', '10:gen_c5:79', [(0x100f9a08, 4, 161)], 's2-51'),
+        ('gen_c8', '10:gen_c8:184', [(0x100e7928, 4, 407)], 's2-51'),
+        ('gen_c9', '10:gen_c9:500', [(0x10108c48, 4, 224)], 's2-51'),
+        # s2-57: base cases
+        ('gen_c5', '10:gen_c5:239', [], 's2-57'),
+        ('gen_c10', '10:gen_c10:1243', [], 's2-57'),
+        # s2-151: 0094c86e: the run target 300 from his point (+0x84 moved)
+        ('gen_c5', '10:gen_c5:3535', [(0x10108c84, 4, 287)], 's2-151'),
+        ('gen_c8', '10:gen_c8:1920', [(0x100ff384, 4, -46)], 's2-151'),
+        ('gen_c10b', '10:gen_c10b:2677', [(0x10106644, 4, 355)], 's2-151'),
+        # s2-154: 0094c86e: the ball heading 270 / 230 / 190 off his, +0x8d0 at the arrival less k + 1
+        ('gen_root', '10:gen_root:138', [(0x100d07fc, 2, 257), (0x100faf50, 4, 21879)], 's2-154'),
+        ('gen_root', '10:gen_root:339', [(0x100d07fc, 2, 455), (0x100e6830, 4, 21876)], 's2-154'),
+        ('gen_c5', '10:gen_c5:194', [(0x100d07fc, 2, 325), (0x100e6830, 4, 21897)], 's2-154'),
+        # s2-196: 0094d3b6: goal distance less 0xc8 one over the ball distance
+        ('gen_root', '10:gen_root:400', [(0x100e5fac, 4, 871)], 's2-196'),
+        ('gen_c5', '10:gen_c5:143', [(0x100e5fac, 4, 342)], 's2-196'),
+        ('gen_c5', '10:gen_c5:641', [(0x100e5fa8, 4, 741)], 's2-196'),
+        # s2-225: 0094d9b4: F+0x24 drawn as 2^24 (as s1-55) before 0xdb
+        ('gen_c5', '10:gen_c5:407', [(0x10107164, 4, 0x1ffffff6), (0x1006d464, 4, 0x4809112)], 's2-225'),
+        ('gen_c10', '10:gen_c10:116', [(0x100e6b04, 4, 0x1ffffff6), (0x1006d338, 4, 0x4809112)], 's2-225'),
+        # s2-226: 0094d9b4: an odd +0x8d0 with the arrival two after it (match tick moved)
+        ('gen_c10', '10:gen_c10:1829', [(0x1002a770, 4, 21878), (0x100e5fac, 4, 139)], 's2-226'),
+        ('gen_c11', '10:gen_c11:1695', [(0x1002a770, 4, 21878), (0x100ff34c, 4, 128)], 's2-226'),
+        ('gen_c12_tie', '10:gen_c12_tie:1839', [(0x1002a770, 4, 21878), (0x100e5fac, 4, 130)], 's2-226'),
+        # s2-230: 0094df9e: his man 181 from his run target
+        ('gen_c5', '10:gen_c5:659', [(0x100ff34c, 4, 1118)], 's2-230'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:700', [(0x100e5fac, 4, -10)], 's2-230'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:700', [(0x100e5fac, 4, -11)], 's2-230'),
+        # s2-231: 0094df9e: base case
+        ('gen_c5', '10:gen_c5:659', [], 's2-231'),
+        # s2-307: 00950795: the 0x14 draw put on TEMP_A (a RANDOM word set)
+        ('gen_c10', '10:gen_c10:574', [(0x1006d1e4, 4, 0xcd1dcf18)], 's2-307'),
+        ('gen_c10b', '10:gen_c10b:938', [(0x1006ce9c, 4, 0xe55e0f97)], 's2-307'),
+        ('gen_c12_tie', '10:gen_c12_tie:276', [(0x1006d1d8, 4, 0x4fd0627b)], 's2-307'),
+        # s2-350: 00951774: speed 249 near his man
+        ('gen_c10', '10:gen_c10:286', [(0x100e5fc4, 4, 249)], 's2-350'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:247', [(0x100e5fc4, 4, 249), (0x100e5fa8, 4, 626)], 's2-350'),
+        ('gen_c12_tie', '10:gen_c12_tie:698', [(0x100e5fc4, 4, 249), (0x100e5fa8, 4, 539)], 's2-350'),
+        # s2-368: 00951d2d: both goal distances equal
+        ('gen_c12_neg', '10:gen_c12_neg:101', [(0x100fe68c, 4, 961)], 's2-368'),
+        # s2-370: 00951dfc: speed one under 0x96 less 40 per +0xac0
+        ('gen_root', '10:gen_root:602', [(0x100e5304, 4, 149), (0x100e5c59, 1, 1)], 's2-370'),
+        ('gen_root', '10:gen_root:887', [(0x100ed284, 4, 149), (0x100edbd9, 1, 1)], 's2-370'),
+        # s2-401: 00952524: F+0x6c even and one under the man's distance + 0x14
+        ('gen_root', '10:gen_root:405', [(0x100e5fac, 4, 35)], 's2-401'),
+        ('gen_root', '10:gen_root:483', [(0x100ed268, 4, 511)], 's2-401'),
+        ('gen_c7', '10:gen_c7:32', [(0x100e5fac, 4, 976)], 's2-401'),
+        # s2-412: 00952524: +0x54 where /10 and /11 decide the bound differently
+        ('gen_c5', '10:gen_c5:857', [(0x100e5fb4, 4, 981)], 's2-412'),
+        ('gen_c8', '10:gen_c8:506', [(0x100e9f74, 4, 831)], 's2-412'),
+        ('gen_c8', '10:gen_c8:658', [(0x1010a5d4, 4, 850)], 's2-412'),
+    ],
+}
+
+gen_c15k = _c14_gen(C15_KILLS)
+
+
+def _c15_groups():
+    for k in sorted(C15_KILLS):
+        GROUPS[f'm4-p3c3-c15k-{k:02d}'] = (root_world(k, events=True), gen_c15k, (len(C15_KILLS[k]) + 0.5) / 2000)
+
+
+_c15_groups()
+
+
 # Every compare of the match version (MATCH+6) in 0094a690, keyed by the
 # compare's address: (K, how). 'm' compares the word at MATCH+6 with K;
 # 'm:REG' compares it with REG, which holds K; 'r:REG' compares REG, loaded
