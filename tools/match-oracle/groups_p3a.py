@@ -1,0 +1,599 @@
+"""P3-A fixture groups: 0093e8a0 (4.1.0 0092df20), the player's action
+function (batch 4a root), ported label by label to src/core/action*.js.
+
+The function has no arguments: a probe case passes two extra ones (the
+original ignores them, its `ret` leaves them to the caller): PROBE and the
+address of a dump area.
+
+* Frontier probe (dump dword 0 = FRONTIER): the original runs until it
+  reaches a label the port has no case for yet (jump targets of the run
+  loops in action*.js without a case of their own), at any depth of its
+  own recursion; there the outermost frame's bytes it wrote (0x10..0x4f)
+  go to the dump, the label to dump + 0x80, the recursion depth to
+  dump + 0x9c, and the outermost call returns through the epilogue. The
+  port does the same. A case that returns before the frontier is compared
+  whole.
+* Resume probe (dump dword 0 = RESUME): enter at the label in dump + 0x80
+  with the frame from the dump (0x10..0x4f) and ebx esi edi eax ecx edx
+  from dump + 0x84.., then run to the frontier as above.
+
+Worlds are real match states just before the archived 4a samples of
+0093e8a0.
+
+    groups_p3a.py cover [n] [lo hi] [prefix]  branch directions in [lo, hi) and the frontier stops
+    groups_p3a.py samples                     real samples that reproduce -> m4-p3a-real-*
+"""
+import collections
+import functools
+import glob
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import oracle_lib                                     # noqa: E402
+import groups_p2l as L                                # noqa: E402
+import groups_p2l4 as L4                              # noqa: E402
+from groups_p2l import reseed, scripted_draws, MATCH_RANDOM  # noqa: E402
+
+ACT415, ACT410, ACT_SIZE = 0x0093e8a0, 0x0092df20, 43386
+RETURNS = dict(L.RETURNS)
+RETURNS[ACT410] = None
+PROBE = 0x50334141              # first extra argument of a probe case (ports-p3a.js)
+FRONTIER = 0xffffffff
+RESUME = 0xfffffffe
+FRAME = 0x50                    # esp with the four registers pushed = entry esp - FRAME
+EPILOGUE = 0x00949212           # pop edi / esi / ebp / ebx, add esp 0x40, ret
+CORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src', 'core')
+
+# Action codes (+0x8cc) and the label the switch sends each to (P3-A's
+# dispatch walk over the compare tree and the jump tables of 0093f786).
+CODES = ([0, 1, 2, 3, 4, 0x64] + list(range(0x66, 0x7e)) + [0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf]
+         + list(range(0xd0, 0xd7)) + list(range(0x12c, 0x13d)) + list(range(0x190, 0x1b2))
+         + [0x1c4] + list(range(0x1db, 0x1e2)) + list(range(0x1f4, 0x200)) + [0x201, 0x258, 0x259, 0x25a,
+         0x25c, 0x25d] + list(range(0x2bc, 0x2c5)) + [0x320, 0x321, 0x322, 0x323, 0x324, 0x325, 0x326, 0x384,
+         0x385, 0x386, 0x387, 0x3e8, 0x3e9, 0x3ea, 0x3eb] + list(range(0x44c, 0x458)) + list(range(0x4b0, 0x4b9))
+         + list(range(0x514, 0x51c)) + list(range(0x578, 0x57f)) + list(range(0x5dc, 0x5e0))
+         + list(range(0x641, 0x647)) + list(range(0x6a4, 0x6ab)) + list(range(0x708, 0x70f))
+         + list(range(0x76c, 0x772)) + [0x7d0])
+BAD_CODES = [-1, 5, 0x63, 0x65, 0x7e, 0xc7, 0xd7, 0x1b2, 0x200, 0x25b, 0x2c5, 0x388, 0x4b9, 0x7d1]
+
+
+def action_files():
+    return sorted(glob.glob(os.path.join(CORE, 'action*.js')))
+
+
+def frontier():
+    src = ''.join(open(f).read() for f in action_files())
+    cases = {int(a, 16) for a in re.findall(r'case 0x([0-9a-f]+):', src)}
+    targets = {int(a, 16) for a in re.findall(r'\bat = 0x([0-9a-f]+);', src)}
+    return {a for a in targets - cases if ACT415 <= a < ACT415 + ACT_SIZE}
+
+
+@functools.lru_cache(maxsize=None)
+def act_samples():
+    out = []
+    for f in sorted(glob.glob(os.path.join(L.SAMPLES, '4a', '*.json'))):
+        doc = json.load(open(f))
+        for c in doc['cases']:
+            if c['calls'][0]['fn'] == f'{ACT415:08x}':
+                out.append((doc, c))
+    return out
+
+
+# Jump tables read from further than the 0x1000 groups_p2l4's code-read
+# guard allows: this function's (after its end), 00928xxx's (groups_p2l5d)
+# take_kick's (groups_p2l5e) and judge_challenge's (008c8370).
+FAR_TABLES = [(0x0094921c, 0x009498ff), (0x00928b98, 0x00928bb9), (0x0090e784, 0x0090e7bf), (0x008c9744, 0x008c97ff)]
+
+
+def guard_code_reads(mc):
+    from unicorn import UC_HOOK_MEM_READ
+    from unicorn.x86_const import UC_X86_REG_EIP
+
+    def hook(uc, access, addr, size, value, _):
+        eip = uc.reg_read(UC_X86_REG_EIP)
+        if abs(addr - eip) > 0x1000 and not any(lo <= addr <= hi for lo, hi in FAR_TABLES):
+            mc.fault = f'reads code memory {addr:#x} as data from eip {eip:#x}'
+            uc.emu_stop()
+    mc.uc.hook_add(UC_HOOK_MEM_READ, hook, begin=0x00401000, end=oracle_lib.IMAGE_LO - 1)
+
+
+def act_world(k):
+    """The state before sample k, with groups_p2l4's event-table stand-in."""
+    class W(L4.EventWorld):
+        FN, K = ACT415, k
+
+        def build(self):
+            orig, keep = L.sample_cases, L4.guard_code_reads
+            L.sample_cases = lambda fn: act_samples()
+            L4.guard_code_reads = guard_code_reads
+            try:
+                super().build()
+            finally:
+                L.sample_cases, L4.guard_code_reads = orig, keep
+            self.dump = self.mc.alloc(0x100)
+    W.__name__ = f'ActSnap{k}'
+    return W
+
+
+def install_frontier(rec):
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    from unicorn.x86_const import (UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EBX, UC_X86_REG_EBP,
+                                   UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_EAX, UC_X86_REG_ECX,
+                                   UC_X86_REG_EDX)
+    w, mc = rec.w, rec.mc
+    if getattr(w, 'front_hooks', False):
+        return
+    w.front_hooks = True
+    stops = frontier()
+    w.stops = stops
+    RESUME_REGS = [UC_X86_REG_EBX, UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EAX, UC_X86_REG_ECX,
+                   UC_X86_REG_EDX]
+    st = {'base': None, 'mask': set(), 'nest': []}
+
+    def entry(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        b = st['base']
+        if b is not None and esp < b:
+            st['nest'].append(esp)          # the function calling itself
+            return
+        a1 = int.from_bytes(uc.mem_read(esp + 4, 4), 'little')
+        a2 = int.from_bytes(uc.mem_read(esp + 8, 4), 'little')
+        st['base'] = None
+        st['mask'] = set()
+        st['nest'] = []
+        if a1 != PROBE or a2 != w.dump:
+            return
+        mode = int.from_bytes(uc.mem_read(w.dump, 4), 'little')
+        if mode == FRONTIER:
+            st['base'] = esp - FRAME
+        elif mode == RESUME:
+            b = esp - FRAME
+            for k, reg in enumerate([UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_EBP, UC_X86_REG_EBX]):
+                uc.mem_write(b + 4 * k, uc.reg_read(reg).to_bytes(4, 'little'))
+            uc.mem_write(b + 0x10, bytes(uc.mem_read(w.dump + 0x10, FRAME - 0x10)))
+            uc.reg_write(UC_X86_REG_EBP, uc.reg_read(UC_X86_REG_ECX))
+            d = bytes(uc.mem_read(w.dump + 0x80, 0x1c))
+            val = [int.from_bytes(d[k:k + 4], 'little') for k in range(0, 0x1c, 4)]
+            for reg, v in zip(RESUME_REGS, val[1:]):
+                uc.reg_write(reg, v)
+            st['base'] = b
+            uc.reg_write(UC_X86_REG_ESP, b)
+            uc.reg_write(UC_X86_REG_EIP, val[0])
+
+    def write(uc, access, addr, size, value, _):
+        b = st['base']
+        if b is not None and b <= addr < b + FRAME:
+            for k in range(size):
+                st['mask'].add(addr + k - b)
+
+    def code(uc, addr, size, _):
+        b = st['base']
+        if b is None or addr not in stops:
+            return
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        st['nest'] = [e for e in st['nest'] if esp <= e]
+        data = bytes(uc.mem_read(b, FRAME))
+        for o in sorted(st['mask']):
+            if 0x10 <= o < FRAME:
+                uc.mem_write(w.dump + o, data[o:o + 1])
+        uc.mem_write(w.dump + 0x80, addr.to_bytes(4, 'little'))
+        uc.mem_write(w.dump + 0x9c, len(st['nest']).to_bytes(4, 'little'))
+        rec.dirty.add(w.dump >> 12)
+        rec.dirty.add((w.dump + 0xff) >> 12)
+        st['base'] = None
+        st['nest'] = []
+        uc.reg_write(UC_X86_REG_ESP, b)
+        uc.reg_write(UC_X86_REG_EIP, EPILOGUE)
+    mc.uc.hook_add(UC_HOOK_CODE, entry, begin=ACT415, end=ACT415)
+    mc.uc.hook_add(UC_HOOK_MEM_WRITE, write)
+    mc.uc.hook_add(UC_HOOK_CODE, code, begin=ACT415, end=ACT415 + ACT_SIZE - 1)
+
+
+def start(rec, r):
+    if r.random() < 0.75:
+        return reseed(rec, r, MATCH_RANDOM)
+    return scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=0.4)
+
+
+def team_players(rec, team):
+    mc = rec.mc
+    return [q for q in (mc.u32(team + 0x534 + 4 * j) for j in range(mc.i32(team + 0x568))) if q]
+
+
+def fuzz_head(rec, r, p):
+    """The fields the head (0093e8a0..0093f786) branches on: the foul
+    marks +0x8de/+0x8df (an opponent's slot), the challenge and its
+    severity, the shirt-pull marks +0x906/+0x907, the time-wasting flags,
+    the keeper's run-out."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    now = mc.i32(m + 0xb0)
+    nopp = mc.u8(opp + 0x528)
+    if P(0.3):
+        rec.i32(p + 0x64, pick([0x31, 0x32, 0x33, 0x63, 0x64, 0x65, r.randint(0, 120)]))
+    if P(0.35) and nopp:
+        k = r.randint(0, nopp - 1)
+        if P(0.5):
+            rec.i8(p + 0x8df, k)
+            rec.i8(p + 0x8de, pick([0xff, k, r.randint(0, nopp - 1)]))
+        else:
+            rec.i8(p + 0x8df, pick([0xff, 0x80, 0xfe]))
+            rec.i8(p + 0x8de, k)
+        q = mc.u32(opp + 0x4cc + 4 * k)
+        if q:
+            if P(0.4):
+                rec.i32(q + 0x8f4, pick([0xd0, 0xd0, 0xcd, 0x1c2]))
+            if P(0.4):
+                rec.i32(q + 0x77c, pick([0, -1, -100, -400, -1000, 10, 100, r.randint(-2000, 2000)]))
+            if P(0.3):
+                rec.i32(q + 0xbcc, pick([10, 44, 45, 46, 60, 61, 80, 95, 96, 100]))
+            for o in (0x9c0, 0x9c1, 0x8a6):
+                if P(0.25):
+                    rec.i8(q + o, pick([0, 1, 1, 2]))
+    elif P(0.3):
+        rec.i8(p + 0x8df, 0xff)
+        rec.i8(p + 0x8de, 0xff)
+    if P(0.3):
+        rec.i32(p + 0x77c, pick([0, -1, -100, -400, 10, 100, r.randint(-2000, 2000)]))
+    if P(0.3):
+        rec.i16(m + 6, pick([0xc8, 0xd1, 0xd2, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xe0, mc.u16(m + 6)]))
+    if P(0.3):
+        rec.i8(p + 0x8a1, pick([0, 0, 1]))
+    if P(0.2):
+        rec.i8(p + 0x8a2, pick([0, 0, 1]))
+    if P(0.25):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ pick([0x200, 0x20000]))
+    if P(0.3) and nopp:
+        k = r.randint(0, nopp - 1)
+        rec.i8(p + 0x906, pick([k, k, 0xff, 0x80]))
+        rec.i8(p + 0x907, pick([0xff, 0xff, 0]))
+        q = mc.u32(opp + 0x4cc + 4 * k)
+        if q:
+            if P(0.3):
+                rec.i32(p + 0x980, pick([q, 0]))
+                rec.i32(p + 0x978, now - pick([0, 39, 40, 41, 200]))
+            if P(0.3):
+                rec.i32(p + 0x984, pick([q, 0]))
+                rec.i32(p + 0x97c, now - pick([0, 39, 40, 41, 200]))
+            if P(0.4):
+                rec.i16(p + 0x58, r.randint(0, 359))
+            if P(0.3):
+                rec.i32(q + 0x48, mc.i32(p + 0x48) + r.randint(-30, 30))
+                rec.i32(q + 0x4c, mc.i32(p + 0x4c) + r.randint(-30, 30))
+            if P(0.3):
+                rec.i8(q + 0x8a6, pick([0, 1]))
+        if P(0.5):
+            rec.i32(p + 0x8f4, pick([0xcd, 0xd2, 0xd3, 0xc8, 0xd5, 0xd6, 0xc9, 0x1c2]))
+            if P(0.5):
+                rec.i32(m + 0x42420, p)
+    if P(0.3):
+        rec.i8(m + 0x41da8, pick([0, 1, 1]))
+        rec.i32(p + 0xb24, now - pick([0, 15, 16, 17, 100]))
+        rec.i8(p + 0xb20, pick([0, 1]))
+    if P(0.2):
+        rec.i32(m + 0x42424, pick([p, 0, mc.u32(m + 0x42424)]))
+    if P(0.2):
+        rec.i32(m + 0x423e4, pick([p, 0, mc.u32(m + 0x423e4)]))
+    if P(0.2):
+        rec.i32(m + 0x1ec, pick([-1, 0, 5]))
+    if P(0.25):
+        rec.i32(m + 0x423dc, pick([p, p, 0]))
+        rec.i32(m + 0x423e0, pick([-1, 0, 3]))
+    if P(0.25):
+        # the keeper's run-out order (+0x8f4 0x1c2 with +0x9c4 & 0x6c0)
+        rec.i8(p + 0x8a1, 1)
+        rec.i32(p + 0x9c4, mc.u32(p + 0x9c4) | pick([0x40, 0x80, 0x200, 0x400, 0]))
+        rec.i32(p + 0x8f4, pick([0x1c2, 0x1c2, 0x1c3]))
+        rec.i32(p + 0x34, now + pick([-1, 0, 1, 10]))
+    if P(0.25):
+        # toward the goal: the time-wasting tests (008fa7a0/7e0 > 0xb4)
+        Lh = mc.i32(p + 0x78)
+        rec.i32(p + 0x4c, pick([r.randint(0, 250), Lh - r.randint(0, 250), r.randint(0, Lh)]))
+
+
+def fuzz_code(rec, r, p, codes=None):
+    mc = rec.mc
+    pick = r.choice
+    k = r.random()
+    if codes:
+        c = pick(codes)
+    elif k < 0.15:
+        return
+    elif k < 0.97:
+        c = pick(CODES)
+    else:
+        c = pick(BAD_CODES)
+    rec.i32(p + 0x8cc, c)
+
+
+def officials(rec):
+    """The persons whose history the function may write: the players, the
+    referee and his assistants (MATCH +0x70..+0x7c)."""
+    w, mc = rec.w, rec.mc
+    out = L.persons_of(w)
+    for o in (0x70, 0x74, 0x78, 0x7c):
+        q = mc.u32(w.match + o)
+        if q and q not in out:
+            try:
+                if mc.u32(q + 0x14):
+                    out.append(q)
+            except Exception:
+                pass
+    return out
+
+
+def probe_call(rec, p, mode=FRONTIER):
+    w = rec.w
+    install_frontier(rec)
+    rec.p2l2_mask = officials(rec)          # history record padding (groups_p2l.mask_padding)
+    rec.i32(w.dump, mode)
+    rec.i32(w.dump + 0x80, 0)
+    rec.i32(w.dump + 0x9c, 0)
+    return (ACT410, p, [PROBE, w.dump])
+
+
+def pick_player(rec, r):
+    w = rec.w
+    return w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+
+
+def gen_head(rec, r):
+    out = start(rec, r)
+    p = pick_player(rec, r)
+    if r.random() < 0.9:
+        fuzz_head(rec, r, p)
+    fuzz_code(rec, r, p)
+    return out + [probe_call(rec, p)]
+
+
+def fuzz_case(rec, r, p):
+    """The fields the cases after the switch branch on, on their
+    thresholds now and then."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    P = lambda q: r.random() < q
+    team, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    now = mc.i32(m + 0xb0)
+    Lh, W, cx = mc.i32(p + 0x78), mc.i32(p + 0x7c), mc.i32(p + 0x80)
+    nopp = mc.u8(opp + 0x528)
+    if P(0.5):
+        # the order: target +0x8bc/+0x8c0, pace +0x8c4, urgency +0x8c8, flags +0x8d8
+        k = r.random()
+        if k < 0.3:
+            tx, ty = cx + r.randint(-250, 250), pick([r.randint(0, 500), Lh - r.randint(0, 500)])
+        elif k < 0.5:
+            tx, ty = pick([r.randint(-10, 12), W - r.randint(-10, 12)]), r.randint(0, Lh)
+        else:
+            tx, ty = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(p + 0x8bc, tx)
+        rec.i32(p + 0x8c0, ty)
+    if P(0.5):
+        sp = mc.i32(p + 0x54)
+        rec.i32(p + 0x8c4, pick([200 - sp, 201 - sp, 199 - sp, r.randint(0, 400), r.randint(100, 300)]))
+    if P(0.5):
+        rec.i32(p + 0x8c8, pick([-2000, -1000, -400, -401, -399, -1001, -50, 0, 100, r.randint(-2500, 500)]))
+    if P(0.3):
+        rec.i32(p + 0x8d8, pick([0, 2, 4, 0x10, 0x400000, r.randint(0, 0x40)]))
+    if P(0.3):
+        rec.i32(p + 0x54, pick([99, 100, 101, r.randint(40, 200)]))
+    if P(0.3):
+        rec.i32(m + 0x6dc, pick([99, 100, 101, r.randint(0, 600)]))
+    if P(0.3):
+        rec.i32(m + 0x64, pick([0, 10, 50, r.randint(-50, 200)]))
+    if P(0.3):
+        rec.i32(p + 0xc00, r.randint(0, 20))
+    if P(0.3):
+        rec.i8(m + 0x41da8, pick([0, 1, 1]))
+    if P(0.3) and nopp:
+        k = r.randint(0, nopp - 1)
+        rec.i8(p + 0x8df, pick([k, k, 0xff]))
+        q = mc.u32(opp + 0x4cc + 4 * k)
+        if q and P(0.5):
+            rec.i32(p + pick([0x980, 0x984]), q)
+            rec.i32(p + pick([0x978, 0x97c]), now - pick([0, 39, 40, 41, 200]))
+    if P(0.3):
+        rec.i16(p + 0x882, (mc.u16(p + 0x882) & ~0x73f) | pick([0, 1, 2, 4, 6, 8, 0x30, 0x38, 0x100, 0x106, 0x138,
+                                                                    0x700, 0x23f, 0x41]))
+    for o in (0x9c1, 0x9c0, 0x5b, 0x8ad):
+        if P(0.2):
+            rec.i8(p + o, pick([0, 1]))
+    if P(0.4):
+        # where he stands: near a goal, a box, a touch line, the middle
+        k = r.random()
+        if k < 0.4:
+            y = pick([r.randint(0, 460), Lh - r.randint(0, 460)])
+            x = cx + r.randint(-260, 260)
+        elif k < 0.6:
+            x, y = pick([r.randint(0, 200), W - r.randint(0, 200)]), r.randint(0, Lh)
+        else:
+            x, y = r.randint(0, W), r.randint(0, Lh)
+        rec.i32(p + 0x48, x)
+        rec.i32(p + 0x4c, y)
+    if P(0.3):
+        rec.i32(p + 0x84, mc.i32(p + 0x4c) + pick([-1, 0, 1, r.randint(-300, 300)]))
+    for t in (team, opp):
+        if P(0.25):
+            rec.i32(t + 0x578, mc.i32(p + 0x4c) + pick([-150, -151, -149, 150, 151, 99, 100, 101, -100,
+                                                         r.randint(-400, 400)]))
+    if P(0.3):
+        rec.i32(p + 0x34, now + pick([0, 1, 2, 5, 20, -1]))
+    if P(0.2):
+        rec.i32(p + 0x24, now + pick([0, 1, 2, 5, 20, -3]))
+    if P(0.2):
+        rec.i8(p + 0x9c4, mc.u8(p + 0x9c4) ^ 0x80)
+    if P(0.2):
+        rec.i32(m + 0x6d8, pick([0, 1, 5, 10, 11, 20, r.randint(0, 30)]))
+    if P(0.2):
+        # a foul the referee (MATCH+0x78) has pending
+        ref = mc.u32(m + 0x78)
+        if ref:
+            rec.i32(ref + 0x88, pick([p, pick(w.players)]))
+    if P(0.3):
+        # comment events lately (MATCH+0x38b70[code] = their tick)
+        for c in (0x1f4f, 0x20d3, 0x215a, 0x215b, 0x215c, 0x215d, 0x215e, 0x215f, 0x2160, 0x2161, 0x2162):
+            if P(0.3):
+                rec.i32(m + 0x38b70 + 4 * c, now - pick([0, 0xf, 0x10, 0x11, 0x9f, 0xa0, 0xa1, 1000]))
+
+
+def gen_case(codes):
+    def gen(rec, r):
+        out = start(rec, r)
+        p = pick_player(rec, r)
+        if r.random() < 0.3:
+            fuzz_head(rec, r, p)
+        else:
+            # no foul marks: the head only judges
+            rec.i8(p + 0x8df, 0xff)
+            rec.i8(p + 0x8de, 0xff)
+            rec.i8(p + 0x906, 0xff)
+        fuzz_case(rec, r, p)
+        fuzz_code(rec, r, p, codes)
+        return out + [probe_call(rec, p)]
+    return gen
+
+
+# Resume probes: enter at a label with a fuzzed frame and registers, then
+# run to the frontier. They reach the cases without the head (and paths
+# the head rarely leaves); the registers are random or the head's
+# constants (esi -1, edi 0x1c2).
+def gen_resume(label, codes):
+    def gen(rec, r):
+        out = start(rec, r)
+        p = pick_player(rec, r)
+        w, mc = rec.w, rec.mc
+        fuzz_case(rec, r, p)
+        if codes:
+            rec.i32(p + 0x8cc, r.choice(codes))
+        fr = bytearray(FRAME - 0x10)
+        for o in range(0x10, FRAME, 4):
+            v = r.choice([0, 0, 1, r.randint(-5, 40), r.randint(0, 0x7fff), r.getrandbits(32)])
+            fr[o - 0x10:o - 0x10 + 4] = (v & 0xffffffff).to_bytes(4, 'little')
+        rec.put(w.dump + 0x10, bytes(fr))
+        call = probe_call(rec, p, RESUME)
+        rec.i32(w.dump + 0x80, label)
+        regs = [r.getrandbits(32), -1 if r.random() < 0.6 else r.getrandbits(32),
+                0x1c2 if r.random() < 0.6 else r.getrandbits(32), mc.u32(p + 0x8cc), mc.u32(p + 0x8cc),
+                r.getrandbits(32)]
+        for k, v in enumerate(regs):
+            rec.i32(w.dump + 0x84 + 4 * k, v)
+        return out + [call]
+    return gen
+
+
+GROUPS = {}
+for _k in range(0, 40, 3):
+    GROUPS[f'm4-p3a-head-{_k:02d}'] = (act_world(_k), gen_head, 0.1)
+# Codes by case label (the switch at 0093f786).
+CASES = {
+    'kick': [0x64, 0x66, 0x67, 0x68, 0x6b, 0x6c, 0x6d, 0x73, 0x74, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d,
+             0x72, 0x69, 0x6a, 0x75, 0x76, 0x77, 0x6e, 0x6f, 0x70, 0x71, 1, 2, 4],
+    'keeper': [0xc8, 0xc9, 0xca, 0xcb, 0x191, 0xcd, 0xd4, 0xd5, 0xd6, 0xcd, 0xd6],
+}
+for _name, _codes in CASES.items():
+    for _k in range(1, 40, 4):
+        GROUPS[f'm4-p3a-{_name}-{_k:02d}'] = (act_world(_k), gen_case(_codes), 0.1)
+RESUME_AT = {
+    0x93f786: [],
+}
+for _i, _label in enumerate(sorted(RESUME_AT)):
+    GROUPS[f'm4-p3a-r{_label:06x}'] = (act_world((7 * _i) % 40), gen_resume(_label, RESUME_AT[_label]), 0.15)
+
+
+def cover(groups, n, lo, hi):
+    """Branch directions of 0093e8a0 between lo and hi over the groups."""
+    import random
+    from unicorn import UC_HOOK_CODE
+    from oracle_lib import Recorder, TargetMachine
+    jumps = {a: v for a, v in L.branches(ACT415, ACT_SIZE).items() if lo <= a < hi}
+    seen = set()
+    stops = collections.Counter()
+    for group in groups:
+        world_cls, gen, _ = GROUPS[group]
+        mc = TargetMachine()
+        r = random.Random(f'1:{group}')
+        w = world_cls(mc, r)
+        rec = Recorder(w, RETURNS)
+        state = {'prev': None}
+        front = frontier()
+
+        def hook(uc, addr, size, _):
+            pr = state['prev']
+            if pr in jumps:
+                seen.add((pr, addr))
+            if addr in front and not state['stop']:
+                state['stop'] = addr
+            state['prev'] = addr
+        mc.uc.hook_add(UC_HOOK_CODE, hook, begin=ACT415, end=ACT415 + ACT_SIZE)
+        for _ in range(n):
+            state['stop'] = 0
+            case, err = rec.run(gen(rec, r))
+            if case is not None:
+                stops[state['stop']] += 1
+    total = 2 * len(jumps)
+    hit = sum(1 for a, (t, ft) in jumps.items() for d in (t, ft) if (a, d) in seen)
+    missing = [f'{a:08x}{"T" if d == t else "F"}' for a, (t, ft) in sorted(jumps.items())
+               for d in (t, ft) if (a, d) not in seen]
+    print(f'{ACT415:08x} [{lo:x},{hi:x}): branch directions {hit}/{total}')
+    print('  stops:', ' '.join(f'{a:x}:{c}' for a, c in sorted(stops.items())))
+    if missing:
+        print('  not taken:', ' '.join(missing))
+
+
+def write_real():
+    """Replay the 4a samples of 0093e8a0 in the original; file the ones
+    that reproduce as m4-p3a-real-<world>.json."""
+    import check_samples
+    from check_samples import Checker, world
+    want = f'{ACT415:08x}'
+    ck = Checker()
+    ok, bad = 0, 0
+    out = collections.defaultdict(list)
+    for f in sorted(glob.glob(os.path.join(L.SAMPLES, '4a', '*.json'))):
+        doc = json.load(open(f))
+        cases = [c for c in doc['cases'] if c['calls'][0]['fn'] == want]
+        if not cases:
+            continue
+        w = world(doc['world_ref'])
+        for c in cases:
+            try:
+                why = ck.run(w, c, doc['world_ref'])
+            except check_samples.OracleError as e:
+                why = str(e)[:100]
+            if why is None:
+                ok += 1
+                c = dict(c)
+                L.mask_padding(ck.machine(w, doc['world_ref']), c, [c['calls'][0]['ecx']])
+                c['calls'] = [dict(c['calls'][0], ret=None)]
+                out[doc['world_ref']].append(c)
+            else:
+                bad += 1
+                print(f'{os.path.basename(f)}: {why}')
+    for ref, cases in out.items():
+        group = f'm4-p3a-real-{os.path.basename(ref)[:-5]}'
+        doc = {'format': 2, 'exe': '4.1.5', 'group': group, 'world_ref': f'match-samples/{ref}', 'cases': cases}
+        with open(os.path.join(oracle_lib.OUT, group + '.json'), 'w') as fh:
+            json.dump(doc, fh, separators=(',', ':'))
+    print(f'{want}: {ok} reproduce, {bad} do not')
+
+
+def main(argv):
+    oracle_lib.set_target('4.1.5')
+    if argv[:1] == ['samples']:
+        write_real()
+    elif argv[:1] == ['cover']:
+        n = int(argv[1]) if len(argv) > 1 else 200
+        lo, hi = (int(argv[2], 16), int(argv[3], 16)) if len(argv) > 3 else (ACT415, ACT415 + ACT_SIZE)
+        pre = argv[4] if len(argv) > 4 else 'm4-p3a-'
+        cover([g for g in GROUPS if g.startswith(pre) and '-real-' not in g], n, lo, hi)
+    else:
+        print(__doc__)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
