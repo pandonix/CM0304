@@ -84,4 +84,38 @@ for (const f of fs.readdirSync(__dirname).filter(n => /^ports-.+\.js$/.test(n)).
   }
 }
 
+// A MATCH whose random logger (+0x427a8) is set (MATCH::start makes one
+// when a manager is human) is told every logged draw; the ports report it
+// through m.hooks.randLog. Whole-match runs (start.js, io/shadow-run.js)
+// install that hook themselves, as do the withLog entries (ports-p3m3.js).
+// For every other entry the harness installs one here, so that a fixture
+// whose MATCH has a logger checks the logged values too. The MATCH is
+// found only when a draw is logged, from the call's `this`: the MATCH
+// itself, or an object whose +0x68 (match persons, ball) or +0x62c (team
+// side) points at it. A candidate counts only if its logger is a step
+// array (vtable 00be8d68).
+const LOG_VT = 0x00be8d68;
+function loggedMatch(m, ecx) {
+  const raw = a => { const sg = m.seg(a, 4); return sg.view.getUint32((a >>> 0) - sg.base, true); };
+  const isLog = c => { try { const l = raw(c + 0x427a8); return l !== 0 && raw(l) === LOG_VT; } catch (e) { return false; } };
+  const cands = [ecx];
+  for (const o of [0x68, 0x62c]) { try { cands.push(raw(ecx + o)); } catch (e) { /* not mapped */ } }
+  const match = cands.find(c => c && isLog(c));
+  if (match === undefined) throw new Error('random logger set but its MATCH is not reachable from this=0x' + (ecx >>> 0).toString(16));
+  return match;
+}
+const St = require('../core/start.js');
+for (const [addr, fn] of Object.entries(PORTS)) {
+  PORTS[addr] = (m, ecx, args) => {
+    if (m.hooks.randLog) return fn(m, ecx, args);
+    let match = null;
+    const hook = v => {
+      if (match === null) match = loggedMatch(m, ecx);
+      St.stepArrayAppend(m, m.u32(match + 0x427a8), v);
+    };
+    m.hooks.randLog = hook;
+    try { return fn(m, ecx, args); } finally { if (m.hooks.randLog === hook) delete m.hooks.randLog; }
+  };
+}
+
 module.exports = { PORTS, s };
