@@ -3452,6 +3452,137 @@ def _c13_groups():
 _c13_groups()
 
 
+# ---- P3-C14: the last directions of 0094a690, as recipes ------------------
+# Recipes as C12_RECIPES (generator, seed, writes, what they show), found by
+# P3-C14's scratch searches. What each needs, in short:
+#  94fea8T   his man +0xac4 on a restart kind (+0x8f4 0x190), +0x8a2 clear,
+#            his +0x34 past his +0x9c8 (equal: the F side)
+#  950064T   our y 0x14..0x50 past the spot's y (+0x5b clear), his man moved
+#            with us so the 0094fd91 gap stays
+#  94ca67T   the ball's +0x3ef0 on the other side with its +0x10 two ticks on:
+#            0090f900 then takes a point it cannot reach (score over 200), so
+#            008c6e10 says no at 0094ca60
+#  953d89T 954c8dT 955d93T   a +0xb90 / +0xba4 below zero: the draws come
+#            out -1 and 1 (RANDOM::get on a negative n), so F+0x24 + F+0x2c
+#            is 0 while F+0x24 is not
+#  9552afF   our keeper (+0x5b set) on the goal line 00905040 measures, out of
+#            the box 00904e40 tests (the other end), p 0x6d..0x96 from it
+#  95602cT 95605aT 956c6dF 956c75F 956c79F/T 956caeT   the y bounds: the
+#            ball's +0x34 at / past the spot, his man's target (+0x34 now,
+#            +0x3c / +0x4c) far up with the +0xc68 0x20000 bit (no half way)
+#  9562b2T 95630aT   his man's x half way in his end box, far from the spot
+#            (F+0x2c 0 by +0xb90 -4, F+0x40 -1 by +0xb8c -3); the man
+#            pressing him (+0x8b4 kept: +0x9bb set) 19 / 20 from him
+#  956974F   +0xa95 clear, so 009260a0 first runs after 009559dc and sets
+#            +0xaa7 from MATCH+0x423dc (a man of ours due within 7 ticks)
+#  957360F 9573e3F   p on his own point: the distance F+0x44 under the line
+#            margin F+0x38
+C14_RECIPES = {
+    4: [
+        ('gen_root', '4:gen_root:2828', [(0x10105948, 4, 61), (0x1010594c, 4, 690)], '957360F'),
+    ],
+    10: [
+        ('gen_c12_knobs', '10:gen_c12_knobs:208', [(0x100fef34, 4, 0x190), (0x100feee2, 1, 0x0), (0x100fe674, 4, 0x5575)],
+         '94fea8T'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:208', [(0x100fef34, 4, 0x190), (0x100feee2, 1, 0x0), (0x100fe674, 4, 0x5574)],
+         '94fea8F (equal)'),
+    ] + [
+        ('gen_c12_knobs', '10:gen_c12_knobs:160', [(0x100f8d4c, 4, y), (0x100e5fac, 4, y - 0x9c)], f'950064 y {y:#x}')
+        for y in (0xc7, 0xc8, 0xe4, 0x104, 0x105)
+    ] + [
+        ('gen_root', '10:gen_root:971', [(0x100d0800, 4, 0x100d7460), (0x100cc920, 4, 0x5578)], '94ca67T'),
+        ('gen_c11', '10:gen_c11:2910', [(0x100d0800, 4, 0x100d6e20), (0x100cc920, 4, 0x5578)], '94ca67T'),
+        ('gen_c9', '10:gen_c9:178', [(0x100e77c4, 4, -8), (0x100e77b0, 4, -6)], '954c8dT'),
+        ('gen_c12_knobs', '10:gen_c12_knobs:1192', [(0x10100b64, 4, -8), (0x10100b50, 4, -6)], '953d89T'),
+        ('gen_c11', '10:gen_c11:1496', [(0x100ec444, 4, -8), (0x100ec430, 4, -6)], '955d93T'),
+    ] + [
+        ('gen_c9', '10:gen_c9:50', [(0x100fe688, 4, 0x172), (0x100fe68c, 4, y), (0x100f8d5b, 1, 0x1),
+                                    (0x100f8d48, 4, 0x172), (0x100f8d4c, 4, 0xa)], f'9552af y {y:#x}')
+        for y in (0x6d, 0x6e, 0x78, 0x95, 0x96)
+    ] + [
+        ('gen_c9', '10:gen_c9:2748', [(0x100fe67c, 4, 1050), (0x100fe68c, 4, 1050)], '95605aT'),
+    ] + [
+        ('gen_c9', '10:gen_c9:234729', [(0x100cc944, 4, v)], f'95602cT ball +0x34 {v}') for v in (838, 850, 857)
+    ] + [
+        ('gen_c9', '10:gen_c9:119', [(0x10100008, 4, 0x23a), (0x100ffff8, 4, 0x23a), (0x1002ad90, 4, 0x104),
+                                     (0x100e6af0, 4, -4), (0x100e6aec, 4, -3)], '9562b2T'),
+    ] + [
+        ('gen_c9', '10:gen_c9:3714', [(0x100eb59b, 1, 0x1), (0x100eb494, 4, 0x100e6c20), (0x100eac28, 4, x),
+                                      (0x100eac2c, 4, y)], f'95630a at ({x}, {y})')
+        for x, y in ((337, 29), (359, 24), (360, 24))
+    ] + [
+        ('gen_c9', '10:gen_c9:1750', [(0x100ea9b5, 1, 0x0), (0x1006ca9c, 4, 0x100e5f60), (0x1006caa0, 4, 0x5573),
+                                      (0x1002a8ac, 4, -1)], '956974F'),
+        ('gen_c9', '10:gen_c9:1576', [(0x100ff33c, 4, 1200), (0x100ff34c, 4, 1200), (0x100ff334, 4, 21875),
+                                      (0x100e6bc8, 4, 0x20400)], '956caeT'),
+        ('gen_c9', '10:gen_c9:1576', [(0x100ff33c, 4, 1200), (0x100ff34c, 4, 1200), (0x100ff334, 4, 21875),
+                                      (0x100e6bc8, 4, 0x20400), (0x100d0830, 4, 21901), (0x100cc944, 4, 1000)], '956c79F'),
+    ] + [
+        ('gen_c12_chal2', '10:gen_c12_chal2:135611', [(0x100cc944, 4, v)], f'956c6dF ball +0x34 {v}') for v in (93, 100, 950)
+    ] + [
+        ('gen_root', '10:gen_root:1137', [(0x10106608, 4, 694), (0x1010660c, 4, 72)], '9573e3F'),
+    ],
+}
+
+
+# Cases for mutants of fourc-root4c.js that the groups above left alive
+# (the 1/40 samples of P3-C12 / P3-C13): the decision at the mutated spot
+# put on the value where the mutant goes the other way.
+C14_KILLS = {
+    10: [
+        # 00951b93: the distance to his target exactly 0x96 (and 0x95 / 0x97)
+        ('gen_c11', '10:gen_c11:2902', [(0x100eb8ec, 4, y)], f'951b93 his man y {y}') for y in (403, 404, 405)
+    ] + [
+        # 0094cdf3: the ball's +0x3ef0 clear with a byte set just below it
+        ('gen_root', f'10:gen_root:{n}', [(0x100d07ff, 1, 0x1)], '94cdf3 ball +0x3eef') for n in (37, 57)
+    ] + [
+        # 0094d27b: MATCH+0x1f8 clear with a byte set just below it
+        ('gen_root', f'10:gen_root:{n}', [(0x1002a8b7, 1, 0x1)], '94d27b MATCH+0x1f7') for n in (60, 67)
+    ] + [
+        # F+0x44 0 (+0xb9c -1) with F+0x40 -1 (+0xb8c -3): the dword at
+        # F+0x43 is not 0 (009559f8, 00954661)
+        ('gen_c9', f'10:gen_c9:{n}', [(0x100e6afc, 4, -1), (0x100e6aec, 4, -3)], 'F+0x44 0, F+0x40 -1')
+        for n in (19, 179, 260, 287, 348, 702, 37, 697, 790, 937)
+    ] + [
+        ('gen_c9', f'10:gen_c9:{n}', [(0x100eddbc, 4, -1), (0x100eddac, 4, -3)], 'F+0x44 0, F+0x40 -1') for n in (436, 749)
+    ] + [
+        # 009533e0: the ball's +0x34 at -1 (kept 0 by the bound)
+        (g, f'10:{g}:{n}', [(0x100cc944, 4, -1)], '9533e0 ball +0x34 -1')
+        for g, n in (('gen_c12_knobs', 114), ('gen_c12_knobs', 142), ('gen_c12_knobs', 603), ('gen_c12_knobs', 896),
+                     ('gen_c8', 319))
+    ] + [
+        # 0094b10f: his y bound by the spot less 0x64 at 0xb5 (spot 0x119)
+        (g, f'10:{g}:{n}', [(0x1002ad94, 4, 0x119)], '94b10f y 0xb5')
+        for g, n in (('gen_c12_knobs', 930), ('gen_c10b', 444), ('gen_root', 1122))
+    ],
+}
+
+
+def _c14_gen(table):
+    def gen(rec, r):
+        """The world's recipes in turn (r unused)."""
+        w = rec.w
+        todo = table[w.K]
+        i = w.__dict__.get('c14_next', 0)
+        w.c14_next = i + 1
+        return _c12_replay(rec, *todo[i % len(todo)][:3])
+    return gen
+
+
+gen_c14 = _c14_gen(C14_RECIPES)
+gen_c14k = _c14_gen(C14_KILLS)
+
+
+def _c14_groups():
+    for k in sorted(C14_RECIPES):
+        GROUPS[f'm4-p3c3-c14-{k:02d}'] = (root_world(k, events=True), gen_c14, (len(C14_RECIPES[k]) + 0.5) / 2000)
+    for k in sorted(C14_KILLS):
+        GROUPS[f'm4-p3c3-c14k-{k:02d}'] = (root_world(k, events=True), gen_c14k, (len(C14_KILLS[k]) + 0.5) / 2000)
+
+
+_c14_groups()
+
+
 # Every compare of the match version (MATCH+6) in 0094a690, keyed by the
 # compare's address: (K, how). 'm' compares the word at MATCH+6 with K;
 # 'm:REG' compares it with REG, which holds K; 'r:REG' compares REG, loaded
