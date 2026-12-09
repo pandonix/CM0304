@@ -18,6 +18,7 @@ import glob
 import json
 import os
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,9 +73,13 @@ def root_world(k):
     return W
 
 
+CHASE_STOP = 0x00921510   # 00932250's call that is not ported yet
+CHASE_DUMP = 0x90         # dump + this: (CHASE_STOP, ecx) when reached (fourc-root4c.js)
+
+
 def install_frontier(rec):
     from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
-    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_ECX
     w, mc = rec.w, rec.mc
     if getattr(w, 'front_hooks', False):
         return
@@ -88,8 +93,10 @@ def install_frontier(rec):
         a2 = int.from_bytes(uc.mem_read(esp + 8, 4), 'little')
         st['base'] = None
         st['mask'] = set()
+        st['chase'] = None
         if a1 != PROBE or a2 != w.dump:
             return
+        st['chase'] = w.dump + CHASE_DUMP
         if int.from_bytes(uc.mem_read(w.dump, 4), 'little') == FRONTIER:
             st['base'] = esp - FRAME
 
@@ -113,7 +120,23 @@ def install_frontier(rec):
         st['base'] = None
         uc.reg_write(UC_X86_REG_ESP, b)
         uc.reg_write(UC_X86_REG_EIP, EPILOGUE)
+    def chase_stop(uc, addr, size, _):
+        # 00932250 (chase_ball, called by the root) reached its call of
+        # 00921510, not ported yet: note it and return to chase_ball,
+        # as fourc-cycle.js does in a probe case.
+        d = st['chase']
+        if d is None:
+            return
+        st['chase'] = None
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        uc.mem_write(d, struct.pack('<II', CHASE_STOP, uc.reg_read(UC_X86_REG_ECX)))
+        rec.dirty.add(d >> 12)
+        rec.dirty.add((d + 7) >> 12)
+        ret = struct.unpack('<I', bytes(uc.mem_read(esp, 4)))[0]
+        uc.reg_write(UC_X86_REG_ESP, esp + 4)
+        uc.reg_write(UC_X86_REG_EIP, ret)
     mc.uc.hook_add(UC_HOOK_CODE, entry, begin=ROOT415, end=ROOT415)
+    mc.uc.hook_add(UC_HOOK_CODE, chase_stop, begin=CHASE_STOP, end=CHASE_STOP)
     mc.uc.hook_add(UC_HOOK_MEM_WRITE, write)
     mc.uc.hook_add(UC_HOOK_CODE, code, begin=ROOT415, end=ROOT415 + ROOT_SIZE - 1)
 
@@ -852,8 +875,68 @@ def f_feet(rec, r, p):
     rec.i32(b + 0x40, y + int(round(d * math.sin(th))))
 
 
+def f_toucher(rec, r, p):
+    """0094d9b4..0094de5b: the toucher and the claimer, then where the
+    ball is at the tick he can make (+0x10, MATCH+0xd0)."""
+    f_feet(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    b = mc.u32(m + 0x68)
+    team = mc.u32(p + 0x6c)
+    them = [q for q in rec.w.players if mc.u32(q + 0x6c) != team]
+    mates = [q for q in rec.w.players if q != p and mc.u32(q + 0x6c) == team]
+    q = pick([0, 0] + them[:2] + mates[:1])
+    rec.i32(m + 0x42408, q)
+    sp = mc.i32(p + 0x64)
+    if q:
+        rec.i32(q + 0x64, sp + pick([-1, 0, 1, 0x3b, 0x3c, 0x3d, 100]))
+        rec.i32(q + 0x34, now + pick([0, 1, 2, 3, 10]))
+    rec.i32(m + 0x1ec, pick([-1, -1, now, now + 1, now + 2]))
+    c = pick([0, 0] + them[:2])
+    rec.i32(m + 0x423dc, c)
+    rec.i32(m + 0x423e0, pick([-1, now + 1, now + 3]))
+    if c:
+        rec.i32(c + 0x34, now + pick([1, 2, 3, 4, 6]))
+    rec.i32(p + 0x8f8, now + pick([0, 2, 5]))
+    if r.random() < 0.4:
+        rec.i32(p + 0x64, pick([0x3b, 0x3c]))
+        rec.i32(p + 0x8f4, pick([0x1c4, 0x19e, 0x19f, 0x190, 0x191]))
+        rec.i32(m + 0x423e0, now + 3)
+    rec.i32(b + 0x10, pick([-1, -1, now, now + 2, now + 5, now + 40]))
+    rec.i32(m + 0xd0, now + pick([0, 3, 10, 30]))
+    rec.i16(m + 6, pick([0xda, 0xdb, 0xe0]))
+    rec.i32(p + 0xb94, pick([-2, 0, 5, 10]))
+
+
+def f_his(rec, r, p):
+    """0094df9e..0094e1a7: no pair man: pairing with his own man +0xac4."""
+    f_pair(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    team = mc.u32(p + 0x6c)
+    mates = [q for q in rec.w.players if q != p and mc.u32(q + 0x6c) == team]
+    if r.random() < 0.6:
+        rec.i32(team + 0x59c, 0)
+    c = pick(mates + [0]) if mates else 0
+    rec.i32(p + 0xac4, c)
+    rec.i32(p + 0x890, pick([0, 0, 0, 1]))
+    rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~6) | pick([0, 0, 0, 2]))
+    if c:
+        rec.i8(c + 0x882, (mc.u8(c + 0x882) & ~1) | pick([0, 0, 0, 1]))
+        rec.i32(c + 0x890, pick([0, 0, 1]))
+        rec.i32(c + 0x894, pick([0, 0, 1]))
+        rec.i32(c + 0x4c, mc.i32(p + 0x4c) + r.randint(-150, 150))
+        rec.i32(c + 0x48, mc.i32(p + 0x48) + r.randint(-150, 150))
+        rec.i32(c + 0xbf4, pick([-2, 0, 5, 10]))
+    rec.i32(p + 0xb94, pick([-2, 0, 5, 10]))
+    rec.i32(p + 0xbf4, pick([-2, 0, 5, 10]))
+    rec.i16(m + 6, pick([0xda, 0xdb, 0xe0]))
+
+
 FOCUS = [f_follow, f_runon, f_meet, f_pick, f_low, f_late, f_go, f_side, f_chase,
-         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate, f_turn, f_turn, f_race, f_race, f_loose, f_loose, f_loose, f_pair, f_pair, f_pair, f_feet, f_feet, f_feet, f_feet, f_feet, f_feet]
+         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate, f_turn, f_turn, f_race, f_race, f_loose, f_loose, f_loose, f_pair, f_pair, f_pair, f_feet, f_feet, f_feet, f_feet, f_feet, f_feet,
+         f_toucher, f_toucher, f_toucher, f_his, f_his, f_his]
 
 
 def gen_root(rec, r):

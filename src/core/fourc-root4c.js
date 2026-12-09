@@ -31,6 +31,9 @@
   const KH = node ? require('./kick-helpers.js') : root.CMKickHelpers;
   const H = node ? require('./fourc-helpers.js') : root.CMFourCHelpers;
   const GT = node ? require('./fourc-gates.js') : root.CMFourCGates;
+  const FM = node ? require('./fourd-more.js') : root.CMFourDMore;
+  const CY = node ? require('./fourc-cycle.js') : root.CMFourCCycle;
+  const CHASE_DUMP = 0x90;  // where a probe case's chase_ball stop is noted
   const L4 = node ? require('./fourc-leaves.js') : root.CMFourCLeaves;
   const S = node ? require('./shared-leaves.js') : root.CMSharedLeaves;
   const RT = node ? require('./run-target.js') : root.CMRunTarget;
@@ -99,7 +102,7 @@
   function root4c(m, p, dump) {
     const F = new Frame();
     const front = !!dump;   // the dump is always a frontier probe (not read: see readcheck)
-    const at = run(m, p, F);
+    const at = run(m, p, F, dump);
     if (at === 0) return 0;
     if (front) { frontierStop(m, F, dump, at); return 0; }
     throw new NotPorted(at);
@@ -107,7 +110,10 @@
 
   // The code as a loop over labels (original addresses); a label without a
   // case is not ported yet: run returns it (0 when the function returned).
-  function run(m, p, F) {
+  function run(m, p, F, dump) {
+    // 00932250 (chase_ball, fourc-cycle.js). In a probe case its own stop
+    // at the call of 00921510 writes to dump + CHASE_DUMP.
+    const chase = () => CY.chaseBall(m, p, dump ? { dump: (dump + CHASE_DUMP) >>> 0 } : undefined);
     const mt = () => m.u32(p + 0x68);
     const ball = () => m.u32(mt() + 0x68);
     const team = () => m.u32(p + 0x6c);
@@ -1134,8 +1140,8 @@
           } else { at = 0x94cea4; continue; }
           A.setMarked(m, mt(), p, -1);
           m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-          // 00932250 (P3-C2) is a probe stop until it is committed.
-          at = 0x94ce95; continue;
+          chase();
+          return 0;
         }
         // A restart: kind 6 (MATCH+0x5ec4) for the side not on the ball:
         // a winger with a man (+0xaa8) and +0x883 orders goes half way to
@@ -1284,7 +1290,7 @@
           if (!go && sp >= 0x14) { at = 0x94cf6d; continue; }
           A.setMarked(m, t, p, -1);
           m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-          at = 0x94cf60; continue;  // 00932250: probe stop
+          chase(); return 0;  // 00932250, then return (not by 00957562)
         }
         // The ball low (008c5510): unless he is quick, the mate slower than
         // twice him, the ball not long gone ((tick - +4 + 4) * 25 over
@@ -1309,7 +1315,7 @@
           }
           if (mark) { at = 0x94d0b4; continue; }
           const v = m.u16(t + 6);
-          let chase = false;
+          let go = false;
           if (v >= 0xc9 && sp < 0x3c && m.u32(t + 0x42410) !== p && m.i32(t + 0x6dc) < 0x12c) {
             let ok = true;
             if (v >= 0xcc) {
@@ -1318,13 +1324,13 @@
             }
             if (ok) {
               const e = m.i32(t + 0x1ec);
-              if (e === -1 || e > ((m.i32(t + 0xb0) + 8) | 0)) chase = true;
+              if (e === -1 || e > ((m.i32(t + 0xb0) + 8) | 0)) go = true;
             }
           }
-          if (chase) {
+          if (go) {
             A.setMarked(m, t, p, -1);
             m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-            at = 0x94d036; continue;  // 00932250: probe stop
+            chase(); return 0;  // 00932250, then return (not by 00957562)
           }
           const y0 = m.i32(p + 0x4c), q = m.u32(t + 0x42408), x0 = m.i32(p + 0x48);
           const bh = m.u16(b + 0x3eec);
@@ -1335,14 +1341,14 @@
           if (i16(F.i32(0x1c)) >= r) { at = 0x94d18c; continue; }
           A.setMarked(m, mt(), p, -1);
           m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-          at = 0x94d0a7; continue;  // 00932250: probe stop
+          chase(); return 0;  // 00932250, then return (not by 00957562)
         }
         case 0x94d0b4:
           A.setMarked(m, mt(), p, -1);
           at = 0x94d0be; continue;
         case 0x94d0be:
           m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-          at = 0x94d0cf; continue;  // 00932250: probe stop
+          chase(); return 0;  // 00932250, then return (not by 00957562)
         // He is the quicker: before the ball lands (+0xc), when he is 1.5
         // times nearer its landing spot than the mate, the mate not there
         // before the next touch, and the turn to it is within a draw of 0x1e
@@ -1590,7 +1596,7 @@
           if (a > lim) { at = 0x94d9b4; continue; }
           A.setMarked(m, t2, p, -1);
           m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
-          at = 0x94d9a7; continue;  // 00932250: probe stop
+          chase(); return 0;  // 00932250, then return (not by 00957562)
         }
         // The team's pair man (+0x59c, not him, neither of the two paired
         // already): with a line order he must share the man +0xaa8 he
@@ -1659,6 +1665,151 @@
         case 0x94e198:
           m.w32(p + 0xaac, H.markTarget(m, p, 0));
           at = 0x94e1a7; continue;
+        // The toucher +0x42408: an opponent quicker than him (with no touch
+        // due) or touching first (+0x34 - 2 by MATCH+0x1ec), or one 0x3c
+        // quicker, or F+0x12: on; else 0094d488. A claimer +0x423dc who
+        // gets there by +0x423e0 (at most his +0x8f8) leaves only a quick
+        // chaser (under 0x3c) on a chase or meeting order. Then, nearest to
+        // the ball or on such an order, he goes to where the ball is at
+        // the tick he can make (its +0x10 less 1 but after now, or MATCH
+        // +0xd0 when it has none), standing off it (always without +0x10,
+        // with it when the ball is low there), at pace 008c6280; too late
+        // for it (from 0xdb; before, only with the three draws, no +0x10, a
+        // toucher and a touch due) he goes to where it comes down at its
+        // +8. 0x190 with 0x10.
+        case 0x94d9b4: {
+          const t = mt();
+          const q = m.u32(t + 0x42408);
+          let on = false;
+          if (q !== 0) {
+            const same = m.u32(q + 0x6c) === m.u32(p + 0x6c);
+            if (!same) {
+              if (m.i32(t + 0x1ec) === -1 && m.i32(p + 0x64) < m.i32(q + 0x64)) on = true;
+              else if (((m.i32(q + 0x34) - 2) | 0) > m.i32(t + 0x1ec)) on = true;
+            }
+            if (!on) {
+              if (m.i32(p + 0x64) < ((m.i32(q + 0x64) - 0x3c) | 0)) on = true;
+              else if (F.u8(0x12) === 0) { at = 0x94d488; continue; }
+            }
+          }
+          const c = m.u32(t + 0x423dc);
+          if (c !== 0) {
+            const e = m.i32(t + 0x423e0);
+            if (e !== -1 && !(((m.i32(c + 0x34) - 2) | 0) > e) && !(e > m.i32(p + 0x8f8))) {
+              const v = m.i32(p + 0x8f4);
+              if (!(v === 0x1c4 || v === 0x19e || v === 0x19f || v === 0x190 || v === 0x191)) { at = 0x94d488; continue; }
+              if (m.i32(p + 0x64) >= 0x3c) { at = 0x94d488; continue; }
+            }
+          }
+          if (!(BN.nearestToBall(m, p) & 0xff)) {
+            const v = m.i32(p + 0x8f4);
+            if (!(v === 0x1c4 || v === 0x19e || v === 0x19f || v === 0x190 || v === 0x191)) { at = 0x94d488; continue; }
+          }
+          const t2 = mt(), b = m.u32(t2 + 0x68);
+          const a = m.i32(b + 0x10);
+          const out = { x: p + 0x8bc, y: p + 0x8c0, h: FBASE + 0x34, tag: FBASE + 0x50 };
+          if (a > -1 && !(a > m.i32(t2 + 0xd0))) {
+            const n1 = (m.i32(t2 + 0xb0) + 1) | 0;
+            const tk = ((a - 1) | 0) > n1 ? (a - 1) | 0 : n1;
+            m.w32(p + 0x8d0, tk);
+            B.pointAt(fm, m.u32(mt() + 0x68), tk, out);
+            const y0 = m.i32(p + 0x8c0), x0 = m.i32(p + 0x8bc);
+            const h = KP.headingToFull(m, p, x0, y0);
+            const low = F.i32(0x34) < 0xf;
+            F.w32(0x1c, h);
+            const y1 = m.i32(p + 0x8c0), x1 = m.i32(p + 0x8bc);
+            F.w32(0x44, h);
+            F.w32(0x3c, y1);
+            if (low) {
+              m.w32(p + 0x8bc, (x1 - feetX(h)) | 0);
+              const fy = feetY(F.i32(0x1c));
+              const y2 = (m.i32(p + 0x8c0) - fy) | 0;
+              m.w32(p + 0x8c0, y2);
+              const h2 = KP.headingToFull(m, p, m.i32(p + 0x8bc), y2);
+              F.w32(0x1c, h2);
+              if (i16(B.headingDifference(m, h2, F.i32(0x44))) > 0x14) {
+                m.w32(p + 0x8bc, (x1 - feetX(F.i32(0x1c))) | 0);
+                m.w32(p + 0x8c0, (F.i32(0x3c) - feetY(F.i32(0x1c))) | 0);
+              }
+            }
+          } else {
+            const n1 = (m.i32(t2 + 0xb0) + 1) | 0, d0 = m.i32(t2 + 0xd0);
+            const tk = d0 > n1 ? d0 : n1;
+            m.w32(p + 0x8d0, tk);
+            B.pointAt(fm, m.u32(mt() + 0x68), tk, out);
+            standOff();
+          }
+          m.w32(p + 0x8c4, Mv.paceA(m, p));
+          let late = false;
+          const t3 = mt();
+          if (m.u16(t3 + 6) >= 0xdb) {
+            late = L4.arrivalTick(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), m.i32(p + 0x8c4), 0) > ((m.i32(p + 0x8d0) + 1) | 0);
+          } else if (F.i32(0x2c) !== 0 && F.i32(0x24) !== 0 && F.i32(0x40) !== 0 &&
+                     m.i32(m.u32(t3 + 0x68) + 0x10) === -1 && m.u32(t3 + 0x42408) !== 0 && m.i32(t3 + 0x1ec) > -1) {
+            const sp = m.i32(p + 0x8c4);
+            late = L4.arrivalTick(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), sp, 0) > ((m.i32(p + 0x8d0) + 1) | 0);
+          }
+          if (late) {
+            m.w32(p + 0x8d0, m.i32(m.u32(mt() + 0x68) + 8));
+            m.w32(p + 0x8bc, m.i32(m.u32(mt() + 0x68) + 0x3c));
+            const y = m.i32(m.u32(mt() + 0x68) + 0x40);
+            m.w32(p + 0x8c0, y);
+            standOff();
+          }
+          m.w32(p + 0x8d8, 0x10);
+          m.w32(p + 0x8cc, 0x190);
+          at = 0x957562; continue;
+        }
+        // No pair man: his man +0xac4, a team-mate (+0x6c the team read
+        // at 0094d488) without the +0x882 bit, neither paired, the man not
+        // in his own end box (009050c0), with draws (from 0xdb two, before
+        // one): when half way between his run target and the man's y is
+        // near (008c63b0 from the man, plus half the y gap, at most 0x78)
+        // and the man is far from his own run target (0093e860 over 0xb4),
+        // he pairs with the man (008f66b0) and takes a fresh marking
+        // target; from 0xdb the man (if still unpaired, with a draw) pairs
+        // back.
+        case 0x94df9e: {
+          const c = m.u32(p + 0xac4);
+          if (c === 0 || (m.u8(c + 0x882) & 1) || m.u32(c + 0x6c) !== m.u32(p + 0x6c) ||
+              m.u32(p + 0x890) !== 0 || (A.flagWithLine(m, p, 0x882, 6) & 0xffff) ||
+              !(AP.notInOwnEndBox(m, c) & 0xff)) { at = 0x94e1a7; continue; }
+          if (m.u16(mt() + 6) >= 0xdb) {
+            if (A.roll(m, p, 0xb94, 2) === 0) { at = 0x94e1a7; continue; }
+            if (A.roll(m, p, 0xbf4, 2) === 0) { at = 0x94e1a7; continue; }
+            RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+            const c1 = m.u32(p + 0xac4);
+            const y = (div(m.i32(c1 + 0x4c), 2) + div(F.i32(0x20), 2)) | 0;
+            const d = Mv.distanceTo(m, c1, F.i32(0x28), y, 1);
+            const g = absd(m, m.i32(p + 0x4c) - m.i32(m.u32(p + 0xac4) + 0x4c));
+            if (((div(g, 2) + d) | 0) > 0x78) { at = 0x94e1a7; continue; }
+            if (!(FM.distanceToRunTarget(m, m.u32(p + 0xac4)) > 0xb4)) { at = 0x94e1a7; continue; }
+            const c2 = m.u32(p + 0xac4);
+            if (m.u32(c2 + 0x894) !== 0 || m.u32(c2 + 0x890) !== 0) { at = 0x94e1a7; continue; }
+            H.pairWith(m, p, c2);
+            m.w8(p + 0xa95, 0);
+            m.w32(p + 0xaac, H.markTarget(m, p, 0));
+            const c3 = m.u32(p + 0xac4);
+            if (A.roll(m, c3, 0xbf4, 2) === 0) { at = 0x94e1a7; continue; }
+            H.pairWith(m, m.u32(p + 0xac4), p);
+            at = 0x94e1a7; continue;
+          }
+          if (A.roll(m, p, 0xb94, 2) === 0) { at = 0x94e1a7; continue; }
+          RT.targetPoint(fm, p, FBASE + 0x28, FBASE + 0x20, 0);
+          const c1 = m.u32(p + 0xac4);
+          const y = (div(m.i32(c1 + 0x4c), 2) + div(F.i32(0x20), 2)) | 0;
+          const d = Mv.distanceTo(m, c1, F.i32(0x28), y, 1);
+          const c2 = m.u32(p + 0xac4);
+          let gap;
+          if (m.u8(p + 0x5b) !== 0) { const a = m.i32(p + 0x4c); gap = (a - m.i32(c2 + 0x4c)) | 0; }
+          else { const a = m.i32(p + 0x4c); gap = (m.i32(c2 + 0x4c) - a) | 0; }
+          if (((d + div(gap, 2)) | 0) > 0x78) { at = 0x94e1a7; continue; }
+          if (!(FM.distanceToRunTarget(m, c2) > 0xb4)) { at = 0x94e1a7; continue; }
+          if (m.u32(m.u32(p + 0xac4) + 0x894) !== 0) { at = 0x94e1a7; continue; }
+          H.pairWith(m, p, m.u32(p + 0xac4));
+          m.w8(p + 0xa95, 0);
+          at = 0x94e198; continue;
+        }
         // The common end: with a wall to form (MATCH+0x42680) the wall spot.
         case 0x957562:
           if (m.u32(mt() + 0x42680) !== 0) H.wallSpot(m, p);
