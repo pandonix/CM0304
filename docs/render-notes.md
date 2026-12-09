@@ -121,3 +121,29 @@ Each function cited above was paired with its 4.1.5 counterpart through `copy/re
 | Large, layout-only diffs | `008ecb60` commentary build (same strings, same colour fields +0x61c/+0x624/+0xca4/+0xcac, same colour constants), `008ef950` events loader (rewritten; see ui-notes §4) |
 
 Data constants found by value in the paired function: 0.1 `0xadb5f0`, 3.0 `0xadb608`, `0xadb634`, 10.0 `0xadb7d8`, 255.0 `0xae0998`, 0.8 `0xbeda10` (4.1.0 `0xbdccd8`), 5.0 `0xbecc58`, 4.0 `0xbfc7a8`, 75.0 `0xbfdc38`, the marking tables `0xc415d0`, `0xc4e508` and `0xc4e520`. The texture names are set by the stubs `00aa93e0..00aa9450`, the icon names by `00aa94c0..`, and the layout flag table `00c4a808` has the same 10 words and values. The commentary colours `00d454f8..00d45528` hold the same BGRA values.
+
+## 10. Rules confirmed in V1–V5 (2026-12-09)
+
+Read from the 4.1.5 exe and checked against 4.1.5 recordings. H means the code was read and agrees with the recording; M means measured or partly read; L means not decoded.
+
+- **Lines** (`0099e550`): the rectangle is first grown by lw>>1, then lw one-pixel frames are drawn inward. Markings (`009d5cc0`) pass inclusive rectangles, so a 2-px line covers [x0−1, x0] and [x1, x1+1]. The halfway line (`0099dc60`) is a separate strip from y0 to y1, which blends the touchlines' inner rows twice. Against the recording every line row and column lines up. (H)
+- **Stripes** (`009d5a80`): the first stripe uses the normal colour at PITCH +0xcc, then alternates with the lush colour at +0xc8. (H)
+- **Turf seed** (`00595180` → `009d55e0`): v is the packed match date (SI_DATE at MATCH +0xc, packed by `00995b30`), and the seeds are set to (v % 5, v % 10). The first draw, random(150), is the wear base. Per-pixel row, column and blend come from `009d5760`. SI_DATE: +4 day of the year from 0, +6 year, +8 kick-off slot, where the time is 06:00 + (slot−1) × 15 min (`009957f0`). (H)
+- **Wear** (`009d5120`): start from (r+200)/100 with r = random(150), then multiply by each factor that applies:
+  - ×0.5 for a covered stadium (stadium +0x1c);
+  - ×1.5 for condition 0x26;
+  - ×1.5 for flag 0x08;
+  - ×1.2 when the temperature (MATCH +0x90, copied to MATCH_STATS +0x12b2, default 14) is below 5 or above 25;
+  - ×0.8 when bits 0x40 and 0x10 are set;
+  - ×(1.25 − capacity × 1e−5), with capacity at stadium +0x30 (set up in `00965520`).
+
+  Clamp the result to 1..5. Wear is only drawn once engine frames exist. (H)
+- **Kits** (`00964720`): number colour at team +0x4b8, fill at +0x4b4, trim at +0x4bc; the default is white on 0xff0030a0 with black trim. Clash families: `008d15c0` blue, `008d1750` red, `008d16d0` purple and maroon. The away and keeper kit choice (`008d4a40`) uses the engine's random generator, so it belongs to the engine side. (H)
+- **Sideline** (`009614f0`, draw order `00595450` / `00595770` / `00597940`):
+  - substitutes at x = −50, y = halfLength ± (slot−10) × 20, side chosen by MATCH +0x5ebc;
+  - physios (team +0x448) at (−20, halfLength), MEDICAL_ICON type 6;
+  - doctors (MATCH +0x80 / +0x84) at (−40, length−40) and (−40, length), type 4.
+
+  Against the recording the horizontal offset is 0 to 1 px. (H)
+- **Pitch canvas**: 911 px wide inside the plain box at 1024 × 768 (measured, M). The highlights bar takes 26 px from the pitch.
+- **Still open**: linesman positions and player names on the pitch need engine frames.
