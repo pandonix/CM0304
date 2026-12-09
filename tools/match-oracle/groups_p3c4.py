@@ -1471,6 +1471,715 @@ for _k in range(0, 35, 3):
     GROUPS[f'm4-p3c4-giant-{_k:02d}'] = (giant_world(_k), gen_giant, 0.15)
 
 
+# -- P3-C7: kill groups ---------------------------------------------------------------
+# Cases aimed at the mutants of fourc-giant.js the groups above leave alive:
+# exact bounds (read once with trial(), then one input moved onto the
+# bound, checked with a second trial where the move can change the path)
+# and fields next to the ones the giant reads (a dword read one byte off
+# sees the neighbour's top byte). gen_kill picks one aim a case.
+import math                                           # noqa: E402
+
+
+def base(rec, r):
+    w, mc = rec.w, rec.mc
+    reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    return p
+
+
+def flight(rec, r, p, late=True):
+    """0x92161c / 0x9216f8 on: a ball in flight (+0x3f06), the opponents'
+    keeper (+0x534)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    opp = mc.u32(p + 0x70)
+    k = mc.u32(opp + 0x534)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(m + 0x5ec0, 0)
+    rec.i8(ball + 0x3f06, 1)
+    rec.i32(p + 0x8f4, r.choice([0x1c4, 0x19e, 0x19f]) if late else r.choice([0, 0x1f4, 0x190]))
+    return m, ball, now, opp, k
+
+
+def k372(rec, r):
+    p = base(rec, r)
+    m, ball, now, opp, k = flight(rec, r, p)
+    mc = rec.mc
+    if k:
+        rec.i32(k + 0x64, r.choice([0, 1, 2, 0x14, 0x32, 0x62, 0x63, 0x64, 0x65]))
+    rec.i32(ball + 0x10, now + r.choice([40, 100, 300]))
+    rec.i32(p + 0x64, r.choice([0x3c, 0x3d, 0x64, 0xc8]))
+    rec.i32(p + 0x34, now + r.choice([5, 6, 10, 50]))
+    return [probe_call(rec, p)]
+
+
+def k384(rec, r):
+    p = base(rec, r)
+    m, ball, now, opp, k = flight(rec, r, p, late=r.random() < 0.3)
+    mc = rec.mc
+    them = [q for q in rec.w.players if mc.u32(q + 0x6c) == opp]
+    if them:
+        rec.i32(m + 0x42420, r.choice(them))
+    rec.i32(p + 0x64, r.choice([0x3c, 0x50]))
+    if k:
+        rec.i32(k + 0x64, r.choice([0x100, 0x200]))
+    rec.i32(ball + 0x10, now + r.choice([40, 100, 300]))
+    rec.i32(m + 0x1ec, -1)
+    rec.i32(m + 0x1f0, r.choice([0x7fffffff, 0x00ffffff, -1, -1, 5, now + 3]))
+    return [probe_call(rec, p)]
+
+
+def k326(rec, r):
+    p = base(rec, r)
+    m, ball, now, opp, k = flight(rec, r, p, late=r.random() < 0.5)
+    mc = rec.mc
+    them = [q for q in rec.w.players if mc.u32(q + 0x6c) == opp]
+    if them:
+        rec.i32(m + 0x42420, r.choice(them))
+    rec.i32(m + 0x6dc, 500)
+    e = r.choice([99, 149, 0x15, 0x14, 100])
+    if k:
+        rec.i32(k + 0x64, e)
+    d = (2 * e) // 100 + 2
+    rec.i32(ball + 0x10, now + d + r.choice([0, 0, -1, 1]))
+    rec.i32(ball + 0x3ef0, 0)
+    rec.i32(ball + 0x3ef8, now - r.choice([0, 1]))
+    rec.i32(m + 0x42408, 0)
+    rec.i32(p + 0x64, r.choice([0x3c, 0x50]))
+    return [probe_call(rec, p)]
+
+
+def k2226(rec, r):
+    """0x9244d5: +0x423dc zero with +0x423d8 -1 (its top byte set)."""
+    calls = gen_scene(rec, r, 'loose')
+    m = rec.w.match
+    rec.i32(m + 0x423dc, 0)
+    rec.i32(m + 0x423d8, r.choice([-1, -1, 0, rec.mc.i32(m + 0xb0)]))
+    rec.i32(m + 0x42408, 0)
+    return calls
+
+
+def to_924899(rec, r, p):
+    """0x9245f7 -> 0x924899: +0x64 in (0x1e, 0x78], the ball at +0x1ec
+    (now + 1) 0x51..0x78 from his goal centre, +0x6dc 0xc8."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    ball = mc.u32(m + 0x68)
+    now = mc.i32(m + 0xb0)
+    cx, Lh = mc.i32(p + 0x80), mc.i32(p + 0x78)
+    rec.i32(p + 0x64, r.choice([0x1f, 0x40, 0x78]))
+    rec.i32(m + 0x42410, 0)
+    rec.i32(m + 0x42680, 0)
+    rec.i32(p + 0x8f4, 0x190)
+    rec.i32(p + 0xac4, 0)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(m + 0x6d8, r.choice([0, 0x1d]))
+    rec.i32(m + 0x6dc, 0xc8)
+    t = now + r.choice([0, 1, 2, 3])
+    rec.i32(m + 0x1ec, t)
+    b, e = mc.i32(ball + 4), mc.i32(ball + 8)
+    gy = r.choice([0, Lh])
+    if 0 <= t - b < 1000:
+        k = ball + 0x58 + (t - b) * 16
+        rec.i32(k, cx + r.randint(-20, 20))
+        rec.i32(k + 4, abs(gy - r.randint(0x55, 0x75)))
+    return t
+
+
+def k2327(rec, r):
+    calls = gen_scene(rec, r, 'loose')
+    p = calls[0][1]
+    m = rec.w.match
+    to_924899(rec, r, p)
+    rec.i8(rec.mc.u32(m + 0x68) + 0x3f06, r.choice([0, 1]))
+    rec.i32(m + 0x42408, 0)
+    rec.i32(m + 0x42404, r.choice([-1, -1, 0]))
+    return calls
+
+
+def k2516(rec, r):
+    """0x925060: +0x423f8 zero, +0x423f4 (the other side's cell) set."""
+    reseed(rec, r, MATCH_RANDOM)
+    p, q = mark_core(rec, r)
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(m + 0x423f4, r.choice(w.players + [-1]))
+    if r.random() < 0.7:
+        rec.i8(q + 0x9c1, 1)
+        rec.i32(q + 0x64, r.choice([0x1e, 0x1f, 0x30]))
+        rec.i32(p + 0x64, r.choice([0x40, 0x60]))
+    return [probe_call(rec, p)]
+
+
+def mark_core(rec, r, p=None, d=None):
+    """0x924cae -> 0x924fbc: he marks an opponent q who is near his goal,
+    he stands goal-side on the line from q to his goal centre."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    if p is None:
+        p = base(rec, r)
+    team = mc.u32(p + 0x6c)
+    them = [q for q in w.players if mc.u32(q + 0x6c) != team]
+    q = r.choice(them)
+    Lh, cx = mc.i32(p + 0x78), mc.i32(p + 0x80)
+    own_y = Lh if mc.u8(p + 0x5b) == 0 else 0
+    rec.i32(p + 0xac4, q)
+    rec.i8(p + 0xaa7, 0)
+    rec.i32(p + 0x64, r.choice([0x40, 0x60, 0x100]))
+    rec.i32(q + 0x64, r.choice([0, 0x10, 0x1d]))
+    rec.i32(m + 0x42680, 0)
+    rec.i32(q + 0x8f4, r.choice([0, 0x1f4]))
+    rec.i32(q + 0x9c4, 0)
+    rec.i8(q + 0x9c1, 1 if r.random() < 0.7 else 0)
+    rec.i32(p + 0x8f4, r.choice([0, 0x1f4, 0x190]))
+    if d is None:
+        d = r.randint(60, 170)
+    qx = cx + r.randint(-120, 120)
+    qy = abs(own_y - d)
+    rec.i32(q + 0x48, qx)
+    rec.i32(q + 0x4c, qy)
+    rec.i32(q + 0x38, qx)
+    rec.i32(q + 0x3c, qy)
+    f = r.uniform(0.2, 0.7)
+    rec.i32(p + 0x48, int(qx + f * (cx - qx)))
+    rec.i32(p + 0x4c, int(qy + f * (own_y - qy)))
+    return p, q
+
+
+def seen1(rec, calls, addr, reg):
+    v = trial(rec, calls, {addr: reg})[addr]
+    return None if not v else v[0]
+
+
+def s32(v):
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def k1581(rec, r):
+    """0x92341a: +0x64 == F+0x34 + 0x5a exactly with a mate next to the
+    last man (F+0x20 non-zero)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = gen_scene(rec, r, r.choice(['chal2', 'challenge', 'race2', 'challenge']))
+    p = calls[0][1]
+    q = mc.u32(m + 0x42408)
+    mates = [x for x in w.players if x != p and mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+    rec.i16(m + 6, r.choice([0xdb, 0xdc, 0xdd, 0xe0]))
+    if q:
+        rec.i32(q + 0x64, r.choice([0x200, 0x400]))
+        rec.i8(q + 0x9c0, 0)
+        rec.i8(q + 0x9c1, 0)
+    if q and mates:
+        for x in r.sample(mates, r.choice([1, 2, 3])):
+            for o in (0x48, 0x38):
+                rec.i32(x + o, mc.i32(q + o) + r.randint(-6, 6))
+            for o in (0x4c, 0x3c):
+                rec.i32(x + o, mc.i32(q + o) + r.randint(-6, 6))
+    v = seen1(rec, calls, 0x923424, 'eax')
+    if v is not None:
+        rec.i32(p + 0x64, (s32(v) + r.choice([0, 0, -1, 1])) & 0xffffffff)
+    return calls
+
+
+def k1380(rec, r):
+    """0x922e92's +-3 spread on the arrival tick (F+0x10 and the +0xb8c
+    roll 0), then +0x1ec / the last man's +0x34 on that tick so the
+    compares at 0x922f6e / 0x9230e0 see it."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    race_feet(rec, r, p, r.choice(['race', 'challenge']))
+    rec.i32(p + 0xb90, -5)
+    rec.i32(p + 0xb8c, -2)
+    calls = [probe_call(rec, p)]
+    q = mc.u32(m + 0x42408)
+    v = seen1(rec, calls, 0x922f6e, 'ebx')
+    if v is not None and q:
+        t = s32(v)
+        now = mc.i32(m + 0xb0)
+        a = t + r.choice([0, 1, 2, -1, 3])
+        if a > now:
+            if r.random() < 0.5:
+                rec.i32(m + 0x1ec, a)
+                rec.i32(q + 0x34, a - r.choice([0, 1, 2]))
+            else:
+                rec.i32(q + 0x34, a)
+                rec.i32(m + 0x1ec, a - r.choice([1, 2]))
+    return calls
+
+
+def k1441(rec, r):
+    """0x9230fa: max(+0x1ec, q+0x34) == ebx (F+0x28) with +0x1ec < q+0x34
+    (0x9230be)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    reseed(rec, r, MATCH_RANDOM)
+    p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+    race_feet(rec, r, p, r.choice(['race', 'challenge']))
+    calls = [probe_call(rec, p)]
+    q = mc.u32(m + 0x42408)
+    v = seen1(rec, calls, 0x922f6e, 'ebx')
+    if v is not None and q:
+        t = s32(v) + r.choice([0, 0, 0, -1, 1])
+        now = mc.i32(m + 0xb0)
+        if t - 1 > now:
+            rec.i32(q + 0x34, t)
+            rec.i32(m + 0x1ec, t - r.choice([1, 2, 3]))
+            rec.i32(p + 0x8d0, now + r.choice([0, 1]))
+    return calls
+
+
+def k2143(rec, r):
+    """0x9241e9: +0x8d0 == max(+0x423e0, (+0x423dc)+0x34), the ball's
+    first tick before his +0x24 (0x9241ed)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['loose', 'press', 'deep', 'late']))
+        p = calls[0][1]
+        lt = seen1(rec, calls, 0x924162, 'eax')
+        if lt is None:
+            return calls + [None]
+        ball = mc.u32(m + 0x68)
+        e = path_entry(mc, ball, s32(lt))
+        if e:
+            rec.i32(e, mc.i32(p + 0x48) + r.randint(-60, 60))
+            rec.i32(e + 4, mc.i32(p + 0x4c) + r.randint(-60, 60))
+        now = mc.i32(m + 0xb0)
+        rec.i32(p + 0x8f4, r.choice([0x1c4, 0x19e, 0x19f]))
+        t = now + r.choice([1, 2, 5, 9])
+        rec.i32(p + 0x8d0, t)
+        q = r.choice(w.players)
+        rec.i32(m + 0x423dc, q)
+        if r.random() < 0.5:
+            rec.i32(m + 0x423e0, t)
+            rec.i32(q + 0x34, t - r.choice([0, 1, 5]))
+        else:
+            rec.i32(m + 0x423e0, r.choice([-1, t - 3]))
+            rec.i32(q + 0x34, t)
+        rec.i32(p + 0x24, mc.i32(ball + 4) + r.choice([1, 2, 0]))
+        if seen1(rec, calls, 0x9241be, 'eax') is None:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 6)
+
+
+def k2212(rec, r):
+    """0x9243e7: max(+0x423e0, (+0x423dc)+0x34) == +0x8d0 (the intercept
+    tick of 0x924229)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = k2143(rec, r)
+    p = calls[0][1]
+    v = seen1(rec, calls, 0x9243e7, 'edx')
+    if v is not None:
+        t = s32(v)
+        q = mc.u32(m + 0x423dc)
+        if r.random() < 0.5:
+            rec.i32(m + 0x423e0, t)
+            rec.i32(q + 0x34, t - r.choice([0, 1, 5]))
+        else:
+            rec.i32(m + 0x423e0, t - 3)
+            rec.i32(q + 0x34, t)
+    return calls
+
+
+def k2181(rec, r):
+    """0x9242c3: F+0x28 >= 0xb4 and the two draws equal (scripted zeros)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = k2143(rec, r)
+    scripted_draws(rec, r, MATCH_RANDOM, k=40, zero=r.choice([0.8, 0.9, 1.0]))
+    return calls
+
+
+def tries(rec, r, build, n=6):
+    """build(rec, r) -> calls or None (None: no hit, try a fresh case)."""
+    calls = None
+    for _ in range(n):
+        rec.reset()
+        calls = build(rec, r)
+        if calls is not None and calls[-1] is not None:
+            return calls
+    return calls[:-1] if calls and calls[-1] is None else calls
+
+
+def path_entry(mc, ball, t):
+    b = mc.i32(ball + 4)
+    if 0 <= t - b < 1000:
+        return ball + 0x58 + (t - b) * 16
+    return None
+
+
+def k1373(rec, r):
+    """0x922e92: the folded heading difference exactly 0x2d (ball +0x3eec
+    = his heading -+ 0x2d), then +0x1ec / q+0x34 a tick off F+0x28."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        reseed(rec, r, MATCH_RANDOM)
+        p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+        race_feet(rec, r, p, r.choice(['race', 'challenge']))
+        calls = [probe_call(rec, p)]
+        h = seen1(rec, calls, 0x922ec7, 'eax')
+        if h is None:
+            return calls + [None]
+        h = (h & 0xffff) - (0x10000 if h & 0x8000 else 0)
+        ball = mc.u32(m + 0x68)
+        rec.i16(ball + 0x3eec, h - r.choice([0x2d, -0x2d, 0x69, 0xa5, 0x2c, 0x2e]))
+        q = mc.u32(m + 0x42408)
+        v = seen1(rec, calls, 0x922f6e, 'ebx')
+        if v is not None and q:
+            t = s32(v) + r.choice([-1, -1, 0, -2])
+            if t > mc.i32(m + 0xb0) and r.random() < 0.8:
+                rec.i32(m + 0x1ec, t)
+                rec.i32(q + 0x34, t - r.choice([0, 1]))
+        return calls
+    return tries(rec, r, build)
+
+
+def k1798(rec, r):
+    """0x92389b: the last man (his side, +0x42408) +0x64 == 0x15, the
+    keeper's no lower; +0x42410 and MATCH+0x144 set (0x9238ac)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    calls = gen_wide(rec, r)
+    p = calls[0][1]
+    mates = [x for x in w.players if mc.u32(x + 0x6c) == mc.u32(p + 0x6c)]
+    q = r.choice(mates)
+    rec.i32(m + 0x42408, q)
+    rec.i32(q + 0x64, r.choice([0x15, 0x15, 0x14, 0x16]))
+    k = mc.u32(mc.u32(p + 0x70) + 0x534)
+    if k:
+        rec.i32(k + 0x64, r.choice([0x15, 0x20, 0x100]))
+    rec.i32(m + 0x42410, r.choice(w.players))
+    rec.i8(m + 0x144, 1)
+    ball = mc.u32(m + 0x68)
+    rec.i32(ball + 0x3f20, mc.i32(ball + 8) - 1)
+    return calls
+
+
+def k9258ff(rec, r):
+    """0x9258ff -> 0x925bf4 (nearest to the ball): the heading +0x3eec on
+    0x10d with +0x5b set, the ball's +0x10 on 0, the height at his tick
+    0xf (F+0x38). The ball ends next to him, no last man, no +0x423dc."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['press', 'deep', 'loose', 'late']))
+        p = calls[0][1]
+        ball = mc.u32(m + 0x68)
+        rec.i32(m + 0x42408, 0)
+        rec.i32(m + 0x423dc, 0)
+        rec.i32(m + 0x423f0 + 4 * mc.u8(p + 0x74), p)
+        rec.i32(ball + 0x3c, mc.i32(p + 0x48) + r.randint(-30, 30))
+        rec.i32(ball + 0x40, mc.i32(p + 0x4c) + r.randint(-30, 30))
+        rec.i32(p + 0x64, r.choice([0x14, 0x40, 0x100]))
+        kind = r.choice(['h', 'h', 'z', 'f', 'f', 'feet', 'feet'])
+        if kind == 'h':
+            rec.i8(p + 0x5b, 1)
+            rec.i16(ball + 0x3eec, r.choice([0x10d, 0x10d, 0x10e, 0x5b, 0x5a]))
+            rec.i32(ball + 0x3f20, mc.i32(ball + 8) - 1)
+        elif kind == 'z':
+            rec.i32(ball + 0x10, 0)
+        v = seen1(rec, calls, 0x925a79, 'ecx')
+        if v is None:
+            return calls + [None]
+        if kind == 'f':
+            e = path_entry(mc, ball, s32(v))
+            if e:
+                rec.i32(e + 8, r.choice([0xf, 0xf, 0xe, 0x10]))
+        if kind == 'feet':
+            # 0x925b1a / 0x925bd1: the turn after the step back exactly 0x14
+            e = path_entry(mc, ball, s32(v))
+            if e is None:
+                return calls + [None]
+            rec.i32(e + 8, 0)
+            px, py = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+            for _ in range(12):
+                rec.i32(e, px + r.randint(-70, 70))
+                rec.i32(e + 4, py + r.randint(-70, 70))
+                s = trial(rec, calls, {0x925b1a: 'eax', 0x925bd1: 'eax'})
+                hd = [x & 0xffff for x in s[0x925b1a] + s[0x925bd1]]
+                if hd and hd[0] in (0x14, 0x15):
+                    return calls
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 4)
+
+
+def k2127(rec, r):
+    """0x924195: his distance (at his feet) to the ball's last point
+    exactly 0xb4 (the point straight up or down from him)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_scene(rec, r, r.choice(['loose', 'press', 'deep', 'late']))
+        p = calls[0][1]
+        ball = mc.u32(m + 0x68)
+        lt = seen1(rec, calls, 0x924162, 'eax')
+        if lt is None:
+            return calls + [None]
+        lt = s32(lt)
+        e = path_entry(mc, ball, lt)
+        if e is None:
+            return calls + [None]
+        hp = mc.i16(p + 0x50)
+        fx, fy = mc.i32(0xdbf120 + hp * 0x3c), mc.i32(0xdbf124 + hp * 0x3c)
+        d = r.choice([0xb4, 0xb4, 0xb3, 0xb5])
+        rec.i32(e, mc.i32(p + 0x48) + fx)
+        rec.i32(e + 4, mc.i32(p + 0x4c) + fy + d * r.choice([1, -1]))
+        return calls
+    return tries(rec, r, build, 4)
+
+
+def k1956(rec, r):
+    """0x923c39: the last man's +0x64 0x46 exactly, MATCH+0x6d8 under 0x1e."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_wide(rec, r)
+        if seen1(rec, calls, 0x923c39, 'eax') is None:
+            return calls + [None]
+        q = mc.u32(m + 0x42408)
+        if not q:
+            q = r.choice(w.players)
+            rec.i32(m + 0x42408, q)
+        rec.i32(q + 0x64, r.choice([0x46, 0x46, 0x45, 0x47]))
+        rec.i32(m + 0x6d8, r.choice([0, 0x1d, 5]))
+        return calls
+    return tries(rec, r, build)
+
+
+def mark_run(rec, r):
+    """mark_core onto 0x92507a (his man's +0x64 not under 0x1e, F+8 drawn
+    non-zero mostly): the spot is the man's +0x38 / +0x3c."""
+    reseed(rec, r, MATCH_RANDOM)
+    p, q = mark_core(rec, r)
+    rec.i8(q + 0x9c1, 1)
+    rec.i32(q + 0x64, r.choice([0x1e, 0x1f, 0x30]))
+    rec.i32(p + 0x64, r.choice([0x40, 0x60]))
+    rec.i32(p + 0xba4, r.choice([20, 40]))
+    return p, q
+
+
+def k2555(rec, r):
+    """0x92512a: the heading from the spot (the man's +0x38 / +0x3c) to
+    his goal-side point exactly 0x3c / 0x78 / 0xf0 / 0x12c (the spot turned
+    about that point, a few trials)."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        p, q = mark_run(rec, r)
+        calls = [probe_call(rec, p)]
+        a = seen1(rec, calls, 0x92512a, 'eax')
+        if a is None:
+            return calls + [None]
+        want = r.choice([0x3c, 0x3c, 0x78, 0xf0, 0x12c, 0x3b, 0x79])
+        tx = mc.i32(p + 0x80)
+        dep = mc.i32(mc.u32(p + 0x68) + 0xa0da0)
+        ty = (dep + mc.i32(p + 0x78)) if mc.u8(p + 0x5b) == 0 else -dep
+        sx, sy = mc.i32(q + 0x38), mc.i32(q + 0x3c)
+        R = math.hypot(sx - tx, sy - ty)
+        if R < 1:
+            return calls + [None]
+        th = math.atan2(sy - ty, sx - tx)
+        cur = (a & 0xffff)
+        for sign in (1, -1):
+            for _ in range(4):
+                d = ((want - cur + 180) % 360) - 180
+                th2 = th + sign * math.radians(d)
+                nx, ny = int(round(tx + R * math.cos(th2))), int(round(ty + R * math.sin(th2)))
+                rec.i32(q + 0x38, nx)
+                rec.i32(q + 0x3c, ny)
+                v = seen1(rec, calls, 0x92512a, 'eax')
+                if v is None:
+                    break
+                v &= 0xffff
+                if v == want:
+                    return calls
+                if abs(((v - want + 180) % 360) - 180) > abs(((cur - want + 180) % 360) - 180):
+                    break
+                th, cur = th2, v
+        return calls + [None]
+    return tries(rec, r, build, 3)
+
+
+def k2657(rec, r):
+    """0x9253cf: his man's distance from goal (ebp) == his keeper's
+    (+0x52c, toGoal far) distance: the keeper put that far straight out."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        p, q = mark_run(rec, r)
+        calls = [probe_call(rec, p)]
+        e = seen1(rec, calls, 0x9253cf, 'ebp')
+        if e is None:
+            return calls + [None]
+        e = s32(e) + r.choice([0, 0, 0, 1, -1])
+        k = mc.u32(mc.u32(p + 0x6c) + 0x52c)
+        if not k:
+            return calls + [None]
+        end = mc.i32(k + 0x78) if mc.u8(k + 0x5b) == 0 else 0
+        y = end - e if end else e
+        rec.i32(k + 0x48, mc.i32(k + 0x80))
+        rec.i32(k + 0x4c, y)
+        rec.i32(mc.u32(p + 0xac4) + 0xaa8, r.choice([0, 0, k]))
+        return calls
+    return tries(rec, r, build, 3)
+
+
+def k2676(rec, r):
+    """0x925432: his man exactly 0xb4 from the far end (farBox's depth),
+    within 0xdc of its centre; +0x9b8 == 1."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        p, q = mark_run(rec, r)
+        rec.i8(p + 0x9b8, 1)
+        own = mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+        L = mc.i32(q + 0x78)
+        d = r.choice([0xb4, 0xb4, 0xb3, 0xb5])
+        y = L - d if own else d
+        x = mc.i32(q + 0x80) + r.randint(-100, 100)
+        for o in (0x48, 0x38):
+            rec.i32(q + o, x)
+        for o in (0x4c, 0x3c):
+            rec.i32(q + o, y)
+        cx = mc.i32(p + 0x80)
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        f = r.uniform(0.2, 0.7)
+        rec.i32(p + 0x48, int(x + f * (cx - x)))
+        rec.i32(p + 0x4c, int(y + f * (gy - y)))
+        k = mc.u32(mc.u32(p + 0x6c) + 0x52c)
+        if k:
+            rec.i32(k + 0x48, mc.i32(k + 0x80))
+            rec.i32(k + 0x4c, L - 20 if own else 20)
+        calls = [probe_call(rec, p)]
+        if seen1(rec, calls, 0x925443, 'eax') is None:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 4)
+
+
+def k2442(rec, r):
+    """0x924e66 / 0x924e90 with MATCH+0x6c8 bit 17 clear and +0x4268c on
+    his man's +0x5b (his own-end box test then fails on y whatever x):
+    the man 0xd2 from his end straight out (0x924e66's `<= 0xd2`), or
+    0xdb off the centre line inside the far box (0x924e90's farBox x
+    bound); the man's +0x9c1 clear, +0x9c0 set and F+0x10 drawn non-zero
+    to get to 0x924e66."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        p, q = mark_run(rec, r)
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~(1 << 17))
+        rec.i8(m + 0x4268c, mc.u8(q + 0x5b))
+        rec.i8(q + 0x9c1, 0)
+        rec.i8(q + 0x9c0, 1)
+        rec.i8(q + 0x8a1, 1)
+        rec.i16(m + 6, r.choice([0xda, 0xdb, 0xdc, 0xe0]))
+        rec.i32(p + 0xb90, 40)
+        own = mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+        L = mc.i32(q + 0x78)
+        end = L if mc.u8(q + 0x5b) else 0
+        sg = -1 if end else 1
+        if r.random() < 0.5:
+            x, y = mc.i32(q + 0x80), end + sg * r.choice([0xd2, 0xd2, 0xd1, 0xd3])
+        else:
+            x = mc.i32(q + 0x80) + r.choice([1, -1]) * r.choice([0xdb, 0xdb, 0xdc, 0xda])
+            y = end + sg * r.choice([60, 100, 150])
+        for o in (0x48, 0x38):
+            rec.i32(q + o, x)
+        for o in (0x4c, 0x3c):
+            rec.i32(q + o, y)
+        cx = mc.i32(p + 0x80)
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        f = r.uniform(0.2, 0.7)
+        rec.i32(p + 0x48, int(x + f * (cx - x)))
+        rec.i32(p + 0x4c, int(y + f * (gy - y)))
+        calls = [probe_call(rec, p)]
+        if seen1(rec, calls, 0x924e66, 'eax') is None:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 4)
+
+
+def f3_tail(rec, r, p):
+    """Make the end of the mark run (0x92572d) read F+3: his +0xc18 0 (edi
+    5 at 0x925389), his own keeper out of goal (0x9253a3 -> 0x9256ab), so
+    the run size v = 15 * (his distances) / 100 falls under 0x5a."""
+    mc, m = rec.mc, rec.w.match
+    rec.i32(p + 0xc18, 0)
+    k = mc.u32(mc.u32(p + 0x6c) + 0x52c)
+    if k:
+        L = mc.i32(k + 0x78)
+        rec.i32(k + 0x48, mc.i32(k + 0x80) + r.randint(-50, 50))
+        rec.i32(k + 0x4c, L // 2 + r.randint(-100, 100))
+    q = mc.u32(p + 0xac4)
+    if q:
+        rec.i32(q + 0xaa8, 0)
+    rec.i32(p + 0x8f4, r.choice([0, 0x1f4]))
+
+
+def kf3(rec, r):
+    """F+3 set by a store of F+4 one byte low (0x922296 / 0x922e92 /
+    0x925122's heading bound) and read at 0x92572d."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    kind = r.choice(['restart', 'race', 'head'])
+    def build(rec, r):
+        if kind == 'head':
+            calls = k2555(rec, r)
+            p = calls[0][1]
+            f3_tail(rec, r, p)
+            hit = seen1(rec, calls, 0x92573c, 'ebx')
+            return calls if hit is not None else calls + [None]
+        reseed(rec, r, MATCH_RANDOM)
+        p = w.call['ecx'] if r.random() < 0.3 else r.choice(w.players)
+        if kind == 'race':
+            race_feet(rec, r, p, r.choice(['race', 'challenge']))
+        else:
+            scenario(rec, r, p, 'restart')
+        mark_core(rec, r, p)
+        rec.i32(p + 0x64, r.choice([0x10, 0x14, 0x1e]) if kind == 'restart' else r.choice([0x40, 0x60]))
+        f3_tail(rec, r, p)
+        calls = [probe_call(rec, p)]
+        s = trial(rec, calls, {0x922298: 'eax', 0x922ede: 'eax', 0x92573c: 'ebx'})
+        if s[0x92573c] and (s[0x922298] or s[0x922ede]):
+            return calls
+        return calls + [None]
+    return tries(rec, r, build, 8)
+
+
+def k1961(rec, r):
+    """0x923c59: F+0x28 (the ball's point at 0x923b61's tick from his goal
+    centre) exactly 0xc8: that point put straight out from his goal; the
+    last man +0x9c0 set and strong (+0x64), the ball heading 0."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    def build(rec, r):
+        calls = gen_wide(rec, r)
+        t = seen1(rec, calls, 0x923b61, 'eax')
+        if t is None:
+            return calls + [None]
+        p = calls[0][1]
+        ball = mc.u32(m + 0x68)
+        e = path_entry(mc, ball, s32(t))
+        if e is None:
+            return calls + [None]
+        gy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+        d = r.choice([0xc8, 0xc8, 0xc9, 0xc7])
+        rec.i32(e, mc.i32(p + 0x80))
+        rec.i32(e + 4, gy - d if gy else d)
+        q = mc.u32(m + 0x42408)
+        if not q:
+            q = r.choice(w.players)
+            rec.i32(m + 0x42408, q)
+        rec.i8(q + 0x9c0, 1)
+        rec.i32(q + 0x64, r.choice([0x100, 0x200]))
+        rec.i16(ball + 0x3eec, r.choice([0, 0xb4, 0x1e]))
+        if seen1(rec, calls, 0x923c59, 'eax') is None:
+            return calls + [None]
+        return calls
+    return tries(rec, r, build, 4)
+
+
+KILLS = [k326, k372, k384, k2226, k2327, k2516, k2127, k1956, k1581, k1441, k2143, k2212, k2181,
+         k1798, k9258ff, k1380, k1373, k2555, k2657, k2676, k2442, k2442, kf3, kf3, k1961, k9258ff, k2143]
+
+
+def gen_kill(rec, r):
+    return r.choice(KILLS)(rec, r)
+
+
+for _k in range(1, 35, 6):
+    GROUPS[f'm4-p3c4-kill-{_k:02d}'] = (giant_world(_k), gen_kill, 1.0)
+
+
 # -- coverage ---------------------------------------------------------------------
 
 def cover(groups, n, lo, hi):

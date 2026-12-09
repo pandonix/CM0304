@@ -48,14 +48,44 @@ FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
 # fixtures drop (groups_p2l.mask_padding) and nothing reads.
 PADDED_FNS = {0x008c6ef0, 0x00972f70, 0x008f5b80, 0x008c8340, 0x0090c0f0, 0x0090f7e0, 0x00911440, 0x0093e8a0}
 SQUAD_PADDED_FNS = {0x00961ea0, 0x0095dff0}
+# The player's action: its fixtures mask the padding of every player and
+# official (the action moves the fouler, the puller and others too).
+ALL_PADDED_FNS = {0x0093e8a0}
 PAD_OFFSETS = {9, 10, 11, 0x12, 0x13}
 HIST_BYTES = 0x10680
+# The nudge probe of groups_p3c4 (P3-C7): a call of 00921510 with the
+# arguments (PROBE_NUDGE, dump, x0, y0, x1, y1, out) runs 008d0750 on the
+# last five and puts its full eax at dump (the generator's hook does the
+# same).
+NUDGE_PROBE = (0x00921510, 0x50334336, 0x008d0750)
+
+
+def call_case(mc, call, **kw):
+    fn, args = int(call['fn'], 16), call['args']
+    if fn == NUDGE_PROBE[0] and len(args) == 7 and args[0] == NUDGE_PROBE[1]:
+        eax, x = mc.call(NUDGE_PROBE[2], args[2:], ecx=call['ecx'], **kw)
+        mc.write(args[1], (eax & 0xffffffff).to_bytes(4, 'little'))
+        return eax, x
+    return mc.call(fn, args, ecx=call['ecx'], **kw)
 
 
 def padding(mc, call):
     """The history padding predicate for a case's first call (read before it runs)."""
     fn, ecx = int(call['fn'], 16), call['ecx'] & 0xffffffff
-    if fn in PADDED_FNS:
+    if fn in ALL_PADDED_FNS:
+        # the p3a fixtures mask the padding of every person the action may
+        # move (groups_p3a.officials): both squads and the officials
+        persons = [ecx]
+        for t in (mc.u32(ecx + 0x6c), mc.u32(ecx + 0x70)):
+            n = mc.u32(t + 0x568) if t else 0
+            if t and n <= 64:
+                persons += [q for q in (mc.u32(t + 0x534 + 4 * i) for i in range(n)) if q]
+        g = mc.u32(ecx + 0x68)
+        for o in (0x70, 0x74, 0x78, 0x7c):
+            q = mc.u32(g + o) if g else 0
+            if q:
+                persons.append(q)
+    elif fn in PADDED_FNS:
         persons = [ecx]
     elif fn in SQUAD_PADDED_FNS:
         def squad(team):
@@ -172,8 +202,8 @@ class Reader(CS.Checker):
         try:
             for i, call in enumerate(case['calls']):
                 first = i == 0
-                eax, _ = mc.call(int(call['fn'], 16), call['args'], ecx=call['ecx'],
-                                 edx=r.get('edx', 0) if first else 0, limit=2_000_000_000,
+                eax, _ = call_case(mc, call,
+                                   edx=r.get('edx', 0) if first else 0, limit=2_000_000_000,
                                  sp=sp if first else None, align=align if first else True,
                                  regs=case.get('regs') if first else None)
                 if not ret_ok(eax, call['ret']):
@@ -251,6 +281,8 @@ def main():
                 err, runs = rd.run_case(w, doc['cases'][i], ref)
             except (OracleError, Exception) as e:    # noqa: BLE001
                 err, runs = str(e)[:80], None
+                if os.environ.get('RC_DEBUG'):
+                    print('DEBUG', i, err)
             if err:
                 bad += 1
                 k = err.split(':')[0][:50]
