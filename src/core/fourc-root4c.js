@@ -45,6 +45,9 @@
   const { div } = node ? require('./cint.js') : root.CInt;
 
   const DEBUG = 0x00ea5a8c;   // the original's abs() scratch global
+  // Doubles the original loads at 0094cf1e..0094cf31 (read from memory as
+  // it does): a factor by the toucher's world flag, times a scale.
+  const F_FLAGGED = 0x00ab5ed8, F_PLAIN = 0x00beda50, F_SCALE = 0x00adb7d8;
   const TEMP_A = 0x00dbf118;  // scratch globals the engine leaves draws in
   const TEMP_B = 0x00dbf11c;
   const FEET = 0x00dbf120;    // ball-at-feet offsets: (x, y) at +0, +4 of 0x3c bytes per degree
@@ -1255,6 +1258,112 @@
           if (h === 0 || !(m.u32(h + 0x9c4) & 0x5c0)) { at = 0x94bb88; continue; }
           FR.restartMove(m, p, 0);
           at = 0x957562; continue;
+        }
+        // A team-mate on the ball, his speed within 0xc8 of ours: near a
+        // box, a slow player (under 0x14, or under 0x1e with the mate much
+        // slower: +0x64 over the factor (15 / 7.5 by his +0x882 bit) times
+        // 10, x87 as the original) marks himself free and chases.
+        case 0x94cea4: {
+          const q = m.u32(mt() + 0x42408);
+          const c = m.i32(q + 0x64), a = m.i32(p + 0x64);
+          if (a >= c) { at = 0x94d0dc; continue; }
+          if (absd(m, a - c) >= 0xc8) { at = 0x94d0dc; continue; }
+          if (!(A.farBox(m, p, m.i32(p + 0x48), m.i32(p + 0x4c), 0xb4, 0xdc) & 0xff) &&
+              !(JC.inAttackedBoxHere(m, p) & 0xff)) { at = 0x94cf6d; continue; }
+          const t = mt(), q2 = m.u32(t + 0x42408);
+          if ((m.u8(q2 + 0x882) & 1) && F.i32(0x2c) !== 0) { at = 0x94cf6d; continue; }
+          const sp = m.i32(p + 0x64);
+          let go = false;
+          if (sp < 0x1e) {
+            const k = A.f64(m, (m.u8(q2 + 0x882) & 1) ? F_FLAGGED : F_PLAIN);
+            const v = m.i32(q2 + 0x64);
+            go = k * A.f64(m, F_SCALE) < v;
+          }
+          if (!go && sp >= 0x14) { at = 0x94cf6d; continue; }
+          A.setMarked(m, t, p, -1);
+          m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+          at = 0x94cf60; continue;  // 00932250: probe stop
+        }
+        // The ball low (008c5510): unless he is quick, the mate slower than
+        // twice him, the ball not long gone ((tick - +4 + 4) * 25 over
+        // +0x6dc), he is not the toucher, and a next touch is set, mark free
+        // and chase. From 0xc9 on, a slow player away from the toucher's
+        // spot (+0x6dc under 300; from 0xcc the ball at most 4 ticks old)
+        // chases when no touch is due within 8 ticks. Else he chases when
+        // the ball's heading to the mate turns within a draw of 0x5a.
+        case 0x94cf6d: {
+          const t = mt(), b = m.u32(t + 0x68);
+          if (!(Q.ballFlag3f20(m, b) & 0xff)) { at = 0x94d0b4; continue; }
+          const sp = m.i32(p + 0x64);
+          let mark = false;
+          if (sp < 0x32) {
+            const sq = m.i32(m.u32(t + 0x42408) + 0x64);
+            if (sq > ((sp + sp) | 0)) {
+              const b4 = m.i32(b + 4), now = m.i32(t + 0xb0);
+              const lim = Math.imul((now - b4 + 4) | 0, 0x19);
+              if (m.i32(t + 0x6dc) < lim && m.u32(t + 0x42410) !== p &&
+                  m.i32(t + 0x1ec) === -1) mark = true;
+            }
+          }
+          if (mark) { at = 0x94d0b4; continue; }
+          const v = m.u16(t + 6);
+          let chase = false;
+          if (v >= 0xc9 && sp < 0x3c && m.u32(t + 0x42410) !== p && m.i32(t + 0x6dc) < 0x12c) {
+            let ok = true;
+            if (v >= 0xcc) {
+              const lim = (m.i32(t + 0xb0) - 4) | 0;
+              if (m.i32(b + 4) >= lim) ok = false;
+            }
+            if (ok) {
+              const e = m.i32(t + 0x1ec);
+              if (e === -1 || e > ((m.i32(t + 0xb0) + 8) | 0)) chase = true;
+            }
+          }
+          if (chase) {
+            A.setMarked(m, t, p, -1);
+            m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+            at = 0x94d036; continue;  // 00932250: probe stop
+          }
+          const y0 = m.i32(p + 0x4c), q = m.u32(t + 0x42408), x0 = m.i32(p + 0x48);
+          const bh = m.u16(b + 0x3eec);
+          const ang = KP.angleFull(m, m.i32(q + 0x48), m.i32(q + 0x4c), x0, y0);
+          const d = B.headingDifference(m, bh, ang);
+          F.w32(0x1c, d & 0xffff);
+          const r = R.randLogged(m, p, 0x5a);
+          if (i16(F.i32(0x1c)) >= r) { at = 0x94d18c; continue; }
+          A.setMarked(m, mt(), p, -1);
+          m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+          at = 0x94d0a7; continue;  // 00932250: probe stop
+        }
+        case 0x94d0b4:
+          A.setMarked(m, mt(), p, -1);
+          at = 0x94d0be; continue;
+        case 0x94d0be:
+          m.w32(p + 0x9c8, m.i32(mt() + 0xb0));
+          at = 0x94d0cf; continue;  // 00932250: probe stop
+        // He is the quicker: before the ball lands (+0xc), when he is 1.5
+        // times nearer its landing spot than the mate, the mate not there
+        // before the next touch, and the turn to it is within a draw of 0x1e
+        // (left in TEMP_A) plus 0x1e, he chases it.
+        case 0x94d0dc: {
+          const t = mt();
+          { const b0 = m.u32(t + 0x68), now = m.i32(t + 0xb0); if (now >= m.i32(b0 + 0xc)) { at = 0x94d18c; continue; } }
+          const b = m.u32(t + 0x68);
+          const by = m.i32(b + 0x34), bx = m.i32(b + 0x30), q = m.u32(t + 0x42408);
+          const dp = Mv.distanceTo(m, p, bx, by, 1);
+          const k = div(Math.imul(dp, 3), 2);
+          const dq = Mv.distanceTo(m, q, m.i32(b + 0x30), m.i32(b + 0x34), 1);
+          if (k >= dq) { at = 0x94d18c; continue; }
+          {
+            const t2 = mt(), e = m.i32(t2 + 0x1ec);
+            if (e !== -1 && e >= ((m.i32(m.u32(t2 + 0x42408) + 0x34) - 1) | 0)) { at = 0x94d18c; continue; }
+          }
+          m.w32(TEMP_A, R.randLogged(m, p, 0x1e));
+          const b2 = m.u32(mt() + 0x68);
+          const h = Mv.headingTo(m, p, m.i32(b2 + 0x30), m.i32(b2 + 0x34));
+          const hd = i16(B.headingDifference(m, m.u16(p + 0x58), h));
+          if (hd < ((m.i32(TEMP_A) + 0x1e) | 0)) { at = 0x94d0be; continue; }
+          at = 0x94d18c; continue;
         }
         // The common end: with a wall to form (MATCH+0x42680) the wall spot.
         case 0x957562:

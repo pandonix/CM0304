@@ -639,6 +639,34 @@ def f_mate(rec, r, p):
     rec.i32(m + 0x1ec, pick([-1, now, now + 3, now + 10, now + 30]))
     rec.i32(p + 0x64, pick([0, 0x1e, 0x1f, 50]))
     rec.i32(m + 0x42410, pick([0, p]))
+    if r.random() < 0.6:
+        f_after(rec, r, p)
+
+
+def f_after(rec, r, p):
+    """0094cea4..0094d18c: who is quicker to the mate's ball."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    b = mc.u32(m + 0x68)
+    q = mc.u32(m + 0x42408)
+    sp = pick([0, 5, 0x13, 0x14, 0x1d, 0x1e, 0x31, 0x32, 0x3b, 0x3c, 80])
+    rec.i32(p + 0x64, sp)
+    if q:
+        rec.i32(q + 0x64, pick([sp + 1, sp + 0xc7, sp + 0xc8, 2 * sp, 2 * sp + 1, 75, 76, 150, 151, sp - 1, 0]))
+        rec.i8(q + 0x882, (mc.u8(q + 0x882) & ~1) | pick([0, 1]))
+        rec.i32(q + 0x34, now + pick([-1, 0, 2, 5, 40]))
+    rec.i32(m + 0x1ec, pick([-1, -1, now + 3, now + 8, now + 9, now + 40]))
+    rec.i16(m + 6, pick([0xc8, 0xc9, 0xcb, 0xcc, 0xe0]))
+    rec.i32(m + 0x6dc, pick([0, 100, 0x12b, 0x12c, 500, r.randint(0, 800)]))
+    rec.i32(b + 4, now - pick([0, 1, 3, 4, 5, 10, 30]))
+    rec.i32(b + 0xc, now + pick([-1, 0, 1, 10, 40]))
+    rec.i16(p + 0x58, r.randint(0, 359))
+    rec.i16(b + 0x3eec, r.randint(0, 359))
+    if r.random() < 0.5:
+        rec.i32(b + 0x30, mc.i32(p + 0x48) + r.randint(-150, 150))
+        rec.i32(b + 0x34, mc.i32(p + 0x4c) + r.randint(-150, 150))
+    rec.i32(m + 0x42410, pick([0, 0, p]))
 
 
 FOCUS = [f_follow, f_runon, f_meet, f_pick, f_low, f_late, f_go, f_side, f_chase,
