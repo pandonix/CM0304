@@ -33,7 +33,8 @@ test('touchline and box lines straddle the edge outwards', () => {
   assert.ok(!covered(ctx.rects, 'x', box.x1 - 1, box.y0 + 5, box.y0 + 6));
   const rbox = by('right-box');
   assert.ok(covered(ctx.rects, 'x', rbox.x0 - 1, rbox.y0 + 5, rbox.y0 + 6) && covered(ctx.rects, 'x', rbox.x0, rbox.y0 + 5, rbox.y0 + 6));
-  // halfway line meets the touchlines' inner pixels without overlapping them
+  // halfway line (0099dc60) runs over the touchlines' inner rows, which are
+  // therefore blended twice there (screenshot 05)
   const half = ctx.rects.find(([x, y, w, h]) => w === 2 && h > 300 && x > 300 && x < 400);
-  assert.deepStrictEqual([half[1], half[1] + half[3] - 1], [t.y0 + 1, t.y1 - 1]);
+  assert.deepStrictEqual([half[1], half[1] + half[3] - 1], [t.y0, t.y1]);
 });

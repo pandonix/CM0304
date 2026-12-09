@@ -77,10 +77,13 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-scroll { position: absolute; overflow-y: auto; overflow-x: hidden; }
 .cm-hfts { position: absolute; display: flex; align-items: center; justify-content: center; font-size: 13px; }
 .cm-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(160, 160, 160); font-size: 13px; }
-.cm-az-pitch { position: absolute; border: 2px solid #fff; background: rgba(93, 116, 46, .35); }
-.cm-az-third { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 8px; border-right: 1px solid rgba(255, 255, 255, .6); font-size: 24px; }
-.cm-az-third:last-child { border-right: 0; }
+.cm-az-pitch { position: absolute; overflow: hidden; }
+.cm-az-pitch.plain { background: rgba(93, 116, 46, .35); }
+.cm-az-canvas { position: absolute; }
+.cm-az-line { position: absolute; border-left: 1px dashed; }
+.cm-az-third { position: absolute; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; font-size: 24px; }
+.cm-az-bar { position: relative; width: 80%; height: 30px; }
 
 /* highlights bar 'hlba' (MATCH_HIGHLIGHTS_PANEL), bottom of the 2D panel */
 .cm-hlbar { position: absolute; left: 0; right: 0; bottom: 4px; height: 22px; display: flex; justify-content: center; gap: 4px; z-index: 2; }

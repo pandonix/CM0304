@@ -42,15 +42,16 @@
     document.head.appendChild(s);
   }
   function pitchParam(v) {
-    var m = /^(\d{3,4})x(\d{3,4})$/.exec(v || '');
-    return m ? { pitch: { length: Number(m[1]), width: Number(m[2]), goalDepth: 18 } } : {};
+    // ?pitch=LxW or LxWxD (D: goal depth, default 18; all in tenths of a yard)
+    var m = /^(\d{3,4})x(\d{3,4})(?:x(\d{1,3}))?$/.exec(v || '');
+    return m ? { pitch: { length: Number(m[1]), width: Number(m[2]), goalDepth: m[3] ? Number(m[3]) : 18 } } : {};
   }
   function loadFont(done) {
     // The font the build picked for Chinese text (data.textFont, see build.py).
     var f = data.assets && (data.assets['font/text'] || data.assets['font/chianti']);
     if (!f || !window.FontFace) return done();
     var weight = (data.textFont && data.textFont.weight) || 'bold';
-    new FontFace('CMText', 'url("' + f.url + '")', { weight: weight }).load()
+    new FontFace('CMText', 'url("' + f.url + '")', { weight: weight, ascentOverride: '80%', descentOverride: '20%', lineGapOverride: '0%' }).load()
       .then(function (face) { document.fonts.add(face); done(); }, function () { done(); });
   }
 

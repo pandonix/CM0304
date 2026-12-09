@@ -79,7 +79,14 @@
       if (node.kind === 'cmtp') return { h: 84 };
       if (node.kind === 'pict') {
         const a = SK.asset(node.props.file + '_left') || SK.asset(node.props.file + '_top') || SK.asset(node.props.file);
-        if (a && node.props.asiz) return { h: a.h };
+        // asiz: take the picture's own size on that axis ('horizontal' for the
+        // menu bar strip: 90 wide, so it no longer shows past the bar).
+        if (a && node.props.asiz) {
+          const z = String(node.props.asiz);
+          if (z.includes('horizontal')) return { w: a.w };
+          if (z.includes('all')) return { w: a.w, h: a.h };
+          return { h: a.h };
+        }
       }
       if ((node.kind === 'abtn' || node.kind === 'pbtn') && node.measure) return { w: node.measure, h: 22 };
       return KIND_SIZE[node.kind] || null;
@@ -124,7 +131,21 @@
       acts.children.push(btn('opts', 'pbtn', t('options') + ' ▼'));
       acts.children.push(btn('htac', 'abtn', t('tactics_of', { team: teams[0].short })));
       acts.children.push(btn('atac', 'abtn', t('tactics_of', { team: teams[1].short })));
+      // 005a0660: while a highlight or replay plays, Options and both Tactics
+      // buttons are hidden and the 'repl' button shows "Exit Replay",
+      // "Exit Highlights" (a run of highlights) or "Exit Highlight". Its
+      // place comes from a second pass with only that button visible.
+      const exitText = [t('Exit Highlight'), t('Exit Highlights'), t('Exit Replay')]
+        .reduce((a, s) => (measureText(s, fonts.control) > measureText(a, fonts.control) ? s : a));
+      const repl = btn('repl', 'abtn', exitText);
+      const alt = L.clone(infoBar);
+      for (const id of ['opts', 'htac', 'atac']) L.find(alt, id).props.hidn = '1';
+      L.find(alt, 'acts').children.push(Object.assign(L.clone(repl), { props: { text: exitText } }));
+      L.layout(alt, info, lay());
       L.layout(infoBar, info, lay());
+      repl.props.hidn = '1';
+      repl.abs = L.find(alt, 'repl').abs;
+      acts.children.push(repl);
 
       const mttp = L.find(match, 'mttl');
       const titleBar = L.clone(data.trees.titleBar);
@@ -292,6 +313,10 @@
           const b = skinButton(e, 'button/button', node.props.text, textColour, () => openTactics(side, b));
           b.setAttribute('aria-haspopup', 'dialog');
         }
+        if (node.id === 'repl') {
+          const b = skinButton(e, 'button/button', node.props.text, textColour, () => exitHighlights());
+          ui.refs['repl:btn'] = b;
+        }
         return true;
       },
       // --- match screen ---
@@ -409,12 +434,14 @@
       const c = el('canvas', 'cm-pitch', p.el);
       c.setAttribute('aria-label', '2D 球场');
       const dpr = root.devicePixelRatio || 1;
-      // The pitch widget keeps the default stks inset of 4 on every side
-      // (009a8fa0): at 1024 x 768 the 920 x 542 body gives a 912 x 534
-      // widget, whose 737 x 532 pitch bitmap lands at (187, 120) as in
-      // reference screenshot 04.
+      // The pitch widget keeps the default stks inset of 4 (009a8fa0), and
+      // its width counts one pixel less: at 1024 x 768 the 920 x 542 body
+      // gives a 911 x 534 widget. 911 is measured, not read from code: with
+      // 912 every even-width pitch sat 1 px right of the original (screenshot
+      // 05 at 1120 x 730 and the 4.1.5 recording at 1200 x 710), while
+      // screenshot 04 (odd width, 1100 x 750) is the same either way.
       const inset = PITCH_INSET;
-      const w = ui.bodySize.w - 2 * inset, h = ui.bodySize.h - 2 * inset;
+      const w = ui.bodySize.w - 2 * inset - 1, h = ui.bodySize.h - 2 * inset;
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       c.style.width = w + 'px'; c.style.height = h + 'px';
       c.style.left = inset + 'px'; c.style.top = inset + 'px';
@@ -433,11 +460,14 @@
     }
     // Team colours and numbers in the renderer's format (0xAARRGGBB).
     const argb = c => (0xff000000 | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
+    const RI = root.CMRenderIcons;
     function renderTeams() {
       return teams.map((tm, side) => {
         const list = driver.active ? driver.active(side) : tm.players;
         return {
-          kit: { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) },
+          // create_squad's rule turns the club colours into dot colours.
+          kit: RI && RI.squadKit ? RI.squadKit({ foreground: argb(tm.fg), background: argb(tm.bg), trim: argb(tm.trim || tm.fg) })
+            : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) },
           gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
           numbers: list.map(p => p.num), names: list.map(p => p.name.split(' ').slice(1).join(' ')), gkSlot: 0,
         };
@@ -460,7 +490,17 @@
     const RP = root.CMReplay;
     ui.replay = RP ? RP.create() : null;
     ui.pendingMoments = [];
-    let lastDraw = 0;
+    ui.commentaryLog = [];      // { step, ev } of every commentary event, for replays
+    let lastDraw = 0, replayStep = null;
+    // During a replay the bar shows each event's replay text as the clip
+    // passes the step it happened at (008ecb60 with the replay flag).
+    function replayCommentary(f) {
+      const s = f && (f.t != null ? f.t : f.tick);
+      if (s == null) return;
+      const from = (replayStep == null || s < replayStep) ? s - 1 : replayStep;
+      replayStep = s;
+      for (const c of ui.commentaryLog) if (c.step > from && c.step <= s) showCommentary(c.ev, 'replay');
+    }
     function currentStep() { const f = driver.frame ? driver.frame() : null; return f ? (f.t != null ? f.t : f.tick) : null; }
     function markMoment(ev, importance) {
       if (!ui.replay) return;
@@ -484,7 +524,7 @@
         }
         if (rp.playing) {
           f = rp.step(dt);
-          if (!f) showHighlightsBar(false);
+          if (!f) { replayStep = null; showHighlightsBar(false); } else replayCommentary(f);
         }
       }
       if (!f) {
@@ -498,8 +538,8 @@
     // highlight plays; buttons Replay ('reph'), << Previous ('preh'),
     // Next > ('nexh') and the speed popup 'rpsd' (170 wide: Very Slow ..
     // Very Fast), arranged horizontally and centred. Screenshot 07 adds
-    // '-' / '+' after the popup and "End Highlight" in the info bar; here the
-    // end button sits at the bar's right (deviation, see notes).
+    // '-' / '+' after the popup; the exit button lives in the info bar
+    // (005a0660, see showExitButton).
     const HL_BAR_H = 22;
     function buildHighlightsBar() {
       const p = ui.panels.hilg;
@@ -523,8 +563,19 @@
       const paintSpeed = () => { sp.querySelector('.lbl').textContent = t(RP.SPEEDS[rp.speedIdx].name) + ' ▼'; };
       add('spdn', '-', 22, () => { rp.setSpeed(rp.speedIdx - 1); paintSpeed(); });
       add('spup', '+', 22, () => { rp.setSpeed(rp.speedIdx + 1); paintSpeed(); });
-      add('endh', t('End Highlight'), 110, () => { rp.stop(); ui.pendingMoments.length = 0; showHighlightsBar(false); });
       p.bar = bar;
+    }
+    function exitHighlights() {
+      if (ui.replay) ui.replay.stop();
+      ui.pendingMoments.length = 0;
+      showHighlightsBar(false);
+    }
+    // Info bar while a highlight plays (005a0660).
+    function showExitButton(on) {
+      for (const id of ['opts', 'htac', 'atac']) if (ui.refs[id]) ui.refs[id].hidden = on;
+      if (ui.refs.repl) ui.refs.repl.hidden = !on;
+      const b = ui.refs['repl:btn'];
+      if (b && on) b.querySelector('.lbl').textContent = t(ui.pendingMoments.length ? 'Exit Highlights' : 'Exit Highlight');
     }
     function showHighlightsBar(on) {
       const p = ui.panels.hilg;
@@ -532,6 +583,7 @@
       buildHighlightsBar();
       if (!p.bar || p.bar.hidden === !on) return;
       p.bar.hidden = !on;
+      showExitButton(on);
       // The bar takes its height (+4) from the bottom of the pitch widget.
       if (p.canvas) {
         const dpr = root.devicePixelRatio || 1;
@@ -553,7 +605,27 @@
         icon: name => { const a = SK.asset('icons/' + name); return a ? a.url : ''; },
         active: side => (driver.active ? driver.active(side) : teams[side].players),
         formatReport: ev => { const f = formatCommentary(ev, 'report'); return f ? f.lines.map(l => l.text).join(' ') : ''; },
+        mountPitch: mountZonesPitch,
       };
+    }
+    // Action zones: an empty 2D pitch (grass and markings, no players or
+    // clock) on the panel's canvas; returns the touchline rectangle.
+    function mountZonesPitch(c, w, h) {
+      const R = opts.renderer || root.CMRender;
+      if (!R || typeof R.create !== 'function') return null;
+      const dpr = root.devicePixelRatio || 1;
+      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+      try {
+        const v = R.create(c, Object.assign({
+          assetBase: data.renderAssetBase, sources: data.renderSources || null,
+          teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: false,
+        }, opts.renderOptions || {}));
+        const paint = () => { try { v.draw(null); } catch (err) { console.error(err); } };
+        paint();
+        if (v.ready && v.ready.then) v.ready.then(paint, () => {});
+        const L0 = v.layout;
+        return L0 ? { x: L0.originX, y: L0.originY, w: L0.pitchX + 1, h: L0.pitchY + 1 } : null;
+      } catch (err) { console.error('zones pitch', err); return null; }
     }
     function renderPanel(id) {
       const p = ui.panels[id];
@@ -572,6 +644,8 @@
 
     function formatCommentary(ev, part) {
       const o = { lang: 'CHINESE_SIMPLIFIED', part: part || 'ingame' };
+      // A replay that shows no text for an event shows none (008ecb60).
+      if (o.part === 'replay' && commentaryDb.events && commentaryDb.events[ev.key]) return CM.format(ev, commentaryDb, teams, o);
       return CM.format(ev, commentaryDb, teams, o) || CM.format(ev, placeholderDb, teams, o);
     }
 
@@ -593,8 +667,8 @@
       ui.refs['poss:well'] = well;
     }
 
-    function showCommentary(ev) {
-      const f = formatCommentary(ev);
+    function showCommentary(ev, part) {
+      const f = formatCommentary(ev, part);
       if (!f) return;
       ui.commentary.lines = f.lines;
       ui.commentary.idx = 0;
@@ -777,6 +851,9 @@
 
     const nowMs = () => (root.performance ? root.performance.now() : Date.now());
     driver.on('commentary', ev => {
+      const step = currentStep();
+      if (step != null) ui.commentaryLog.push({ step, ev });
+      if (ui.replay && ui.replay.playing) return;   // the bar belongs to the replay while one plays
       showCommentary(ev);
       const e = commentaryDb.events && commentaryDb.events[ev.key];
       if (e && e.importance > 0) markMoment(ev, e.importance);

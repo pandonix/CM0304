@@ -232,15 +232,15 @@
   }
 
   // Draw the markings on a 2D context whose unit is one bitmap pixel.
-  // Rectangles and lines are drawn as whole pixels. A rectangle's line
-  // straddles its edge outwards: pixels [x0 - lw/2, x0 + lw/2 - 1] on the low
-  // side and [x1 - lw/2 + 1, x1 + lw/2] on the high side (x0, x1 inclusive).
-  // Measured on reference screenshot 04 (4.1.4) and confirmed by 05 (4.1.5
-  // layout): touchlines, goal lines, six-yard and penalty boxes all sit this
-  // way (2026-12-09; the earlier inward drawing put every one of them 1 px off).
-  // The exe's line routine was read as inward (render notes §4, M); the
-  // screenshots win until the routine is re-read. Circles are anti-aliased,
-  // as the original's are (centre circle edge pixels are blended).
+  // Rectangles and lines are drawn as whole pixels. The frame routine
+  // 0099e550 (4.1.5) first grows the rectangle by lw >> 1 on every side and
+  // then draws lw one-pixel frames, each 1 px inside the last. The marking
+  // code passes the rectangle as [x0..x1] inclusive (width x1 - x0 + 1), so
+  // for lw = 2 the line covers [x0 - 1, x0] and [x1, x1 + 1]: half outside,
+  // half on the edge. Within one rectangle the frames do not overlap, so
+  // each pixel is blended once. This matches screenshots 04 and 05 and the
+  // 4.1.5 recording line for line. Circles are anti-aliased, as the
+  // original's are (centre circle edge pixels are blended).
   function drawMarkings(ctx, L) {
     const mk = markings(L);
     const lw = L.lineWidth;
@@ -260,8 +260,10 @@
         ctx.fillRect(x1 - lw, y0 + lw, lw, h - 2 * lw);
       } else if (p.kind === 'line') {
         const a = (lw >> 1);
-        // between the touchlines' inner pixels
-        ctx.fillRect(p.x - a, p.y0 + (lw - a), lw, p.y1 - p.y0 + 1 - 2 * (lw - a));
+        // 0099dc60: a separate blended strip from y0 to y1 inclusive, so the
+        // touchlines' inner rows under it are blended twice (as screenshot
+        // 05 shows: brighter pixels where the halfway line meets them).
+        ctx.fillRect(p.x - a, p.y0, lw, p.y1 - p.y0 + 1);
       }
     }
     for (const p of mk.list) {

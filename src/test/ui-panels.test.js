@@ -106,3 +106,33 @@ test('replay: records one frame per step, slices a moment, plays it with the rep
   assert.strictEqual(R.qualifies(R.MODE.EXTENDED, 1), true);
   assert.strictEqual(R.qualifies(R.MODE.FULL, 2), false);
 });
+
+// Replay speeds (00595d50 durations, timer 0059d190 = trunc(d * 0.125) ms).
+test('replay speeds: 5 steps from the exe durations', () => {
+  assert.deepStrictEqual(R.SPEEDS.map(s => s.ms), [500, 250, 125, 75, 37]);
+});
+
+// Replay commentary text (008ecb60 with the replay flag).
+test('replay text: own REPLAY text, silent events, ingame for key goals, else report', () => {
+  const C = require('../ui/commentary.js');
+  assert.strictEqual(C.replayTemplate({ id: 5 }, { replay: 'R', ingame: 'I', report: 'P' }), 'R');
+  assert.strictEqual(C.replayTemplate({ id: 5 }, { replay: 'NO_REPLAY_TEXT', ingame: 'I', report: 'P' }), null);
+  assert.strictEqual(C.replayTemplate({ id: 27 }, { ingame: 'I', report: 'P' }), null);
+  assert.strictEqual(C.replayTemplate({ id: 146 }, { ingame: 'I', report: 'P' }), 'I');
+  assert.strictEqual(C.replayTemplate({ id: 5 }, { ingame: 'I', report: 'P' }), 'P');
+  assert.strictEqual(C.replayTemplate({ id: 5 }, { ingame: 'I' }), null);
+});
+
+// Minimal DOM: enough for titledBox's divs and their inline styles.
+function fakeDoc() {
+  const mk = () => ({ style: {}, dataset: {}, children: [], classList: { add() {} }, attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; }, appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
+    get lastChild() { return this.children[this.children.length - 1]; } });
+  return { createElement: mk, createTextNode: t => ({ textContent: t }) };
+}
+
+test('titled box: frame 3 px in, client area 11 / 24 / 8 (plain.xml brd 3)', () => {
+  const doc = fakeDoc(), root = doc.createElement('div');
+  const { client } = P.titledBox(doc, root, { x: 96, y: 126, w: 920, h: 525 }, 'T');
+  assert.deepStrictEqual([client.x, client.y, client.w, client.h], [11, 24, 920 - 22, 525 - 24 - 8]);
+});

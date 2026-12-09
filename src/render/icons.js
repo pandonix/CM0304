@@ -32,6 +32,43 @@
   const DEFAULT_OFFICIALS = Object.freeze({ fill: 0xff000000, outline: 0xffffffff, text: 0xffffffff });
   const MEDICAL = Object.freeze({ fill: 0xffffffff, outline: 0xffffffff, text: 0xffe00000 });
 
+  // MATCH_TEAM::create_squad (00964720, 4.1.5): a team's dot colours come
+  // from the club kit in use, whose three colours are foreground (the
+  // number, +0x4b8), background (the fill, +0x4b4) and trim (the outline,
+  // +0x4bc). Missing kit: white number on blue 0xff0030a0 with a black trim.
+  // A number that would not read on its fill is then made white:
+  //   - fill black and number in the blue family, or
+  //   - fill in the blue family and number black, or
+  //   - one of them blue and the other in the red family.
+  // When that happens and the trim equals the fill or the old number, the
+  // trim takes the old number.
+  // "Family" means within 99 of one of the palette words below, compared as
+  // whole 32-bit ARGB values, as 008d15c0 / 008d1750 do.
+  // The away-kit choice against the home kit and the keepers' kits are made
+  // in 008d4a40 with the engine's logged RNG, so they belong to the engine
+  // and arrive here as inputs.
+  const PALETTE = Object.freeze({
+    black: 0xff000000, white: 0xffffffff,
+    blues: [0xff002060, 0xff002080, 0xff0030a0, 0xff0050d0, 0xff60c0ff, 0xff001040, 0xff102060, 0xff009edf, 0xff122c69],
+    reds: [0xffe00000, 0xffb00000, 0xff901000],
+  });
+  const near = (c, list) => list.some(k => Math.abs((c >>> 0) - k) <= 99);
+  function squadKit(kit) {
+    const k = kit || {};
+    let text = k.foreground == null ? PALETTE.white : k.foreground >>> 0;
+    const fill = k.background == null ? 0xff0030a0 : k.background >>> 0;
+    let outline = k.trim == null ? PALETTE.black : k.trim >>> 0;
+    const blue = c => near(c, PALETTE.blues), red = c => near(c, PALETTE.reds);
+    const { black, white } = PALETTE;
+    const clash = (fill === black && blue(text)) || (blue(fill) && text === black) ||
+      (blue(fill) && red(text)) || (red(fill) && blue(text));
+    if (clash) {
+      if (outline === fill || outline === text) outline = text;
+      text = white;
+    }
+    return { fill, outline, text };
+  }
+
   // PITCH_ICON::vf8 (009e7dd0): the size step from the icon's third world
   // coordinate, trunc(z * 4) clamped to 0..4.
   function sizeLevel(z) {
@@ -167,7 +204,7 @@
 
   const api = { COLOURS, KIT, DEFAULT_OFFICIALS, MEDICAL, LIFT_DEFAULT, sizeLevel, playerDot,
     playerShadowOffset, ballZ, ballLevel, ballShadowOffset, ballRadius, headingMarks,
-    drawPerson, drawName, drawBall, eventIconPos };
+    drawPerson, drawName, drawBall, eventIconPos, squadKit, PALETTE, near };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMRenderIcons = api;
 })(this);

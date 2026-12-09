@@ -16,10 +16,16 @@
   'use strict';
 
   const MODE = { FULL: 0, EXTENDED: 1, KEY: 2, COMMENTARY: 3 };
-  // The highlights bar's speed popup 'rpsd' (005a1e70): Very Slow, Slow,
-  // Real Time, Fast, Very Fast. The factors are ours (not decoded).
-  const SPEEDS = [{ name: 'Very Slow', f: 0.25 }, { name: 'Slow', f: 0.5 }, { name: 'Real Time', f: 1 },
-    { name: 'Fast', f: 2 }, { name: 'Very Fast', f: 4 }];
+  // The highlights bar's speed popup 'rpsd' (005a1e70) stores its choice
+  // 1..5 at MATCH_CONTROLLER +0x2e10 (command 'speh', 005a2700). 00595d50
+  // turns it into 4000, 2000, 1000, 600 or 300 (anything else 1000), and the
+  // playback timer waits trunc(that x steps x 0.125) ms per update
+  // (0059d190), so one engine step lasts 500, 250, 125, 75 or 37 ms; 125 ms
+  // is real time at 8 steps a second. `ms` is that wait, `f` the speed
+  // relative to real time. Names: Very Slow .. Very Fast in menu order.
+  const SPEEDS = [4000, 2000, 1000, 600, 300].map((d, i) => ({
+    name: ['Very Slow', 'Slow', 'Real Time', 'Fast', 'Very Fast'][i], id: i + 1,
+    ms: Math.trunc(d * 0.125), f: 125 / Math.trunc(d * 0.125) }));
   const STEPS_PER_SECOND = 8;        // engine steps per match second (render notes §6)
 
   function qualifies(mode, importance) {
@@ -73,7 +79,7 @@
     // replay so the renderer shows the 'replay' icon) or null when done.
     function step(ms) {
       if (!st.playing) return null;
-      st.acc += ms / 1000 * STEPS_PER_SECOND * SPEEDS[st.speedIdx].f;
+      st.acc += ms / SPEEDS[st.speedIdx].ms;
       const n = Math.floor(st.acc);
       st.acc -= n;
       st.pos += n;

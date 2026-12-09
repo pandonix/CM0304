@@ -68,6 +68,8 @@
         list.push({ weight: pending ? pending.weight : 0, duration: pending ? pending.duration : 0, extra: pending ? pending.extra : null, ingame: body, report: '' });
       } else if (part === 'REPORT' && list.length) {
         list[list.length - 1].report = body;
+      } else if (part === 'REPLAY' && list.length && body.trim()) {
+        list[list.length - 1].replay = body;
       }
     }
     return events;
@@ -116,6 +118,21 @@
   // 00d313f8 (yellow 255,240,0).
   const BLACK = [0, 0, 0], WHITE = [255, 255, 255], RED = [224, 0, 0], YELLOW = [255, 240, 0];
 
+  // Which text a replay shows (008ecb60 with flag 8). The variant's own
+  // REPLAY text when it has one (the marker NO_REPLAY_TEXT means none).
+  // Otherwise by event code (8000 + the '=' id): substitutions (27) and the
+  // match-story events 689..692, 697..702 and 704..712 show nothing; the
+  // clinching, winning and landmark goals (146, 147, 202) show the INGAME
+  // text; every other event shows its REPORT text.
+  const REPLAY_SILENT = new Set([27, 689, 690, 691, 692, 697, 698, 699, 700, 701, 702,
+    704, 705, 706, 707, 708, 709, 710, 711, 712]);
+  const REPLAY_INGAME = new Set([146, 147, 202]);
+  function replayTemplate(def, v) {
+    if (v.replay) return v.replay === 'NO_REPLAY_TEXT' ? null : v.replay;
+    if (REPLAY_SILENT.has(def.id)) return null;
+    return REPLAY_INGAME.has(def.id) ? v.ingame : (v.report || null);
+  }
+
   // Build the lines of one commentary event.
   //   ev     { key, variant, team, args }
   //   db     { events } (from parseEventsCfg or placeholderDb)
@@ -135,7 +152,7 @@
     let vi = ev.variant | 0;
     if (vi < 0 || vi >= list.length) vi = 0; // as the original does
     const v = list[vi];
-    const tpl = v[part] || v.ingame;
+    const tpl = part === 'replay' ? replayTemplate(def, v) : (v[part] || v.ingame);
     if (!tpl) return null;
     const side = ev.team === 1 ? 1 : 0;
     const own = teams && teams[side], other = teams && teams[1 - side];
@@ -163,7 +180,7 @@
     return { key: ev.key, importance: def.importance, duration: v.duration || 2000, lines, placeholder: !!def.placeholder };
   }
 
-  const api = { parseEventsCfg, placeholderDb, format, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
+  const api = { parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMCommentary = api;
 })(this);

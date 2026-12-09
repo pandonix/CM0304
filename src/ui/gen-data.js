@@ -62,7 +62,7 @@ function main() {
   for (const k in events) {
     const e = events[k];
     const langs = {};
-    for (const l in e.langs) langs[l] = e.langs[l].map(v => ({ duration: v.duration, ingame: v.ingame, report: v.report }));
+    for (const l in e.langs) langs[l] = e.langs[l].map(v => (Object.assign({ duration: v.duration, ingame: v.ingame, report: v.report }, v.replay ? { replay: v.replay } : {})));
     slim[k] = { id: e.id, importance: e.importance, langs };
   }
   const doc = {

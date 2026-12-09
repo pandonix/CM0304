@@ -88,6 +88,7 @@
     'pen <%number#1>', '<%string#1 player name> injured',
     // highlights bar (MATCH_HIGHLIGHTS_PANEL) and viewing
     'Replay', 'Previous', '< Previous', 'Next >', 'Real Time', 'End Highlight', 'Stop Highlights',
+    'Exit Highlight', 'Exit Highlights', 'Exit Replay', 'Very Slow', 'Slow', 'Fast', 'Very Fast', 'Highlights',
     // other panels: report (005a9b40), action zones (005916b0), latest scores, league table
     'Match Report', 'Waiting for match report...', 'There is no match report available.', '<%number#1> min',
     '<%string#1 - Match period, e.g.First Half> Action Zones', 'Overall', '<%comp#1-short> Latest',

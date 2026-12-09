@@ -111,13 +111,20 @@
 
   // TITLED_BOX < BORDERED_BOX < PLAIN_BOX. Frame style 'spec' 0x204 =
   // thin_border | textured_light (style names 00c53b44.., bits 0x4/0x200),
-  // painted by 0098dc00. The frame starts half a title-font height below the
-  // box top (009a2500); the client area starts a font height + 2 down
-  // (009a2480); the title is drawn 8 px in from the frame's left (009a2700)
-  // over a gap in the top line. Fill strength and line colour were measured
-  // on the 4.1.5 recording (the texture itself is not reproduced).
+  // painted by 0098dc00. The frame line is drawn on the box rectangle shrunk
+  // by the box style's image borders (PLAIN_BOX 009dacc0 -> 009d3570 with
+  // the metrics of 009d31a0; ter skin boxes/plain.xml brdl..brdb = 3), then
+  // moved down half a title-font height (009a2500). The title sits 8 px in
+  // from that rectangle's left (009a2700) over a gap in the top line.
+  // Content: 11 px in from the box sides and 24 px down from its top
+  // (= 3 + 3 + title font + 2, 009a2480), measured on both recordings
+  // (4.1.5 video 01, 4.1.1 video 04) once the videos are mapped to 1024 x 768
+  // with their own x and y scales. Fill strength and line colour were
+  // measured on the 4.1.5 recording (the texture itself is not reproduced).
   const TITLE_PX = 16;          // title font (skin 'tlsl' 12 pt)
-  const FRAME_INSET = 4;        // light line inset inside the frame
+  const FRAME_INSET = 3;        // plain.xml image borders
+  const CONTENT_X = 11;         // content inset left and right (measured)
+  const CONTENT_BOTTOM = 8;     // content inset at the bottom (measured, 4.1.5 stats rows)
   function titledBox(doc, parent, rect, title, opts) {
     opts = opts || {};
     const box = at(el(doc, 'div', 'cm-tbox', parent), rect);
@@ -139,13 +146,9 @@
     const seg = at(el(doc, 'div', 'cm-tbox-top', box), { x: tx + tw, y: lineY, w: Math.max(0, rect.w - FRAME_INSET - tx - tw), h: 1 });
     seg.setAttribute('aria-hidden', 'true');
     at(el(doc, 'div', 'cm-tbox-top', box), { x: FRAME_INSET, y: lineY, w: tx - FRAME_INSET, h: 1 }).setAttribute('aria-hidden', 'true');
-    if (opts.collapsable) el(doc, 'div', 'cm-tbox-arrow', box, '▾').setAttribute('aria-hidden', 'true');
-    const top = half + FRAME_INSET + half + 2;
-    // Horizontal content inset 8 px inside the frame line: measured on the
-    // 4.1.5 recording (stats columns at 0.070 / 0.500 / 0.931 of the line
-    // width) and on the 4.1.1 one (table header 8 px inside the line).
-    const CX = FRAME_INSET + 8;
-    const client = { x: CX, y: top, w: rect.w - 2 * CX, h: rect.h - top - FRAME_INSET - 2 };
+    if (opts.collapsable) el(doc, 'div', 'cm-tbox-arrow', box, '\u25be').setAttribute('aria-hidden', 'true');
+    const top = 2 * FRAME_INSET + fh + 2;
+    const client = { x: CONTENT_X, y: top, w: rect.w - 2 * CONTENT_X, h: rect.h - top - CONTENT_BOTTOM };
     const body = at(el(doc, 'div', 'cm-tbox-body', box), client);
     return { box, body, client };
   }
@@ -286,8 +289,10 @@
   }
   function overview(ctx, b) {
     const t = ctx.t, fx = ctx.state.fixture || {};
-    const fxRows = 3, rowh = 22;
-    const fixtureH = TITLE_PX + 4 + 2 + fxRows * rowh + 2 * (FRAME_INSET + 2);
+    // Fixture box 106 high with 23 px rows centred in its client area:
+    // measured on the 4.1.5 recording (video 02, 0:08); not read from code.
+    const fxRows = 3, rowh = 23;
+    const fixtureH = 2 * FRAME_INSET + TITLE_PX + 2 + CONTENT_BOTTOM + fxRows * rowh + 5;
     const r = fullRect(b);
     const fixRect = { x: 0, y: r.y + r.h - fixtureH, w: r.w, h: fixtureH };
     const incRect = { x: 0, y: r.y, w: r.w, h: r.h - fixtureH - 4 };
@@ -312,37 +317,65 @@
     const val = v => ({ text: v == null || v === '' ? '-' : String(v), colour: ctx.selc });
     const white = s => ({ text: t(s), colour: [255, 255, 255] });
     table(ctx.doc, fix.box.lastChild, { x: 0, y: 0, w: fix.client.w, h: fix.client.h }, {
-      layo: '120, -1, 30, 120, -1', rowh, fontSize: 13, label: t('Fixture'), rows: [
+      layo: '120, -1, 30, 120, -1', rowh, fontSize: 13, vcentre: true, label: t('Fixture'), rows: [
         [white('Competition'), val(fx.competition), {}, white('Date'), val(fx.date)],
         [white('Referee'), val(fx.referee || t('Unknown<COMMENT referee>')), {}, white('Weather'), val(fx.weather)],
         [white('Venue'), val(fx.venue || t('Unknown Stadium')), {}, white('Attendance'), val(fx.attendance)],
       ] }, ctx.skin);
   }
 
-  // MATCH_ACTION_ZONES_PANEL / PITCH_ACTION_ZONES (005916b0): three zones,
-  // defence / midfield / attack ('dfp%', 'mdp%', 'atp%' and the bar values
-  // 'dfb%', 'mdb%', 'atb%', each "<n>%"), coloured with the home or away
-  // colour ('hcol' / 'acol'); title "<period> Action Zones". The pitch
-  // lines take match.xml 'ptlc' (white). The drawing of the zones' fill is
-  // not decoded; this lays the thirds over a plain pitch outline.
+  // MATCH_ACTION_ZONES_PANEL / PITCH_ACTION_ZONES (builder 005910c0, setter
+  // 005916b0). The panel is a real 2D pitch widget (009d8200: grass and
+  // markings, no players) with a row laid over it, arrange horizontal
+  // "-1, 1, -1, 1, -1": the three thirds and, between them, two LINE widgets
+  // in 0xff8888bb, line width 1, dashed. Each third stacks a LABEL ("50%" at
+  // first, spec 0x104, colour 0xff8888bb, centred) and a POSSESSION_BAR 30
+  // high with maxv 100. The setter writes 'dfb%' / 'mdb%' / 'atb%' as the
+  // label text "<n>%" and 'dfp%' / 'mdp%' / 'atp%' as the bar value; 'hcol'
+  // and 'acol' colour all three bars. Read here as: label = share of play in
+  // that third, bar = home share of it (home colour from the left).
+  // Confidence: structure H (code), meaning of the two numbers M, pixel
+  // placement inside the third L (not on any reference).
+  const AZ_LINE = [136, 136, 187];
   function actionZones(ctx, b) {
     const t = ctx.t, st = ctx.state;
     const period = st.half >= 2 ? t('Second Half') : t('First Half');
     const title = t('<%string#1 - Match period, e.g.First Half> Action Zones', { s1: period });
     const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), title);
-    const zones = st.zones || [[33, 34, 33], [33, 34, 33]];
-    const pitch = at(el(ctx.doc, 'div', 'cm-az-pitch', box.lastChild), { x: 20, y: 10, w: client.w - 40, h: client.h - 20 });
-    pitch.style.borderColor = 'rgb(' + (ctx.colours.ptlc || [255, 255, 255]).join(',') + ')';
+    const area = at(el(ctx.doc, 'div', 'cm-az-pitch', box.lastChild), { x: 0, y: 0, w: client.w, h: client.h });
+    let field = { x: 0, y: 0, w: client.w, h: client.h };
+    if (ctx.mountPitch) {
+      const c = at(el(ctx.doc, 'canvas', 'cm-az-canvas', area), { x: 0, y: 0, w: client.w, h: client.h });
+      const r = ctx.mountPitch(c, client.w, client.h);
+      if (r) field = r;       // the touchline rectangle, in canvas pixels
+    } else area.classList.add('plain');
+    const z = st.zones || { play: [33, 34, 33], home: [50, 50, 50] };
+    const play = Array.isArray(z) ? [0, 1, 2].map(i => Math.round((z[0][i] + z[1][2 - i]) / 2)) : z.play;
+    const home = Array.isArray(z) ? [0, 1, 2].map(i => { const a = z[0][i], c = z[1][2 - i]; return a + c ? Math.round(a * 100 / (a + c)) : 50; }) : z.home;
+    const cols = resolveColumns('-1, 1, -1, 1, -1', field.w);
     const names = ['def', 'mid', 'att'];
-    for (let z = 0; z < 3; z++) {
-      const third = el(ctx.doc, 'div', 'cm-az-third', pitch);
-      third.style.left = (z * 100 / 3) + '%'; third.style.width = (100 / 3) + '%';
-      third.dataset.zone = names[z];
-      [0, 1].forEach(side => {
-        const v = el(ctx.doc, 'div', 'cm-az-val', third, zones[side][side ? 2 - z : z] + '%');
-        v.style.color = 'rgb(' + ctx.teams[side].bg.join(',') + ')';
-      });
-    }
+    const hc = 'rgb(' + ctx.teams[0].bg.join(',') + ')', ac = 'rgb(' + ctx.teams[1].bg.join(',') + ')';
+    cols.forEach((c, i) => {
+      if (i % 2) {
+        const line = at(el(ctx.doc, 'div', 'cm-az-line', area), { x: field.x + c.x, y: field.y, w: 1, h: field.h });
+        line.style.borderLeftColor = 'rgb(' + AZ_LINE.join(',') + ')';
+        line.setAttribute('aria-hidden', 'true');
+        return;
+      }
+      const k = i >> 1;
+      const third = at(el(ctx.doc, 'div', 'cm-az-third', area), { x: field.x + c.x, y: field.y, w: c.w, h: field.h });
+      third.dataset.zone = names[k];
+      const lab = el(ctx.doc, 'div', 'cm-az-val', third, play[k] + '%');
+      lab.style.color = 'rgb(' + AZ_LINE.join(',') + ')';
+      const bar = el(ctx.doc, 'div', 'cm-az-bar', third);
+      if (ctx.skin && ctx.skin.slice3) ctx.skin.slice3(bar, 'possession/well');
+      const h = el(ctx.doc, 'div', 'cm-poss-home', bar), a = el(ctx.doc, 'div', 'cm-poss-away', bar);
+      h.style.background = hc; a.style.background = ac;
+      h.style.width = 'calc(' + home[k] + '% - 3px)'; a.style.left = home[k] + '%'; a.style.right = '3px';
+      bar.setAttribute('role', 'meter');
+      bar.setAttribute('aria-valuenow', home[k]);
+      bar.setAttribute('aria-label', names[k] + ' ' + home[k] + '%');
+    });
   }
 
   // MATCH_LATEST_SCORES_PANEL: title "<comp> Latest", table "110, -1, 100,
