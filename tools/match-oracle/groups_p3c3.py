@@ -756,8 +756,104 @@ def f_race(rec, r, p):
         rec.i32(c + 0x64, r.randint(0, 120))
 
 
+def f_loose(rec, r, p):
+    """0094d269..0094d9b4: after the race: first to it, his man, the
+    toucher he marks, and a loose ball near the spot."""
+    f_race(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    now = mc.i32(m + 0xb0)
+    team = mc.u32(p + 0x6c)
+    them = [q for q in rec.w.players if mc.u32(q + 0x6c) != team]
+    b = mc.u32(m + 0x68)
+    rec.i32(m + 0x1f8, pick([0, 1, 1]))
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([0, 0, 1, 10]))
+    if r.random() < 0.5:
+        rec.i32(p + 0xac4, 0)
+    c = mc.u32(p + 0xac4)
+    if c:
+        rec.i32(c + 0x64, pick([0x3c, 0x3d, 10, 30]))
+        rec.i8(c + 0x830, pick([mc.u8(p + 0x906), mc.u8(p + 0x906) ^ 1]))
+    rec.i32(p + 0x8f4, pick([0x1c4, 0x19e, 0x19f, 0x190, 0x191, 0, 0x1a6, 0x1a7, 0x1f4, 0x4b3]))
+    rec.i32(p + 0x64, pick([0, 9, 0xa, 0xb, 0xf, 0x10, 0x14, 0x1e, 0x1f, 0x3b, 0x3c, 80]))
+    q = pick(them[:3] + [0]) if them else 0
+    rec.i32(m + 0x42408, pick([q, q, 0]))
+    rec.i32(p + 0xaac, pick([q, q, 0]))
+    rec.i32(p + 0x34, now + pick([3, 4, 5, 10]))
+    rec.i32(m + 0x1ec, pick([-1, -1, now + 5]))
+    rec.i32(m + 0x6dc, pick([0, 50, 0x12b - mc.i32(p + 0x64), 0x12c - mc.i32(p + 0x64), 0x12b, 0x12c, 250]))
+    rec.i16(b + 0x3eec, pick([0x59, 0x5a, 0x5b, 0x10d, 0x10e, 0x10f, r.randint(0, 359)]))
+    rec.i32(b + 0x3c, mc.i32(p + 0x48) + pick([r.randint(-60, 60), r.randint(-200, 200), r.randint(-400, 400)]))
+    rec.i32(b + 0x40, mc.i32(p + 0x4c) + pick([r.randint(-60, 60), r.randint(-200, 200), r.randint(-400, 400)]))
+    if r.random() < 0.3:
+        W, Lh = mc.i32(p + 0x7c), mc.i32(p + 0x78)
+        rec.i32(b + 0x3c, pick([0, 10, 40, W - 40, W - 10, W]))
+        rec.i32(b + 0x40, pick([0, 10, 60, Lh - 60, Lh - 10, Lh]))
+    rec.i32(b + 0x30, mc.i32(b + 0x3c))
+    rec.i32(b + 0x34, mc.i32(b + 0x40))
+    rec.i32(m + 0x6d0, mc.i32(p + 0x48) + r.randint(-100, 100))
+    rec.i32(m + 0x6d4, mc.i32(p + 0x4c) + r.randint(-100, 100))
+    rec.i32(b + 0x3f10, pick([0x77, 0]))
+    rec.i32(m + 0x5ec0, pick([mc.u32(p + 0x70), 0]))
+    rec.i16(m + 6, pick([0xdb, 0xdc, 0xe0]))
+
+
+def f_pair(rec, r, p):
+    """0094d488..0094e1a7: pairing with the team's pair man (+0x59c)."""
+    f_loose(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    team = mc.u32(p + 0x6c)
+    mates = [q for q in rec.w.players if q != p and mc.u32(q + 0x6c) == team]
+    if not mates:
+        return
+    k = pick(mates + [mates[0], 0, p])
+    rec.i32(team + 0x59c, k)
+    rec.i32(p + 0x890, pick([0, 0, 0, 1]))
+    if k:
+        rec.i32(k + 0x894, pick([0, 0, 0, 1]))
+        rec.i8(k + 0x882, (mc.u8(k + 0x882) & ~6) | pick([0, 2, 4]))
+        a = pick([mc.u32(p + 0xac4), mc.u32(m + 0x42408), 0])
+        rec.i32(k + 0xaa8, a)
+    rec.i8(p + 0x882, (mc.u8(p + 0x882) & ~0xf) | pick([0, 0, 2, 4, 1, 8]))
+    rec.i8(p + 0xaa7, pick([0, 0, 1]))
+    rec.i32(p + 0xbf4, pick([-2, 0, 5, 10, 20]))
+    rec.i32(team + 0x578, mc.i32(p + 0x4c) + r.randint(-300, 300))
+    rec.i8(p + 0x5b, pick([0, 1]))
+
+
+def f_feet(rec, r, p):
+    """0094d77e..0094d8ef: a loose ball across him, at the edges: his
+    distance to it at tick + 2 near 0x3c, to where it comes down near
+    150 / 200 / 350."""
+    f_loose(rec, r, p)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    b = mc.u32(m + 0x68)
+    sp = r.randint(0xa, 0x3b) if r.random() < 0.7 else pick([0x3c, 80])
+    rec.i32(p + 0x64, sp)
+    rec.i32(b + 8, mc.i32(b + 0x3f20) + pick([1, 3, 10, 30]))
+    rec.i32(m + 0x6dc, pick([0x12c, 400, 0x12c - sp]))
+    rec.i32(p + 0x8f4, pick([0, 0x1a6, 0x1f4]))
+    rec.i8(p + 0x5b, 0)
+    rec.i16(b + 0x3eec, r.randint(0x5a, 0x10e))
+    rec.i32(p + 0xac4, 0)
+    rec.i8(p + 0x9b8, pick([1, 1, 0, 2]))
+    x, y = mc.i32(p + 0x48), mc.i32(p + 0x4c)
+    k = r.randint(0x28, 0x50)
+    rec.i32(b + 0x30, x + pick([k, -k, 0]))
+    rec.i32(b + 0x34, y + pick([k, -k, 0]))
+    # (the distance is a table approximation: spread round the bounds)
+    first = mc.u8(p + 0x9b8) == 1
+    d = pick([200 if first else 150, 200 if first else 150, 350]) + r.randint(-4, 4)
+    import math
+    th = r.uniform(0, 2 * math.pi)
+    rec.i32(b + 0x3c, x + int(round(d * math.cos(th))))
+    rec.i32(b + 0x40, y + int(round(d * math.sin(th))))
+
+
 FOCUS = [f_follow, f_runon, f_meet, f_pick, f_low, f_late, f_go, f_side, f_chase,
-         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate, f_turn, f_turn, f_race, f_race]
+         f_restart, f_restart, f_meet2, f_meet2, f_mate, f_mate, f_turn, f_turn, f_race, f_race, f_loose, f_loose, f_loose, f_pair, f_pair, f_pair, f_feet, f_feet, f_feet, f_feet, f_feet, f_feet]
 
 
 def gen_root(rec, r):
