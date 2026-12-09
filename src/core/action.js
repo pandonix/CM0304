@@ -673,8 +673,9 @@
     // A roll of +0xb8c and the head's draw (+0x20 in the frame) both not 0.
     const b8cAndDraw = () => A.roll(m, p, 0xb8c, 2) !== 0 && F.i32(0x20) !== 0;
     // The team's +0x588 now; both teams' sums lose half their +0x580
-    // (0x95e380; from 0xd5 only a loss), the opponents' but MATCH+0x42674.
-    const halveSums = () => {
+    // (0x95e380; from 0xd5 only a loss), the opponents' with MATCH+0x42674
+    // (0 with `last` false).
+    const halveSums = (last = true) => {
       m.w32(m.u32(p + 0x6c) + 0x588, m.i32(mt() + 0xb0));
       const t = m.u32(p + 0x6c);
       const half = v => -div(v, 2) | 0;
@@ -683,10 +684,10 @@
         A.addTeamSum(m, t, v > 0 ? 0 : v, 0);
         const o = m.u32(p + 0x70);
         const v2 = half(m.i32(o + 0x580));
-        A.addTeamSum(m, o, v2 > 0 ? 0 : v2, m.u32(mt() + 0x42674));
+        A.addTeamSum(m, o, v2 > 0 ? 0 : v2, last ? m.u32(mt() + 0x42674) : 0);
       } else {
         A.addTeamSum(m, t, half(m.i32(t + 0x580)), 0);
-        const k = m.u32(mt() + 0x42674);
+        const k = last ? m.u32(mt() + 0x42674) : 0;
         const o = m.u32(p + 0x70);
         A.addTeamSum(m, o, half(m.i32(o + 0x580)), k);
       }
@@ -695,6 +696,12 @@
     // address at +0x28 in the frame); the last kicker, when he is the
     // shooter, gains morale (0x966330) and, the ball untouched and the
     // restart not counted, a shot off target in his counts.
+    // The order to +0x950, its address at +0x28 in the frame.
+    const orderTo950 = () => {
+      for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x950 + k, m.i32(p + 0x8bc + k));
+      F.w32(0x28, (p + 0x8bc) | 0);
+    };
+    const inc8At = a => m.w8(a, m.u8(a) + 1);
     const kickStart = () => {
       for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x950 + k, m.i32(p + 0x8bc + k));
       F.w32(0x28, (p + 0x8bc) | 0);
@@ -3355,6 +3362,307 @@
         case 0x948511:
           PS.takeBall(m, p, m.i32(p + 0x8c8), 1);
           at = 0x948521; continue;
+        // 0094852a (0x320 / 0x321 / 0x324): the order to +0x950 (its address
+        // at +0x28), `bl` a ball player; the last kicker, when he is the
+        // shooter, gets +0xb20 and, the ball untouched and the restart not
+        // counted, a shot off target in his counts. His shot on goal
+        // (MATCH+0x1a0 0x138..0x13b, unframed or framed by now, he the
+        // shooter) is 0x2122 (with no foul pending and the counts on:
+        // morale both ways, his record 0x17, the 4-line entry); else 0x1fe2
+        // for 0x324, 0x1f61 with a ball player, 0x21ea with no last kicker
+        // unless the ball flies over 400 restarted in the last 8 ticks;
+        // else the spot's distance across (plus the height over 15) times
+        // +0x6dc over 7000 / 4000 (before 0xd1 or in flight): morale, the
+        // line and the opponents' +0x598, else a third of the morale and
+        // 0x1fe5. The restart counted; 0x324 / 0x321 morale; the shot
+        // comment (the head's kicker +0x30) or after a long one the head's
+        // shooter's line; to the spot; in the attacked box the ball and a
+        // decision in 16 ticks, else the free kick noted and 8 ticks.
+        case 0x94852a: {
+          orderTo950();
+          let bl = b(m.u32(mt() + 0x423f8) !== 0);
+          ebx = (ebx & ~0xff) | bl;
+          let g = mt();
+          let k = m.u32(g + 0x42414);
+          if (k !== 0 && m.u32(g + 0x42420) === k) {
+            m.w8(k + 0xb20, 1);
+            g = mt();
+            if (m.u32(m.u32(g + 0x68) + 0x3ef0) === 0 && m.u8(g + 0x1d8) === 0) {
+              inc8At(m.u32(m.u32(g + 0x42414) + 0xc60) + 0x13);
+              inc8At(m.u32(m.u32(mt() + 0x42414) + 0xc64) + 0x12);
+            }
+          }
+          // 009485a6
+          g = mt();
+          k = m.u32(g + 0x42414);
+          let code = -1;
+          if (k !== 0) {
+            const c = m.i32(g + 0x1a0);
+            if (c === 0x138 || c === 0x139 || c === 0x13a || c === 0x13b) {
+              const t = m.i32(m.u32(g + 0x68) + 0x3ef8);
+              if ((t === -1 || !(t < m.i32(g + 0xb0))) && m.u32(g + 0x42420) === k) {
+                if (m.u32(Mv.match78(m, p) + 0x88) === 0) {
+                  esi = mt();
+                  if (!statsOff()) {
+                    A.moraleChange(m, m.u32(esi + 0x42414), m.i32(esi + 0xa0e50));
+                    A.moraleChange(m, p, m.i32(mt() + 0xa0e88));
+                    m.w8(m.u32(mt() + 0x42414) + 0x9a4, 0x17);
+                    // (0x45fb70, a pool that keeps nothing, with the kicker and 4)
+                    const now = m.i32(mt() + 0xb0);
+                    esi = m.u32(mt() + 0x42414);
+                    const t2 = P.periodMinuteNow(m, mt());
+                    A.appendRecord18(m, m.u32(mt() + 0x90), m.u8(esi + 0x74), m.u8(esi + 0x830), 4, t2, now, 1, -1);
+                  }
+                }
+                code = 0x2122;
+              }
+            }
+          }
+          if (code < 0) {
+            g = mt();
+            if (m.i32(p + 0x8cc) === 0x324) code = 0x1fe2;
+            else if (bl) code = 0x1f61;
+            else if (k === 0 && !(m.u32(m.u32(g + 0x68) + 0x3ef0) !== 0 && m.i32(g + 0x6dc) > 0x190 &&
+                m.i32(g + 0x42688) > ((m.i32(g + 0xb0) - 8) | 0))) code = 0x21ea;
+          }
+          if (code >= 0) EV.playerEvent(m, p, code, 0, 0);
+          else {
+            // 00948723
+            let d = (m.i32(mt() + 0x6d0) - m.i32(p + 0x48)) | 0;
+            m.w32(DEBUG, d);
+            d = d > 0 ? d : -d | 0;
+            m.w32(TEMP_B, d);
+            const h = m.i32(mt() + 0x6d8);
+            if (h > 0xf) { d = (d + h - 0xf) | 0; m.w32(TEMP_B, d); }
+            g = mt();
+            const v = Math.imul(m.i32(g + 0x6dc), d);
+            const loud = () => m.u16(mt() + 6) < 0xd1 || m.u32(m.u32(mt() + 0x68) + 0x3ef0) !== 0;
+            const hit = (mo, line, tv) => {
+              if (m.u32(Mv.match78(m, p) + 0x88) === 0) A.moraleChange(m, p, m.i32(mt() + mo));
+              EV.playerEvent(m, p, line, 0, 0);
+              A.addTeam598(m, m.u32(p + 0x70), m.i32(mt() + tv));
+              F.w8(0x12, 1);
+            };
+            if (v > 0x1b58 && loud()) hit(0xa0ea8, 0x2112, 0xa0f68);
+            else if (v > 0xfa0 && loud()) hit(0xa0ea4, 0x2110, 0xa0f6c);
+            else {
+              if (m.u32(Mv.match78(m, p) + 0x88) === 0) A.moraleChange(m, p, div(m.i32(mt() + 0xa0e98), 3));
+              EV.playerEvent(m, p, 0x1fe5, 0, 0);
+            }
+          }
+          // 00948873
+          m.w8(mt() + 0x1d8, 1);
+          if (m.i32(p + 0x8cc) === 0x324) A.moraleChange(m, p, m.i32(mt() + 0xa0eac));
+          else if (m.i32(p + 0x8cc) === 0x321) A.moraleChange(m, p, m.i32(mt() + 0xa0eb0));
+          if (F.u32(0x30) !== 0) EV.shotComment(m, F.u32(0x30), 0);
+          else if (F.u8(0x12) !== 0 && !statsOff()) {
+            const q = F.u32(0x38);
+            if (q !== 0) {
+              const t = m.u32(q + 0x6c);
+              if (t === m.u32(p + 0x6c) && q !== (p >>> 0)) EV.playerEvent(m, q, 0x211b, 0, 0);
+              else if (t === m.u32(p + 0x70)) EV.playerEvent(m, q, 0x211c, 0, 0);
+            }
+          }
+          // 00948905
+          A.moveToSpot(m, p, 0);
+          esi = m.i32(mt() + 0x6d0);
+          edi = m.i32(mt() + 0x6d4);
+          ebx = esi;
+          if (G.inAttackedBox(m, p, ebx, edi) & 0xff) {
+            PS.takeBall(m, p, m.i32(mt() + 0xa0d90), 1);
+            RT.scheduleDecision(m, p, 0x10, 1);
+          } else {
+            P.noteFoul(m, Mv.match78(m, p), p, ebx, edi, 0x1f4, 0x1f4, 0, F.i32(0x18), F.i32(0x14), 0);
+            RT.scheduleDecision(m, p, 8, 1);
+          }
+          esi = F.i32(0x28);
+          at = 0x948949; continue;
+        }
+        // 0094898d (0x326): the order to +0x950, the sums halved, to the
+        // spot (2); +0x8c8 over a draw of 300 a long restart of 20, else a
+        // short one; a decision in 16 ticks; the order kept.
+        case 0x94898d:
+          for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x950 + k, m.i32(p + 0x8bc + k));
+          ebx = (p + 0x8bc) | 0;
+          halveSums();
+          A.moveToSpot(m, p, 2);
+          if (m.i32(p + 0x8c8) > roll(m, p, 0x12c)) P.longRestart(m, mt(), p, 0x14, 0);
+          else P.shortRestart(m, mt(), p, 0);
+          RT.scheduleDecision(m, p, 0x10, 1);
+          esi = ebx;
+          at = 0x948949; continue;
+        // 00948a87 (0x325): the order to +0x950, the sums halved (no last
+        // kicker), to the spot, the restart counted, the goal kick, morale
+        // and 0x1fe3; outside the attacked box the free kick noted; from
+        // 0xdb MATCH+0x5ec0 / +0x5ec4 cleared; a decision in 8 ticks.
+        case 0x948a87:
+          for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x950 + k, m.i32(p + 0x8bc + k));
+          ebx = (p + 0x8bc) | 0;
+          halveSums(false);
+          A.moveToSpot(m, p, 0);
+          m.w8(mt() + 0x1d8, 1);
+          P.goalKick(m, mt(), p, 0);
+          A.moraleChange(m, p, m.i32(mt() + 0xa0e90));
+          EV.playerEvent(m, p, 0x1fe3, 0, 0);
+          esi = m.i32(mt() + 0x6d4);
+          edi = m.i32(mt() + 0x6d0);
+          if (!(G.inAttackedBox(m, p, edi, esi) & 0xff)) {
+            P.noteFoul(m, Mv.match78(m, p), p, edi, esi, 0x1f4, 0x1f4, 0, F.i32(0x18), F.i32(0x14), 0);
+          }
+          if (m.u16(mt() + 6) >= 0xdb) {
+            m.w32(mt() + 0x5ec0, 0);
+            m.w32(mt() + 0x5ec4, 0);
+          }
+          RT.scheduleDecision(m, p, 8, 1);
+          esi = ebx;
+          at = 0x948949; continue;
+        // 00948bcd (0x387): energy; with no foul pending, the ball player
+        // (or, none, +0x906's man: from 0xdb one with +0x8a6 1, else
+        // +0x906 cleared) gets keeperClears from 0xdb; the catch that
+        // mattered is morale, then morale by where he is (0xa0e18 / 14 /
+        // 10) and 0x21f7 (his, with the man) or 0x21f8 (the man's, with
+        // him). To the spot (1), a short restart, a decision in 2 ticks.
+        case 0x948bcd: {
+          Mv.spendEnergy(m, p, m.i32(mt() + 0xa0efc));
+          if (m.u32(Mv.match78(m, p) + 0x88) !== 0) { at = 0x948d40; continue; }
+          edi = mt();
+          esi = m.u32(edi + 0x423f8);
+          if (esi === 0) {
+            const al = m.i8(p + 0x906);
+            if (!(al > -1)) { at = 0x948d40; continue; }
+            esi = m.u32((m.u32(p + 0x70) + 4 * al + 0x4cc) >>> 0);
+            if (m.u16(edi + 6) >= 0xdb) {
+              if (esi === 0) { at = 0x948d40; continue; }
+              if (m.u8(esi + 0x8a6) !== 1) {
+                m.w8(p + 0x906, 0xff);
+                at = 0x948d40; continue;
+              }
+            }
+            if (esi === 0) { at = 0x948d40; continue; }
+          }
+          if (m.u16(edi + 6) >= 0xdb) P.keeperClears(m, esi);
+          let bl = 0;
+          if (holderMark(esi)) {
+            bl = 1;
+            A.moraleChange(m, p, m.i32(mt() + 0xa0e1c));
+          }
+          ebx = (ebx & ~0xff) | bl;
+          let v;
+          if ((JC.inAttackedBoxHere(m, p) & 0xff) || (A.nearTeam52c(m, p, 0) & 0xff)) v = m.i32(mt() + 0xa0e18);
+          else if ((A.nearOwnEnd(m, p, m.i32(p + 0x4c), 300) & 0xff) || (A.nearTeam52c(m, p, 1) & 0xff)) v = m.i32(mt() + 0xa0e14);
+          else v = m.i32(mt() + 0xa0e10);
+          A.moraleChange(m, p, v);
+          if (bl) EV.pairEvent(m, p, 0x21f7, esi, 0, 0);
+          else EV.pairEvent(m, esi, 0x21f8, p, 0, 0);
+          at = 0x948d40; continue;
+        }
+        case 0x948d40:
+          A.moveToSpot(m, p, 1);
+          P.shortRestart(m, mt(), p, 0);
+          RT.scheduleDecision(m, p, 2, 1);
+          at = 0x948d5f; continue;
+        // 00948d5f (0x3eb and after 0x387): the order kept.
+        case 0x948d5f:
+          esi = (p + 0x8bc) | 0;
+          at = 0x948949; continue;
+        // 00948d88 (0x3e9 / 0x3ea): the restart stamped and set (+0x8d0);
+        // with the height over a draw of 20, +0x6dc over a draw of 1000
+        // plus 100 and a +0xba4 roll of 0, the target moves by -10..10 each
+        // way (on the pitch). The run there, the next decision at 16 ticks
+        // (not after his +0x34 nor past the ball's end tick), the order
+        // kept, the marks (+0x34, +0x8d0); the function returns.
+        case 0x948d88: {
+          A.stampRestart(m, mt(), p);
+          A.setRestart(m, mt(), m.i32(p + 0x8d0), p);
+          if (m.i32(mt() + 0x6d8) > roll(m, p, 0x14) &&
+              m.i32(mt() + 0x6dc) > ((roll(m, p, 0x3e8) + 0x64) | 0) &&
+              A.roll(m, p, 0xba4, 10) === 0) {
+            let x = (m.i32(p + 0x8bc) + R.randRangeLogged(m, p, -0xa, 0xa)) | 0;
+            m.w32(p + 0x8bc, x);
+            if (x < 0) x = 0;
+            else if (x > m.i32(p + 0x7c)) x = m.i32(p + 0x7c);
+            m.w32(p + 0x8bc, x);
+            let y = (m.i32(p + 0x8c0) + R.randRangeLogged(m, p, -0xa, 0xa)) | 0;
+            m.w32(p + 0x8c0, y);
+            if (y < 0) y = 0;
+            else if (y > m.i32(p + 0x78)) y = m.i32(p + 0x78);
+            m.w32(p + 0x8c0, y);
+          }
+          // 00948e40
+          PA.runTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), m.i32(p + 0x8c4), m.i32(p + 0x8d8));
+          const g = mt();
+          const soon = (m.i32(g + 0xb0) + 0x10) | 0;
+          const own = m.i32(p + 0x34);
+          edi = soon < own ? soon : own;
+          const end = (m.i32(m.u32(g + 0x68) + 0x10) - 1) | 0;
+          m.w32(p + 0x9c8, end < edi ? end : edi);
+          m.w8(p + 0x9cc, 1);
+          for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x8e4 + k, m.i32(p + 0x8bc + k));
+          A.setMarks(m, p, m.i32(p + 0x34), m.i32(p + 0x8d0));
+          return 0;
+        }
+        // 00948ec9 (0x3e8): the run to the target, the next decision at
+        // +0x8d0, +0x9bc from +0x8c8, the order kept.
+        case 0x948ec9:
+          PA.runTo(m, p, m.i32(p + 0x8bc), m.i32(p + 0x8c0), m.i32(p + 0x8c4), m.i32(p + 0x8d8));
+          m.w32(p + 0x9c8, m.i32(p + 0x8d0));
+          m.w8(p + 0x9cc, 1);
+          m.w32(p + 0x9bc, m.i32(p + 0x8c8));
+          esi = (p + 0x8bc) | 0;
+          at = 0x948949; continue;
+        // 00948f97 / 0094905c (the runs): the next decision in 8 plus a
+        // draw of half MATCH+0xc8 ticks (0x948f97) or in MATCH+0xc8; within
+        // 20 of the target (from his +0x38 / +0x3c) on the same order
+        // (+0x8cc, and for 0x948f97 +0x8d8 and +0x8c4 not over +0x8ec plus
+        // 20 as well) the function returns; else the run there and the
+        // order kept.
+        case 0x948f97:
+        case 0x94905c: {
+          const walk = at === 0x948f97;
+          let n;
+          if (walk) {
+            n = (roll(m, p, div(m.i32(mt() + 0xc8), 2)) + 8) | 0;
+            m.w32(TEMP_B, n);
+          } else n = m.i32(mt() + 0xc8);
+          m.w32(p + 0x9c8, (m.i32(mt() + 0xb0) + n) | 0);
+          m.w8(p + 0x9cc, 1);
+          let dx = (m.i32(p + 0x8bc) - m.i32(p + 0x38)) | 0;
+          m.w32(DEBUG, dx);
+          dx = dx > 0 ? dx : -dx | 0;
+          let dy = (m.i32(p + 0x8c0) - m.i32(p + 0x3c)) | 0;
+          m.w32(DEBUG, dy);
+          dy = dy > 0 ? dy : -dy | 0;
+          esi = (p + 0x8bc) | 0;
+          if (((dx + dy) | 0) < 0x14 && m.i32(p + 0x8cc) === m.i32(p + 0x8f4) &&
+              (!walk || (m.i32(p + 0x8d8) === m.i32(p + 0x900) &&
+                !(m.i32(p + 0x8c4) > ((m.i32(p + 0x8ec) + 0x14) | 0))))) { at = 0x949212; continue; }
+          PA.runTo(m, p, m.i32(esi), m.i32(p + 0x8c0), m.i32(p + 0x8c4), m.i32(p + 0x8d8));
+          at = 0x948949; continue;
+        }
+        // 00949109 (0xd0 / 0xd1 / 0x7d0): energy; holding the ball (+0x8a1)
+        // he puts it at his feet and plays it to +0x8bc (speed his +0x54,
+        // 50 at least, kind 0x96, esi -1 for the rest), the holder cleared,
+        // MATCH+0x42680 0; else with a ball player a decision in 40 ticks.
+        // The ball's next bounce to MATCH+0xd0; a decision in a draw of 8
+        // ticks for 0x7d0, else 40; the order kept.
+        case 0x949109:
+          Mv.spendEnergy(m, p, m.i32(mt() + 0xa0f04));
+          if (m.u8(p + 0x8a1) !== 0) {
+            A.setCoordsToBallPlayer(m, m.u32(mt() + 0x68), m.i32(mt() + 0x6d8), 0);
+            let sp = m.i32(p + 0x54);
+            if (!(sp > 0x32)) sp = 0x32;
+            B.plotPath(m, m.u32(mt() + 0x68), m.i32(p + 0x8bc), m.i32(p + 0x8c0), 0, sp, esi, 0, 0x96, 0, esi, 0, esi);
+            A.clearHolder(m, mt());
+            m.w32(mt() + 0x42680, 0);
+          } else if (m.u32(mt() + 0x423f8) !== 0) {
+            RT.scheduleDecision(m, p, 0x28, 3);
+            at = 0x9437f9; continue;
+          }
+          // 00949188
+          m.w32(mt() + 0xd0, B.nextBounceTick(m, m.u32(mt() + 0x68)));
+          if (m.i32(p + 0x8cc) === 0x7d0) RT.scheduleDecision(m, p, roll(m, p, 8), 3);
+          else RT.scheduleDecision(m, p, 0x28, 3);
+          at = 0x9437f9; continue;
         // 00948949: the ten dwords at esi kept (+0x8e4); the function returns.
         case 0x948949:
           for (let k = 0; k < 0x28; k += 4) m.w32(p + 0x8e4 + k, m.i32((esi + k) | 0));

@@ -21,7 +21,24 @@ const PAGE = 4096;
 const { Mem } = require(path.join(SRC, 'core/mem.js'));
 
 // -- instrumentation of Mem ---------------------------------------------------------
-const st = { on: false, ok: null, written: null, lo: [], hi: [], extra: null };
+const st = { on: false, ok: null, written: null, lo: [], hi: [], extra: null, dumps: [] };
+// A probe case passes (PROBE, dump) among its arguments, PROBE 'P3..'
+// (0x5033xxxx, one per stream: src/test/ports-p3*.js). The dump (0x100
+// bytes, groups_p3*.py) is the harness's: the port reading its mode, label
+// and registers there is not a read the original makes.
+const PROBE_TAG = 0x5033, DUMP_SIZE = 0x100;
+const probeDumps = args => {
+  const out = [];
+  for (let i = 0; i + 1 < (args || []).length; i++) {
+    if ((args[i] >>> 16) === PROBE_TAG) out.push(args[i + 1] >>> 0);
+  }
+  return out;
+};
+const inDump = b => st.dumps.some(d => b >= d && b < d + DUMP_SIZE);
+// A resume probe (dump dword 0 RESUME) enters the port at a label; the
+// original, replayed by readcheck.py without the generator's hook, runs
+// from the start instead, so its reads say nothing about the port's.
+const RESUME = 0xfffffffe;
 const inRange = a => { for (let i = 0; i < st.lo.length; i++) if (a >= st.lo[i] && a < st.hi[i]) return true; return false; };
 // The innermost three src/core frames, memory-view wrappers (mm.i32,
 // fm.u32, Frame.i32 ...) skipped. null for a read made by the test harness
@@ -54,7 +71,7 @@ function noteRead(a, n, kind) {
   let bad = null;
   for (let i = 0; i < n; i++) {
     const b = (a + i) >>> 0;
-    if (st.ok.has(b) || st.written.has(b) || !inRange(b)) continue;
+    if (st.ok.has(b) || st.written.has(b) || !inRange(b) || inDump(b)) continue;
     (bad = bad || []).push(b);
   }
   if (!bad) return;
@@ -73,7 +90,10 @@ for (const [k, n] of [['w8', 1], ['w16', 2], ['w32', 4]]) {
     // Mark the page only once the write has landed: a write to an unmapped
     // address throws, and its page must not be restored later.
     const r = f.call(this, a, v);
-    const d = dirtyOf.get(this);
+    // (a port may write through a view made with Object.create(m))
+    let o = this;
+    while (o && !dirtyOf.has(o)) o = Object.getPrototypeOf(o);
+    const d = o && dirtyOf.get(o);
     if (d) { d.add(a >>> 12); d.add((a + n - 1) >>> 12); }
     if (st.on) for (let i = 0; i < n; i++) st.written.add((a + i) >>> 0);
     return r;
@@ -94,7 +114,7 @@ function image(doc) {
 }
 
 const byCulprit = new Map();   // culprit -> { cases, fns: Map, sample }
-let total = 0, flagged = 0, skipped = 0, stale = 0;
+let total = 0, flagged = 0, skipped = 0, stale = 0, resumed = 0;
 const perFixture = [];
 for (const f of fs.readdirSync(out).filter(x => x.endsWith('.reads.json')).sort()) {
   const rec = JSON.parse(fs.readFileSync(path.join(out, f), 'utf8'));
@@ -143,10 +163,12 @@ for (const f of fs.readdirSync(out).filter(x => x.endsWith('.reads.json')).sort(
     for (const [a, hx] of c.changes) for (let i = 0; i < hx.length / 2; i++) st.ok.add(a + i);
     st.written = new Set();
     st.extra = [];
+    if (c.calls.some(call => probeDumps(call.args).some(d => m.u32(d) === RESUME))) { resumed++; continue; }
     let err = null;
     for (const call of c.calls) {
       const port = PORTS[call.fn];
       if (!port) { err = 'no port'; break; }
+      st.dumps = probeDumps(call.args);
       st.on = true;
       try { port(m, call.ecx, call.args); } catch (e) { err = String(e).slice(0, 60); }
       st.on = false;
@@ -171,7 +193,8 @@ for (const f of fs.readdirSync(out).filter(x => x.endsWith('.reads.json')).sort(
   if (verbose || bad) console.log(`${rec.fixture}: ${rec.cases.length} cases, ${bad} with extra reads, ${rec.not_reproduced || 0} not reproduced`);
 }
 console.log(`\n${total} cases checked, ${flagged} with extra reads, ${skipped} not reproduced (skipped)` +
-  (stale ? `, ${stale} recorded cases missing from their fixture (regenerated since: record again)` : ''));
+  (stale ? `, ${stale} recorded cases missing from their fixture (regenerated since: record again)` : '') +
+  (resumed ? `, ${resumed} resume-probe cases (not comparable: skipped)` : ''));
 for (const [at, e] of [...byCulprit].sort((a, b) => b[1].cases - a[1].cases)) {
   console.log(`  ${at}: ${e.cases} cases; entry fns ${[...e.fns].map(([k, v]) => `${k}x${v}`).join(' ')}`);
   for (const s of e.sample) console.log(`      ${s}`);
