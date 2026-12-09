@@ -180,7 +180,7 @@ const MGR_SQUAD_PADDED_FNS = new Set(['0096c760', '009712b0']);
 // apply_referee_decision (008d9950) runs on the MATCH and reaches the
 // tactical change for either side: both squads and benches.
 const LEAVE_FNS = new Set(['0090c0f0', '0090f7e0']);
-const MATCH_BENCH_PADDED_FNS = new Set(['008d9950']);
+const MATCH_BENCH_PADDED_FNS = new Set(['008d9950', '008db2a0']);
 // play_changes (008e2840) and one change record (008df600) run on the MATCH,
 // gather (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists
 // (+0x4cc, count byte +0x528) and the officials (MATCH +0x70/+0x74/+0x78).
@@ -230,6 +230,11 @@ function historyPadding(h, base) {
     for (const t of [readU32(base, mt + 0x88), readU32(base, mt + 0x8c)]) {
       if (!t) continue;
       persons.push(...squadOf(base, t));
+      if (fn === '008db2a0') {  // full time also walks off the team's own list
+        const pg4 = base.get((t + 0x528) >>> 12);
+        const n4 = pg4 ? pg4[(t + 0x528) & 0xfff] : 0;
+        for (let i = 0; i < n4; i++) { const q = readU32(base, t + 0x4cc + 4 * i); if (q && !persons.includes(q)) persons.push(q); }
+      }
       const pg = base.get((t + 0x564) >>> 12);
       const n = pg ? pg[(t + 0x564) & 0xfff] : 0;
       for (let i = 0; i < (n < 0x80 ? n : 0); i++) {

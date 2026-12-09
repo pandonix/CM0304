@@ -61,7 +61,7 @@ TREAT_PADDED_FNS = {0x008da2f0}
 # MATCH_MANAGER: both squads plus the bench (+0x44c, count byte +0x564).
 MGR_SQUAD_PADDED_FNS = {0x0096c760, 0x009712b0}
 # apply_referee_decision (008d9950) runs on the MATCH: both squads and benches.
-MATCH_BENCH_PADDED_FNS = {0x008d9950}
+MATCH_BENCH_PADDED_FNS = {0x008d9950, 0x008db2a0}
 # play_changes (008e2840), one change record (008df600) on the MATCH, gather
 # (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists and the
 # officials (MATCH +0x70/+0x74/+0x78).
@@ -141,6 +141,8 @@ def padding(mc, call):
             n = mc.u32(t + 0x568)
             if n <= 64:
                 persons += [q for q in (mc.u32(t + 0x534 + 4 * i) for i in range(n)) if q]
+            if fn == 0x008db2a0:  # full time also walks off the team's own list
+                persons += [q for q in (mc.u32(t + 0x4cc + 4 * k) for k in range(mc.u8(t + 0x528))) if q and q not in persons]
             b = mc.u8(t + 0x564)
             for i in range(b if b < 0x80 else 0):
                 q = mc.u32(t + 0x44c + 4 * i)
