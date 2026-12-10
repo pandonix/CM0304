@@ -1549,6 +1549,524 @@ def gen_atrest(rec, r):
     return calls
 
 
+def gen_pm(rec, r):
+    """Mode 6 on a plain tick with every period byte (0x10 / 0x20 times
+    0x40 / 0x80, any subset, with the low bits 1 and 2 or not) and every
+    a3, a span of zero or a little clock, the stop tick a few ticks on:
+    the per-tick period test (008e8648 on) alone decides when the call
+    returns."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    f = mc.u32(m + 0x6c8) & ~0xff
+    for b in (0x10, 0x20, 0x40, 0x80, 1, 2):
+        if P_(r, 0.5):
+            f |= b
+    rec.i32(m + 0x6c8, f | 0x20000)
+    t1 = mc.i32(m + 0xb0) + 1
+    call = (SIM410, m, [6, pick([-1, 0, 1, 2, 2, 3, 3, 4, 5]), pick([0, 0, 0, 1]), pick([0, 0, 1, 8]),
+                        t1 + pick([1, 2, 3])])
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return [call]
+
+
+def gen_aftend(rec, r):
+    """A period's end that leaves play for the mode tests of C (008e3d40
+    on): extra time over on a level score that goes to penalties (the
+    handler sets +0x6c8 to 0x40001: the clock stopped) or extra time's
+    first half over without the pending bit (0x2202a1), called in mode 8
+    or 6 with every a3 and spans up to 127 minutes."""
+    gen_period(rec, r)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    home, away = rec.w.teams
+    kind = pick(['pens', 'et2', 'et2'])
+    f = mc.u32(m + 0x6c8) & ~(0x180000f0 | 0x4000000 | 0xc | 0x400)
+    f |= 0x20000 | (0xa0 if kind == 'pens' else 0x60)
+    rec.i32(m + 0x6c8, f)
+    rec.i8(m + 0x6cd, 0)
+    # the end certain: stoppage drawn and spent, nothing queued or held
+    t = mc.i32(m + 0xb0)
+    rec.i32(m + 0x48, 0)
+    rec.i8(m + 0xb8, 1)
+    rec.i32(m + 0xb4, 0)
+    rec.i32(m + 0xa0, t - pick([1, 2, 30]))
+    for o in (0x100, 0x104, 0x108, 0x10c):
+        rec.i32(m + o, t - 0x40)
+    rec.i32(m + 0x5ed0, t - 100)
+    rec.i32(m + 0x1f8, 0)
+    rec.i32(m + 0x42408, 0)
+    rec.i32(m + 0x423f8, 0)
+    rules = mc.u32(m + 0x38) & ~0x420
+    if kind == 'pens':
+        rules |= pick([2, 0x10, 0x12])
+    rec.i32(m + 0x38, rules)
+    rec.i8(m + 0x3c, pick([0, 1, 3]))
+    g = pick([0, 1, 2])
+    rec.i8(home + 0x4ac, g)
+    rec.i8(away + 0x4ac, g if P_(r, 0.85) else g + 1)
+    t1 = mc.i32(m + 0xb0) + 1
+    mode = pick([8, 8, 6]) if kind == 'pens' else pick([6, 6, 6, 8])
+    a3 = pick([-1, 1, 2, 3, 4, 4, 5]) if kind == 'pens' else pick([4, 4, 5, 2, 3, -1])
+    call = (SIM410, m, [mode, a3, pick([0, 1, 45, 90, 127, 127, -1]), pick([0, 1, 30, 127, -1]), t1])
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return [call]
+
+
+def gen_negtick(rec, r):
+    """A quiet tick at a negative tick number (the parity test 008e4c0c
+    of D's skip): the tick odd or even below zero, the last step one tick
+    back, no record or queued decision at the tick."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    t = pick([-1, -2, -3, -5, -41, -0x51])
+    rec.i32(m + 0xb0, t)
+    rec.i32(m + 0xc0, t - 1)
+    rec.i32(m + 0xbc, t + pick([0, 1, 5]))
+    rec.i32(m + 0x43190 + 4 * t, 0)
+    for o in (0x100, 0x104, 0x108):
+        rec.i32(m + o, t - pick([1, 9]))
+    rec.i32(m + 0x42784, pick([-1, 0, 1]))
+    return finish(rec, r, (SIM410, m, [0, -1, -1, -1, -1]), p_draws=0.3)
+
+
+def gen_abandon(rec, r):
+    """An endless match (tick past 96000) whose stats object +0x90 is
+    missing, with the byte after it set: only the null test decides."""
+    mc, m = rec.mc, rec.w.match
+    rec.i32(m + 0xb0, r.choice([96001, 96002]))
+    rec.i32(m + 0x90, 0)
+    rec.i8(m + 0x94, r.choice([1, 0x10, 0xff]))
+    return finish(rec, r, tick_call(rec, r), p_draws=0.2)
+
+
+def _changed_i32(case, addr, before):
+    """The i32 a case leaves at addr: `before` (the value at the call)
+    with the bytes of the case's changes laid over it."""
+    v = bytearray(before.to_bytes(4, 'little', signed=True))
+    for a, hx in case['changes']:
+        b = bytes.fromhex(hx)
+        for k in range(4):
+            if a <= addr + k < a + len(b):
+                v[k] = b[addr + k - a]
+    return int.from_bytes(v, 'little', signed=True)
+
+
+def gen_span_edge(rec, r):
+    """Extra time's first half over without the pending bit (as gen_aftend)
+    in mode 6 for the second half (a3 4 or 5), with a4 / a5 chosen so that
+    the span (a4 * 0x1e0 + a5 * 8, times the tick scale) lands on the clock
+    that passed, or next to it: a first run of the same case in the
+    original tells the clock after extra time's set-up."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    for _ in range(8):
+        gen_aftend(rec, r)
+        f = mc.u32(m + 0x6c8)
+        if f & 0x60 == 0x60:
+            break
+        _reset(rec)
+    else:
+        raise ValueError('no extra-time end')
+    rules = mc.u32(m + 0x38) & ~0x420
+    rec.i32(m + 0x38, rules)
+    t1 = mc.i32(m + 0xb0) + 1
+    clock0 = mc.i32(m + 0xac)
+    writes = list(rec.writes)
+    probe_call = (SIM410, m, [6, 4, 0, 0, t1])
+    case, err = rec.run([probe_call])
+    if case is None:
+        raise ValueError(err)
+    ac = _changed_i32(case, m + 0xac, clock0)
+    for a, hx in writes:
+        rec.put(a, bytes.fromhex(hx))
+    one = struct.unpack('<d', bytes(mc.read(0x00ab62b8, 8)))[0]
+    scale = struct.unpack('<d', bytes(mc.read(m + 0xa0f48, 8)))[0]
+    q = one / scale
+    el = ac - clock0
+    want = el / q + pick([-8, -1, 0, 0, 1, 8, 0.5, -0.5])
+    a4 = max(-128, min(127, int(want // 0x1e0)))
+    a5 = max(-128, min(127, int(round((want - a4 * 0x1e0) / 8))))
+    if P_(r, 0.3) and a4 > -128:
+        a4 -= 1
+        a5 = max(-128, min(127, int(round((want - a4 * 0x1e0) / 8))))
+    call = (SIM410, m, [6, pick([4, 5]), a4, a5, t1])
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return [call]
+
+
+def gen_fkgeo(rec, r):
+    """gen_blow with a foul given (0x1f5) and its spot (referee +0xa4 /
+    +0xa8) put at a threshold distance from the fouled player's attacked
+    goal (x +0x80, y from +0x5b / +0x78) or from a corner of that end:
+    the free kick's kind by distance (008e5844 on)."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    calls = gen_blow(rec, r)
+    ref = mc.u32(m + 0x78)
+    rec.i32(ref + 0x90, pick([0x1f5, 0x1f5, 0x1f4]))
+    p = mc.u32(ref + 0x88)
+    gx = mc.i32(p + 0x80)
+    ey = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+    fy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) != 0 else 0     # the other end
+    pc = mc.u32(m + 0x7c)
+    W = mc.i32(pc + 0xc)
+    end = pick([ey, ey, fy])
+    sgn = 1 if end < 100 else -1
+    k = r.random()
+    if k < 0.45:
+        D = pick([0xfa, 0x118, 0x12c, 0x140, 0x15e, 0x190]) + pick([-1, 0, 0, 1])
+        x = gx + pick([0, 0, 0, -1, 1, 3, -3])
+        y = end + sgn * D
+    elif k < 0.65:
+        D = pick([0x96, 0xfa]) + pick([-1, 0, 0, 1])
+        cx = pick([0, W])
+        x, y = cx, end + sgn * D
+        if P_(r, 0.5):
+            x = cx + (D if cx == 0 else -D) // 2
+            y = end + sgn * int((D * D - (D // 2) ** 2) ** 0.5)
+    elif k < 0.93:
+        # on a wing, near the goal but away from the corner flag
+        x = pick([W * 2 // 7 - 1 - r.randrange(20), W * 5 // 7 + 1 + r.randrange(20)])
+        y = end + sgn * r.randrange(140, 200)
+    else:
+        x = pick([W * 2 // 7, W * 2 // 7 - 1, W * 5 // 7, W * 5 // 7 + 1])
+        y = end + sgn * pick([0xfa, 0x118, 0x140, 0x15e, 0x190, 0x200])
+    rec.i32(ref + 0xa4, x)
+    rec.i32(ref + 0xa8, y)
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_rageo(rec, r):
+    """gen_queue's queue A with a booking or sending-off that calls for a
+    new free kick (+0x1fd: rules 0x200, the 0x1000 restart bit, kinds
+    2 / 3), the spot (+0x6e0, +0x6e4 before its 100 move) put at a
+    threshold distance from the taker's attacked goal (x +0x80, y from
+    +0x5b / +0x78), a corner of that end, or near the goal on a wing:
+    the new kick's kind by distance (008e7e12 on)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_queue(rec, r)
+    t = mc.i32(m + 0xb0)
+    rec.i32(m + QUEUE_B[0], 0)
+    n = mc.i32(m + QUEUE_A[0]) or 1
+    rec.i32(m + QUEUE_A[0], n)
+    for j in range(n):
+        rec.i32(m + QUEUE_A[2] + 4 * j, pick([2, 3]))
+    rec.i32(m + QUEUE_A[4], t - pick([0, 1]))
+    rec.i32(m + 0x38, mc.u32(m + 0x38) | 0x200)
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x1000 | pick([0, 0x800]))
+    rec.i32(m + 0x100, -1)
+    tk = mc.u32(m + 0x42424)
+    gx = mc.i32(tk + 0x80)
+    att = mc.i32(tk + 0x78) if mc.u8(tk + 0x5b) != 0 else 0
+    own = mc.i32(tk + 0x78) if mc.u8(tk + 0x5b) == 0 else 0
+    W = mc.i32(mc.u32(m + 0x7c) + 0xc)
+    end = pick([att, att, att, own])
+    sgn = 1 if end < 100 else -1
+    k = r.random()
+    if k < 0.45:
+        D = pick([0xfa, 0x118, 0x140, 0x15e, 0x190]) + pick([-1, 0, 0, 1])
+        x, y = gx + pick([0, 0, -1, 1, 3, -3]), end + sgn * D
+    elif k < 0.6:
+        D = pick([0x96, 0xfa]) + pick([-1, 0, 0, 1])
+        x, y = pick([0, W]), end + sgn * D
+    else:
+        x = pick([W * 2 // 7 - 1 - r.randrange(20), W * 5 // 7 + 1 + r.randrange(20)])
+        y = end + sgn * r.randrange(140, 200)
+    rec.i32(m + 0x6e0, x)
+    rec.i32(m + 0x6e4, y + pick([0x64, -0x64]))
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_ra_notaker(rec, r):
+    """gen_rageo with the taker himself sent off by queue A (kind 3) and
+    nobody else of his side able to take it (+0x8a6 not 1), so the
+    sending-off leaves no taker (dismiss's pick gives 0) and the new free
+    kick falls to the holder +0x423f8 (008e7e43)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_rageo(rec, r)
+    tk = mc.u32(m + 0x42424)
+    rec.i32(m + QUEUE_A[0], 1)
+    rec.i32(m + QUEUE_A[1], tk)
+    rec.i32(m + QUEUE_A[2], 3)
+    rec.i32(m + QUEUE_A[2] + 4, pick([0, 1, 2]))
+    team = mc.u32(tk + 0x6c)
+    n = mc.u8(team + 0x528)
+    for k in range(n):
+        p = mc.u32(team + 0x4cc + 4 * k)
+        if p and p != tk and P_(r, 0.95):
+            rec.i8(p + 0x8a6, pick([4, 7, 2]))
+    others = [p for p in w.players if p and mc.u32(p + 0x6c) != team]
+    if others:
+        h = pick(others)
+        rec.i32(m + 0x423f8, h)
+        rec.i8(h + 0x9c4, 0x80)
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_penbook(rec, r):
+    """gen_blow with a foul given (0x1f5) in the fouled player's attacked
+    box (a penalty, +0x5ec4 5) by an opponent who is booked (+0xad): the
+    reactions of the fouled side (the manager, then each player) draw
+    against 1000 - 0x12c and then a figure below 0x12c / 2, clamped to
+    1..100 (8e55a5..8e570f); the draws scripted with many zeros."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_blow(rec, r)
+    ref = mc.u32(m + 0x78)
+    rec.i32(ref + 0x90, 0x1f5)
+    p = mc.u32(ref + 0x88)
+    opp = [q for q in w.players if q and mc.u32(q + 0x6c) != mc.u32(p + 0x6c)]
+    if opp:
+        rec.i32(ref + 0x8c, pick(opp))
+    rec.i8(ref + 0xad, 1)
+    gx = mc.i32(p + 0x80)
+    ey = mc.i32(p + 0x78) if mc.u8(p + 0x5b) == 0 else 0
+    fy = mc.i32(p + 0x78) if mc.u8(p + 0x5b) != 0 else 0
+    end = pick([ey, fy])
+    sgn = 1 if end < 100 else -1
+    rec.i32(ref + 0xa4, gx + r.randrange(-80, 81))
+    rec.i32(ref + 0xa8, end + sgn * r.randrange(10, 120))
+    g = mc.u32(mc.u32(p + 0x6c) + 0x444)
+    if g and P_(r, 0.7):
+        rec.i8(g + 0x878, mc.u8(g + 0x878) & ~1)
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    if P_(r, 0.3):
+        L.scripted_draws(rec, r, L.MATCH_RANDOM, k=48, zero=pick([0.6, 0.75, 0.85]))
+    else:
+        # all draws 0 but one or two near the top of their range
+        K = 200
+        idx0 = r.randint(K + 1, 624)
+        fr = [0.0] * K
+        frac_draws(rec, r, k=K, fracs=tuple(fr), idx=idx0)
+        # one probe run tells which draw each clamp takes; that one is made high
+        at = _draw_index_at(rec, calls, [0x8e55a0, 0x8e567b, 0x8e56f6])
+        if at:
+            a = pick(sorted(at))
+            j = idx0 - at[a]
+            if 0 <= j < K:
+                fr[j] = pick([0.8, 0.9, 0.99])
+        frac_draws(rec, r, k=K, fracs=tuple(fr), idx=idx0)
+    return calls
+
+
+def _draw_index_at(rec, calls, addrs):
+    """Run the calls once with code hooks: the match RANDOM's index cell
+    when each address is first reached; the writes are put back."""
+    from unicorn import UC_HOOK_CODE
+    mc = rec.mc
+    cell = rec.w.match + L.MATCH_RANDOM + 4 + 0x9c0
+    seen = {}
+
+    def hit(uc, addr, size, _):
+        if addr not in seen:
+            seen[addr] = int.from_bytes(bytes(uc.mem_read(cell, 4)), 'little')
+    hs = [mc.uc.hook_add(UC_HOOK_CODE, hit, begin=a, end=a) for a in addrs]
+    writes = list(rec.writes)
+    try:
+        _safe_run(rec, calls)
+    finally:
+        for h in hs:
+            mc.uc.hook_del(h)
+    for a, hx in writes:
+        rec.put(a, bytes.fromhex(hx))
+    return seen
+
+
+def gen_ballfar(rec, r):
+    """gen_queue's stopped play with the ball not placed (+0xcc 0), no
+    decision queued, the taker still on his way (+0x34 after now) and the
+    ball's path ending well after now (+8 around now + 16) but not after
+    +0x3f20: the step waits for the ball or goes on (8e74ae..8e74ca)."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    calls = gen_queue(rec, r)
+    t = mc.i32(m + 0xb0)
+    rec.i8(m + 0xcc, 0)
+    rec.i32(m + QUEUE_A[0], 0)
+    rec.i32(m + QUEUE_B[0], 0)
+    rec.i32(m + 0x100, -1)
+    tk = mc.u32(m + 0x42424)
+    rec.i32(tk + 0x34, t + pick([1, 2, 5, 20]))
+    b = mc.u32(m + 0x68)
+    e = t + pick([0x10, 0x11, 0x12, 0x18, 0x30])
+    rec.i32(b + 8, e)
+    rec.i32(b + 0x3f20, e + pick([0, 0, 1, 10, -1]))
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_atrestfar(rec, r):
+    """gen_atrest with the spot on the pitch 600 or more from where the
+    ball is (+0x6d0 / +0x6d4), so someone other than the taker fetches it
+    over the longest throw: the draws scripted low, but the length's draw
+    (5..7, 8e7a4b) high, found by a probe run, so the pace floor of half
+    the length wins (8e7af1)."""
+    calls = gen_atrest(rec, r)
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    pitch = mc.u32(m + 0x7c)
+    W, L_ = mc.i32(pitch + 0xc), mc.i32(pitch + 8)
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x400)
+    x, y = W // 2, pick([60, L_ - 60])
+    # where the ball is at that moment (+0x6d0 / +0x6d4 come from its path): a probe run
+    from unicorn import UC_HOOK_CODE
+    seen = {}
+
+    def hit(uc, addr, size, _):
+        if 'xy' not in seen:
+            seen['xy'] = tuple(int.from_bytes(bytes(uc.mem_read(m + o, 4)), 'little', signed=True) for o in (0x6d0, 0x6d4))
+    h = mc.uc.hook_add(UC_HOOK_CODE, hit, begin=0x8e7a1a, end=0x8e7a1a)
+    writes = list(rec.writes)
+    try:
+        _safe_run(rec, calls)
+    finally:
+        mc.uc.hook_del(h)
+    for a, hx in writes:
+        rec.put(a, bytes.fromhex(hx))
+    if 'xy' in seen:
+        x, y = seen['xy']
+    D = pick([600, 650, 700])
+    rec.i32(m + 0x6e0, max(5, min(W - 5, x + pick([-5, 0, 5]))))
+    rec.i32(m + 0x6e4, (y + D) if y < L_ // 2 else (y - D))
+    K = 200
+    idx0 = r.randint(K + 1, 624)
+    fr = [pick([0.0, 0.0, 0.05])] * K
+    frac_draws(rec, r, k=K, fracs=tuple(fr), idx=idx0)
+    at = _draw_index_at(rec, calls, [0x8e7a4b])
+    if at:
+        j = idx0 - at[0x8e7a4b]
+        if 0 <= j < K:
+            fr = list(fr)
+            fr[j] = pick([0.9, 0.99])
+    frac_draws(rec, r, k=K, fracs=tuple(fr), idx=idx0)
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_take_inj(rec, r):
+    """gen_take with an injured man (+0x1f8) already seen to (+0x8a8 set)
+    whose action is the one 0x1df or not, of either side, his +0x9c8 after
+    now or not: the restart waits for him or not (8e8119..8e8160)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_take(rec, r)
+    t = mc.i32(m + 0xb0)
+    pl = [p for p in w.players if p]
+    p = pick(pl)
+    rec.i32(m + 0x1f8, p)
+    rec.i8(p + 0x8a8, pick([1, 1, 2]))
+    rec.i32(p + 0x8f4, pick([0x1df, 0x1df, 0x1de, 0x1e0]))
+    rec.i32(p + 0x9c8, t + pick([-1, 0, 1, 5]))
+    g = mc.u32(mc.u32(m + 0x5ec0) + 0x444) if mc.u32(m + 0x5ec0) else 0
+    if g:
+        rec.i32(g + 0x884, pick([9, 10, 11]))
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_rtdue(rec, r):
+    """gen_take with the restart set (0x400) and its tick +0x5edc due, the
+    managers asked for a change (+0x5ed8) and able to make one (+0x878
+    bit 0 clear, +0x10c not after now, substitutions left +0xd48, +0xd49
+    or not) with a hurt man on (+0x8a6 4 / 7): the change may take him
+    off and bring one on, which moves +0x5ee0 / +0x5ee4 past the next
+    step (8e8338..8e8360)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_take(rec, r)
+    t = mc.i32(m + 0xb0)
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) | 0x400)
+    rec.i32(m + 0x5edc, t - pick([0, 1, 5]))
+    rec.i8(m + 0x5ed8, 1)
+    rec.i32(m + 0x10c, t - pick([1, 100]))
+    rec.i32(m + 0x1f8, 0)
+    rec.i32(m + 0xac, pick([31, 50, 70, 85]) * 480 + 7)
+    for g in rec.w.managers:
+        if g:
+            rec.i8(g + 0x878, mc.u8(g + 0x878) & ~1)
+            rec.i8(g + 0xd48, pick([1, 2, 3]))
+            rec.i8(g + 0xd49, pick([0, 1]))
+    for sq in SIM.squads(mc, w):
+        on = [q for q in sq if q]
+        if on and P_(r, 0.8):
+            q = pick(on)
+            rec.i8(q + 0x8a6, pick([4, 7]))
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_loop1(rec, r):
+    """gen_queue's stopped play before the restart is set (0x400 clear),
+    with the referee's decision pending (+0x100) about a player (+0x88 of
+    the referee) still on his way (+0x34 a tick or a few after now), the
+    quick-restart bit (+0x882 bit 0) and the side in possession (+0x5ed4)
+    his or not, the penalty bit 0x10000 or not, and the taker arrived long
+    ago or just about to: the first pass of stopped() checks him rather
+    than sending him to the hub (8e727e..8e7307)."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    calls = gen_queue(rec, r)
+    t = mc.i32(m + 0xb0)
+    f = mc.u32(m + 0x6c8) & ~0x400
+    if P_(r, 0.5):
+        f |= 0x10000
+    rec.i32(m + 0x6c8, f)
+    rec.i32(m + QUEUE_A[0], 0)
+    rec.i32(m + QUEUE_B[0], 0)
+    tk = mc.u32(m + 0x42424)
+    pl = [q for q in w.players if q and q != tk and mc.u8(q + 0x8a6) == 1]
+    if not pl:
+        return calls
+    p = pick(pl)
+    ref = mc.u32(m + 0x78)
+    rec.i32(ref + 0x88, p)
+    rec.i32(m + 0x100, t + pick([1, 5, 40]))
+    rec.i32(p + 0x34, t + pick([1, 2, 2, 3, 10]))
+    rec.i32(tk + 0x34, pick([t - 0x50, t - 0x51, t - 0x4f, t - 200, t + 1, t + 2]))
+    if P_(r, 0.6):
+        rec.i8(p + 0x882, mc.u8(p + 0x882) | 1)
+    if P_(r, 0.6):
+        rec.i32(m + 0x5ed4, mc.u32(p + 0x70))
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return calls
+
+
+def gen_rtdue_late(rec, r):
+    """Replay a recipe from the JSON file named by P3SIM2_BASE (a list of
+    {world, writes, calls}; P3SIM2_WORLD picks the world's) that brings the
+    set restart's tick due with a change asked for, with +0x5ee0 / +0x5ee4
+    not after now (else the restart is skipped at 8e80d5 / 8e80e1) and two
+    men out of place, so the reselect of the change raises +0x5ee4 past the
+    next step and past +0x5ee0 (8e8354F, 8e8358T)."""
+    mc, m = rec.mc, rec.w.match
+    base = [x for x in json.load(open(os.environ['P3SIM2_BASE'])) if x.get('world') == os.environ.get('P3SIM2_WORLD')]
+    if not base:
+        raise ValueError('no base recipe for this world')
+    b = r.choice(base)
+    for a, hx in b['writes']:
+        rec.put(a, bytes.fromhex(hx))
+    t = mc.i32(m + 0xb0)
+    rec.i32(m + 0x5ee0, t - r.choice([1, 30, 200]))
+    rec.i32(m + 0x5ee4, t - r.choice([0, 1, 50]))
+    # swap the places (+0x831) of two of a side's eleven: the reselect inside
+    # the change then moves them and puts +0x5ee4 at now + 0xa0
+    T = mc.u32(m + r.choice([0x88, 0x8c]))
+    pl = [mc.u32(T + 0x4cc + 4 * k) for k in range(11)]
+    pl = [p for p in pl if p]
+    if len(pl) >= 2 and r.random() < 0.8:
+        a, c = r.sample(pl, 2)
+        va, vc = mc.u8(a + 0x831), mc.u8(c + 0x831)
+        rec.i8(a + 0x831, vc)
+        rec.i8(c + 0x831, va)
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return [tuple(c) for c in b['calls']]
+
+
 KILL_GENS = [gen_kick_ready, gen_mode6, gen_press, gen_lastmin, gen_skip2, gen_marked, gen_atrest]
 
 
@@ -1729,11 +2247,203 @@ def guide(names, seconds, seed, base, want=2, p_fresh=0.25, plant=0):
                'bounds': sorted(bounds)}, open(base + '.after.' + str(os.getpid()), 'w'))
 
 
+# -- aimed search (P3-SIM5) ----------------------------------------------------------------
+# `aim` goes after the branch directions no case takes yet. For a branch
+# instruction some fixture case executes (in the other direction), it
+# replays that case with a memory read hook and notes the last fields read
+# (by any code: simulate or a callee) before the branch; then it rewrites
+# 1..3 of those fields with values around their own and simulate's
+# constants and, now and then, scripts the next draws of the match RANDOM
+# with chosen fractions of their range (frac_draws: the state cell is the
+# inverse of RANDOM::get's tempering, so a draw below n gives
+# floor(fraction * n) whatever n is). The original decides every kept
+# case, which is stored as a guided recipe.
+AIM_SKIP = {0x008e310e}               # quick-result mode (decision S1)
+FRACS = [0.0, 0.0, 0.0, 1e-9, 0.02, 0.25, 0.5, 0.75, 0.98, 0.999999]
+
+
+def _temper(y):
+    """RANDOM::get's output before the range (31 bits) for a state cell."""
+    y ^= y >> 11
+    y ^= ((y & 0xff3a58ad) << 7) & 0xffffffff
+    y ^= ((y & 0xffffdf8c) << 15) & 0xffffffff
+    return ((y >> 18) ^ y) & 0x7fffffff
+
+
+def _untemper(v):
+    """A state cell whose tempered output is v (31 bits)."""
+    y = v & 0x7fffffff
+    y ^= y >> 18
+    y ^= (y << 15) & 0xefc60000
+    x = y
+    for _ in range(5):
+        x = y ^ ((x << 7) & 0x9d2c5680)
+    y = x & 0xffffffff
+    y ^= (y >> 11) ^ (y >> 22)
+    assert _temper(y) == v & 0x7fffffff
+    return y
+
+
+def frac_draws(rec, r, k=40, fracs=None, idx=None):
+    """The next k draws of the match RANDOM at the given fractions of their
+    range (no twist within them)."""
+    st = rec.w.match + L.MATCH_RANDOM + 4
+    if idx is None:
+        idx = r.randint(k + 1, 624)
+    rec.i32(st + 0x9c0, idx)
+    fr = fracs or FRACS
+    out = []
+    for j in range(k):
+        f = fr[j] if isinstance(fr, tuple) else r.choice(fr)
+        rec.i32(st + 4 * (idx - 1 - j), _untemper(min(int(f * 2 ** 31), 2 ** 31 - 1)))
+        out.append(f)
+    return out
+
+
+class RecentReads:
+    """The last memory reads (heap and the exe's data) before the first
+    execution of each watched address during one run."""
+
+    def __init__(self, mc, addrs, depth=48):
+        from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ
+        self.mc, self.depth, self.on = mc, depth, False
+        self.ring = collections.deque(maxlen=depth)
+        self.at = {}
+        self.addrs = set(addrs)
+        self.h = [mc.uc.hook_add(UC_HOOK_MEM_READ, self._read, begin=lo, end=hi)
+                  for lo, hi in ((HEAP, HEAP + 0x04000000 - 1), (READ_ONLY_END, oracle_lib.IMAGE_HI - 1))]
+        self.h += [mc.uc.hook_add(UC_HOOK_CODE, self._code, begin=a, end=a) for a in self.addrs]
+
+    def _read(self, uc, access, addr, size, value, _):
+        if self.on:
+            self.ring.append((addr, size))
+
+    def _code(self, uc, addr, size, _):
+        if self.on and addr in self.addrs and addr not in self.at:
+            self.at[addr] = list(self.ring)
+
+    def close(self):
+        for h in self.h:
+            self.mc.uc.hook_del(h)
+
+
+def aim(names, secs, seed, base, budget=240, wanted_only=None):
+    from oracle_lib import TargetMachine, write_image
+    write_image(TargetMachine())
+    jumps = L.branches(SIM415, SIM_SIZE)
+    consts = _sim_consts()
+    b = json.load(open(base))
+    seen = {tuple(x) for x in b['seen']}
+    wanted = {(a, d) for a, (t, f) in jumps.items() for d in (t, f) if (a, d) not in seen and a not in AIM_SKIP}
+    if wanted_only:
+        wanted = {w for w in wanted if w[0] in wanted_only}
+    spent = collections.Counter()           # seconds spent per branch address
+    os.makedirs(GUIDED, exist_ok=True)
+    print(f'aim: {len(wanted)} directions wanted at {len({a for a, _ in wanted})} branches', flush=True)
+    for name in names:
+        targets = {a for a, _ in wanted}
+        if not targets:
+            break
+        w, rec = _world(name)
+        mc, m = rec.mc, w.match
+        pr = SimProbe(mc, m, jumps)
+        _sane_setup(rec)
+        r = random.Random(f'{seed}:aim:{name}')
+        path = os.path.join(GUIDED, f'{name}.json')
+        kept = json.load(open(path)) if os.path.exists(path) else []
+        corpus = _fixture_cases(name)
+        cand = collections.defaultdict(list)
+        t0 = time.time()
+        for i, c in enumerate(corpus):
+            calls = _replay(rec, c)
+            pr.start()
+            case, err = _safe_run(rec, calls)
+            if case is None:
+                continue
+            for a in {a for a, _ in pr.dirs} & targets:
+                cand[a].append(i)
+        ptrs = [p for p in w.players + w.teams + w.officials if p]
+        tick = mc.i32(m + 0xb0)
+        nk = tries = faults = 0
+        print(f'{name}: probe {len(corpus)} cases {time.time() - t0:.0f}s; candidates at '
+              f'{" ".join(f"{a:x}:{len(v)}" for a, v in sorted(cand.items()))}', flush=True)
+        recent = {}
+        for a in sorted(cand, key=lambda a: spent[a]):
+            if a not in {x for x, _ in wanted} or spent[a] >= budget:
+                continue
+            ta = time.time()
+            while time.time() - ta < secs and a in {x for x, _ in wanted}:
+                tries += 1
+                if getattr(rec, 'poisoned', False):
+                    w, rec = _world(name)
+                    mc = rec.mc
+                    pr = SimProbe(mc, m, jumps)
+                    _sane_setup(rec)
+                i = r.choice(cand[a])
+                src = corpus[i]
+                if (i, a) not in recent:
+                    rr = RecentReads(mc, [a])
+                    calls = _replay(rec, src)
+                    rr.on = True
+                    _safe_run(rec, calls)
+                    rr.on = False
+                    rr.close()
+                    lst = []
+                    for ad, sz in reversed(rr.at.get(a, [])):
+                        if (ad, sz) not in lst and ad - m not in NO_FUZZ:
+                            lst.append((ad, sz))
+                    recent[(i, a)] = lst[:24]
+                fl = recent[(i, a)]
+                calls = _replay(rec, src)
+                for _ in range(r.randint(1, 3)):
+                    if not fl:
+                        break
+                    ad, sz = fl[min(int(r.expovariate(1 / 4)), len(fl) - 1)]
+                    try:
+                        cur = int.from_bytes(mc.read(ad, sz), 'little')
+                    except Exception:          # noqa: BLE001
+                        continue
+                    rec.put(ad, _fuzz_value(r, cur, sz, tick, consts, ptrs).to_bytes(sz, 'little'))
+                if r.random() < 0.4:
+                    frac_draws(rec, r, k=r.choice([8, 24, 48]))
+                if not _sane_before(rec):
+                    _reset(rec)
+                    faults += 1
+                    continue
+                rec.p2l2_mask = M7.padded_persons(mc, m)
+                writes = list(rec.writes)
+                pr.start()
+                w.p3sim2_far[0] = 0
+                case, err = _safe_run(rec, calls)
+                if getattr(rec, 'poisoned', False) or case is None or w.p3sim2_far[0]:
+                    faults += 1
+                    continue
+                new = pr.dirs & wanted
+                if new:
+                    wanted -= new
+                    recipe = {'writes': writes, 'calls': [list(c) for c in calls],
+                              'why': ['aim ' + ' '.join(f'{x:08x}{"T" if d == jumps[x][0] else "F"}'
+                                                        for x, d in sorted(new))]}
+                    kept.append(recipe)
+                    corpus.append(recipe)
+                    j = len(corpus) - 1
+                    for x in {x for x, _ in pr.dirs} & targets:
+                        cand[x].append(j)
+                    nk += 1
+                    print(f'  {name}: {recipe["why"][0]} (try {tries})', flush=True)
+                    with open(path + '.tmp', 'w') as f:
+                        json.dump(kept, f, separators=(',', ':'))
+                    os.replace(path + '.tmp', path)
+            spent[a] += time.time() - ta
+        print(f'{name}: {tries} tries, {nk} kept, {faults} faults; wanted left {len(wanted)}', flush=True)
+    print('wanted left: ' + ' '.join(f'{a:08x}{"T" if d == jumps[a][0] else "F"}' for a, d in sorted(wanted)))
+
+
 def main(argv):
     import argparse
     oracle_lib.set_target('4.1.5')
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['take', 'gen', 'cover', 'gates', 'list', 'fcover', 'guide'])
+    ap.add_argument('cmd', choices=['take', 'gen', 'cover', 'gates', 'list', 'fcover', 'guide', 'aim'])
     ap.add_argument('rest', nargs='*')
     ap.add_argument('--save', default='222')
     ap.add_argument('--id', type=int, default=1051)
@@ -1756,6 +2466,8 @@ def main(argv):
     ap.add_argument('--call', type=float, default=0.1, help='guide: share of tries with another call')
     ap.add_argument('--ball', type=float, default=0.0, help='guide: share of tries that steer the ball (steer_ball)')
     ap.add_argument('--base', help='guide: fcover --out file (directions seen, kills)')
+    ap.add_argument('--budget', type=float, default=240, help='aim: seconds per branch over all worlds')
+    ap.add_argument('--at', help='aim: comma list of branch addresses (hex) to aim at (default all not taken)')
     ap.add_argument('--kinds', help='comma list of generators (default all: ' + ','.join(KINDS) + ')')
     a = ap.parse_args(argv)
     global ONLY_KINDS
@@ -1788,6 +2500,17 @@ def main(argv):
             GUIDE_GENS = [g for n in a.gens.split(',') for g in (KILL_GENS if n == 'KILL' else [globals()[n]])]
         P_BALL, P_CALL, P_RNG = a.ball, a.call, a.rng
         guide(names, a.secs, a.seed, a.base, p_fresh=a.fresh, plant=a.plant)
+    elif a.cmd == 'aim':
+        names = [g for g in TICK_GROUPS if g.startswith(a.only or PREFIX)]
+        if a.part:
+            i, k = map(int, a.part.split('/'))
+            names = names[i::k]
+        names = names[a.skip:]
+        random.Random(a.seed).shuffle(names)
+        if a.limit:
+            names = names[:a.limit]
+        at = {int(x, 16) for x in a.at.split(',')} if a.at else None
+        aim(names, a.secs, a.seed, a.base, a.budget, at)
 
 
 if __name__ == '__main__':

@@ -131,9 +131,7 @@
   const evTeam = (m, t, code) => { EV.teamEvent(m, t, code, 0, 0); };
   const evPlayer = (m, p, code) => { EV.playerEvent(m, p, code, 0, 0); };
   const ballOf = (m, mt) => m.u32(mt + 0x68);
-  const tick = (m, mt) => m.i32(mt + 0xb0);
   const run = (m, mt, p) => PA.runTo(m, p, m.i32(mt + 0x6e0), m.i32(mt + 0x6e4), OL.managedPace(m, p), 0x10);
-  const plan = (m, p, x, y) => { PA.planPath(m, p, x | 0, y | 0, 0x96, 0x10, -1, 0); };
 
   // The random logger's vf6 (1, 1) (0047b200): empty it.
   function clearLogger(m, log) {
