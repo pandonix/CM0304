@@ -453,7 +453,21 @@ RANDOM_INDEX = 0x4317c      # MATCH: index of the match RNG after the run (the g
 # average rating (team stats +0xc0..+0xc6). MATCH_STATS_MANAGER::add_match
 # (007e04a0) then gives the record its archive id (+0x68 and +0x12b8).
 POST_MATCH = 0x008d3360
-STATIC_CTORS_415 = (0x00aa2c70, 0x00aa5140)
+# Static constructors of 4.1.5 (entries of the CRT's constructor table
+# 00d09004..00d0b560, run in table order before main) whose globals the
+# match reads and nothing else of the oracle sets up, in table order:
+# 00aa2bd0 the empty STRING (00eedc3c), 00aa2c70 the STRINGs of -99..99
+# (00eed2d8, 12 bytes each), 00aa5140 those of 1950..2010 (00eecff8).
+# They allocate nothing from the heap (their nodes come from the STRING
+# pools); their destructors' atexit registration is a no-op here.
+STATIC_CTORS_415 = (0x00aa2bd0, 0x00aa2c70, 0x00aa5140)
+
+
+def run_static_ctors(mc):
+    """Run STATIC_CTORS_415 on a 4.1.5 machine as the CRT start-up does
+    (called at the exe's own addresses, past any 4.1.0 address mapping)."""
+    for ctor in STATIC_CTORS_415:
+        machine.Machine.call(mc, ctor, [], limit=50_000_000)
 
 
 def set_is_away(mc, m):
@@ -581,14 +595,12 @@ class Replay:
         mc.sizes = {}
         mc.w8(A(wp.TABLES_LOADED), 0)
         if exe == '4.1.5':
-            # Two of the game's static constructors (run by the CRT at
-            # start-up, never by the oracle): the cached RAW_STRINGs of the
-            # numbers -99..99 (00eed2d8, 12 bytes each) and of the years
-            # 1950..2010 (00eecff8). RAW_STRING from an int (0097d840) copies
-            # these, e.g. 008d3900 when an AI manager's two tactic numbers
-            # (+0xd2c, +0xd30) differ; unset they are null and the copy faults.
-            for ctor in STATIC_CTORS_415:
-                mc.call(ctor, [], limit=50_000_000)
+            # The game's static constructors the match depends on (run by
+            # the CRT at start-up, see STATIC_CTORS_415). STRING from an int
+            # (0097d840) copies the cached STRINGs of -99..99 and 1950..2010,
+            # e.g. 008d3900 when an AI manager's two tactic numbers (+0xd2c,
+            # +0xd30) differ; unset they are null and the copy faults.
+            run_static_ctors(mc)
         self.db = db = Database(mc)
         self.teams = comp_values.load_teams(save_dir) if save_competitions else None
         self.kit_lists = {}                  # team stand-in -> (uid, kits) given

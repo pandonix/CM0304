@@ -8,8 +8,8 @@ far away or behind his arrival, and a moving ball the squad looks ahead to.
 Part 2 adds the new ports (outer-flow.js).
 Part 5 (P3-M8) aims cases of 008e0f80 at single compares (m4-p3m3-actaim,
 m4-p3m3-actnoise); part 6 covers 008d3900 and the STRING functions it
-reaches (outer-strings.js; m4-p3m3-mgr, m4-p3m3-str*), with the CRT's
-_vsnprintf modelled for its one format.
+reaches (outer-strings.js; m4-p3m3-mgr, m4-p3m3-str*). The CRT's
+_vsnprintf is machine.CRT's (P3-H1).
 
   groups_p3m3.py samples [fn415 ...]          real samples -> fixtures m4-p3m3-real-*
   groups_p3m3.py cover <fn415> [n] [prefix,...]  branch-direction coverage (union of the groups)
@@ -1227,40 +1227,17 @@ import machine                                         # noqa: E402
 import groups_p3h as H                                 # noqa: E402
 
 
-def _vsnprintf(mc, buf, count, fmt, va, *_):
-    """The CRT's _vsnprintf for the one format the engine gives it here
-    ("%ld", 0097cf80 from 0097d840); anything else is an oracle error."""
-    f = machine._cstr(mc, fmt)
-    if f != b'%ld':
-        raise oracle_lib.OracleError(f'_vsnprintf: format {f!r} not modelled')
-    text = str(machine.s32(mc.u32(va))).encode()
-    if len(text) < count:
-        mc.write(buf, text + b'\0')
-        return len(text)
-    mc.write(buf, text[:count])
-    return 0xffffffff
-
-
-machine.CRT.setdefault('_vsnprintf', _vsnprintf)
-
 SMALL_INTS, YEARS, EMPTY_STRING = 0x00eed77c, 0x00eecff8, 0x00eedc3c
 FMT_LONG = 0x00aced94
 
 
 def int_strings(mc):
-    """The STRINGs the game makes at start-up (static constructors the
-    match snapshots do not hold): -99 .. 99, 1950 .. 2010 and the empty
-    STRING, each made by the original's constructor from its decimal."""
-    buf = mc.alloc(16)
-
-    def make(at, text):
-        mc.write(buf, text + b'\0')
-        mc.call(H.F(0x0097cd70), [buf], ecx=at)
-    for v in range(-99, 100):
-        make(SMALL_INTS + 12 * v, str(v).encode())
-    for y in range(1950, 2011):
-        make(YEARS + 12 * (y - 1950), str(y).encode())
-    make(EMPTY_STRING, b'')
+    """The STRINGs the game makes at start-up and the match snapshots do
+    not hold (taken before the replay ran these constructors): the empty
+    STRING, -99 .. 99 and 1950 .. 2010, made by the game's own static
+    constructors in their start-up order (replay_pkm.run_static_ctors)."""
+    import replay_pkm
+    replay_pkm.run_static_ctors(mc)
 
 
 class StrWorld(H.SnapH):
@@ -1501,6 +1478,7 @@ def write_real(fns):
     from check_samples import Checker, world
     want = {f'{f:08x}' for f in fns}
     ck = Checker()
+    rerecorded = collections.defaultdict(collections.Counter)
     stats = collections.defaultdict(lambda: [0, 0, None])
     out = collections.defaultdict(list)
     docs = []
@@ -1514,6 +1492,9 @@ def write_real(fns):
         for c in [c for c in doc['cases'] if c['calls'][0]['fn'] in want]:
             fn = c['calls'][0]['fn']
             try:
+                if fn in STATIC_SAMPLES:
+                    c, fresh = rerecord(ck, w, c, doc['world_ref'])
+                    rerecorded[fn][fresh] += 1
                 why = ck.run(w, c, doc['world_ref'])
             except check_samples.OracleError as e:
                 why = str(e)[:100]
@@ -1553,9 +1534,80 @@ def write_real(fns):
         doc = {'format': 2, 'exe': '4.1.5', 'group': group, 'world_ref': f'match-samples/{ref}', 'cases': cases}
         with open(os.path.join(oracle_lib.OUT, group + '.json'), 'w') as fh:
             json.dump(doc, fh, separators=(',', ':'))
+    for fn, n in sorted(rerecorded.items()):
+        print(f'{fn}: with the static STRINGs, {n[False]} as traced, {n[True]} re-recorded')
     for fn in sorted(want):
         ok, bad, why = stats[fn]
         print(f'{fn}: {ok} reproduce, {bad} do not' + (f' (first: {why})' if why else ''))
+
+
+# Samples traced before the replay ran the static STRING constructors
+# (replay_pkm.STATIC_CTORS_415, 2026-12-07): their worlds hold none of the
+# STRINGs, and the trace's _vsnprintf was a no-op, so a call that reached
+# them recorded garbage. Each case of these functions gets the
+# constructors' changes, made by running them on the case's entry state,
+# appended to its writes, and is recorded again by the original.
+STATIC_SAMPLES = {'008d3900'}
+
+
+class _Entry(Exception):
+    pass
+
+
+def rerecord(ck, w, c, ref):
+    """(case, re-recorded?): c with the static constructors' changes on its
+    entry state, and the original's result on that state (return value and
+    changes); re-recorded is False when the result equals the traced one."""
+    import replay_pkm
+    from check_samples import image
+    from trace_match import page_diff
+    mc = ck.machine(w, ref)
+    lo = w['image_base']
+    n_img = len(image(w['image_file']))
+    snap = lambda: (mc.read(machine.HEAP, mc.brk - machine.HEAP), mc.read(lo, n_img))
+    stack = [(a, len(bytes.fromhex(hx))) for a, hx in c['writes'] if machine.STACK <= a < machine.STACK + machine.STACK_SIZE]
+    box = {}
+
+    def ctors(addr, *a, **k):
+        h0, i0 = snap()
+        sizes = dict(mc.sizes)
+        replay_pkm.run_static_ctors(mc)
+        h1, i1 = snap()
+        box['runs'] = page_diff(h0, h1, machine.HEAP) + page_diff(i0, i1, lo)
+        # blocks the constructors' pools took from the heap (a pool whose
+        # slots are full gets a new block): the case starts above them
+        box['brk'] = mc.brk
+        box['sizes'] = sorted([a, n] for a, n in mc.sizes.items() if sizes.get(a) != n)
+        raise _Entry
+
+    def record(addr, *a, **k):
+        h0, i0 = snap()
+        s0 = [(sa, mc.read(sa, n)) for sa, n in stack]
+        eax, edx = type(mc).call(mc, addr, *a, **k)
+        h1, i1 = snap()
+        got = page_diff(h0, h1, machine.HEAP) + page_diff(i0, i1, lo)
+        for sa, b in s0:
+            got += oracle_lib.diff(b, mc.read(sa, len(b)), sa)
+        box['eax'], box['got'] = eax, got
+        return eax, edx
+    for hook in (ctors, record):
+        mc.call = hook
+        try:
+            ck.run(w, c if hook is ctors else c2, ref)
+        except _Entry:
+            pass
+        finally:
+            del mc.call
+        if hook is ctors:
+            c2 = dict(c, writes=list(c['writes']) + [[a, hx] for a, hx in box['runs']], brk=box['brk'],
+                      sizes=sorted(list(c.get('sizes', [])) + box['sizes']))
+    norm = lambda runs: sorted(oracle_lib.merge(sorted([a, hx] for a, hx in runs)))
+    ret = machine.s32(box['eax'])
+    fresh = ret != c['calls'][0]['ret'] or norm(box['got']) != norm(c['changes'])
+    c2['calls'] = [dict(c['calls'][0], ret=ret)]
+    c2['eax'] = box['eax']
+    c2['changes'] = norm(box['got'])
+    return c2, fresh
 
 
 PADDED_OWN_SQUAD = {'0095dc60'}

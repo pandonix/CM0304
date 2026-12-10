@@ -7,8 +7,11 @@ else of the game runs.
 
 Imports are trapped. A few CRT functions have stand-ins (CRT below) that the
 JS port mirrors exactly in src/core/crt.js: a bump allocator (so both sides
-hand out the same addresses), memmove, strcoll and wcscoll. Any other import stops
-the call with an error instead of being faked.
+hand out the same addresses), memmove, strcoll and wcscoll; _vsnprintf and
+sprintf for the integer, char and string conversions (msvcr71's results,
+checked against the DLL's code; 0097cf80 formats "%ld" with it, the src/core
+ports do the same in place); __dllonexit, which registers nothing. Any other
+import stops the call with an error instead of being faked.
 """
 import os
 import struct
@@ -256,7 +259,119 @@ def _wcscoll(mc, a, b, *_):
     return 0 if x == y else (-1 if x < y else 1)
 
 
+def _format(mc, fmt, va):
+    """The text msvcr71's printf family makes of the char format at fmt
+    with its arguments from va (a va_list: 4-byte slots). Only the integer,
+    char and string conversions; anything else stops the call (an oracle
+    error), so an unmodelled format is never silently wrong."""
+    f = _cstr(mc, fmt)
+    out = bytearray()
+    i = 0
+
+    def arg():
+        nonlocal va
+        v = mc.u32(va)
+        va += 4
+        return v
+    while i < len(f):
+        c = f[i]
+        i += 1
+        if c != 0x25:
+            out.append(c)
+            continue
+        flags = set()
+        while i < len(f) and chr(f[i]) in '-+ #0':
+            flags.add(chr(f[i]))
+            i += 1
+        width = 0
+        if i < len(f) and f[i] == 0x2a:
+            width = s32(arg())
+            if width < 0:
+                flags.add('-')
+                width = -width
+            i += 1
+        while i < len(f) and 0x30 <= f[i] <= 0x39:
+            width = width * 10 + f[i] - 0x30
+            i += 1
+        prec = None
+        if i < len(f) and f[i] == 0x2e:
+            i += 1
+            prec = 0
+            if i < len(f) and f[i] == 0x2a:
+                prec = s32(arg())
+                prec = None if prec < 0 else prec
+                i += 1
+            while i < len(f) and 0x30 <= f[i] <= 0x39:
+                prec = prec * 10 + f[i] - 0x30
+                i += 1
+        while i < len(f) and chr(f[i]) in 'lh':
+            i += 1
+        if i >= len(f):
+            break
+        conv = chr(f[i])
+        i += 1
+        if conv == '%':
+            out.append(0x25)
+            continue
+        if conv in 'diuxXo':
+            v = arg()
+            if conv in 'di':
+                v = s32(v)
+            neg = v < 0
+            digits = {'o': '%o', 'x': '%x', 'X': '%X'}.get(conv, '%d') % abs(v)
+            if prec is not None:
+                digits = '' if prec == 0 and v == 0 else digits.rjust(prec, '0')
+            pre = ''
+            if conv in 'di':
+                pre = '-' if neg else '+' if '+' in flags else ' ' if ' ' in flags else ''
+            elif '#' in flags and v:
+                pre = {'x': '0x', 'X': '0X', 'o': '0'}.get(conv, '')
+            body = digits
+            if '0' in flags and '-' not in flags and prec is None:
+                body = digits.rjust(width - len(pre), '0')
+            text = (pre + body).encode()
+        elif conv == 'c':
+            text = bytes([arg() & 0xff])
+        elif conv == 's':
+            p = arg()
+            text = _cstr(mc, p) if p else b'(null)'
+            if prec is not None:
+                text = text[:prec]
+        else:
+            raise OracleError(f'printf conversion %{conv} not modelled (format {f!r})')
+        pad = b' ' * max(0, width - len(text))
+        out += text + pad if '-' in flags else pad + text
+    return bytes(out)
+
+
+def _vsnprintf(mc, buf, count, fmt, va, *_):
+    """msvcr71 _vsnprintf: at most count chars; the 0 only when there is
+    room for it; returns the length, or -1 when the text was cut (checked
+    against the DLL's own code, which wholematch_probe can run)."""
+    text = _format(mc, fmt, va)
+    if len(text) < count:
+        mc.write(buf, text + b'\0')
+        return len(text)
+    if count:
+        mc.write(buf, text[:count])
+    return len(text) if len(text) == count else 0xffffffff
+
+
+def _sprintf(mc, buf, fmt, *_):
+    # cdecl varargs: the arguments follow fmt on the stack
+    esp = mc.uc.reg_read(UC_X86_REG_ESP)
+    text = _format(mc, fmt, esp + 12)
+    mc.write(buf, text + b'\0')
+    return len(text)
+
+
 CRT = {
+    # A static object's destructor registration (from 00a40140, _atexit):
+    # nothing runs exit handlers here. 0 as wholematch_probe has always
+    # answered it; the callers drop the result.
+    '__dllonexit': lambda mc, *_: 0,
+    '_vsnprintf': _vsnprintf,
+    'sprintf': _sprintf,
     'malloc': lambda mc, n, *_: mc.alloc(n),
     'calloc': lambda mc, k, n, *_: mc.alloc(k * n),
     'realloc': _realloc,

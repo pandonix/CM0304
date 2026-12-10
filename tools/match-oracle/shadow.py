@@ -732,7 +732,8 @@ class Shadow:
             return
         if any(nm not in ('malloc', 'calloc', 'realloc', 'free', 'memmove', 'strcoll', 'wcscoll',
                           'qsort', 'bsearch', '_CIpow', '_CIasin', 'modf', '__RTDynamicCast',
-                          '__dllonexit')                 # static-local initialisers: no effect on memory a port sees
+                          '__dllonexit',                 # static-local initialisers: no effect on memory a port sees
+                          '_vsnprintf')                  # machine.CRT's msvcr71 model (0097cf80's "%ld")
                for nm in ck.import_names):
             reason = 'calls other imports'
             self.unchecked[(fn, reason)] += 1

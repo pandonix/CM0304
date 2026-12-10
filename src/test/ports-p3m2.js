@@ -8,8 +8,8 @@ const { withLog } = require('./ports-p3m3.js');
 
 const PORTS = {
   '008d1e30': (m, ecx) => OM.shownCondition(m, ecx),  // 4.1.0 008c78e0
-  '00963b40': (m, ecx) => withLog(m, m.u32(ecx + 0x62c), () => OM.talkUp(m, ecx)),  // 4.1.0 009577e0
-  '00963d20': (m, ecx) => withLog(m, m.u32(ecx + 0x62c), () => OM.talkDown(m, ecx)),  // 4.1.0 009579c0
+  '00963b40': (m, ecx) => withLog(m, () => m.u32(ecx + 0x62c), () => OM.talkUp(m, ecx)),  // 4.1.0 009577e0
+  '00963d20': (m, ecx) => withLog(m, () => m.u32(ecx + 0x62c), () => OM.talkDown(m, ecx)),  // 4.1.0 009579c0
   '00972850': (m, ecx) => OM.linesmanRun(m, ecx),  // 4.1.0 00965f10
   '00972ad0': (m, ecx) => OM.refereeRun(m, ecx),  // 4.1.0 00966190
   '008ce980': (m, ecx, [saved]) => OM.shotOutcome(m, ecx, saved),  // 4.1.0 008c4430
