@@ -33,13 +33,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from machine import HEAP, STACK, STACK_SIZE, OracleError, s32  # noqa: E402
+from machine import HEAP, HEAP_SIZE, STACK, STACK_SIZE, OracleError, s32  # noqa: E402
 import oracle_lib  # noqa: E402
 from trace_match import page_diff  # noqa: E402
 import check_samples as CS  # noqa: E402  (sets the 4.1.5 target)
-from unicorn import UC_HOOK_MEM_READ  # noqa: E402
+from unicorn import UC_HOOK_MEM_READ, UC_HOOK_MEM_WRITE  # noqa: E402
 
 FIX = os.path.join(CS.ROOT, 'copy', 'fixtures', 'match')
+PAGE = 0x1000
 
 # History record padding, left out of the comparison as src/io/shadow-run.js
 # does (PADDED_FNS / SQUAD_PADDED_FNS there; keep the two in step): the path
@@ -262,6 +263,18 @@ class Reader(CS.Checker):
         self.hooked = set()
         self.on = False
         self.reads = set()
+        # Writes at or past the heap end (P3-FX2). The fixture generators
+        # record a case's changes from the pages it wrote, wherever in the
+        # heap mapping they are, so a write past the break (an object the
+        # fuzzed state points at beyond the world's heap) is among the
+        # changes; the comparison must see it too. `fence` is the case's
+        # heap end at entry, `wpages` the heap pages written past it, and
+        # `stray` (per machine) the pages written past it by earlier cases,
+        # zeroed before the next case so every case starts from the
+        # generator's memory: the world, then zeros.
+        self.fence = HEAP
+        self.wpages = set()
+        self.stray = {}
 
     def hook(self, mc):
         if id(mc) in self.hooked:
@@ -271,6 +284,22 @@ class Reader(CS.Checker):
             if self.on and not (STACK <= addr < STACK + STACK_SIZE):
                 self.reads.update(range(addr, addr + size))
         mc.uc.hook_add(UC_HOOK_MEM_READ, h)
+
+        def hw(uc, acc, addr, size, val, _):
+            if self.on and addr + size > self.fence and HEAP <= addr < HEAP + HEAP_SIZE:
+                self.wpages.add(addr >> 12)
+                self.wpages.add((addr + size - 1) >> 12)
+        mc.uc.hook_add(UC_HOOK_MEM_WRITE, hw, begin=HEAP, end=HEAP + HEAP_SIZE - 1)
+        # the machine's Python stand-ins (realloc's copy, memmove) write with
+        # mc.write, which the hook does not see
+        plain = mc.write
+
+        def write(addr, data):
+            plain(addr, data)
+            n = len(data)
+            if self.on and n and addr + n > self.fence and HEAP <= addr < HEAP + HEAP_SIZE:
+                self.wpages.update(range(addr >> 12, ((addr + n - 1) >> 12) + 1))
+        mc.write = write
         # Unicorn instruments only blocks translated after a hook is added:
         # a replay machine (sample worlds) has already run the STRING and
         # CRT code while it was built, so its cached blocks must go.
@@ -291,6 +320,8 @@ class Reader(CS.Checker):
             b = bytes.fromhex(hx)
             img[a - lo:a - lo + len(b)] = b
         mc.write(lo, bytes(img))
+        for p in sorted(self.stray.pop(id(mc), ())):
+            mc.write(p << 12, bytes(PAGE))
         heap = w['heap']
         mc.write(HEAP, heap)
         top = getattr(mc, 'high_water', mc.brk)
@@ -300,13 +331,20 @@ class Reader(CS.Checker):
         mc.sizes = {a: n for a, n in w['sizes']}
         mc.sizes.update({a: n for a, n in case.get('sizes', [])})
         mc.write(STACK, bytes(STACK_SIZE))
+        # heap and world bytes below `fence` are compared as read; past it
+        # memory is zeros (see __init__) plus the case's own writes
+        fence = max(mc.brk, HEAP + len(heap))
         stack_runs = []
+        past = {}                 # the case's own bytes at or past the heap end
         for a, hx in case['writes']:
             b = bytes.fromhex(hx)
             mc.write(a, b)
             if STACK <= a < STACK + STACK_SIZE:
                 stack_runs.append((a, len(b)))
-        before_heap = mc.read(HEAP, mc.brk - HEAP)
+            for k, v in enumerate(b):
+                if fence <= a + k < HEAP + HEAP_SIZE:
+                    past[a + k] = v
+        before_heap = mc.read(HEAP, fence - HEAP)
         before_img = mc.read(lo, len(img))
         before_stack = [(a, mc.read(a, n)) for a, n in stack_runs]
         sp, align = (min(a for a, _ in stack_runs) - 0x10 if stack_runs else None), True
@@ -318,6 +356,7 @@ class Reader(CS.Checker):
         pad = padding(mc, case['calls'][0])
         mc.high_water = max(mc.brk, case.get('brk', 0))
         self.reads = set()
+        self.fence, self.wpages = fence, set()
         self.on = True
         try:
             for i, call in enumerate(case['calls']):
@@ -330,14 +369,26 @@ class Reader(CS.Checker):
                     return f'call {i} returned {s32(eax)}, recorded {call["ret"]}', None
         finally:
             self.on = False
+            self.stray.setdefault(id(mc), set()).update(self.wpages)
         mc.high_water = max(mc.high_water, mc.brk)
-        got = (page_diff(before_heap, mc.read(HEAP, mc.brk - HEAP), HEAP)
+        got = (page_diff(before_heap, mc.read(HEAP, fence - HEAP), HEAP)
                + page_diff(before_img, mc.read(lo, len(img)), lo))
+        # Past the entry heap end: the blocks the case allocated and every
+        # page it wrote beyond them, against zeros plus the case's own bytes.
+        tail = set(self.wpages) | set(range(fence >> 12, ((max(mc.brk, fence) + PAGE - 1) >> 12)))
+        for p in sorted(tail):
+            a0, a1 = max(p << 12, fence), min((p + 1) << 12, HEAP + HEAP_SIZE)
+            if a0 >= a1:
+                continue
+            was = bytes(past.get(a, 0) for a in range(a0, a1)) if past else bytes(a1 - a0)
+            got += oracle_lib.diff(was, mc.read(a0, a1 - a0), a0)
         for a, b in before_stack:
             got += oracle_lib.diff(b, mc.read(a, len(b)), a)
         def before(a):
             if HEAP <= a < HEAP + len(before_heap):
                 return before_heap[a - HEAP]
+            if fence <= a < HEAP + HEAP_SIZE:
+                return past.get(a, 0)
             if lo <= a < lo + len(before_img):
                 return before_img[a - lo]
             for s0, b in before_stack:

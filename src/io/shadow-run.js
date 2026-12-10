@@ -46,15 +46,25 @@ class Untracked extends Error {
 // Paged memory with the Mem API the ports use (src/core/mem.js). `base`
 // maps page number -> the page as the original saw it at the call's entry;
 // writes go to copies (`dirty`).
+//
+// Views: as with Mem (P3-FX1), a port may overlay locals with
+// `Object.create(m)` and allocate through that view or a view of it. The
+// allocator state (heap end `brk`, block sizes) therefore lives in one
+// `arena` object owned by this PagedMem; `brk` and `sizes` are accessors
+// over it, so no view can keep a stale heap end of its own (P3-FX2). Byte
+// access does not touch the arena.
 class PagedMem {
   constructor(base, brk, sizes) {
     this.base = base;
     this.dirty = new Map();
     this.untrackedWrites = new Set();
-    this.brk = brk >>> 0;
-    this.sizes = new Map(sizes);
+    this.arena = { brk: brk >>> 0, sizes: new Map(sizes) };
     this.hooks = {};
   }
+  get brk() { return this.arena.brk; }
+  set brk(v) { this.arena.brk = v >>> 0; }
+  get sizes() { return this.arena.sizes; }
+  set sizes(v) { this.arena.sizes = v; }
   rpage(p) {
     const d = this.dirty.get(p);
     if (d) return d;
@@ -98,16 +108,17 @@ class PagedMem {
     this.w8(a, v); this.w8(a + 1, v >>> 8); this.w8(a + 2, v >>> 16); this.w8(a + 3, v >>> 24);
   }
   malloc(size) {
-    const addr = this.brk;
-    this.brk = (this.brk + ((Math.max(size, 1) + 15) & ~15)) >>> 0;
-    this.sizes.set(addr, size);
+    const a = this.arena;
+    const addr = a.brk;
+    a.brk = (addr + ((Math.max(size, 1) + 15) & ~15)) >>> 0;
+    a.sizes.set(addr, size);
     return addr;
   }
   alloc(size) { return this.malloc(size); }
   realloc(p, size) {
     if (p === 0) return this.malloc(size);
     const q = this.malloc(size);
-    const k = Math.min(this.sizes.get(p >>> 0) || 0, size);
+    const k = Math.min(this.arena.sizes.get(p >>> 0) || 0, size);
     if (k) this.copy(q, p, k);
     return q;
   }
