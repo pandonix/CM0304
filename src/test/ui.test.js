@@ -191,7 +191,7 @@ test('commentary colours: acting team, <Y>, <R>, <O>; out-of-range variant uses 
   assert.strictEqual(b.lines[0].text, 'Smith 跑动', 'Chinese has one variant: index 1 falls back to 0');
   assert.deepStrictEqual(b.lines[0].bg, [240, 240, 0]);
   const c = C.format({ key: 'EVENT_TWO', variant: 0, team: 0, args: {} }, db, teams);
-  assert.deepStrictEqual(c.lines.map(l => [l.text, l.bg]), [['Home 进球!', [200, 0, 0]], ['对 Away FC 不利', [240, 240, 0]], ['完了', [224, 0, 0]]]);
+  assert.deepStrictEqual(c.lines.map(l => [l.text, l.bg]), [['HOME 进球!', [200, 0, 0]], ['对 Away 不利', [240, 240, 0]], ['完了', [224, 0, 0]]]);
   assert.strictEqual(c.importance, 2);
   assert.strictEqual(C.format({ key: 'EVENT_NONE', variant: 0, team: 0 }, db, teams), null);
 });

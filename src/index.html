@@ -65,7 +65,7 @@
     loadFont(function () {
       var rec = framesName ? window.CM_MATCH_FRAMES : null;
       if (framesName && !rec) console.error('missing recording copy/match-frames/' + framesName + '.js');
-      var driver = rec ? CMFrameDriver.create(rec, { rate: Number(params.get('rate')) || 10 })
+      var driver = rec ? CMFrameDriver.create(rec, { rate: Number(params.get('rate')) || 0 })
         : CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
       // ?kits=ffffff,00208a: home and away background colours (QA against
       // recordings of other clubs; mock driver only).

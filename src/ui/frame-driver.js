@@ -5,20 +5,24 @@
 //
 // What the recording gives is exact engine state per tick: positions, ball,
 // holder, officials, people beside the pitch, score, clock, state bits, the
-// teams' dot colours after the kit choice, names, shirt numbers and the turf
-// inputs. What it does not carry (yet) is the engine's commentary and match
-// statistics; the driver derives a few incidents (goals from the score,
-// substitutions and men leaving from the slot owners) and says the matching
-// commentary keys so the commentary bar shows something real-timed.
+// teams' dot colours after the kit choice, names, shirt numbers, the turf
+// inputs, and (V7) the engine's own commentary list, the MATCH_STATS team
+// and player records, the incident list and the action-zone tables. An
+// older recording without those falls back to commentary keys derived from
+// the score and the slot owners.
 //
-// Time: one recorded frame per engine tick. The clock (MATCH +0xac) advances
-// 320 per match minute and stands still in stoppages, while ticks go on, so
-// playback walks ticks: `rate` match seconds per real second at speed 1 means
-// rate * 320 / 60 ticks per second.
+// Time: one recorded frame per engine tick. In the live 2D view the pitch
+// controller (0059ceb0, view mode 3) steps the match one tick each time its
+// timer fires and re-arms the timer with 1 ms (00998fe0), so ticks come at
+// the rate of the Windows tick count, 64 per second; the 4.1.5 recordings
+// show about 12 match seconds per real second, which is what 64 ticks give
+// at 320 clock units a minute. The speed setting does not change that rate:
+// it divides the commentary times (0059a880), see match-screen.js.
 (function (root) {
   'use strict';
 
   const CLOCK_PER_MINUTE = 320;
+  const TICKS_PER_SECOND = 64;
   const S_FIRST_HALF = 0x40, S_SECOND_HALF = 0x80, S_FINISHED = 0x8000000;
 
   // Display height of a person from the byte the pitch controller reads
@@ -32,42 +36,110 @@
   }
   const rgbOf = c => [(c >>> 16) & 255, (c >>> 8) & 255, c & 255];
 
+  // MATCH_PLAYER_STATS bytes (offset - 0x0c in a recorded row) behind each
+  // panel column: the stat getter 008c1bf0 (column ids of panels.js).
+  const PLAYER_BYTES = {
+    pass_att: 0x32, pass_cmp: 0x33, key_passes: 0x34, tck_att: 0x35, tck_won: 0x36, key_tackles: 0x37,
+    hea_att: 0x38, hea_won: 0x39, key_headers: 0x3a, assists: 0x14, shots: 0x12, on_target: 0x13,
+    interceptions: 0x3b, runs: 0x15, offsides: 0x18, fouls: 0x16, fouled: 0x17, rating: 0x22, goals: 0x0e,
+  };
+  // Condition (008c1bc0): the signed byte +0x0d times 3 / 5, plus 40, kept to 1..100.
+  function condition(raw) {
+    const b = raw << 24 >> 24;
+    const v = ((Math.trunc(b * 3 / 5) + 40) << 24) >> 24;
+    return v > 100 ? 100 : v < 1 ? 1 : v;
+  }
+  // Name colour flags of an icon (00595c80, run when the commentary bar
+  // changes): 4 (red) when the player is sent off (+0x1a) or has two
+  // bookings (+0x19 == 2); 2 (yellow) for any other non-zero booking count.
+  function cardFlags(pr) {
+    if (!pr) return 0;
+    const yellow = pr[0x19 - 0x0c], off = pr[0x1a - 0x0c];
+    if (off || yellow === 2) return 4;
+    return yellow ? 2 : 0;
+  }
+  // Team counts (record row: bytes +0x08..+0x19, then the shorts +0x1a..
+  // +0x28) as the match stats panel reads them (005b2310).
+  function teamStats(c) {
+    return {
+      shots: c[9], on_target: c[10], corners: c[11], free_kicks: c[12], throw_ins: c[13], fouls: c[14],
+      offsides: c[15], yellow: c[16], red: c[17],
+      crosses: [c[18], c[19]], passes: [c[20], c[21]], tackles: [c[22], c[23]], headers: [c[24], c[25]],
+    };
+  }
+  // Action zones (00594810): labels from MATCH_STATS +0x78 / +0x8c / +0xa0
+  // (008c25d0: a * 100 / sum truncated, the third 100 minus the others,
+  // all 0 when nothing was counted), bars from each team's table k at
+  // +0x2c + 0x14 k (008c36f0 / 008c26e0: home * 100 / (home + away),
+  // 50 when both are 0). Period 1, 2: entries 1, 2; extra time: 3 + 4;
+  // whole match: entry 0.
+  function zonesOf(row, period) {
+    const pick = (tab, k) => (period === 3 ? tab[k * 5 + 3] + tab[k * 5 + 4] : tab[k * 5 + (period === 4 ? 0 : period)]);
+    const [, ms, ts] = row;
+    const a = pick(ms, 0), b = pick(ms, 1), c = pick(ms, 2), sum = a + b + c;
+    let play = [0, 0, 0];
+    if (sum) {
+      const pa = Math.trunc(a * 100 / sum), pb = Math.trunc(b * 100 / sum);
+      play = [pa, pb, 100 - pa - pb];
+    }
+    const home = [1, 2, 3].map(k => {
+      const h = pick(ts[0], k), w = pick(ts[1], k);
+      return h === 0 && w === 0 ? 50 : Math.trunc(h * 100 / (h + w));
+    });
+    return { play, home };
+  }
+  // Incident kinds (MATCH_INCIDENT +6) the incident panel knows.
+  const INCIDENT_TYPE = { 1: 'goal', 2: 'own_goal', 3: 'penalty', 4: 'missed_penalty', 5: 'red', 6: 'injury',
+    7: 'shootout_scored', 8: 'shootout_missed' };
+
   function create(doc, opts) {
     opts = opts || {};
     const F = doc.frames;
     const nf = doc.frameFields.length, np = doc.personFields.length;
     const people = [];
+    const hasEngine = Array.isArray(doc.events);
     const teams = doc.teams.map((t, side) => {
       const squad = t.squad.map(q => {
         const p = { id: 'p' + q.index, index: q.index, num: q.shirt, name: q.name || q.surname || String(q.shirt),
-          surname: q.surname || q.name, pos: q.keeper ? 'GK' : '', rating: null, shots: 0, goals: 0, played: q.squad < 11, captain: false };
+          surname: q.surname || q.name, pos: q.keeper ? 'GK' : '', rating: null, shots: 0, goals: 0, played: q.squad < 11, captain: false,
+          uid: q.uid, fullName: !!q.fullName, nameSeed: q.nameSeed | 0, statsSlot: q.statsSlot == null ? -1 : q.statsSlot };
         people[q.index] = p;
         return p;
       });
       const name = t.name || (side ? 'Away' : 'Home');
+      const cc = doc.commentaryColours && doc.commentaryColours[side];
       return {
         name, short: t.short || name,
-        // Commentary colours: the team's number and fill colours.
-        fg: rgbOf(t.kit.text), bg: rgbOf(t.kit.fill),
+        // Commentary colours: the team's pair in MATCH_STATS when recorded
+        // (team stats +0x7c text, +0x84 background), else the dot colours.
+        fg: rgbOf(cc && (cc.fg || cc.bg) ? cc.fg : t.kit.text), bg: rgbOf(cc && (cc.fg || cc.bg) ? cc.bg : t.kit.fill),
         kit: t.kit, gk: t.gk,
         players: squad.filter(p => p.played), bench: squad.filter(p => !p.played), squad,
       };
+    });
+    // Player-stats slot -> person, by the uid each slot holds.
+    const bySlot = [0, 1].map(side => {
+      const m = {};
+      teams[side].squad.forEach(p => { if (p.statsSlot >= 0) m[p.statsSlot] = p; });
+      ((doc.statsSlots || [])[side] || []).forEach((uid, k) => { if (m[k] == null) { const p = teams[side].squad.find(q => q.uid === uid); if (p) m[k] = p; } });
+      return m;
     });
 
     const listeners = {};
     const emit = (type, payload) => (listeners[type] || []).forEach(fn => fn(payload));
     const fx = doc.turf || {};
+    const blank = () => ({ shots: 0, on_target: 0, corners: 0, free_kicks: 0, throw_ins: 0, fouls: 0, offsides: 0, yellow: 0, red: 0,
+      possession: 50, passes: [0, 0], crosses: [0, 0], tackles: [0, 0], headers: [0, 0] });
     const st = {
       time: 0, half: 0, running: false, speed: 1, mode: 0, finished: false,
       score: [0, 0], incidents: [], report: [], last5: [50, 50],
-      stats: [0, 1].map(() => ({ shots: 0, on_target: 0, corners: 0, free_kicks: 0, throw_ins: 0, fouls: 0, offsides: 0, yellow: 0, red: 0,
-        possession: 50, passes: [0, 0], crosses: [0, 0], tackles: [0, 0], headers: [0, 0] })),
+      stats: [blank(), blank()],
       fixture: {
         competition: '', competitionShort: '', siDate: doc.siDate, referee: doc.referee || '', venue: '',
         attendance: doc.crowd, condition: fx.condition, covered: fx.covered, capacity: fx.capacity, temperature: fx.temperature,
       },
-      halfTimeScore: null, zones: [[33, 34, 33], [33, 34, 33]], latest: [], table: [], tableZones: {},
-      recorded: { source: doc.source, frames: F.length, check: doc.check },
+      halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [], table: [], tableZones: {},
+      recorded: { source: doc.source, frames: F.length, check: doc.check, saveCheck: doc.saveCheck || null, events: hasEngine ? doc.events.length : 0 },
     };
 
     // Slot owners (22 pitch slots -> person index) as of a frame index.
@@ -96,10 +168,9 @@
           const o = off[j];
           p.played = true; p.used = true;
           if (o) o.subbedOff = true;
-          incident('substitution', side, p, o || null);
-          say('EVENT_SUBSTITUTION', side, { p1: p.surname, p2: o ? o.surname : '' });
+          emit('incident', { type: 'substitution', team: side, minute: Math.floor(st.time / 60) + 1, player: p.name, player2: o ? o.name : null });
+          if (!hasEngine) say('EVENT_SUBSTITUTION', side, { p1: p.surname, p2: o ? o.surname : '' });
         });
-        off.slice(on.length).forEach(o => incident('off', side, o));
       }
     }
     // The people beside the pitch as of a tick (recorded when they change).
@@ -109,42 +180,113 @@
       while (sidelineAt + 1 < sideline.length && sideline[sidelineAt + 1][0] <= tick) sidelineAt++;
       return sidelineAt >= 0 ? sideline[sidelineAt][1] : [];
     }
-
-    function incident(type, side, player, player2) {
-      const inc = { type, team: side, minute: Math.floor(st.time / 60) + 1, player: player ? player.name : null, player2: player2 ? player2.name : null };
-      st.incidents.push(inc);
-      emit('incident', inc);
+    // Squad members who have left the pitch (substituted, sent off): the
+    // icon list holds the whole squad (00595770), so they stay drawn where
+    // the engine puts them.
+    const gone = doc.gone || [];
+    let goneAt = -1;
+    function goneFor(tick) {
+      while (goneAt + 1 < gone.length && gone[goneAt + 1][0] <= tick) goneAt++;
+      return goneAt >= 0 ? gone[goneAt][1] : [];
     }
+
     function say(key, side, args) {
       const ev = { key, team: side, variant: 0, args: args || {}, time: st.time };
       st.report.push(ev);
       emit('commentary', ev);
     }
 
+    // ------------------------------------------- engine commentary ---
+    // A record: [id, variant, tick, time, slot1, side1, slot2, side2, value,
+    // byte, person1, person2]. 008ecb60 names a person in full when his
+    // +0x784 is set or (his +8 - the record's tick) % 5 == 0, else by
+    // surname.
+    const EV = doc.events || [];
+    let evAt = 0;
+    const nameFor = (pi, tick) => {
+      const p = pi >= 0 ? people[pi] : null;
+      if (!p) return '';
+      return p.fullName || (p.nameSeed - tick) % 5 === 0 ? p.name : p.surname;
+    };
+    function engineEvent(r) {
+      const [id, variant, tick, , , side1, , side2, value, byte, p1, p2] = r;
+      const t1 = side1 === 0 || side1 === 1 ? teams[side1] : null, t2 = side2 === 0 || side2 === 1 ? teams[side2] : null;
+      return {
+        code: id, variant, team: side1 === 0 ? 0 : 1, side1, side2, tick, byte,
+        time: st.time,
+        args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value },
+      };
+    }
+    function emitEvents(tick) {
+      while (evAt < EV.length && EV[evAt][2] <= tick) {
+        const ev = engineEvent(EV[evAt++]);
+        st.report.push(ev);
+        emit('commentary', ev);
+      }
+    }
+
+    // ---------------------------------------------- engine statistics ---
+    const TS = doc.teamStats || [], PS = doc.playerStats || [], IN = doc.incidents || [], ZN = doc.zones || [];
+    const at = { ts: 0, ps: 0, inc: 0, zn: 0 };
+    const statsRow = [{}, {}];
+    const nameOfSlot = (side, slot) => { const p = bySlot[side] && bySlot[side][slot]; return p ? p.name : ''; };
+    function applyStats(tick) {
+      while (at.ts < TS.length && TS[at.ts][0] <= tick) { const [, side, c] = TS[at.ts++]; Object.assign(st.stats[side], teamStats(c)); }
+      while (at.ps < PS.length && PS[at.ps][0] <= tick) {
+        const [, side, slot, pr] = PS[at.ps++];
+        statsRow[side][slot] = pr;
+        const p = bySlot[side][slot];
+        if (!p) continue;
+        for (const k in PLAYER_BYTES) p[k] = pr[PLAYER_BYTES[k] - 0x0c];
+        p.condition = condition(pr[0x0d - 0x0c]);
+        p.yellow = pr[0x19 - 0x0c]; p.red = pr[0x1a - 0x0c] ? 1 : 0;
+        p.cardFlags = cardFlags(pr);
+      }
+      let changed = false;
+      while (at.inc < IN.length && IN[at.inc][0] <= tick) { changed = true; at.inc++; }
+      if (changed) {
+        const list = IN[at.inc - 1][1];
+        const before = st.incidents.length;
+        st.incidents = list.filter(i => INCIDENT_TYPE[i[2]]).map(i => ({
+          type: INCIDENT_TYPE[i[2]], team: i[0], minute: i[4], step: i[3], player: nameOfSlot(i[0], i[1]) }));
+        st.incidents.slice(before).forEach(inc => emit('incident', inc));
+      }
+      while (at.zn < ZN.length && ZN[at.zn][0] <= tick) at.zn++;
+      if (at.zn) st.zones = zonesOf(ZN[at.zn - 1], st.half >= 3 ? 3 : st.half === 2 ? 2 : 1);
+    }
+
     let cur = 0;                       // frame index shown
     let pos = 0;                       // fractional tick cursor
-    const at = (i, k) => F[i][k];
+    const frameAt = (i, k) => F[i][k];
     function step(i) {
       const row = F[i];
       const clock = row[1], state = row[2] >>> 0;
       st.time = clock * 60 / CLOCK_PER_MINUTE;
       applyLineup(i === 0 ? 0 : row[0]);
-      if (i === 0) say('EVENT_KICK_OFF', 0, { t: teams[0].name });
+      if (hasEngine) { applyStats(row[0]); emitEvents(row[0]); }
+      else if (i === 0) say('EVENT_KICK_OFF', 0, { t: teams[0].name });
       const half = state & S_SECOND_HALF ? 2 : state & S_FIRST_HALF ? 1 : st.half;
-      if (half === 2 && st.half === 1) { st.halfTimeScore = st.score.slice(); say('EVENT_HALF_TIME_WHISTLE', 0, {}); }
+      if (half === 2 && st.half === 1) { st.halfTimeScore = st.score.slice(); if (!hasEngine) say('EVENT_HALF_TIME_WHISTLE', 0, {}); }
       st.half = half;
       for (let s = 0; s < 2; s++) {
         const g = row[3 + s];
         while (st.score[s] < g) {
           st.score[s]++;
-          st.stats[s].shots++; st.stats[s].on_target++;
-          incident('goal', s, null);
-          say('EVENT_GOAL_SCORED', s, { tc: teams[s].short });
+          if (!hasEngine) {
+            st.stats[s].shots++; st.stats[s].on_target++;
+            const inc = { type: 'goal', team: s, minute: Math.floor(st.time / 60) + 1, player: null };
+            st.incidents.push(inc); emit('incident', inc);
+            say('EVENT_GOAL_SCORED', s, { tc: teams[s].short });
+          }
         }
       }
       if ((state & S_FINISHED || i === F.length - 1) && !st.finished) {
         st.finished = true; st.running = false;
-        say('EVENT_FINAL_WHISTLE', 0, {});
+        if (hasEngine) {
+          // Player of the match (MATCH_STATS +0xd0, a person uid) is known at full time.
+          teams.forEach(t => t.squad.forEach(p => { p.mom = doc.playerOfMatch != null && p.uid === doc.playerOfMatch; }));
+          if (at.zn) st.zones = zonesOf(ZN[ZN.length - 1], 4);
+        } else say('EVENT_FINAL_WHISTLE', 0, {});
         emit('state', st);
       }
     }
@@ -155,10 +297,18 @@
       start();
       while (cur < i) step(++cur);
     }
-    // Advance by a match-time delta in seconds (the mock's unit).
+    // Advance by a match-time delta in seconds (the mock's unit): clock
+    // units, one per tick while the clock runs.
     function advance(dt) {
       if (st.finished) return;
       pos += dt * CLOCK_PER_MINUTE / 60;
+      goTo(Math.floor(pos));
+      emit('tick', st);
+    }
+    // Advance by real time at the live rate (ticks, not clock units).
+    function advanceTicks(n) {
+      if (st.finished) return;
+      pos += n;
       goTo(Math.floor(pos));
       emit('tick', st);
     }
@@ -177,11 +327,15 @@
       const o = nf + k * np, row = F[i];
       lifts[k] = liftOf(row[o + 3], lifts[k]);
       const p = { x: row[o], y: row[o + 1], heading: row[o + 2], lift: lifts[k] };
-      if (np > 4 && row[o + 4]) p.label = row[o + 4];
+      let label = np > 4 ? row[o + 4] | 0 : 0;
+      if (k < 22 && owners[k] >= 0) label |= people[owners[k]].cardFlags | 0;
+      if (label) p.label = label;
       return p;
     }
 
-    const rate = opts.rate || 10;
+    // opts.rate (match seconds per real second) keeps the old pacing for
+    // QA; without it playback runs at the live tick rate.
+    const rate = opts.rate || 0;
     let timer = null, last = 0;
     const nowMs = () => (root.performance ? root.performance.now() : Date.now());
     const raf = root.requestAnimationFrame || (f => setTimeout(() => f(Date.now()), 16));
@@ -189,7 +343,8 @@
       if (!st.running) { timer = null; return; }
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
-      advance(dt * rate * st.speed);
+      if (rate) advance(dt * rate * st.speed);
+      else advanceTicks(dt * TICKS_PER_SECOND);
       timer = raf(loop);
     }
 
@@ -210,7 +365,7 @@
       // A recording cannot take the user's changes.
       applyChange() { return false; },
       active: side => active[side],
-      advance, seek,
+      advance, advanceTicks, seek,
       frame() {
         if (!F.length) return null;
         start();
@@ -225,8 +380,14 @@
           const p = people[idx], t = teams[s];
           return { kind, side: s, slot: t.squad.indexOf(p), x, y, heading: h, lift: liftOf(b) };
         });
+        for (const [idx, , x, y, h, b] of goneFor(row[0])) {
+          const p = people[idx];
+          if (!p) continue;
+          const s = teams[0].squad.includes(p) ? 0 : 1;
+          side.push({ kind: 'sub', side: s, slot: teams[s].squad.indexOf(p), x, y, heading: h, lift: liftOf(b), gone: true });
+        }
         return {
-          t: Math.trunc(at(i, 1) * 3 / 2), tick: row[0], players,
+          t: Math.trunc(frameAt(i, 1) * 3 / 2), tick: row[0], players,
           ball: { x: row[7], y: row[8], z: row[9] }, holder: row[6],
           officials, sideline: side, upSide: row[5],
         };
@@ -244,7 +405,7 @@
     return o;
   }
 
-  const api = { create, renderOptions, liftOf };
+  const api = { create, renderOptions, liftOf, condition, cardFlags, teamStats, zonesOf, TICKS_PER_SECOND };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMFrameDriver = api;
 })(this);

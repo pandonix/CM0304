@@ -517,10 +517,16 @@
           kit: tm.kit || (RI && RI.squadKit ? RI.squadKit({ foreground: argb(tm.fg), background: argb(tm.bg), trim: argb(tm.trim || tm.fg) })
             : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) }),
           gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
-          numbers: list.map(p => (p ? p.num : null)), names: list.map(p => (p ? p.surname || p.name.split(' ').slice(1).join(' ') : null)), gkSlot: 0,
-          // Unused substitutes keep their shirt slot (11 + bench order).
-          subs: (tm.bench || []).map((p, i) => (list.includes(p) || p.used ? null : { slot: 11 + i, num: p.num, keeper: p.pos === 'GK' }))
-            .filter(Boolean),
+          // Icon names (00595770): the full name for a person whose +0x784
+          // is set, else the short form.
+          numbers: list.map(p => (p ? p.num : null)),
+          names: list.map(p => (p ? (p.fullName ? p.name : p.surname || p.name.split(' ').slice(1).join(' ')) : null)), gkSlot: 0,
+          // Everyone off the pitch keeps his squad slot: unused substitutes
+          // (11 + bench order) and, with a recorded squad, those who left.
+          subs: tm.squad ? tm.squad.map((p, i) => (list.includes(p) ? null : { slot: i, num: p.num, keeper: p.pos === 'GK' && !p.subbedOff }))
+            .filter(Boolean)
+            : (tm.bench || []).map((p, i) => (list.includes(p) || p.used ? null : { slot: 11 + i, num: p.num, keeper: p.pos === 'GK' }))
+              .filter(Boolean),
         };
       });
     }
@@ -765,15 +771,43 @@
       r['poss:centre'].style.left = (POSS.fillIn + (w >> 1)) + 'px';
     }
 
-    function showCommentary(ev, part) {
+    function showCommentary(ev, part, behind) {
       const f = formatCommentary(ev, part);
-      if (!f) return;
+      if (!f) return false;
       ui.commentary.lines = f.lines;
       ui.commentary.idx = 0;
       ui.commentary.duration = f.duration;
+      ui.commentary.times = CM.lineTimes ? CM.lineTimes(f.duration, f.lines.length, driver.state.speed, behind) : null;
       ui.commentary.placeholder = f.placeholder;
       ui.commentary.shownAt = nowMs();
       paintCommentary();
+      return true;
+    }
+    // Events wait in order for the bar (the controller's index +0x2c0e into
+    // the event list, 00599010). When the bar has fallen more than five
+    // events behind, it moves on to the newest important event waiting, or
+    // the newest one, and shows that one's last line for 2000 / speed ms
+    // (0059a880; which index it jumps to comes from the server, +0x2d30 /
+    // +0x2d32, and is approximated here).
+    ui.commentaryQueue = [];
+    function takeCommentary() {
+      const q = ui.commentaryQueue;
+      // After a jump (?t=, seek) the skipped stretch is not read out: events
+      // more than a minute of match time old are dropped (ours, not the exe's).
+      const now = driver.state.time;
+      while (q.length && q[0].time != null && q[0].time < now - 60) q.shift();
+      while (q.length) {
+        let k = 0;
+        const behind = q.length > 5;
+        if (behind) {
+          k = q.length - 1;
+          for (let j = q.length - 1; j >= 0; j--) { const d = formatCommentary(q[j]); if (d && d.importance > 0) { k = j; break; } }
+        }
+        const ev = q[k];
+        q.splice(0, k + 1);
+        if (showCommentary(ev, 'ingame', behind)) return true;
+      }
+      return false;
     }
     // While the Overview is the current panel the commentary goes to the
     // overview's own box instead of the bar under the panels (00599ac0: view
@@ -828,10 +862,12 @@
     // speed); the last one stays until the next event or three durations.
     function stepCommentary(now) {
       const c = ui.commentary;
-      if (!c.lines.length) return;
-      const per = (c.duration || 2000) / Math.max(0.25, driver.state.speed);
+      if (!c.lines.length) { if (!(ui.replay && ui.replay.playing)) takeCommentary(); return; }
+      let per = c.times && c.times[c.idx] != null ? c.times[c.idx] : (c.duration || 2000) / Math.max(0.25, driver.state.speed);
+      if (c.idx === c.lines.length - 1 && ui.commentaryQueue.length > 5) per = Math.min(per, 2000 / Math.max(0.25, driver.state.speed));
       if (now - c.shownAt < per) return;
       if (c.idx < c.lines.length - 1) { c.idx++; c.shownAt = now; paintCommentary(); }
+      else if (ui.commentaryQueue.length && !(ui.replay && ui.replay.playing)) takeCommentary();
       else if (now - c.shownAt > per * 3 || !driver.state.running && driver.state.finished) {
         if (!driver.state.finished) { c.lines = []; paintCommentary(); }
       }
@@ -987,9 +1023,11 @@
       const step = currentStep();
       if (step != null) ui.commentaryLog.push({ step, ev });
       if (ui.replay && ui.replay.playing) return;   // the bar belongs to the replay while one plays
-      showCommentary(ev);
-      const e = commentaryDb.events && commentaryDb.events[ev.key];
-      if (e && e.importance > 0) markMoment(ev, e.importance);
+      const f = formatCommentary(ev);
+      if (!f) return;
+      ui.commentaryQueue.push(ev);
+      if (!ui.commentary.lines.length) takeCommentary();
+      if (f.importance > 0) markMoment(ev, f.importance);
     });
     driver.on('tick', () => update());
     driver.on('incident', inc => { if (inc.type === 'substitution' && ui.renderer) ui.renderer.setOptions({ teams: renderTeams() });

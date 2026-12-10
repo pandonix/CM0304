@@ -133,19 +133,41 @@
     return REPLAY_INGAME.has(def.id) ? v.ingame : (v.report || null);
   }
 
+  // The event with a given '=' id (an engine record's code - 8000).
+  function byId(db, id) {
+    if (!db.byId) {
+      db.byId = {};
+      for (const k in db.events) if (db.events[k].id >= 0) db.byId[db.events[k].id] = db.events[k];
+    }
+    return db.byId[id];
+  }
+  // Silent events: the '=' line's third number (table byte +1) set. The
+  // bar skips them (00599010) and 008ecb60 builds no text.
+  function silent(def) { return !!(def && def.fields && def.fields[1]); }
+
   // Build the lines of one commentary event.
-  //   ev     { key, variant, team, args }
+  //   ev     { key | code, variant, team, side1?, side2?, args }
   //   db     { events } (from parseEventsCfg or placeholderDb)
   //   teams  [home, away], each { fg:[r,g,b], bg:[r,g,b], name }
   // Each line starts in the acting team's colours (foreground and
-  // background, 008e22c0 at its top); <Y> and <R> switch the line to black
-  // on yellow / red, <O> to the other team's colours.
+  // background, 008ecb60 at its top: the home pair when the record's side
+  // byte +0xd is 0, the away pair otherwise); <Y> and <R> switch the line
+  // to black on yellow / red, <O> to the other pair (home when the side is
+  // 1, else away).
+  // Tags of an engine record (008ecb60, 4.1.5): <p1> <P1> <p> <P> <p1c>
+  // <pc> name the first person (slot +0xc of side +0xd), <p2> <P2> <p2c>
+  // the second (+0xe / +0xf); a line with a 'c' person or team tag
+  // (<p1c> <pc> <p2c> <tc> <TC>) is upper-cased whole (0097c030). <t> <T> <t1> <T1> <tc> <TC> are
+  // the side +0xd team, <t2> <T2> the side +0xf team, all by short name.
+  // <d> <D> <N> print the record's value +0x10, <d1> <D1> the value + 1,
+  // <n> it as an ordinal; <Rf> / <rf> are the translated words "The
+  // referee" / "the referee", not his name.
   function format(ev, db, teams, opts) {
     opts = opts || {};
     const lang = opts.lang || 'CHINESE_SIMPLIFIED';
     const part = opts.part || 'ingame';
-    const def = db && db.events[ev.key];
-    if (!def) return null;
+    const def = db && (ev.key ? db.events[ev.key] : ev.code != null ? byId(db, ev.code) : null);
+    if (!def || silent(def)) return null;
     let list = def.langs[lang];
     if (!list || !list.length) list = def.langs.ENGLISH;
     if (!list || !list.length) return null;
@@ -154,33 +176,61 @@
     const v = list[vi];
     const tpl = part === 'replay' ? replayTemplate(def, v) : (v[part] || v.ingame);
     if (!tpl) return null;
-    const side = ev.team === 1 ? 1 : 0;
-    const own = teams && teams[side], other = teams && teams[1 - side];
+    const sideByte = ev.side1 != null ? ev.side1 : ev.team;
+    const side = sideByte === 0 ? 0 : 1;
+    const own = teams && teams[side], other = teams && teams[sideByte === 1 ? 0 : 1];
     const baseFg = own ? own.fg : WHITE, baseBg = own ? own.bg : BLACK;
     const args = ev.args || {};
     const lines = tpl.split('|').map(seg => {
-      let fg = baseFg, bg = baseBg;
-      const text = seg.replace(/<([A-Za-z0-9]+)>/g, (m, tag) => {
+      let fg = baseFg, bg = baseBg, upper = false;
+      const value = args.value | 0;
+      let text = seg.replace(/<([A-Za-z0-9]+)>/g, (m, tag) => {
         switch (tag) {
           case 'Y': case 'y': fg = BLACK; bg = YELLOW; return '';
           case 'R': case 'r': fg = BLACK; bg = RED; return '';
           case 'O': case 'o': if (other) { fg = other.fg; bg = other.bg; } return '';
-          case 'Rf': return args.Rf || args.referee || (lang === 'ENGLISH' ? 'The referee' : '主裁判');
-          case 'rf': return args.rf || args.referee || (lang === 'ENGLISH' ? 'the referee' : '主裁判');
-          case 'tc': return args.tc || (own ? (own.short || own.name) : '');
-          case 't': return args.t || (own ? own.name : '');
-          case 't1': return args.t1 || (teams && teams[0] ? teams[0].name : '');
-          case 't2': return args.t2 || (other ? other.name : '');
-          case 'p1c': return (args.p1c || args.p1 || '').toUpperCase();
+          case 'Rf': return args.Rf || (lang === 'ENGLISH' ? 'The referee' : '主裁判');
+          case 'rf': return args.rf || (lang === 'ENGLISH' ? 'the referee' : '主裁判');
+          case 'tc': case 'TC': upper = true; return args.tc || args.t || (own ? (own.short || own.name) : '');
+          case 't': case 'T': case 'T1': return args.t || (own ? own.short || own.name : '');
+          case 't1': return args.t1 || args.t || (own ? own.short || own.name : '');
+          case 't2': case 'T2': return args.t2 || (other ? other.short || other.name : '');
+          case 'p': case 'P': case 'P1': return args.p1 || '';
+          case 'p1c': case 'pc': upper = true; return args.p1c || args.p1 || '';
+          case 'p2c': upper = true; return args.p2 || '';
+          case 'P2': return args.p2 || '';
+          case 'd': case 'D': case 'N': return args[tag] != null ? String(args[tag]) : 'value' in args ? String(value) : '';
+          case 'd1': case 'D1': return 'value' in args ? String(value + 1) : '';
+          case 'n': return 'value' in args ? (lang === 'ENGLISH' ? ordinal(value) : '第' + value) : (args.n != null ? String(args.n) : '');
           default: return args[tag] != null ? String(args[tag]) : '';
         }
       }).replace(/\{s\}/g, lang === 'ENGLISH' ? "'s" : '').replace(/\s+/g, ' ').trim();
+      if (upper) text = text.toUpperCase();
       return { text, fg, bg };
     });
-    return { key: ev.key, importance: def.importance, duration: v.duration || 2000, lines, placeholder: !!def.placeholder };
+    return { key: def.name, importance: def.importance, duration: v.duration || 2000, lines, placeholder: !!def.placeholder };
   }
 
-  const api = { parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
+  function ordinal(n) {
+    const t = n % 100, u = n % 10;
+    return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
+  }
+
+  // How long each line of a shown event stays on the bar, in ms (0059a880,
+  // live view): every line but the last its variant time / speed; the last
+  // max(time / speed, 3000), or 2000 / speed when the bar is running behind
+  // (the branch that sets +0x2cc9). Speed is the Options value (0.5, 1, 2).
+  function lineTimes(duration, lines, speed, behind) {
+    const s = speed > 0 ? speed : 1, out = [];
+    for (let i = 0; i < lines; i++) {
+      if (i < lines - 1) out.push(Math.trunc(duration / s));
+      else if (behind) out.push(Math.trunc(2000 / s));
+      else out.push(Math.max(Math.trunc(duration / s), 3000));
+    }
+    return out;
+  }
+
+  const api = { lineTimes, byId, silent, parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMCommentary = api;
 })(this);

@@ -28,6 +28,27 @@ or -1), ball x, y, height, then for the 22 pitch slots and the referee and
 two linesmen: x, y, heading, height byte, name label flag (players only).
 Slot owners and the people beside the pitch (unused substitutes, physios,
 doctors) are recorded when they change.
+
+Commentary and statistics (V7):
+  * the engine's own commentary list (MATCH_EVENT_HANDLER at MATCH +0x5eec,
+    24-byte records, count at +0x3a980) is mirrored as it grows: code,
+    variant, tick, time, the two (slot, side) pairs, value and byte, with the
+    people the slots name at that moment. The replay normally plays with a
+    one-variant stand-in event table; here the table is filled from the
+    shipped events.cfg the way the loader (008ef950) builds it for the
+    game's language, so the engine draws the same variants the game would
+    (the draws use the handler's own RANDOM at MATCH +0x413d4, never the
+    match RANDOM; the check below confirms the match is unchanged);
+  * MATCH_STATS (MATCH +0x90): the two team records (+0x5a0, 0x688 apart:
+    counts +0x08..+0x19, the four pass/cross/tackle/header pairs +0x1a..
+    +0x29) and their 23 player records (+0xc8, 0x40 apart) whenever they
+    change; the incident list (+0xec, 24 bytes, count +0x59c) when it
+    changes; the action-zone tables (MATCH_STATS +0x78.. and team +0x2c..)
+    every 32 ticks;
+  * people who have left the pitch (substituted, sent off) while their
+    positions differ from the last ones written;
+  * after full time the post-match step and MATCH_STATS::pack, compared
+    byte for byte with the save's own record of the match.
 """
 import argparse
 import json
@@ -53,6 +74,85 @@ FEET = 0x00dbf120            # ball-at-feet offsets, 5 (x, y, -) per degree (4.1
 FRAME_FIELDS = ['tick', 'clock', 'state', 'scoreHome', 'scoreAway', 'upSide', 'holder',
                 'ballX', 'ballY', 'ballZ']
 PERSON_FIELDS = ['x', 'y', 'heading', 'height', 'label']
+EVENTS_CFG = os.path.join(ROOT, 'copy', 'CM0304-MC', 'data', 'match events', 'events.cfg')
+HANDLER, EV_COUNT, EV_SIZE = 0x5eec, 0x3a980, 0x18
+TEAM_STATS, TEAM_STATS_SIZE, PLAYER_STATS, PLAYER_STATS_SIZE = 0x5a0, 0x688, 0xc8, 0x40
+EVENT_FIELDS = ['id', 'variant', 'tick', 'time', 'slot1', 'side1', 'slot2', 'side2', 'value', 'byte', 'person1', 'person2']
+
+
+def read_event_table(path, lang='CHINESE_SIMPLIFIED'):
+    """{event id: (bytes +0..+3, [(weight, duration)])} as MATCH_EVENT_HANDLER::
+    load_config (008ef950) builds the table for one language: the '=' line
+    gives the id and the bytes +0..+3; every '>' line raises the event's
+    running maximum weight whatever its language, but only the variants of
+    the game's language are kept. At the end each kept weight w becomes
+    trunc(10 * max / w) and the total is their sum (the draw in addEvent
+    picks a variant by these)."""
+    text = open(path, 'rb').read().decode('utf-16-le').replace('\r', '')
+    out = {}
+    ev = None
+    pending = None
+    for line in text.split('\n'):
+        if line.startswith('# EVENT_'):
+            ev = {'name': line[2:].strip(), 'id': None, 'bytes': [0, 0, 0, 0], 'max': 0, 'variants': []}
+            continue
+        if ev is None:
+            continue
+        if line.startswith('='):
+            nums = [int(x) for x in re.findall(r'-?\d+', line.split('SOUND_')[0])]
+            ev['id'] = nums[0]
+            ev['bytes'] = (nums[1:5] + [0, 0, 0, 0])[:4]
+            out[ev['id']] = ev
+        elif line.startswith('>'):
+            nums = [int(x) for x in re.findall(r'-?\d+', line)]
+            ev['max'] = max(ev['max'], nums[0])
+            pending = (nums[0], nums[1] if len(nums) > 1 else 0)
+        elif line.startswith('INGAME ' + lang + ':') and pending is not None:
+            ev['variants'].append(pending)
+            pending = None
+    table = {}
+    for i, ev in out.items():
+        top = ev['max'] * 10
+        ws = [(top // w if w > 0 else 0, d) for w, d in ev['variants']]
+        table[i] = {'name': ev['name'], 'bytes': ev['bytes'], 'variants': ws, 'total': sum(w for w, _ in ws)}
+    return table
+
+
+def install_event_table(rp, table):
+    """Put the real table records into the replay's event list stand-in
+    (replay_pkm.install_events): get(id) returns them before any stand-in.
+    A record: bytes +0..+3, the variant list object itself at +8 (get(k) at
+    vtable +0x24 returns the variant, its first short the weight, the
+    second the duration; the list's count is the short at +0x10), the
+    total at +0x14, and the two sound-name strings at +0x18 / +0x24 left
+    empty (their text pointers +0x1c / +0x28 at an empty buffer)."""
+    mc, db = rp.mc, rp.db
+    empty = mc.alloc(0x40)
+    vt = db._vtable('event variants', 0x20)
+    lists = {}
+
+    def get(mc, this, k):
+        return lists[this][k] if 0 <= k < len(lists[this]) else 0
+    db.handle(vt, 9, 4, get)
+    stored = db.stored.setdefault('events', {})
+    for i, ev in table.items():
+        rec = mc.alloc(0x40)
+        for k, b in enumerate(ev['bytes']):
+            mc.w8(rec + k, b & 0xff)
+        lst = rec + 8                    # the list object sits inside the record
+        mc.w32(lst, vt)
+        objs = []
+        for w, d in ev['variants']:
+            o = mc.alloc(8)
+            mc.w16(o, w & 0xffff)
+            mc.w16(o + 2, d & 0xffff)
+            objs.append(o)
+        lists[lst] = objs
+        mc.w16(rec + 0x10, len(ev['variants']))
+        mc.w32(rec + 0x14, ev['total'])
+        for f in (0x1c, 0x20, 0x28):
+            mc.w32(rec + f, empty)
+        stored[i] = rec
 
 
 def tdiv(a, b):
@@ -161,11 +261,72 @@ def archive_people(pkm):
     return names, ref['full'] or None
 
 
+def save_root(save_dir):
+    return os.path.dirname(save_dir) if os.path.basename(save_dir) == 'members' else save_dir
+
+
+def compare_with_save(rp, m, aid, root, team_rows, player_rows, incident_rows, stats_slots):
+    """The save's own record of the match (match_stats_dt) against what was
+    recorded: the post-match step, then MATCH_STATS::pack byte for byte
+    (replay_pkm.compare_stats), and the recorded final counts against the
+    record decoded by tools/cm0304_matchstats.py (read only here)."""
+    import importlib.util
+    members = os.path.join(root, 'members')
+    saved = replay_pkm.stats_records(members).get(aid)
+    if saved is None:
+        return {'summary': 'no saved record'}
+    rp.after_match(m, aid)
+    runs = replay_pkm.compare_stats(rp.stats_record(m), saved)
+    spec = importlib.util.spec_from_file_location('cm0304_matchstats', os.path.join(ROOT, 'tools', 'cm0304_matchstats.py'))
+    MS = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(MS)
+    rec = MS.read_record(saved, 0)
+    diffs = []
+    team_names = ['x08', 'goals', 'x0a', 'goals_conceded', 'penalties', 'penalties_scored', 'x0e', 'x0f', 'x10',
+                  'shots', 'shots_on_target', 'corners', 'free_kicks', 'throw_ins', 'fouls', 'offsides',
+                  'yellow_cards', 'red_cards']
+    for side in range(2):
+        last = [r for r in team_rows if r[1] == side][-1][2]
+        for k, name in enumerate(team_names):
+            if name in rec['teams'][side] and rec['teams'][side][name] != last[k]:
+                diffs.append(f'team {side} {name}: recorded {last[k]}, save {rec["teams"][side][name]}')
+        words = {'pass_attempts': 18 + 2, 'passes_completed': 18 + 3, 'tackles_attempted': 18 + 4,
+                 'tackles_won': 18 + 5, 'headers_attempted': 18 + 6, 'headers_won': 18 + 7}
+        for name, k in words.items():
+            if rec['teams'][side][name] != last[k]:
+                diffs.append(f'team {side} {name}: recorded {last[k]}, save {rec["teams"][side][name]}')
+        finals = {}
+        for r in player_rows:
+            if r[1] == side:
+                finals[r[2]] = r[3]
+        for slot, pr in finals.items():
+            sp = rec['teams'][side]['players'][slot]
+            for off, (name, _c) in MS.PLAYER_BYTES.items():
+                if off == 0x1e:
+                    continue        # written by the post-match step, after the last tick
+                if sp[name] != pr[off - 0x0c]:
+                    diffs.append(f'player {side}/{slot} {name}: recorded {pr[off - 0x0c]}, save {sp[name]}')
+            for off, name in MS.PLAYER_TAIL:
+                if sp[name] != pr[off - 0x0c]:
+                    diffs.append(f'player {side}/{slot} {name}: recorded {pr[off - 0x0c]}, save {sp[name]}')
+            if sp['person_id'] != stats_slots[side][slot]:
+                diffs.append(f'player {side}/{slot} person: recorded {stats_slots[side][slot]}, save {sp["person_id"]}')
+    inc = incident_rows[-1][1] if incident_rows else []
+    got = [[i[0], i[1], i[2], i[4]] for i in inc]
+    want = [[i['team'], i['slot'], i['type'], i['minute']] for i in rec['incidents']]
+    if got != want:
+        diffs.append(f'incidents: recorded {got}, save {want}')
+    return {'summary': f'pack runs {len(runs)}, field diffs {len(diffs)}', 'packRuns': runs, 'diffs': diffs[:200],
+            'saveScore': rec['score']['ft'], 'playerOfMatch': rec['player_of_match']}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('pkm')
     ap.add_argument('--out')
     ap.add_argument('--ticks', type=int, default=-1, help='stop the driver at this tick (default: full time)')
+    ap.add_argument('--events', default=EVENTS_CFG, help='events.cfg for the commentary table')
+    ap.add_argument('--stand-in-events', action='store_true', help='keep the replay\'s one-variant event table')
     a = ap.parse_args()
     pkm = os.path.abspath(a.pkm)
     save_dir = os.path.dirname(pkm)
@@ -175,6 +336,10 @@ def main():
     t0 = time.time()
 
     rp = replay_pkm.Replay(save_dir, exe='4.1.5')
+    table = None
+    if not a.stand_in_events and os.path.exists(a.events):
+        table = read_event_table(a.events)
+        install_event_table(rp, table)
     m = rp.build(pkm)
     mc = rp.mc
     R = Reader(mc)
@@ -203,7 +368,10 @@ def main():
             persons.append(p)
             squad.append({'index': idx, 'squad': k, 'uid': uid, 'name': nm.get('name', ''),
                           'surname': nm.get('surname', ''), 'shirt': mc.i32(p + 0x82c),
-                          'slot': mc.i8(p + 0x830), 'keeper': bool(mc.u16(p + 0x882) & 1)})
+                          'slot': mc.i8(p + 0x830), 'keeper': bool(mc.u16(p + 0x882) & 1),
+                          # 008ecb60 names a person in full when +0x784 is set or
+                          # (+8 - the event's tick) % 5 == 0, else by surname.
+                          'fullName': mc.u8(p + 0x784), 'nameSeed': mc.i32(p + 8)})
         cid = mc.i32(t + 0x440)
         club = clubs.get(cid, {})
         teams.append({
@@ -219,6 +387,90 @@ def main():
     physios = [mc.u32(t + 0x448) for t in teams_ptr]
 
     frames, lineup, sideline = [], [], []
+    events, team_rows, player_rows, incident_rows, zone_rows, gone = [], [], [], [], [], []
+    handler = m + HANDLER
+    last_team = [None, None]
+    last_players = [[None] * 23, [None] * 23]
+    last_inc = [None]
+    last_gone = [None]
+    ev_seen = [0]
+
+    def person_at(side, slot):
+        """The person a (slot, side) pair of a commentary record names, as
+        008ecb60 resolves it: MATCH_TEAM +0x4cc[slot], a slot below 1 read
+        as 0; -1 when the side is not a team."""
+        if side not in (0, 1):
+            return -1
+        p = mc.u32(teams_ptr[side] + 0x4cc + 4 * max(0, slot))
+        return index_of.get(p, -1)
+
+    def sync_events():
+        n = mc.i16(handler + EV_COUNT)
+        start = max(0, min(ev_seen[0], n) - 2)
+        del events[n:]
+        for k in range(start, n):
+            r = handler + EV_SIZE * k
+            b = mc.read(r, EV_SIZE)
+            code, var = struct.unpack_from('<Hh', b, 0)
+            tick, time_, = struct.unpack_from('<ii', b, 4)
+            s1, d1, s2, d2 = struct.unpack_from('<bbbb', b, 0xc)
+            v, = struct.unpack_from('<i', b, 0x10)
+            row = [code - 8000, var, tick, time_, s1, d1, s2, d2, v, b[0x14],
+                   person_at(d1, s1), person_at(d2, s2)]
+            if k < len(events):
+                if events[k][:10] != row[:10]:
+                    events[k] = row
+            else:
+                events.append(row)
+        ev_seen[0] = n
+
+    def sync_stats(tick):
+        for side in range(2):
+            ts = stats + TEAM_STATS + TEAM_STATS_SIZE * side
+            raw = mc.read(ts, TEAM_STATS_SIZE)
+            counts = list(raw[0x08:0x1a]) + list(struct.unpack_from('<8h', raw, 0x1a))
+            if counts != last_team[side]:
+                last_team[side] = counts
+                team_rows.append([tick, side, counts])
+            for slot in range(23):
+                o = PLAYER_STATS + PLAYER_STATS_SIZE * slot
+                pr = list(raw[o + 0x0c:o + 0x3c])
+                if pr != last_players[side][slot]:
+                    last_players[side][slot] = pr
+                    player_rows.append([tick, side, slot, pr])
+        n = mc.u8(stats + 0x59c)
+        inc = []
+        for k in range(min(n, 50)):
+            r = mc.read(stats + 0xec + 0x18 * k, 0x18)
+            team, slot, typ = struct.unpack_from('<bbB', r, 4)
+            step, = struct.unpack_from('<i', r, 8)
+            minute = r[0xc]
+            x, y = struct.unpack_from('<ii', r, 0x10)
+            inc.append([team, slot, typ, step, minute, x, y])
+        if inc != last_inc[0]:
+            last_inc[0] = inc
+            incident_rows.append([tick, inc])
+        if tick % 32 == 0:
+            zone_rows.append([tick, [mc.i32(stats + 0x78 + 4 * k) for k in range(20)],
+                              [[mc.i32(stats + TEAM_STATS + TEAM_STATS_SIZE * side + 0x2c + 4 * k) for k in range(20)]
+                               for side in range(2)]])
+
+    def sync_gone(tick, at, ptrs):
+        """Squad members off the pitch who are not waiting on the bench
+        (status +0x8a6 is 8 on the bench): substituted or sent off. The
+        icon list (00595770) holds every squad member, so they are drawn
+        where their position says."""
+        on = set(ptrs)
+        row = []
+        for side in range(2):
+            for q in teams[side]['squad']:
+                p = persons[q['index']]
+                if p in on or mc.u8(p + 0x8a6) == 8:
+                    continue
+                row.append([q['index'], mc.u8(p + 0x8a6)] + list(R.position(p, at)))
+        if row != last_gone[0]:
+            last_gone[0] = row
+            gone.append([tick, row])
     owners = [None] * 22
     last_tick = [None]
     side_key = [None]
@@ -262,6 +514,14 @@ def main():
             row.extend(R.position(p, at) if p else (0, 0, 0, 0xfe))
             row.append(R.label(p, tick) if p and i < 22 else 0)
         frames.append(row)
+        try:
+            sync_events()
+            sync_stats(tick)
+            sync_gone(tick, at, ptrs)
+        except Exception:          # a Python error in a hook only shows as a stopped CPU
+            import traceback
+            traceback.print_exc()
+            raise
         if tick % 8 == 0:
             people = []
             for side, t in enumerate(teams_ptr):
@@ -284,7 +544,28 @@ def main():
         mc.call(driver, [5, -1, -1, -1, a.ticks], ecx=m, limit=100_000_000_000)
     except OracleError as e:
         status = f'driver stopped: {e}'
+    sync_events()
+    sync_stats(mc.i32(m + 0xb0))
     res = rp.result(m)
+    # Who each player-stats slot is (+4 the person's uid), for the screen.
+    stats_slots = [[mc.i32(stats + TEAM_STATS + TEAM_STATS_SIZE * side + PLAYER_STATS + PLAYER_STATS_SIZE * k + 4)
+                    for k in range(23)] for side in range(2)]
+    # Each squad member's statistics slot: MATCH_PLAYER +0xc60 points at it.
+    for side in range(2):
+        base = stats + TEAM_STATS + TEAM_STATS_SIZE * side + PLAYER_STATS
+        for q in teams[side]['squad']:
+            o = mc.u32(persons[q['index']] + 0xc60) - base
+            q['statsSlot'] = o // PLAYER_STATS_SIZE if o >= 0 and o % PLAYER_STATS_SIZE == 0 and o < 23 * PLAYER_STATS_SIZE else -1
+    # Commentary colours per side: 008ecb60 gets MATCH_STATS (the caller
+    # 0059a880 passes MATCH +0x90) and starts each line in the acting side's
+    # pair at +0x61c / +0x624 (home) or +0xca4 / +0xcac (away), i.e. team
+    # stats +0x7c (text) and +0x84 (background).
+    comm_colours = [{'fg': mc.u32(stats + 0x61c), 'bg': mc.u32(stats + 0x624)},
+                    {'fg': mc.u32(stats + 0xca4), 'bg': mc.u32(stats + 0xcac)}]
+    player_of_match = mc.i32(stats + 0xd0)
+    save_check = None
+    if status == 'ok' and a.ticks < 0:
+        save_check = compare_with_save(rp, m, aid, save_root(save_dir), team_rows, player_rows, incident_rows, stats_slots)
     res['status'] = status
     check = None
     ref_path = os.path.join(os.path.dirname(save_dir) if os.path.basename(save_dir) == 'members' else save_dir, 'replay-4.1.5.json')
@@ -309,6 +590,11 @@ def main():
         'frameFields': FRAME_FIELDS, 'personFields': PERSON_FIELDS,
         'personsPerFrame': ['slot 0..21', 'referee', 'linesman 1', 'linesman 2'],
         'lineup': lineup, 'sideline': sideline, 'frames': frames,
+        'eventTable': 'events.cfg (CHINESE_SIMPLIFIED weights)' if table else 'stand-in (one variant each)',
+        'eventFields': EVENT_FIELDS, 'events': events, 'commentaryColours': comm_colours,
+        'teamStats': team_rows, 'playerStats': player_rows, 'playerStatsBase': 0x0c, 'statsSlots': stats_slots,
+        'incidents': incident_rows, 'zones': zone_rows, 'gone': gone, 'playerOfMatch': player_of_match,
+        'saveCheck': save_check,
         'seconds': round(time.time() - t0, 1),
     }
     os.makedirs(os.path.dirname(out), exist_ok=True)
@@ -320,7 +606,8 @@ def main():
         json.dump(doc, f, ensure_ascii=False, separators=(',', ':'))
         f.write(';\n')
     os.replace(tmp, out)
-    print(f'{out}: {len(frames)} frames, {res["score"]}, {status}, check {check}, {doc["seconds"]} s')
+    print(f'{out}: {len(frames)} frames, {len(events)} events, {res["score"]}, {status}, check {check}, '
+          f'save {save_check and save_check["summary"]}, {doc["seconds"]} s')
 
 
 if __name__ == '__main__':
