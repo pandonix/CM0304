@@ -216,32 +216,161 @@ class Reader:
         return mc.i32(e), mc.i32(e + 4), mc.i32(e + 8)
 
 
+# Team names (P3-UI3): the same rules as tools/match-oracle/js_worlds.js
+# teamNames, so recordings made here and the page's worlds name the teams
+# alike (src/test/ui-names.test.js holds the two to each other). See there
+# for the record layouts; in short: club (type byte 0) and nation (1)
+# records by their name header, clean names only, the shortest winning;
+# both teams clubs, else both nations, else each its own; a uid with
+# neither is a club's or nation's other team (TEAM_BASE: kind, nation flag,
+# a byte, the parent's row id, its own row id, then the uid), named as the
+# game's 0074de80 does from a per-kind phrase translated through the
+# language file, with the parent's names put in.
+CLEAN_BAD = re.compile('[\u0000-\u001f\ufffd\ue000-\uf8ff]')
+LTF = os.path.join(ROOT, 'copy', 'CM0304-MC', 'data', 'languages', 'Chinese (Simplified).ltf')
+# kind -> (long-form suffix, short-form suffix) (0074de80), clubs and nations:
+# the game's own phrase keys, kept under copy/ with the other original-derived
+# data (shared with tools/match-oracle/js_worlds.js).
+TEAM_KINDS_FILE = os.path.join(ROOT, 'copy', 'engine-worlds', 'team-kinds.json')
+_team_kinds = None
+
+
+def team_kinds():
+    global _team_kinds
+    if _team_kinds is None:
+        with open(TEAM_KINDS_FILE, encoding='utf-8') as f:
+            _team_kinds = {k: {int(n): tuple(v) for n, v in d.items()} for k, d in json.load(f).items()}
+    return _team_kinds
+LONG_USES_SHORT = {15, 16, 17}
+_ltf = None
+
+
+def clean_text(t):
+    return bool(t) and not CLEAN_BAD.search(t)
+
+
+def ltf_text():
+    global _ltf
+    if _ltf is None:
+        _ltf = {}
+        if os.path.exists(LTF):
+            key = None
+            text = open(LTF, 'rb').read().decode('utf-16-le')
+            if text.startswith('\ufeff'):
+                text = text[1:]
+            for raw in re.split(r'\r?\n', text):
+                if raw.startswith('KEY: '):
+                    key = raw[5:]
+                    continue
+                m = re.match(r'^STR-\d+: ?(.*)$', raw)
+                if m and key is not None:
+                    if m.group(1) != '':
+                        _ltf[key] = m.group(1)
+                    key = None
+    return _ltf
+
+
+def team_phrase(kind_name, kind, form, parent):
+    sfx = team_kinds()[kind_name][kind][0 if form == 'long' else 1]
+    whose = 'long' if form == 'long' and not (kind_name == 'club' and kind in LONG_USES_SHORT) else 'short'
+    key = f'<%{kind_name}#1-{whose}> {sfx}'
+    text = ltf_text().get(key, key)
+    text = re.sub(r'<COMMENT[^>]*>|<e\.g\.[^>]*>', '', text)
+    text = text.replace(f'<%{kind_name}#1-long>', parent['name']).replace(f'<%{kind_name}#1-short>', parent['short'])
+    return text.strip()
+
+
 def club_names(save_dir, uids):
-    """{club uid: {name, short}} from the save's game_db.dat for the uids
-    asked (MATCH_TEAM +0x440 is the club's uid): club records found by their
-    name header, as tools/cm0304_db.py scans the shipped database. A uid can
-    match a stray header too; the candidate with the shortest name wins."""
-    import cm0304_db as D
+    """{uid: {name, short}} for the team uids asked (MATCH_TEAM +0x440) from
+    the save's game_db.dat; the rules above."""
     p = os.path.join(save_dir, 'members', 'game_db.dat')
     if not os.path.exists(p):
         return {}
     d = open(p, 'rb').read()
-    found = {}
-    for mt in re.finditer(rb'(?=\x00..[\x01-\x60]\x00\x00\x00)', d, re.S):
-        r = D.Reader(d, mt.start() + 3)
-        try:
-            name, short = r.string(), r.string()
-            if not name or not short:
-                continue
-            r.array(6, 1)
-            r.array(4, 1)
-            r.array(8, 1)
-            _ident, uid = r.i32(), r.i32()
-        except (ValueError, UnicodeDecodeError, struct.error, IndexError):
+    uids = list(uids)
+    team_rec = {}
+    for u in uids:
+        pat = struct.pack('<i', u)
+        hits = {}
+        q = d.find(pat)
+        while q >= 0:
+            if q >= 11:
+                kind, nation, b25 = d[q - 11], d[q - 10], d[q - 9]
+                parent, row = struct.unpack_from('<ii', d, q - 8)
+                if nation <= 1 and b25 <= 1 and 0 <= parent < 200000 and 0 <= row < 200000 \
+                        and kind in team_kinds()['nation' if nation else 'club']:
+                    hits[(kind, nation, parent)] = {'kind': kind, 'nation': nation, 'parent': parent}
+            q = d.find(pat, q + 1)
+        if len(hits) == 1:
+            team_rec[u] = next(iter(hits.values()))
+    parents = {0: set(), 1: set()}
+    for r in team_rec.values():
+        parents[r['nation']].add(r['parent'])
+    want = set(uids)
+    cand = {0: {}, 1: {}}
+    by_ident = {0: {}, 1: {}}
+
+    def string(pos):
+        if pos + 4 > len(d):
+            return None
+        n = struct.unpack_from('<i', d, pos)[0]
+        if n < 0 or n > 100000 or pos + 4 + 2 * n + 2 > len(d):
+            return None
+        text = d[pos + 4:pos + 4 + 2 * n].decode('utf-16-le', errors='replace')
+        if n and struct.unpack_from('<H', d, pos + 4 + 2 * n)[0] != 0:
+            return None
+        return text, pos + 4 + 2 * n + (2 if n else 0)
+
+    # the header test of js_worlds.js (type byte 0 or 1, a name length of
+    # 1..0x60 in the low byte), found with a regex rather than byte by byte
+    for mt in re.finditer(rb'(?=[\x00\x01]..[\x01-\x60]\x00\x00\x00)', d, re.S):
+        pos = mt.start()
+        a = string(pos + 3)
+        if not a or not a[0]:
             continue
-        if uid in uids:
-            found.setdefault(uid, []).append({'name': name, 'short': short})
-    return {u: min(c, key=lambda v: len(v['name'])) for u, c in found.items()}
+        b = string(a[1])
+        if not b or not b[0]:
+            continue
+        q = b[1]
+        for w in (6, 4, 8):
+            if q >= len(d):
+                q = -1
+                break
+            q += 1 + d[q] * w
+        if q < 0 or q + 8 > len(d):
+            continue
+        ident, uid = struct.unpack_from('<ii', d, q)
+        if ident < 0 or ident >= 200000:
+            continue
+        kind = d[pos]
+        for_uid, for_parent = uid in want, ident in parents[kind]
+        if not for_uid and not for_parent:
+            continue
+        if not clean_text(a[0]) or not clean_text(b[0]) or len(a[0]) < 2:
+            continue
+        c = {'name': a[0], 'short': b[0]}
+        if for_uid:
+            prev = cand[kind].get(uid)
+            if prev is None or len(c['name']) < len(prev['name']):
+                cand[kind][uid] = c
+        if for_parent:
+            prev = by_ident[kind].get(ident)
+            if prev is None or len(c['name']) < len(prev['name']):
+                by_ident[kind][ident] = c
+    kind = 0 if all(u in cand[0] for u in uids) else 1 if all(u in cand[1] for u in uids) else None
+    out = {}
+    for u in uids:
+        k = kind if kind is not None else 0 if u in cand[0] else 1 if u in cand[1] else None
+        if k is not None:
+            out[u] = dict(cand[k][u])
+            continue
+        r = team_rec.get(u)
+        parent = r and by_ident[r['nation']].get(r['parent'])
+        if not parent:
+            continue
+        kn = 'nation' if r['nation'] else 'club'
+        out[u] = {'name': team_phrase(kn, r['kind'], 'long', parent), 'short': team_phrase(kn, r['kind'], 'short', parent)}
+    return out
 
 
 def archive_people(pkm):

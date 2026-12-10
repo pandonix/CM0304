@@ -43,6 +43,12 @@
   // other field is set when the recorder starts or at full time.
   const ROW_KEYS = ['frames', 'lineup', 'sideline', 'events', 'teamStats', 'playerStats', 'incidents', 'zones', 'gone'];
   const LEAD = 640;          // frames the worker plays ahead of the screen (10 s)
+  // Engine checkpoints (src/io/checkpoints.js) every this many frames, for
+  // the backward seek. 1024 frames is 16 s of play: going back replays at
+  // most that many ticks (about 0.3 s of engine time); a whole match keeps
+  // about 35 checkpoints, 12 MB with unchanged pages shared (P3-UI3
+  // measurements, copy/ui-qa/ui3-report.json).
+  const CHECKPOINT_EVERY = 1024;
   const SLICE_MS = 12;       // worker: engine time between two deltas
   const CATCH_UP_MS = 8;     // page: screen stepping per task during a seek
 
@@ -107,38 +113,77 @@
     for (const k of Object.keys(doc)) out[k] = ROW_KEYS.includes(k) ? [] : doc[k];
     return out;
   }
-  function statsOf(cost, ended, postMatch) {
+  function statsOf(cost, ended, postMatch, checkpoints, replay) {
     return { ticks: cost.ticks, msPerTick: cost.ticks ? cost.ms / cost.ticks : 0, maxMs: cost.max,
-      over16ms: cost.over, ended, error: cost.error, postMatch: postMatch || null };
+      over16ms: cost.over, ended, error: cost.error, postMatch: postMatch || null,
+      checkpoints: checkpoints || null, replay: replay || null };
+  }
+  // Frames made again after going back, against the ones they replace (the
+  // engine must make the same ones): rows compared so far, how many
+  // differed and the first that did. Runs in the worker (workerSource).
+  function makeReplayCheck() {
+    const out = { compared: 0, differing: 0, firstDiff: null, rewinds: 0 };
+    let base = 0, old = null, next = 0;
+    function same(a, b) {
+      if (!a || !b || a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    return {
+      stats: out,
+      start(from, rows) { base = from; old = rows; next = from; out.rewinds++; },
+      scan(F) {
+        if (!old) return;
+        const end = Math.min(F.length, base + old.length);
+        for (; next < end; next++) {
+          out.compared++;
+          if (!same(F[next], old[next - base])) { out.differing++; if (!out.firstDiff) out.firstDiff = next; }
+        }
+        if (next >= base + old.length) old = null;
+      },
+    };
   }
 
   // The worker's side. self: the worker scope (or a stand-in under node);
   // req: the engine's module loader. Messages in: { type: 'init', world,
-  // want, lead, source }, { type: 'want', frames, clock }; out: { type:
-  // 'ready', doc } once the world is built, then { type: 'delta', rows,
-  // stats, ended, fields } after each slice, { type: 'error', message }.
+  // want, lead, source, checkpointEvery }, { type: 'want', frames, clock },
+  // { type: 'rewind', id, clock, frames } (P3-UI3: back to the latest
+  // checkpoint before the first frame reaching `clock`, then play on to it);
+  // out: { type: 'ready', doc } once the world is built, then { type:
+  // 'delta', rows, stats, ended, fields, rewound } after each slice and
+  // straight after a rewind (rewound: { id, frames (the frame count it went
+  // back to, -1 when it could not), ms }), { type: 'error', message }.
   function workerMain(self, req) {
     const EW = req('io/engine-world.js');
     const clockNow = () => (self.performance || performance).now();
     let live = null, track = null, busy = false, want = 0, wantClock = -1, lead = 640, slice = 12;
+    const replay = makeReplayCheck();
+    const stats = () => statsOf(live.cost, live.ended, live.postMatch, live.checkpointStats(), replay.stats);
     // a seek: the frame reaching the clock, and one after it (the screen
     // shows up to the last frame but one while the match goes on)
     function seekPending() {
       const F = live.doc.frames;
       return wantClock >= 0 && (F.length < 2 || F[F.length - 2][1] < wantClock);
     }
+    let stopped = false;
     function need() {
-      if (!live || live.ended) return false;
+      if (!live || live.ended || stopped) return false;
       return live.doc.frames.length < want + lead || seekPending();
     }
     // Yield between slices through a MessageChannel: nested timers are
     // clamped to 4 ms, a quarter of the engine's time at 12 ms slices.
-    const chan = typeof MessageChannel === 'function' ? new MessageChannel() : null;
-    if (chan) chan.port1.onmessage = () => run();
+    // The channel is closed at full time (an open port keeps a node process
+    // alive) and made again when a rewind needs the engine once more.
+    let chan = null;
+    function channel() {
+      if (!chan && typeof MessageChannel === 'function') { chan = new MessageChannel(); chan.port1.onmessage = () => run(); }
+      return chan;
+    }
     function schedule() {
       if (busy || !need()) return;
       busy = true;
-      if (chan) chan.port2.postMessage(0); else setTimeout(run, 0);
+      const c = channel();
+      if (c) c.port2.postMessage(0); else setTimeout(run, 0);
     }
     function run() {
       let err = null;
@@ -147,15 +192,16 @@
         // a seek waits for the engine alone: longer slices, fewer deltas
         const budget = seekPending() ? 4 * slice : slice;
         while (need() && clockNow() - t0 < budget) live.playOne();
+        replay.scan(live.doc.frames);
       } catch (e) { err = String(e && e.stack || e); }
-      const msg = { type: 'delta', rows: track(), stats: statsOf(live.cost, live.ended, live.postMatch) };
+      const msg = { type: 'delta', rows: track(), stats: stats() };
       if (live.ended) {
         msg.ended = true;
         msg.fields = headOf(live.doc);
         for (const k of ROW_KEYS) delete msg.fields[k];
       }
       if (err) msg.error = err;
-      if (live.ended && chan) { chan.port1.close(); chan.port2.close(); }
+      if (live.ended && chan) { chan.port1.close(); chan.port2.close(); chan = null; }
       self.postMessage(msg);
       busy = false;
       if (!err) schedule();
@@ -165,7 +211,8 @@
       if (msg.type === 'init') {
         lead = msg.lead || lead; slice = msg.slice || slice; want = msg.want || 2;
         decode(msg.world).then(bytes => {
-          live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source });
+          live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source,
+            checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
           self.postMessage({ type: 'ready', doc: headOf(live.doc) });
           schedule();
@@ -173,6 +220,26 @@
       } else if (msg.type === 'want') {
         if (msg.frames > want) want = msg.frames;
         if (msg.clock != null && msg.clock > wantClock) wantClock = msg.clock;
+        schedule();
+      } else if (msg.type === 'stop') {
+        // the page is done with the engine (engine.terminate): no more work
+        stopped = true;
+        if (chan) { chan.port1.close(); chan.port2.close(); chan = null; }
+      } else if (msg.type === 'rewind') {
+        const t0 = clockNow();
+        const F = live.doc.frames;
+        // the first frame reaching the clock (clocks never go down), and the
+        // checkpoint before it: that frame is made again from there
+        let lo = 0, hi = F.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (F[mid][1] < msg.clock) lo = mid + 1; else hi = mid; }
+        const old = F.slice();
+        const back = live.rewindTo(Math.max(0, lo - 1));
+        if (back >= 0) replay.start(back, old.slice(back));
+        want = msg.frames; wantClock = msg.clock;
+        const fields = headOf(live.doc);
+        for (const k of ROW_KEYS) delete fields[k];
+        self.postMessage({ type: 'delta', rows: track(), stats: stats(), fields,
+          rewound: { id: msg.id, frames: back, ms: clockNow() - t0 } });
         schedule();
       }
     };
@@ -184,7 +251,7 @@
     if (!root.CMEngineBundle) throw new Error('the engine bundle (CMEngineBundle) is not loaded: run src/build.py');
     return 'var CMEngineModules = (' + root.CMEngineBundle.toString() + ')(self);\n' +
       'var ROW_KEYS = ' + JSON.stringify(ROW_KEYS) + ';\n' +
-      [decode, makeTracker, headOf, statsOf].map(f => f.toString()).join('\n') + '\n' +
+      [decode, makeTracker, headOf, statsOf, makeReplayCheck].map(f => f.toString()).join('\n') + '\n' +
       '(' + workerMain.toString() + ')(self, CMEngineModules.require);\n';
   }
   function spawnWorker() {
@@ -206,7 +273,8 @@
     let wstats = { ticks: 0, msPerTick: 0, maxMs: 0, over16ms: 0, ended: false, error: null, postMatch: null };
     // main-thread cost: applying deltas and stepping the screen in a seek
     const page = { deltas: 0, maxApplyMs: 0, maxCatchUpMs: 0, seeks: [] };
-    let seeking = null, scan = 0, onFirst = null;
+    // rewinding: the rewind the worker has not answered yet ({ id, clock })
+    let seeking = null, scan = 0, onFirst = null, rewindId = 0, rewinding = null;
     const finishWaiters = [];
     const post = m => w.postMessage(m);
     function ask(frames, clock) {
@@ -230,6 +298,7 @@
     function pump() {
       if (!seeking || !fd) return;
       const s = seeking;
+      if (s.waitRewind) return;      // the worker has not gone back yet
       const i = seekIndex(s.want);
       const target = i >= 0 ? i : limit();
       const t0 = now();
@@ -241,7 +310,8 @@
       if (done) {
         seeking = null;
         s.ms = now() - s.t0;
-        page.seeks.push({ seconds: s.seconds, frame: fd.cursor(), ms: s.ms, chunks: s.chunks, maxTaskMs: s.maxTask });
+        page.seeks.push({ seconds: s.seconds, frame: fd.cursor(), ms: s.ms, chunks: s.chunks, maxTaskMs: s.maxTask,
+          back: s.back || null });
         if (s.wasRunning) fd.play();
         s.resolve(fd.cursor());
       } else if (fd.cursor() < limit()) kick();
@@ -279,6 +349,20 @@
         const t0 = now();
         applyDelta(doc, msg.rows);
         wstats = msg.stats;
+        if (msg.rewound) {
+          // the worker went back (rows past its checkpoint were dropped
+          // above) and plays on from there; without checkpoints it stayed
+          // where it was, and the screen steps through the rows it has
+          if (msg.rewound.frames >= 0) { ended = false; Object.assign(doc, msg.fields); }
+          asked = Math.max(0, msg.rewound.frames);
+          if (rewinding && rewinding.id === msg.rewound.id) rewinding = null;
+          if (seeking && seeking.waitRewind === msg.rewound.id) {
+            seeking.waitRewind = 0;
+            seeking.back = { checkpoint: msg.rewound.frames, workerMs: msg.rewound.ms };
+            scan = 0;
+            ask(asked, seeking.want);
+          }
+        }
         if (msg.ended) { ended = true; Object.assign(doc, msg.fields); }
         const dt = now() - t0;
         page.deltas++;
@@ -292,6 +376,7 @@
         if (ended && finishWaiters.length) finishWaiters.splice(0).forEach(f => f());
       };
       post({ type: 'init', world, want: 2 + lead, lead, slice: opts.slice || SLICE_MS,
+        checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
         source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
       asked = 2 + lead;
     });
@@ -299,6 +384,10 @@
     function wrap(d) {
       // Seek: the worker plays up to the wanted clock; the screen follows in
       // chunks. Resolves to the frame index reached.
+      // An earlier time than the frame shown (P3-UI3): the worker goes back
+      // to its latest checkpoint before that time and plays on from there
+      // (the rows after it are made again), and the screen starts again
+      // from the first frame (frame-driver.js reset) and steps to it.
       d.seek = seconds => new Promise(resolve => {
         const was = seeking;
         if (was) { seeking = null; was.resolve(fd.cursor()); }
@@ -306,6 +395,19 @@
         if (d.state.running) d.pause();
         const want = seconds * CLOCK_PER_MINUTE / 60;
         seeking = { seconds, want, wasRunning, resolve, t0: now(), chunks: 0, maxTask: 0 };
+        const F = doc.frames;
+        // While a rewind is on its way the screen is at the first frame and
+        // waits for it; a seek earlier than that rewind's time asks again.
+        if (rewinding || (F.length && want < F[d.cursor()][1])) {
+          if (!rewinding || want < rewinding.clock) {
+            rewinding = { id: ++rewindId, clock: want };
+            fd.reset({ clock: want });
+            post({ type: 'rewind', id: rewinding.id, clock: want, frames: lead });
+          }
+          seeking.waitRewind = rewinding.id;
+          scan = 0;
+          return;
+        }
         scan = d.cursor();
         ask(asked, want);
         pump();
@@ -323,7 +425,7 @@
           ask(1 << 30);
           return new Promise(ok => finishWaiters.push(ok));
         },
-        terminate() { w.terminate(); },
+        terminate() { post({ type: 'stop' }); w.terminate(); },
       };
     }
   }
@@ -334,6 +436,7 @@
     opts = opts || {};
     const EW = mod('io/engine-world.js');
     const live = EW.liveMatch(world, s => bytes.get(s), { now,
+      checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
       source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
     // At least n frames, or the end of the match.
     function ensure(n) {
@@ -341,11 +444,26 @@
     }
     ensure(2);
     const driver = FD().create(live.doc, Object.assign({}, opts, { ensure }));
+    // An earlier time (P3-UI3): the engine goes back to its latest
+    // checkpoint before the first frame reaching it, then the frame driver
+    // starts again from the first frame and steps there (making the frames
+    // after the checkpoint again on the way).
+    const fdSeek = driver.seek;
+    driver.seek = seconds => {
+      const want = seconds * CLOCK_PER_MINUTE / 60, F = live.doc.frames;
+      if (F.length && want < F[driver.cursor()][1]) {
+        let i = 0;
+        while (i < F.length - 1 && F[i][1] < want) i++;
+        driver.reset({ clock: want });
+        live.rewindTo(Math.max(0, i - 1));
+      }
+      return fdSeek(seconds);
+    };
     driver.engine = {
       world: world.name, worker: false, cost: live.cost,
       get ended() { return live.ended; },
       // ms per tick so far (engine and frame read), and the post-match step
-      stats: () => Object.assign(statsOf(live.cost, live.ended, live.postMatch), { worker: false }),
+      stats: () => Object.assign(statsOf(live.cost, live.ended, live.postMatch, live.checkpointStats()), { worker: false }),
       finish() { ensure(Infinity); return Promise.resolve(); },
       memory: live.m, match: live.match,
     };

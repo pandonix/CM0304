@@ -92,6 +92,7 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 /* popup menu (menu/box skin) */
 .cm-menu { position: absolute; min-width: 170px; padding: 10px 12px 10px 30px; z-index: 20; display: flex; flex-direction: column; }
 .cm-menu > * { position: relative; }
+.cm-menu > .sk3 { position: absolute; }   /* the menu box picture stays behind the items, the full size of the menu */
 .cm-menu-head { color: rgb(160, 160, 160); font-size: 11px; padding: 4px 0 2px; }
 .cm-menu-item { height: 20px; padding: 0 6px; border: 0; background: none; color: #fff; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .cm-menu-item[aria-checked="true"]::before { content: "\2713  "; }
@@ -116,3 +117,13 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-tab-table[role="listbox"]:focus-visible { outline: 1px dotted rgb(255, 255, 51); outline-offset: 2px; }
 .cm-pick-foot .cm-pick-info { left: 12px; right: 140px; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
 .cm-pick-btn { position: absolute; right: 12px; top: 5px; width: 110px; height: 22px; }
+
+/* ?dev=1 only (src/ui/dev-controls.js): the time slider over the news ticker */
+.cm-dev {
+  position: fixed; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 0 8px; box-sizing: border-box;
+  background: rgba(20, 24, 32, .92); border: 1px solid #f6fc33; color: #fff;
+  font: bold 12px "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.cm-dev-tag { color: #f6fc33; flex: none; }
+.cm-dev input[type=range] { flex: 1 1 auto; min-width: 0; margin: 0; accent-color: #f6fc33; }
+.cm-dev-time { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; }

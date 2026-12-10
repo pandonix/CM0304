@@ -33,6 +33,10 @@
 //     recorder is finished, the post-match step runs when the world carries
 //     its inputs, and the save check (frames.js saveCheck) is made when the
 //     world carries the save's record.
+//     P3-UI3: with opts.checkpointEvery it keeps engine checkpoints as it
+//     plays, and rewindTo(frame) takes the match back to the latest one at
+//     or before that frame (the page's backward seek); playing on from
+//     there makes the same frames again.
 'use strict';
 const { Mem } = require('../core/mem.js');
 const S = require('../core/simulate.js');
@@ -142,26 +146,14 @@ function fromDoc(doc, bytes) {
 }
 
 // The uid of a database record the post-match step asks (vtable slot 2,
-// 009675a0), as src/io/match-world.js recordUid answers it: a handle the
-// stage-B build made (m.handleUids), or in a world with the replay's
-// stand-ins the uid a stand-in keeps at +4. Anything else is not served.
-const STANDIN_TRAPS_END = 0x0d010000, STANDIN_SIZE = 0x00800000;
-function recordUid(m, rec) {
-  rec >>>= 0;
-  if (m.handleUids && m.handleUids.has(rec)) return m.handleUids.get(rec);
-  if (m.standin && rec >= STANDIN_TRAPS_END && rec < m.standin.base + STANDIN_SIZE) {
-    const slot2 = m.u32(m.u32(rec) + 8);
-    if (slot2 < m.standin.base || slot2 >= STANDIN_TRAPS_END) throw new Error(`record ${rec.toString(16)}: vtable slot 2 is not a stand-in trap`);
-    return m.i32(rec + 4);
-  }
-  throw new Error(`uid of database record ${rec.toString(16)} asked: not served by this world`);
-}
+// 009675a0): src/io/record-uid.js, the one copy match-world.js uses too.
+const { recordUid, serveRecordUids } = require('./record-uid.js');
 
 // The post-match step at full time; the packed MATCH_STATS (Uint8Array).
 function postMatch(m, mt, category, id) {
   const PM = require('../core/post-match.js');
   const SW = require('./stats-world.js');
-  m.recordUid = rec => recordUid(m, rec);
+  serveRecordUids(m);
   withLog(m, mt, () => PM.postMatchStep(m, mt, category | 0, id | 0));
   return SW.packStatsRecord(m, mt);
 }
@@ -198,9 +190,67 @@ function liveMatch(doc, bytes, opts) {
     source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
   const now = opts.now || (() => Date.now());
   const cost = { ticks: 0, ms: 0, max: 0, over: 0, error: null };
-  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish };
+  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats };
+
+  // P3-UI3: checkpoints for going back (opts.checkpointEvery loop heads
+  // apart; 0 or absent: none). Each is the engine memory
+  // (src/io/checkpoints.js) and the recorder's mark at a loop head, taken
+  // before that loop head's frame is read, keyed by the frame count then.
+  // Past opts.checkpointBytes the list is thinned (every other one dropped,
+  // the interval doubled), so memory stays bounded however long the match.
+  let every = opts.checkpointEvery | 0;
+  const cpBytesCap = opts.checkpointBytes || 96 * 1024 * 1024;
+  const CP = every > 0 ? require('./checkpoints.js').create(m, i => bytes(doc.segments[i].data)) : null;
+  const cps = [];
+  const cpCost = { taken: 0, ms: 0, maxMs: 0, restores: 0, restoreMs: 0, thinned: 0 };
+  function checkpoint() {
+    const n = rec.doc.frames.length;
+    if (!CP || n % every !== 0 || (cps.length && cps[cps.length - 1].frames >= n)) return;
+    const t0 = now();
+    const mem = CP.take();
+    cps.push({ frames: n, mem, mark: rec.mark() });
+    const dt = now() - t0;
+    cpCost.taken++; cpCost.ms += dt; if (dt > cpCost.maxMs) cpCost.maxMs = dt;
+    if (CP.bytes() > cpBytesCap && cps.length > 2) {
+      // keep the first (kick-off) and every other one after it
+      const kept = cps.filter((c, i) => i % 2 === 0);
+      cps.length = 0;
+      cps.push(...kept);
+      every *= 2;
+      CP.keep(cps.map(c => c.mem));
+      cpCost.thinned++;
+    }
+  }
+  // Back to the latest checkpoint at or before frame `frame` (the
+  // recording then holds that checkpoint's frames and the engine plays on
+  // from there exactly as it did). Returns the frame count it went back to,
+  // or -1 when there is no checkpoint (none kept).
+  function rewindTo(frame) {
+    if (!CP || !cps.length) return -1;
+    let k = cps.length - 1;
+    while (k > 0 && cps[k].frames > frame) k--;
+    const c = cps[k];
+    const t0 = now();
+    const pages = CP.restore(c.mem);
+    rec.rewind(c.mark);
+    cps.length = k + 1;
+    CP.keep(cps.map(x => x.mem));
+    out.ended = false;
+    out.postMatch = null;
+    delete out.fullTimePack;
+    cost.error = null;
+    const dt = now() - t0;
+    cpCost.restores++; cpCost.restoreMs = dt;
+    cpCost.lastRestore = { frames: c.frames, pages, ms: dt };
+    return c.frames;
+  }
+  function checkpointStats() {
+    return Object.assign({ every, kept: cps.length, bytes: CP ? CP.bytes() : 0, at: cps.map(c => c.frames) }, cpCost);
+  }
+
   function playOne() {
     if (out.ended) return false;
+    checkpoint();
     const t0 = now();
     rec.loopHead();
     let v;

@@ -210,7 +210,6 @@ function packStats(m, mt) {
 //     the save's database. Any other record throws (not served).
 // The draws go to the MATCH's random logger, as in a tick (withLog).
 const STATS_RECORD = 3806;      // the bytes of the save's record MATCH_STATS packs
-const STANDIN_TRAPS_END = 0x0d010000;
 
 // The save's competition records and reference uids (comp_values.py), found
 // as replay_pkm.py finds them: beside the archives' directory or one up.
@@ -233,19 +232,9 @@ function archiveCategory(save, id) {
   return rec ? { category: rec.category, known: true } : { category: 0, known: false };
 }
 
-function recordUid(m, rec) {
-  rec >>>= 0;
-  if (m.handleUids && m.handleUids.has(rec)) return m.handleUids.get(rec);
-  if (m.standin && rec >= STANDIN_TRAPS_END && rec < m.standin.base + STANDIN_SIZE) {
-    const slot2 = m.u32(m.u32(rec) + 8);
-    if (slot2 < m.standin.base || slot2 >= STANDIN_TRAPS_END) throw new Error(`record ${rec.toString(16)}: vtable slot 2 is not a stand-in trap`);
-    return m.i32(rec + 4);
-  }
-  throw new Error(`uid of database record ${rec.toString(16)} asked: not served by this world`);
-}
-function serveRecordUids(m) {
-  m.recordUid = rec => recordUid(m, rec);
-}
+// recordUid and serveRecordUids: src/io/record-uid.js (one copy, shared
+// with the page's world engine-world.js).
+const { recordUid, serveRecordUids } = require('./record-uid.js');
 
 // The post-match step on a world at full time, then the pack:
 // { pack (Buffer), category, category_known }.

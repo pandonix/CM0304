@@ -20,6 +20,7 @@
 <script src="ui/replay.js"></script>
 <script src="ui/match-screen.js"></script>
 <script src="ui/picker.js"></script>
+<script src="ui/dev-controls.js"></script>
 <!-- build:render (src/render/*.js are listed in match-data.js for the dev
      page and inlined here by build.py) -->
 <!-- The engine bundle (CMEngineModules) for ?engine=: the dev page loads
@@ -139,6 +140,9 @@
         onBack: engineName ? function () { location.href = pickerUrl(engineName); } : null,
       });
       window.cmMatch = { screen: screen, driver: driver };
+      // ?dev=1: development controls the original screen does not have (a
+      // time slider over the news ticker, src/ui/dev-controls.js)
+      if (params.get('dev') === '1' && window.CMDevControls && driver.seek) window.cmMatch.dev = CMDevControls.create(app, driver);
       var skip = Number(params.get('t'));      // ?t=2700 jumps to that match second
       var autoplay = params.get('autoplay') !== '0';
       var seeking = skip > 0 ? (driver.seek ? driver.seek(skip) : driver.advance(skip)) : null;

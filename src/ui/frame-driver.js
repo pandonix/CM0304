@@ -119,6 +119,8 @@
         players: squad.filter(p => p.played), bench: squad.filter(p => !p.played), squad,
       };
     });
+    // Each person's fields as created, for reset() (a backward seek).
+    const initial = people.map(p => (p ? Object.assign({}, p) : null));
     // Player-stats slot -> person, by the uid each slot holds.
     const bySlot = [0, 1].map(side => {
       const m = {};
@@ -355,9 +357,50 @@
       emit('tick', st);
       return done;
     }
-    // Jump to the first frame whose clock reaches `seconds` of match time.
+    // Back to before the first frame (P3-UI3, a backward seek): every value
+    // derived from the frames shown so far goes back to how create() made
+    // it, in the same objects (the screen holds st, the teams and their
+    // people). The rows are kept; stepping again rebuilds the same state.
+    // info (for the screen's own lists, see match-screen.js 'rewind'):
+    // { clock } the clock the seek is going back to.
+    function reset(info) {
+      people.forEach((p, i) => {
+        if (!p) return;
+        for (const k of Object.keys(p)) if (!(k in initial[i])) delete p[k];
+        Object.assign(p, initial[i]);
+      });
+      owners.fill(-1);
+      lineupAt = 0;
+      for (let s = 0; s < 2; s++) { const a = active[s], b = teams[s].players.slice(0, 11); a.length = 0; a.push(...b); }
+      sidelineAt = -1; goneAt = -1;
+      quiet = false; quietLast = null;
+      evAt = 0;
+      at.ts = 0; at.ps = 0; at.inc = 0; at.zn = 0;
+      statsRow[0] = {}; statsRow[1] = {};
+      cur = 0; pos = 0; started = false;
+      lifts.fill(null);
+      Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50],
+        stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [] });
+      st.report.length = 0;
+      emit('rewind', info || {});
+      // the first frame again, its commentary held back as in a quiet
+      // catch-up (the seek shows the last line once it gets there), so the
+      // screen does not read out the kick-off on its way back
+      if (F.length) {
+        quiet = true;
+        try { started = true; step(0); } finally { quiet = false; }
+      }
+    }
+    // Jump to the first frame whose clock reaches `seconds` of match time;
+    // an earlier time than the frame shown starts again from the first
+    // frame (reset) and steps there.
     function seek(seconds) {
       const want = seconds * CLOCK_PER_MINUTE / 60;
+      if (started && F.length && want < F[cur][1]) {
+        reset({ clock: want });
+        // this seek steps aloud: the line held back by reset comes first
+        if (quietLast) { const ev = quietLast; quietLast = null; emit('commentary', ev); }
+      }
       let i = cur;
       ensure(i + 2);
       while (i < F.length - 1 && F[i][1] < want) { i++; ensure(i + 2); }
@@ -409,7 +452,7 @@
       // A recording cannot take the user's changes.
       applyChange() { return false; },
       active: side => active[side],
-      advance, advanceTicks, seek, catchUp,
+      advance, advanceTicks, seek, catchUp, reset,
       cursor: () => cur,
       frame() {
         if (!F.length) return null;

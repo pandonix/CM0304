@@ -348,7 +348,35 @@ function recorder(m, mt, opts) {
     return doc;
   }
 
-  return { doc, loopHead, finish, persons, teamRows, playerRows, incidentRows, get tick() { return lastTick; } };
+  // P3-UI3: the recorder's own state at a loop head, so the recording can be
+  // cut back to it when the engine's memory goes back to that loop head
+  // (src/io/checkpoints.js, engine-world.js liveMatch rewindTo). Rows are
+  // only ever appended, except commentary rows, which syncEvents replaces;
+  // so a mark keeps the row counts, the commentary list itself (shallow),
+  // the last rows compared against and the fields finish() sets.
+  const APPEND = { frames, lineup, sideline, teamRows, playerRows, incidentRows, zoneRows, gone };
+  const HEAD = ['result', 'check', 'statsSlots', 'commentaryColours', 'playerOfMatch', 'saveCheck', 'seconds'];
+  function mark() {
+    const lens = {};
+    for (const k in APPEND) lens[k] = APPEND[k].length;
+    const head = {};
+    for (const k of HEAD) head[k] = doc[k];
+    return { lens, events: events.slice(), lastTeam: lastTeam.slice(), lastPlayers: lastPlayers.map(a => a.slice()),
+      lastInc, lastGone, evSeen, lastTick, sideKey, owners: owners.slice(), head,
+      slots: teams.map(t => t.squad.map(q => q.statsSlot)) };
+  }
+  function rewind(mk) {
+    for (const k in APPEND) APPEND[k].length = mk.lens[k];
+    events.length = 0;
+    for (const r of mk.events) events.push(r);
+    for (let s = 0; s < 2; s++) { lastTeam[s] = mk.lastTeam[s]; lastPlayers[s] = mk.lastPlayers[s].slice(); }
+    lastInc = mk.lastInc; lastGone = mk.lastGone; evSeen = mk.evSeen; lastTick = mk.lastTick; sideKey = mk.sideKey;
+    for (let i = 0; i < owners.length; i++) owners[i] = mk.owners[i];
+    for (const k of HEAD) doc[k] = mk.head[k];
+    teams.forEach((t, s) => t.squad.forEach((q, j) => { q.statsSlot = mk.slots[s][j]; }));
+  }
+
+  return { doc, loopHead, finish, mark, rewind, persons, teamRows, playerRows, incidentRows, get tick() { return lastTick; } };
 }
 
 // The result fields record_frames.py takes from the replay (Replay.result).

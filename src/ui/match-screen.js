@@ -1033,6 +1033,26 @@
       if (f.importance > 0) markMoment(ev, f.importance);
     });
     driver.on('tick', () => update());
+    // A backward seek (P3-UI3, frame-driver.js reset): what the screen keeps
+    // of the match so far (commentary waiting or shown, the replay frames
+    // and moments) is cut back to the time the seek goes to; the frame
+    // driver then steps there again.
+    driver.on('rewind', info => {
+      const step = info && info.clock != null ? Math.trunc(info.clock * 3 / 2) : 0;
+      exitHighlights();
+      if (ui.replay && ui.replay.truncate) ui.replay.truncate(step);
+      ui.commentaryLog = ui.commentaryLog.filter(c => c.step < step);
+      ui.commentaryQueue.length = 0;
+      ui.commentary.lines = [];
+      replayStep = null;
+      paintCommentary();
+      if (ui.renderer && ui.renderer.setOptions) ui.renderer.setOptions({ teams: renderTeams() });
+      // the report is there only at full time: its tab is disabled again,
+      // and a screen showing it goes to the default panel
+      const dflt = L.find(data.trees.match, 'pnls').props.dflt || 'bmin';
+      selectPanel(ui.panel === 'mtrp' ? dflt : ui.panel, false);
+      update();
+    });
     driver.on('incident', inc => { if (inc.type === 'substitution' && ui.renderer) ui.renderer.setOptions({ teams: renderTeams() });
       markMoment(inc, inc.type === 'goal' || inc.type === 'own_goal' || inc.type === 'penalty' || inc.type === 'red' ? 2 : 1); update(); });
     driver.on('state', () => {

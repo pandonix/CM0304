@@ -94,8 +94,17 @@
       return !!m && last >= m.t + tail;
     }
 
+    // Going back in the match (a backward seek, P3-UI3): frames and moments
+    // from `from` (a step) on have not happened yet; any replay stops.
+    function truncate(from) {
+      stop();
+      while (frames.length && stepOf(frames[frames.length - 1]) >= from) frames.pop();
+      while (moments.length && moments[moments.length - 1].t >= from) moments.pop();
+      if (st.index >= moments.length) st.index = -1;
+    }
+
     return {
-      record, mark, play, stop, step, ready, slice,
+      record, mark, play, stop, step, ready, slice, truncate,
       replay: () => play(st.index >= 0 ? st.index : moments.length - 1),
       previous: () => play(Math.max(0, (st.index >= 0 ? st.index : moments.length) - 1)),
       next: () => play(Math.min(moments.length - 1, st.index + 1)),
