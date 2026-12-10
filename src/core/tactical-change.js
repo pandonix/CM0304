@@ -40,7 +40,7 @@
   const A = req('./act-common.js', 'CMActCommon');
   const P = req('./act-player.js', 'CMActPlayer');
   const R = req('./random.js', 'CMRandom');
-  const Mv = req('./movement.js', 'CMMovement');
+  const Mv = req('./movement.js', 'CMMove');
   const O = req('./positions.js', 'CMPositions');
   const SH = req('./squad-helpers.js', 'CMSquadHelpers');
   const EV = req('./events.js', 'CMEvents');

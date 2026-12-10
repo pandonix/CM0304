@@ -12,7 +12,7 @@
   const R = node ? require('./random.js') : root.CMRandom;
   const ST = node ? require('./start.js') : root.CMStart;
   const PO = node ? require('./positioning.js') : root.CMPositioning;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const PA = node ? require('./pathing.js') : root.CMPathing;
   const SH = node ? require('./squad-helpers.js') : root.CMSquadHelpers;
   const { div } = C;

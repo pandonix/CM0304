@@ -26,7 +26,7 @@
   const BK = req('./booking.js', 'CMBooking');
   const EV = req('./events.js', 'CMEvents');
   const KT = req('./knock-team.js', 'CMKnockTeam');
-  const FM = req('./fourd-more.js', 'CMFourdMore');
+  const FM = req('./fourd-more.js', 'CMFourDMore');
   const TC = req('./tactical-change.js', 'CMTacticalChange');
 
   const FLAG = 0xfffff5f0;          // the local byte 00908c80 writes through

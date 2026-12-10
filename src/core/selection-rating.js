@@ -14,7 +14,7 @@
   const C = node ? require('./cint.js') : root.CInt;
   const Q = node ? require('./cached.js') : root.CMCached;
   const A = node ? require('./act-common.js') : root.CMActCommon;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const { div } = C;
 
   const DEBUG = 0x00ea5a8c;      // the original's abs() scratch global

@@ -9,7 +9,7 @@
   const C = node ? require('./cint.js') : root.CInt;
   const R = node ? require('./random.js') : root.CMRandom;
   const B = node ? require('./ball.js') : root.CMBall;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const G = node ? require('./geometry.js') : root.CMGeometry;
   const A = node ? require('./act-common.js') : root.CMActCommon;
   const P = node ? require('./act-player.js') : root.CMActPlayer;

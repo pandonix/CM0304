@@ -11,7 +11,7 @@
 (function (root) {
   'use strict';
   const req = typeof require === 'function' ? require : null;
-  const C = req ? req('./cint.js') : root.CMInt;
+  const C = req ? req('./cint.js') : root.CInt;
   const R = req ? req('./random.js') : root.CMRandom;
   const E = req ? req('./constants.js') : root.CMConstants;
   const B = req ? req('./build.js') : root.CMBuild;

@@ -8,7 +8,7 @@
   const node = typeof require === 'function';
   const C = node ? require('./cint.js') : root.CInt;
   const R = node ? require('./random.js') : root.CMRandom;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const P = node ? require('./act-player.js') : root.CMActPlayer;
   const Q = node ? require('./query.js') : root.CMQuery;
   const { div } = C;

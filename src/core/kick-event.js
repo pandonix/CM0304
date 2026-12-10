@@ -9,7 +9,7 @@
 (function (root) {
   'use strict';
   const node = typeof require === 'function';
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const A = node ? require('./act-common.js') : root.CMActCommon;
   const P = node ? require('./act-player.js') : root.CMActPlayer;
   const G = node ? require('./geometry.js') : root.CMGeometry;

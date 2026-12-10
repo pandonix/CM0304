@@ -12,7 +12,7 @@
   const B = node ? require('./ball.js') : root.CMBall;
   const P = node ? require('./person.js') : root.CMPerson;
   const Q = node ? require('./query.js') : root.CMQuery;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const { i16, u16, div, mul } = C;
 
   const DEBUG = 0x00ea5a8c;     // the original's abs() scratch global (4.1.0 00e907e4)

@@ -7,7 +7,7 @@
   const node = typeof require === 'function';
   const C = node ? require('./cint.js') : root.CInt;
   const B = node ? require('./ball.js') : root.CMBall;
-  const Mv = node ? require('./movement.js') : root.CMMovement;
+  const Mv = node ? require('./movement.js') : root.CMMove;
   const A = node ? require('./act-common.js') : root.CMActCommon;
   const G = node ? require('./geometry.js') : root.CMGeometry;
   const { i16, div } = C;
