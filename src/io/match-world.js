@@ -85,7 +85,28 @@ function loadWorld(doc) {
   m.standin = m.addSegment(doc.standin[0], st);
   m.standinLen = sb.length;
   if (doc.tactic_library) m.tacticLibrary = TL.replayWorld(doc.tactic_library);
+  if (doc.database_lists) m.databaseLists = databaseLists(doc.database_lists);
   return { m, match: doc.match >>> 0, tick: doc.tick };
+}
+
+// The replay's people table lists (whole_js.py database_lists): Python
+// stand-ins whose get(i) answers the record the archive put at index i, or
+// 0 (replay_pkm.Database.list_obj, missing). Asked by 004047b0
+// (src/core/outer-late.js personById) for any list that is not a pointer
+// list. A list the map does not name throws.
+function databaseLists(map) {
+  const lists = new Map();
+  for (const [a, recs] of Object.entries(map.lists || {})) {
+    lists.set(Number(a) >>> 0, new Map(Object.entries(recs).map(([i, r]) => [Number(i) | 0, Number(r) >>> 0])));
+  }
+  return {
+    lists,
+    get(m, list, i) {
+      const recs = lists.get(list >>> 0);
+      if (!recs) throw new Error(`database list ${(list >>> 0).toString(16)} not in the replay's map (not served)`);
+      return recs.get(i | 0) || 0;
+    },
+  };
 }
 
 // One tick: simulate(MATCH, 5, -1, -1, -1, tick + 1). Returns its value.
@@ -201,6 +222,7 @@ function packStats(m, mt) {
 const LISTS = { competitions: 0x00d54ee0, people: 0x00d54efc, clubs: 0x00d54f2c,
   stadiums: 0x00d54f20, fixture_refs: 0x00d54f28 };
 const MATCH_SIZE = 0xa0f90;
+const VT_PERSON = 0x00c1e984;   // the database PERSON's vtable (4.1.5)
 function buildFromPkm(preDoc, pkm) {
   const U = require('../core/unpack.js');
   const B = require('../core/build.js');
@@ -226,12 +248,28 @@ function buildFromPkm(preDoc, pkm) {
   let tp = hi;
   for (const [h, kind, info] of input.log) {
     if (kind === 'ref') m.w32(h + 8, info.index);
-    else if (kind === 'person' || kind === 'club') m.w32(h + 8, info.id);
+    else if (kind === 'person' || kind === 'club') {
+      m.w32(h + 8, info.id);
+      // an embedded person with its uid answers the PERSON's id method
+      // (vtable +8, 00401230: the uid at +4) as the original's record does
+      if (kind === 'person' && info.uid !== null && info.uid !== undefined) {
+        m.w32(h, VT_PERSON);
+        m.w32(h + 4, info.uid);
+      }
+    }
     else if (kind === 'string') {
       m.w32(h + 8, tp);
       for (let k = 0; k < info.length; k++) m.w16(tp + 2 * k, info.charCodeAt(k));
       tp += 2 * info.length + 2;
     }
+  }
+  // The people table's main list answers what the archive embedded (the
+  // original's unpack puts each embedded person there by its id; see
+  // databaseLists); the added list stays empty.
+  if (m.databaseLists) {
+    const t = m.u32(LISTS.people);
+    const main = m.databaseLists.lists.get(m.u32(t));
+    if (main) for (const [id, h] of embedded.people) main.set(id | 0, h);
   }
   const comp = m.u32(match + 0x18);
   if (comp !== 0) m.w16(comp + 0x60, m.u16(match + 0x3e));
@@ -241,7 +279,13 @@ function buildFromPkm(preDoc, pkm) {
     S.start(m, match, 0, 1, Object.assign({
     kitColour: (club, which, idx) => {
       const info = clubInfo.get(club);
-      const kits = (info && preDoc.club_kits && preDoc.club_kits[String(info.uid)]) || [];
+      // the kits are those of the record the club's +0x1c points at: an
+      // embedded club whose parent reference carries an id and a uid (the
+      // 0x32 reader, 0040f510) points at that record, as the original's
+      // stand-in for it shows; otherwise the club's own uid names it
+      const par = info && info.parent;
+      const uid = par && par[0] === 'nation' && par[1] !== -1 && par[2] !== null ? par[2] : info && info.uid;
+      const kits = (info && preDoc.club_kits && preDoc.club_kits[String(uid)]) || [];
       const c = (idx << 24) >> 24;
       if (c >= 0 && c < kits.length) return kits[c][which === 0 ? 1 : 0] >>> 0;
       const first = c === 0 ? which === 0 : which !== 0;

@@ -156,10 +156,19 @@
   function personById(m, id) {
     const t = m.u32(PEOPLE + 0x34);
     if ((id | 0) === -1) return 0;
-    if ((id | 0) < m.i32(t + 0x14)) return listGet(m, list(m, t + 0xc), id);
+    if ((id | 0) < m.i32(t + 0x14)) return vget(m, t + 0xc, id);
     const l = m.u32(t);
     if ((id | 0) >= m.i32(l + 8)) return 0;
-    return listGet(m, list(m, l), id);
+    return vget(m, l, id);
+  }
+
+  // 004047b0 calls the list's get through its vtable (+0x24). The game's
+  // lists are pointer lists (VT_LIST, read here directly); any other list
+  // is answered by m.databaseLists when the world provides one (the archive
+  // replays stand in for the people table, src/io/match-world.js).
+  function vget(m, l, i) {
+    if (m.u32(l) === VT_LIST || !m.databaseLists) return listGet(m, list(m, l), i);
+    return m.databaseLists.get(m, l >>> 0, i) >>> 0;
   }
 
   // vf2 (+8) of a person record: its id

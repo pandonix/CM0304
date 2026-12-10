@@ -74,3 +74,61 @@ test('kick-off from the .pkm in JS equals the original, first 3000 ticks too', {
   const c = W.compareWorlds(L, A.match, B.match);
   assert.strictEqual(c.pairs_differing + c.globals_bytes + c.unmatched_port_allocations, 0, JSON.stringify(c.runs.slice(0, 3)));
 });
+
+// P3-A2: the captain lookup of a touchline roles change (008df600 ->
+// 004047b0) reaches the people table's list through its vtable. In the
+// archive replays that list is a stand-in, answered by the world's
+// m.databaseLists (whole_js.py database_lists); a pointer list is still
+// read from memory, and without a model a stand-in list is a gap.
+test('people lookup 004047b0: pointer list read, stand-in list asked, no model is a gap', () => {
+  const { Mem } = require('../core/mem.js');
+  const OL = require('../core/outer-late.js');
+  const m = new Mem(0x10000000, 0x10000);
+  m.addSegment(0x00d54000, new Uint8Array(0x1000));
+  const t = m.malloc(0x20), main = m.malloc(0x20);
+  m.w32(0x00d54ec8 + 0x34, t);
+  m.w32(t, main);
+  m.w32(t + 0x14, 0);                       // no added records
+  m.w32(main, 0x0d0018d0);                  // a stand-in's vtable
+  m.w32(main + 8, 0x7fffffff);
+  assert.throws(() => OL.personById(m, 1919), OL.Unported);
+  const asked = [];
+  m.databaseLists = { get: (mm, l, i) => { asked.push([l, i]); return i === 1919 ? 0x10001230 : 0; } };
+  assert.strictEqual(OL.personById(m, 1919), 0x10001230);
+  assert.strictEqual(OL.personById(m, 7), 0);
+  assert.strictEqual(OL.personById(m, -1), 0);
+  assert.deepStrictEqual(asked, [[main, 1919], [main, 7]]);
+  const store = m.malloc(8);
+  m.w32(main, 0x00acee28);                  // a pointer list: storage +4, i16 count +8
+  m.w32(main + 4, store);
+  m.w16(main + 8, 2);
+  m.w32(store + 4, 0x10004560);
+  assert.strictEqual(OL.personById(m, 1), 0x10004560);
+  assert.strictEqual(asked.length, 2);
+});
+
+// P3-A2: Roma20241012/250 reaches, at tick 14817, an archived roles change
+// whose new captain is looked up in the people table (004047b0 through the
+// replay's stand-in list, whole_js.py database_lists).
+const R250 = path.resolve(__dirname, '../../copy/wholejs/Roma20241012-250-auto');
+const haveR250 = have && ['snap.json.gz', 'orig.json.gz'].every(f => fs.existsSync(path.join(R250, f))) &&
+  !!W0().readDoc(path.join(R250, 'snap.json.gz')).database_lists;
+function W0() { return require('../io/match-world.js'); }
+test('whole match Roma20241012/250 (a captain change looked up in the people table) equals the original', { skip: haveR250 ? false : 'copy/wholejs/Roma20241012-250-auto (with database_lists) missing' }, () => {
+  wholeMatch(R250);
+});
+
+// P3-A2: in chelsea-20221231/89 both clubs' +0x1c point at the record
+// their parent reference names (id and uid, reader 0040f510), so the kit
+// colours MATCH::start stores in MATCH_STATS (+0x61c, +0xca4) come from that
+// record, not from the club's own uid.
+const C89 = path.resolve(__dirname, '../../copy/wholejs/chelsea-20221231-89-auto');
+const haveC89 = have && ['snap.json.gz', 'pre.json.gz'].every(f => fs.existsSync(path.join(C89, f)));
+test('kick-off from the .pkm: kit colours of clubs with a parent record equal the original', { skip: haveC89 ? false : 'copy/wholejs/chelsea-20221231-89-auto missing' }, () => {
+  const W = W0();
+  const pre = W.readDoc(path.join(C89, 'pre.json.gz'));
+  const B = W.buildFromPkm(pre, new Uint8Array(fs.readFileSync(path.resolve(__dirname, '../..', pre.pkm))));
+  const A = W.loadWorld(W.readDoc(path.join(C89, 'snap.json.gz')));
+  const k = W.compareWorlds(new W.Linker(A.m, B.m, pre.brk), A.match, B.match);
+  assert.strictEqual(k.unmatched_port_allocations + k.pairs_differing + k.globals_bytes, 0, JSON.stringify(k.runs.slice(0, 3)));
+});

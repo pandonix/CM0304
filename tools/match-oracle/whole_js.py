@@ -182,7 +182,22 @@ class Recorder:
             'image_base': oracle_lib.IMAGE_LO, 'image_file': oracle_lib.IMAGE_FILE,
             'image_changes': oracle_lib.diff(self.pristine, img, oracle_lib.IMAGE_LO),
             'standin': [replay_pkm.STANDIN, b64gz(mc.read(replay_pkm.STANDIN, db.brk - replay_pkm.STANDIN))],
+            'database_lists': self.database_lists(),
         }
+
+    def database_lists(self):
+        """The people table's two lists (database +0x34: main list *+0,
+        added list +0xc) are Python stand-ins in the replay; their get()
+        answers the records the archive put (replay_pkm.Database.list_obj,
+        missing: 0). The model the port asks (004047b0's virtual get, the
+        captain lookup of a touchline roles change), keyed by list address."""
+        import replay_pkm
+        mc, stored = self.mc, getattr(self.rp.db, 'stored', {})
+        t = mc.u32(self.rp.A(replay_pkm.DB) + 0x34)
+        if not t:
+            return None
+        return {'lists': {str(a): {str(i): r for i, r in stored.get(n, {}).items()}
+                          for a, n in ((mc.u32(t), 'people'), (t + 0xc, 'people.added'))}}
 
     def tactic_library(self):
         db = self.rp.db
