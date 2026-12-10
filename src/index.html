@@ -16,10 +16,14 @@
 <script src="ui/panels.js"></script>
 <script src="ui/mock-driver.js"></script>
 <script src="ui/frame-driver.js"></script>
+<script src="ui/engine-driver.js"></script>
 <script src="ui/replay.js"></script>
 <script src="ui/match-screen.js"></script>
 <!-- build:render (src/render/*.js are listed in match-data.js for the dev
      page and inlined here by build.py) -->
+<!-- The engine bundle (CMEngineModules) for ?engine=: the dev page loads
+     copy/ui-build/engine-core.js on demand; build.py inlines it here. -->
+<!-- build:engine -->
 </head>
 <body>
 <div id="app"></div>
@@ -61,12 +65,34 @@
   // (gitignored; development only). Otherwise the mock driver runs.
   var framesName = /^[\w.-]+$/.test(params.get('frames') || '') ? params.get('frames') : null;
   var frameScripts = framesName ? ['../copy/match-frames/' + framesName + '.js'] : [];
+  // ?engine=222-1051: the JS engine plays the match live in the page
+  // (src/ui/engine-driver.js) from the kick-off world that
+  // tools/match-oracle/js_frames.js --world wrote to
+  // copy/engine-worlds/<name>.js (gitignored; development only).
+  var engineName = !framesName && /^[\w.-]+$/.test(params.get('engine') || '') ? params.get('engine') : null;
+  if (engineName) {
+    frameScripts = (window.CMEngineModules ? [] : ['../copy/ui-build/engine-core.js'])
+      .concat(['../copy/engine-worlds/' + engineName + '.js']);
+  }
+  function makeDriver(done) {
+    var opts = { rate: Number(params.get('rate')) || 0 };
+    if (engineName) {
+      if (!window.CM_ENGINE_WORLD || !window.CMEngineModules) {
+        console.error('missing engine world copy/engine-worlds/' + engineName + '.js or the engine bundle (run src/build.py)');
+      } else {
+        CMEngineDriver.load(window.CM_ENGINE_WORLD, opts).then(function (d) { done(d, d.recording); },
+          function (e) { console.error('engine world failed to load: ' + (e && e.stack || e)); done(null, null); });
+        return;
+      }
+    }
+    var rec = framesName ? window.CM_MATCH_FRAMES : null;
+    if (framesName && !rec) console.error('missing recording copy/match-frames/' + framesName + '.js');
+    done(rec ? CMFrameDriver.create(rec, opts) : null, rec);
+  }
   loadScripts((window.CM_RENDER_SCRIPTS || []).concat(frameScripts), function () {
-    loadFont(function () {
-      var rec = framesName ? window.CM_MATCH_FRAMES : null;
-      if (framesName && !rec) console.error('missing recording copy/match-frames/' + framesName + '.js');
-      var driver = rec ? CMFrameDriver.create(rec, { rate: Number(params.get('rate')) || 0 })
-        : CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
+    loadFont(function () { makeDriver(function (recDriver, rec) {
+      var driver = recDriver
+        || CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
       // ?kits=ffffff,00208a: home and away background colours (QA against
       // recordings of other clubs; mock driver only).
       (params.get('kits') || '').split(',').forEach(function (h, i) {
@@ -85,7 +111,7 @@
       var skip = Number(params.get('t'));      // ?t=2700 jumps to that match second
       if (skip > 0) { if (driver.seek) driver.seek(skip); else driver.advance(skip); }
       if (params.get('autoplay') !== '0') driver.play();
-    });
+    }); });
   });
 })();
 </script>

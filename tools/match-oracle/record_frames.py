@@ -320,6 +320,43 @@ def compare_with_save(rp, m, aid, root, team_rows, player_rows, incident_rows, s
             'saveScore': rec['score']['ft'], 'playerOfMatch': rec['player_of_match']}
 
 
+def write_meta(a, pkm, save_dir, save, aid):
+    """--meta-only: the inputs main() takes from the archive and the save
+    rather than from engine memory, computed by the same functions, so a
+    recording made from the JS engine (js_frames.js) can carry the same
+    names, and its end-of-match check can decode the save's record the same
+    way compare_with_save does."""
+    import importlib.util
+    root = save_root(save_dir)
+    names, referee = archive_people(pkm)
+    clubs = club_names(root, {int(x) for x in a.clubs.split(',') if x.strip()})
+    saved = replay_pkm.stats_records(os.path.join(root, 'members')).get(aid)
+    rec = None
+    if saved is not None:
+        spec = importlib.util.spec_from_file_location('cm0304_matchstats', os.path.join(ROOT, 'tools', 'cm0304_matchstats.py'))
+        MS = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(MS)
+        rec = MS.read_record(saved, 0)
+        player_bytes = [[off, name] for off, (name, _c) in MS.PLAYER_BYTES.items()]
+        player_tail = [[off, name] for off, name in MS.PLAYER_TAIL]
+    ref = None
+    ref_path = os.path.join(root, 'replay-4.1.5.json')
+    if os.path.exists(ref_path):
+        ref = next((r for r in json.load(open(ref_path)) if r.get('id') == aid), None)
+    doc = {'save': save, 'archive': aid, 'names': {str(k): v for k, v in names.items()}, 'referee': referee,
+           'clubs': {str(k): v for k, v in clubs.items()},
+           'saved': saved.hex() if saved is not None else None,
+           'saveRecord': rec, 'playerBytes': player_bytes if rec else None, 'playerTail': player_tail if rec else None,
+           'replayReference': ref}
+    text = json.dumps(doc, ensure_ascii=False, separators=(',', ':'), default=str)
+    if a.out:
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        with open(a.out, 'w', encoding='utf-8') as f:
+            f.write(text)
+    else:
+        sys.stdout.write(text)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('pkm')
@@ -327,11 +364,18 @@ def main():
     ap.add_argument('--ticks', type=int, default=-1, help='stop the driver at this tick (default: full time)')
     ap.add_argument('--events', default=EVENTS_CFG, help='events.cfg for the commentary table')
     ap.add_argument('--stand-in-events', action='store_true', help='keep the replay\'s one-variant event table')
+    ap.add_argument('--meta-only', action='store_true',
+                    help='no engine run: write (JSON, to --out) what a recording takes from outside the engine '
+                         '(names, club names, referee, the save\'s record of the match) for the JS frames '
+                         '(tools/match-oracle/js_frames.js)')
+    ap.add_argument('--clubs', default='', help='--meta-only: club uids (MATCH_TEAM +0x440), comma separated')
     a = ap.parse_args()
     pkm = os.path.abspath(a.pkm)
     save_dir = os.path.dirname(pkm)
     save = os.path.basename(os.path.dirname(save_dir)) if os.path.basename(save_dir) == 'members' else os.path.basename(save_dir)
     aid = int(os.path.basename(pkm)[6:-4])
+    if a.meta_only:
+        return write_meta(a, pkm, save_dir, save, aid)
     out = a.out or os.path.join(ROOT, 'copy', 'match-frames', f'{save}-{aid}.js')
     t0 = time.time()
 

@@ -292,7 +292,11 @@
     }
     let started = false;
     function start() { if (!started) { started = true; step(0); } }
+    // opts.ensure(n): a live source (engine-driver.js) makes sure at least
+    // n frames exist, or that its match has ended, before they are read.
+    const ensure = opts.ensure || (() => {});
     function goTo(i) {
+      ensure(i + 2);
       i = Math.max(0, Math.min(F.length - 1, i));
       start();
       while (cur < i) step(++cur);
@@ -316,7 +320,8 @@
     function seek(seconds) {
       const want = seconds * CLOCK_PER_MINUTE / 60;
       let i = cur;
-      while (i < F.length - 1 && F[i][1] < want) i++;
+      ensure(i + 2);
+      while (i < F.length - 1 && F[i][1] < want) { i++; ensure(i + 2); }
       goTo(i);
       pos = cur;
       emit('tick', st);
