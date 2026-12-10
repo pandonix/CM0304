@@ -14,14 +14,19 @@
 // --ticks N: stop after N loop heads (no end-of-match checks).
 // --world FILE (with --pkm): also write the stage-B kick-off world for the
 //   browser (src/ui/engine-driver.js, page option ?engine=<name>):
-//   window.CM_ENGINE_WORLD = { segments, sizes, maps, event weights, names }.
+//   window.CM_ENGINE_WORLD = { segments, sizes, maps, nation handle uids,
+//   event weights, names, the post-match inputs and the save's record }.
 //   Derived from the original program and the save: keep it under copy/.
 // --from-world FILE: play from such a world file instead (the page's path,
-//   checked under node).
+//   src/io/engine-world.js liveMatch, checked under node); at full time the
+//   post-match step runs when the world carries its inputs (P3-UI2) and its
+//   MATCH_STATS is compared with the world's target record.
 // --compare RECORDING: compare the result with a recording (field by field,
 //   every tick); exit code 1 when anything but source/seconds differs
-//   (with --from-world also saveCheck: a world file carries no save record,
-//   so the post-match check is not made there).
+//   (a world file without the save's record makes no save check, so
+//   saveCheck is then not compared).
+// tools/match-oracle/js_worlds.js writes and checks the worlds of the whole
+// acceptance sample (and names international teams, see teamNames there).
 //
 // Names, club names, the referee and the save's record of the match do not
 // come from engine memory; they are taken from record_frames.py --meta-only
@@ -106,7 +111,48 @@ function serializeWorld(m, match, pre, extra) {
     note: 'derived from the original program and a save: do not commit or publish',
     match, brk: m.brk, sizes: [...m.sizes.entries()], segments, standinLen: m.standinLen,
     tacticLibrary: pre.tactic_library || null, databaseLists: dbl,
+    // the competitions' nation handles and their uids (post-match step)
+    handleUids: m.handleUids ? [...m.handleUids.entries()] : null,
   }, extra);
+}
+
+// The browser world of a stage-B kick-off (m, mt from buildFromPkm, before
+// any tick) for the wholejs directory `dir`.
+function worldDoc(m, mt, pre, dir, name, meta, weights) {
+  return serializeWorld(m, mt, pre, {
+    name, save: pre.save, archive: pre.id, restore: pre.restore, pkm: pre.pkm,
+    meta: { names: meta.names, referee: meta.referee, clubs: meta.clubs,
+      saved: meta.saved, saveRecord: meta.saveRecord, playerBytes: meta.playerBytes, playerTail: meta.playerTail },
+    eventWeights: weights, replayReference: meta.replayReference || null,
+    postMatch: postMatchInputs(dir, pre.save, pre.id, meta),
+  });
+}
+
+// What the page needs to run the post-match step at full time (P3-UI2):
+// the category the save filed the match under and the archive id, and the
+// record the result must equal: the save's (its first 3806 bytes, the part
+// MATCH_STATS packs), or, where the original's own replay does not give
+// the save's record either (plan 9.1 R1, match-world.js comparePostMatch),
+// the original's pack after its post-match step.
+function postMatchInputs(dir, save, id, meta) {
+  const c = W.archiveCategory(save, id);
+  const out = { category: c.category, categoryKnown: c.known, compareBytes: W.STATS_RECORD, target: null, targetKind: null, r1: false };
+  const op = dir ? path.join(dir, 'orig.json.gz') : null;
+  const orig = op && fs.existsSync(op) ? W.readDoc(op) : null;
+  const n = 2 * W.STATS_RECORD;
+  if (orig && orig.saved) {
+    const saved = orig.saved.slice(0, n), post = orig.pack_after_post_match.slice(0, n);
+    out.r1 = saved !== post;
+    out.target = out.r1 ? post : saved;
+    out.targetKind = out.r1 ? 'original after post-match (R1)' : 'save';
+  } else if (orig) {
+    out.target = orig.pack_after_post_match.slice(0, n);
+    out.targetKind = 'original after post-match (no saved record)';
+  } else if (meta && meta.saved) {
+    out.target = meta.saved.slice(0, n);
+    out.targetKind = 'save';
+  }
+  return out;
 }
 function readWorldFile(file) {
   const text = fs.readFileSync(file, 'utf8');
@@ -155,6 +201,7 @@ function main(argv) {
   const a = args(argv);
   const t0 = Date.now();
   let m, mt, pre = null, save, id, restore, pkmRel, stage, meta, weights, reference = null;
+  if (a.fromWorld && a.ticks < 0) return fromWorldMain(a, t0);
   if (a.fromWorld) {
     const wd = readWorldFile(a.fromWorld);
     ({ m, match: mt } = EW.fromDoc(wd, gunzip64));
@@ -180,15 +227,11 @@ function main(argv) {
   const table = EW.eventTable(weights);
   if (a.world) {
     const name = path.basename(a.world).replace(/\.js$/, '');
-    writeJs(a.world, 'CM_ENGINE_WORLD', serializeWorld(m, mt, pre, {
-      name, save, archive: id, restore, pkm: pkmRel,
-      meta: { names: meta.names, referee: meta.referee, clubs: meta.clubs },
-      eventWeights: weights, replayReference: reference,
-    }), 'tools/match-oracle/js_frames.js --world');
+    writeJs(a.world, 'CM_ENGINE_WORLD', worldDoc(m, mt, pre, a.dir, name, meta, weights), 'tools/match-oracle/js_frames.js --world');
   }
+  const tBuild = Date.now() - t0;
   const rec = F.recorder(m, mt, { meta, save, archive: id,
     source: `${save} match_${id}.pkm, JS engine port, stage ${stage} (tools/match-oracle/js_frames.js)` });
-  const tBuild = Date.now() - t0;
   let status = 'ok', heads = 0;
   const t1 = Date.now();
   for (;;) {
@@ -211,6 +254,26 @@ function main(argv) {
       doc.saveCheck = F.saveCheck(doc, packed, meta);
     } catch (e) { doc.saveCheck = { summary: `post-match step failed: ${e && e.message || e}` }; }
   }
+  return report(a, doc, status, heads, t0, tBuild, tPlay, null);
+}
+
+// --from-world without --ticks: the page's own path (engine-world.js
+// liveMatch, as src/ui/engine-driver.js runs it in a Web Worker), with the
+// post-match step and the save check when the world carries their inputs.
+function fromWorldMain(a, t0) {
+  const wd = readWorldFile(a.fromWorld);
+  const live = EW.liveMatch(wd, gunzip64, {
+    source: `${wd.save} match_${wd.archive}.pkm, JS engine port, stage B (from the browser world file) (tools/match-oracle/js_frames.js)` });
+  const t1 = Date.now();
+  while (live.playOne()) { /* to the end */ }
+  const tPlay = Date.now() - t1;
+  const tBuild = t1 - t0;
+  const status = live.doc.result.status;
+  return report(a, live.doc, status, live.cost.ticks, t0, tBuild, tPlay, live.postMatch);
+}
+
+function report(a, doc, status, heads, t0, tBuild, tPlay, postMatch) {
+  const save = doc.save, id = doc.archive;
   doc.seconds = Math.round((Date.now() - t0) / 100) / 10;
   const out = a.out || path.join(ROOT, 'copy', 'match-frames', `${save}-${id}-js${a.pkm || a.fromWorld ? 'b' : 'a'}.js`);
   writeJs(out, 'CM_MATCH_FRAMES', doc, 'tools/match-oracle/js_frames.js');
@@ -218,6 +281,12 @@ function main(argv) {
   const lines = [`${out}: ${doc.frames.length} frames, ${doc.events.length} events, ${r.score.join('-')}, ${status}, check ${JSON.stringify(doc.check)}, ` +
     `save ${doc.saveCheck && doc.saveCheck.summary}; build ${tBuild / 1000} s, play+frames ${tPlay / 1000} s ` +
     `(${(tPlay / Math.max(heads, 1)).toFixed(3)} ms per tick)`];
+  if (postMatch) {
+    const p = postMatch;
+    lines.push(p.ran ? `post-match step (category ${p.category}${p.categoryKnown ? '' : ', not in the save'}): MATCH_STATS ` +
+      (p.vsTarget ? `vs ${p.target} ${p.vsTarget.bytes} bytes differ${p.vsTarget.bytes ? ' (' + p.vsTarget.runs.join(' ') + ')' : ''}` : 'packed, no target record')
+      : `post-match step not run: ${p.error || p.why}`);
+  }
   let bad = 0;
   if (a.compare) {
     const want = readRecording(a.compare);
@@ -236,8 +305,10 @@ function main(argv) {
       cmpGot = cut(doc);
       Object.assign(want, cut(want));
     }
+    // a world file without the save's record cannot make the save check
+    const noSave = a.fromWorld && !(doc.saveCheck && doc.saveCheck.packRuns);
     const cmp = compareRecordings(cmpGot, want, { skip: a.ticks >= 0 ? ['result', 'check', 'saveCheck', 'statsSlots', 'playerOfMatch', 'commentaryColours']
-      : a.fromWorld ? ['saveCheck'] : [] });
+      : noSave ? ['saveCheck'] : [] });
     for (const [k, v] of Object.entries(cmp)) {
       const ok = v.equal === true;
       if (!ok) bad++;
@@ -246,8 +317,10 @@ function main(argv) {
     }
     lines.push(bad ? `${bad} fields differ` : 'every field equal (source and seconds aside)');
   }
+  if (postMatch && postMatch.ran === false && postMatch.error) bad++;
+  if (postMatch && postMatch.vsTarget && postMatch.vsTarget.bytes) bad++;
   if (!a.quiet) console.log(lines.join('\n'));
-  return { doc, bad, status };
+  return { doc, bad, status, postMatch };
 }
 
 if (require.main === module) {
@@ -255,4 +328,4 @@ if (require.main === module) {
   process.exitCode = r.bad || !/^ok$|^stopped/.test(r.status) ? 1 : 0;
 }
 
-module.exports = { main, compareRecordings, readRecording, readWorldFile, serializeWorld, eventWeights, loadMeta };
+module.exports = { main, compareRecordings, readRecording, readWorldFile, serializeWorld, worldDoc, postMatchInputs, eventWeights, loadMeta, writeJs, clubUids, gunzip64 };

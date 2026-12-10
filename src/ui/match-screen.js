@@ -279,7 +279,10 @@
         return true;
       },
       meno(node, e) {
-        if (node.id === 'prev' || node.id === 'next') {
+        if (node.id === 'prev' && opts.onBack) {
+          // P3-UI2: back to the match picker when the page came from it
+          skinButton(e, 'menubar/' + node.id, '', null, () => opts.onBack(), { title: t('back_to_pick') });
+        } else if (node.id === 'prev' || node.id === 'next') {
           skinButton(e, 'menubar/' + node.id, '', null, null, { inert: true, title: t(node.props.hint || '') });
         } else if (node.id === 'mtpl') {
           const b = skinButton(e, 'menubar/option', t('pause'), colourOf(node.colours.colr, selc), () => driver.toggle(), { title: t('pause') + '（空格）' });

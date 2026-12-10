@@ -105,3 +105,14 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-field select { flex: 1; font: inherit; font-weight: normal; background: #294b76; color: #fff; border: 1px solid #6f8faf; height: 22px; }
 .cm-dialog-buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .cm-dlg-btn { position: relative; width: 90px; height: 22px; }
+
+/* match picker (picker.js) */
+.cm-pick-title h1 { margin: 0; left: 18px; justify-content: flex-start; font-weight: inherit; }
+.cm-pick-title .cm-pick-sub { left: auto; right: 18px; justify-content: flex-end; color: rgb(255, 255, 255); }
+.cm-pick-scroll { scrollbar-color: rgba(255, 255, 255, .45) rgba(0, 0, 0, .2); }
+.cm-pick-row { cursor: pointer; }
+.cm-pick-row:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 51, .6); }
+.cm-pick-row.chosen .cm-cell { color: rgb(255, 255, 255); }
+.cm-tab-table[role="listbox"]:focus-visible { outline: 1px dotted rgb(255, 255, 51); outline-offset: 2px; }
+.cm-pick-foot .cm-pick-info { left: 12px; right: 140px; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
+.cm-pick-btn { position: absolute; right: 12px; top: 5px; width: 110px; height: 22px; }

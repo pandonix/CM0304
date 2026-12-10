@@ -43,6 +43,13 @@
     'commentary_placeholder': '（占位解说：未找到原版 events.cfg）',
     'Previous': '上一个', 'End Highlight': '结束集锦', 'Replay': '重放', 'Real Time': '实时',
     'replay_of': '重放：{when}',
+    // match picker (picker.js, P3-UI2)
+    'pick_title': '选择比赛', 'pick_count': 'JS 引擎实时比赛 · 共 {n} 场样本比赛', 'pick_box': '样本比赛',
+    'pick_save': '存档', 'pick_date': '日期', 'pick_home': '主队', 'pick_score': '比分', 'pick_away': '客队',
+    'pick_half': '半场', 'pick_check': '核对', 'pick_equal': '一致', 'pick_differs': '不一致', 'pick_archive': '编号',
+    'pick_check_hint': '逐帧与原版一致；赛后 MATCH_STATS 对照：{target}', 'pick_play': '开始比赛',
+    'pick_empty': '没有比赛：请先运行 node tools/match-oracle/js_worlds.js', 'versus': '对', 'back_to_pick': '返回比赛列表',
+    'pick_unknown': '（未具名球队）',
     // keys the original .ltf lacks (league table header)
     '<< Previous': '<< 上一个', 'Drawn': '平', 'For': '进球', 'Against': '失球', 'Pld': '赛', 'Very Slow': '很慢', 'Very Fast': '很快',
   };

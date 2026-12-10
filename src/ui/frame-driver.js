@@ -106,7 +106,9 @@
         people[q.index] = p;
         return p;
       });
-      const name = t.name || (side ? 'Away' : 'Home');
+      // a team without a name in the recording: the Chinese UI's words
+      // for home and away
+      const name = t.name || (side ? '客队' : '主队');
       const cc = doc.commentaryColours && doc.commentaryColours[side];
       return {
         name, short: t.short || name,
@@ -190,10 +192,16 @@
       return goneAt >= 0 ? gone[goneAt][1] : [];
     }
 
+    // A quiet catch-up (a seek) keeps its commentary in the report and shows
+    // only the last line once it gets there.
+    let quiet = false, quietLast = null;
+    function commentary(ev) {
+      if (quiet) quietLast = ev; else emit('commentary', ev);
+    }
     function say(key, side, args) {
       const ev = { key, team: side, variant: 0, args: args || {}, time: st.time };
       st.report.push(ev);
-      emit('commentary', ev);
+      commentary(ev);
     }
 
     // ------------------------------------------- engine commentary ---
@@ -221,7 +229,7 @@
       while (evAt < EV.length && EV[evAt][2] <= tick) {
         const ev = engineEvent(EV[evAt++]);
         st.report.push(ev);
-        emit('commentary', ev);
+        commentary(ev);
       }
     }
 
@@ -294,19 +302,27 @@
     function start() { if (!started) { started = true; step(0); } }
     // opts.ensure(n): a live source (engine-driver.js) makes sure at least
     // n frames exist, or that its match has ended, before they are read.
+    // A source that makes frames elsewhere (the engine in a Web Worker)
+    // cannot wait: it asks for them and gives opts.limit(), the last frame
+    // index that may be shown now (not the newest frame while the match
+    // goes on, so the end of the recording is not taken for full time).
     const ensure = opts.ensure || (() => {});
+    const limit = opts.limit || (() => F.length - 1);
     function goTo(i) {
       ensure(i + 2);
-      i = Math.max(0, Math.min(F.length - 1, i));
+      i = Math.max(0, Math.min(limit(), i));
       start();
       while (cur < i) step(++cur);
     }
+    // While frames are still on their way, time does not run ahead of them.
+    function hold() { if (opts.limit && pos > cur + 1) pos = cur + 1; }
     // Advance by a match-time delta in seconds (the mock's unit): clock
     // units, one per tick while the clock runs.
     function advance(dt) {
       if (st.finished) return;
       pos += dt * CLOCK_PER_MINUTE / 60;
       goTo(Math.floor(pos));
+      hold();
       emit('tick', st);
     }
     // Advance by real time at the live rate (ticks, not clock units).
@@ -314,7 +330,30 @@
       if (st.finished) return;
       pos += n;
       goTo(Math.floor(pos));
+      hold();
       emit('tick', st);
+    }
+    // Step towards frame i for at most budgetMs (checked every 32 frames),
+    // then show where it got: the chunked seek of engine-driver.js. True
+    // once frame i (or the last frame that may be shown) is reached.
+    // quietly: commentary on the way is not shown line by line (see
+    // commentary()); the last line comes once frame i is reached.
+    function catchUp(i, budgetMs, quietly) {
+      const t0 = nowMs();
+      start();
+      i = Math.max(0, Math.min(limit(), i));
+      quiet = !!quietly;
+      try {
+        while (cur < i) {
+          step(++cur);
+          if ((cur & 31) === 0 && nowMs() - t0 > budgetMs) break;
+        }
+      } finally { quiet = false; }
+      pos = cur;
+      const done = cur >= i;
+      if (done && quietLast) { const ev = quietLast; quietLast = null; emit('commentary', ev); }
+      emit('tick', st);
+      return done;
     }
     // Jump to the first frame whose clock reaches `seconds` of match time.
     function seek(seconds) {
@@ -370,7 +409,8 @@
       // A recording cannot take the user's changes.
       applyChange() { return false; },
       active: side => active[side],
-      advance, advanceTicks, seek,
+      advance, advanceTicks, seek, catchUp,
+      cursor: () => cur,
       frame() {
         if (!F.length) return null;
         start();

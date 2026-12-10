@@ -20,6 +20,19 @@
 //     plays it (simulate(MATCH, 5, -1, -1, -1, tick + 1), every logged draw
 //     appended to the MATCH's random logger), with `table` as the event
 //     table.
+//   * postMatch(m, match, category, id) (P3-UI2): the game's post-match
+//     step on a world at full time (src/core/post-match.js, the same call
+//     src/io/match-world.js postMatch makes), then the MATCH_STATS pack as
+//     the save files it. Its inputs travel in the world file: the category
+//     and archive id (doc.postMatch), and the uid of each competition's
+//     nation handle (doc.handleUids, what buildFromPkm put in m.handleUids).
+//   * liveMatch(doc, bytes) (P3-UI2): a world, its recorder (frames.js) and
+//     the per-tick step the page runs (in a Web Worker, see
+//     src/ui/engine-driver.js) and the node tools run, so both make the
+//     same recording: playOne() until it reports the end; at the end the
+//     recorder is finished, the post-match step runs when the world carries
+//     its inputs, and the save check (frames.js saveCheck) is made when the
+//     world carries the save's record.
 'use strict';
 const { Mem } = require('../core/mem.js');
 const S = require('../core/simulate.js');
@@ -124,7 +137,111 @@ function fromDoc(doc, bytes) {
   if (doc.standinLen !== undefined) m.standinLen = doc.standinLen;
   if (doc.tacticLibrary) m.tacticLibrary = TL.replayWorld(doc.tacticLibrary);
   if (doc.databaseLists) m.databaseLists = databaseLists(doc.databaseLists);
+  if (doc.handleUids) m.handleUids = new Map(doc.handleUids.map(([h, u]) => [h >>> 0, u | 0]));
   return { m, match: doc.match >>> 0 };
 }
 
-module.exports = { playTick, withLog, parseEventWeights, eventTable, databaseLists, fromDoc };
+// The uid of a database record the post-match step asks (vtable slot 2,
+// 009675a0), as src/io/match-world.js recordUid answers it: a handle the
+// stage-B build made (m.handleUids), or in a world with the replay's
+// stand-ins the uid a stand-in keeps at +4. Anything else is not served.
+const STANDIN_TRAPS_END = 0x0d010000, STANDIN_SIZE = 0x00800000;
+function recordUid(m, rec) {
+  rec >>>= 0;
+  if (m.handleUids && m.handleUids.has(rec)) return m.handleUids.get(rec);
+  if (m.standin && rec >= STANDIN_TRAPS_END && rec < m.standin.base + STANDIN_SIZE) {
+    const slot2 = m.u32(m.u32(rec) + 8);
+    if (slot2 < m.standin.base || slot2 >= STANDIN_TRAPS_END) throw new Error(`record ${rec.toString(16)}: vtable slot 2 is not a stand-in trap`);
+    return m.i32(rec + 4);
+  }
+  throw new Error(`uid of database record ${rec.toString(16)} asked: not served by this world`);
+}
+
+// The post-match step at full time; the packed MATCH_STATS (Uint8Array).
+function postMatch(m, mt, category, id) {
+  const PM = require('../core/post-match.js');
+  const SW = require('./stats-world.js');
+  m.recordUid = rec => recordUid(m, rec);
+  withLog(m, mt, () => PM.postMatchStep(m, mt, category | 0, id | 0));
+  return SW.packStatsRecord(m, mt);
+}
+
+const hexOf = b => Array.from(b, x => (x < 16 ? '0' : '') + x.toString(16)).join('');
+function fromHex(s) {
+  const out = new Uint8Array(s.length >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(s.substr(2 * i, 2), 16);
+  return out;
+}
+
+// Differing bytes of a and b over n bytes, with the first runs.
+function byteDiff(a, b, n) {
+  let count = 0;
+  const runs = [];
+  for (let i = 0; i < n; i++) {
+    if (a[i] === b[i]) continue;
+    count++;
+    const l = runs[runs.length - 1];
+    if (l && l[1] === i - 1) l[1] = i; else runs.push([i, i]);
+  }
+  return { bytes: count, runs: runs.slice(0, 12).map(([x, y]) => (x === y ? `${x}` : `${x}-${y}`)) };
+}
+
+// A world document played tick by tick with its recording (see the head of
+// this file). bytes(b64) as in fromDoc; opts.source names the recording's
+// maker; opts.now a clock in ms (engine cost per tick).
+function liveMatch(doc, bytes, opts) {
+  opts = opts || {};
+  const F = require('./frames.js');
+  const { m, match } = fromDoc(doc, bytes);
+  const table = eventTable(doc.eventWeights);
+  const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive,
+    source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
+  const now = opts.now || (() => Date.now());
+  const cost = { ticks: 0, ms: 0, max: 0, over: 0, error: null };
+  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish };
+  function playOne() {
+    if (out.ended) return false;
+    const t0 = now();
+    rec.loopHead();
+    let v;
+    try { v = playTick(m, match, table); } catch (e) { cost.error = String(e && e.message || e); v = 0; }
+    const dt = now() - t0;
+    cost.ticks++; cost.ms += dt; if (dt > cost.max) cost.max = dt;
+    if (dt > 1000 / 64) cost.over++;
+    if (v !== 1) finish();
+    return !out.ended;
+  }
+  function finish() {
+    if (out.ended) return;
+    out.ended = true;
+    const status = cost.error ? 'engine stopped: ' + cost.error : 'ok';
+    const res = F.result(m, match);
+    rec.finish({ status, result: res, check: F.checkAgainst(doc.replayReference || null, res) });
+    if (cost.error) return;
+    // checks only (tools/match-oracle/js_worlds.js): MATCH_STATS as packed
+    // at full time, before the post-match step changes it
+    if (opts.fullTimePack) out.fullTimePack = hexOf(require('./stats-world.js').packStatsRecord(m, match));
+    // the game's post-match step, when the world says how the save filed
+    // the match; the record it packs against the world's target record
+    const pm = doc.postMatch;
+    if (!pm) { out.postMatch = { ran: false, why: 'the world carries no post-match inputs' }; return; }
+    const t0 = now();
+    try {
+      const pack = postMatch(m, match, pm.category, doc.archive);
+      const target = pm.target ? fromHex(pm.target) : null;
+      const n = pm.compareBytes || 3806;
+      out.postMatch = { ran: true, category: pm.category, categoryKnown: pm.categoryKnown, bytes: pack.length,
+        target: pm.targetKind || null, ms: now() - t0 };
+      if (target) Object.assign(out.postMatch, { vsTarget: byteDiff(pack, target, n), equal: byteDiff(pack, target, n).bytes === 0 });
+      if (opts.fullTimePack) out.postMatch.packFull = hexOf(pack);
+      if (doc.meta && doc.meta.saved) rec.doc.saveCheck = F.saveCheck(rec.doc, pack, doc.meta);
+    } catch (e) {
+      out.postMatch = { ran: false, error: String(e && e.message || e) };
+      rec.doc.saveCheck = { summary: `post-match step failed: ${e && e.message || e}` };
+    }
+  }
+  return out;
+}
+
+module.exports = { playTick, withLog, parseEventWeights, eventTable, databaseLists, fromDoc, recordUid, postMatch, liveMatch,
+  byteDiff, fromHex, hexOf };

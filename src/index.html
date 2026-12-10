@@ -19,6 +19,7 @@
 <script src="ui/engine-driver.js"></script>
 <script src="ui/replay.js"></script>
 <script src="ui/match-screen.js"></script>
+<script src="ui/picker.js"></script>
 <!-- build:render (src/render/*.js are listed in match-data.js for the dev
      page and inlined here by build.py) -->
 <!-- The engine bundle (CMEngineModules) for ?engine=: the dev page loads
@@ -62,17 +63,28 @@
 
   // ?frames=222-1051: play a match the original engine played, recorded by
   // tools/match-oracle/record_frames.py to copy/match-frames/<name>.js
-  // (gitignored; development only). Otherwise the mock driver runs.
+  // (gitignored; development only).
   var framesName = /^[\w.-]+$/.test(params.get('frames') || '') ? params.get('frames') : null;
   var frameScripts = framesName ? ['../copy/match-frames/' + framesName + '.js'] : [];
   // ?engine=222-1051: the JS engine plays the match live in the page
-  // (src/ui/engine-driver.js) from the kick-off world that
-  // tools/match-oracle/js_frames.js --world wrote to
+  // (src/ui/engine-driver.js, in a Web Worker; ?worker=0 on the page's own
+  // thread as in UI1) from the kick-off world that
+  // tools/match-oracle/js_worlds.js (or js_frames.js --world) wrote to
   // copy/engine-worlds/<name>.js (gitignored; development only).
   var engineName = !framesName && /^[\w.-]+$/.test(params.get('engine') || '') ? params.get('engine') : null;
   if (engineName) {
     frameScripts = (window.CMEngineModules ? [] : ['../copy/ui-build/engine-core.js'])
       .concat(['../copy/engine-worlds/' + engineName + '.js']);
+  }
+  // No match named (or ?pick): the match picker over the index of the worlds
+  // (copy/engine-worlds/index.js, js_worlds.js). ?mock=1 (or ?seed=, ?kits=)
+  // keeps the mock driver; so does a page without the index.
+  var mockAsked = params.has('mock') || params.has('seed') || params.has('kits');
+  var pickAsked = !framesName && !engineName && (params.has('pick') || !mockAsked);
+  if (pickAsked) frameScripts = ['../copy/engine-worlds/index.js'];
+  var useWorker = params.get('worker') !== '0' && typeof Worker === 'function';
+  function pickerUrl(name) {
+    return location.pathname + '?pick' + (name ? '&from=' + encodeURIComponent(name) : '');
   }
   function makeDriver(done) {
     var opts = { rate: Number(params.get('rate')) || 0 };
@@ -80,7 +92,15 @@
       if (!window.CM_ENGINE_WORLD || !window.CMEngineModules) {
         console.error('missing engine world copy/engine-worlds/' + engineName + '.js or the engine bundle (run src/build.py)');
       } else {
-        CMEngineDriver.load(window.CM_ENGINE_WORLD, opts).then(function (d) { done(d, d.recording); },
+        var world = window.CM_ENGINE_WORLD, started;
+        // the worker, else (no Worker, or it cannot start) the page's own thread
+        try { started = useWorker ? CMEngineDriver.startWorker(world, opts) : CMEngineDriver.load(world, opts); }
+        catch (e) { console.warn('engine worker unavailable, playing on the page thread: ' + e); started = CMEngineDriver.load(world, opts); }
+        if (useWorker) started = started.catch(function (e) {
+          console.warn('engine worker failed, playing on the page thread: ' + (e && e.message || e));
+          return CMEngineDriver.load(world, opts);
+        });
+        started.then(function (d) { done(d, d.recording); },
           function (e) { console.error('engine world failed to load: ' + (e && e.stack || e)); done(null, null); });
         return;
       }
@@ -89,8 +109,17 @@
     if (framesName && !rec) console.error('missing recording copy/match-frames/' + framesName + '.js');
     done(rec ? CMFrameDriver.create(rec, opts) : null, rec);
   }
+  function showPicker() {
+    var picker = CMMatchPicker.create(app, {
+      data: data, index: window.CM_ENGINE_INDEX, selected: params.get('from'),
+      onPick: function (name) { location.href = location.pathname + '?engine=' + encodeURIComponent(name); },
+    });
+    window.cmPicker = picker;
+  }
   loadScripts((window.CM_RENDER_SCRIPTS || []).concat(frameScripts), function () {
-    loadFont(function () { makeDriver(function (recDriver, rec) {
+    loadFont(function () {
+      if (pickAsked && window.CM_ENGINE_INDEX) { showPicker(); return; }
+      makeDriver(function (recDriver, rec) {
       var driver = recDriver
         || CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
       // ?kits=ffffff,00208a: home and away background colours (QA against
@@ -106,11 +135,16 @@
         // 1090..1150 x 690..760 in the 4.1.5 saves); the default is 1100x750.
         renderOptions: Object.assign(rec ? CMFrameDriver.renderOptions(rec) : {}, pitchParam(params.get('pitch'))),
         managerName: '经理',
+        // the menu bar's previous-screen arrow leads back to the picker
+        onBack: engineName ? function () { location.href = pickerUrl(engineName); } : null,
       });
       window.cmMatch = { screen: screen, driver: driver };
       var skip = Number(params.get('t'));      // ?t=2700 jumps to that match second
-      if (skip > 0) { if (driver.seek) driver.seek(skip); else driver.advance(skip); }
-      if (params.get('autoplay') !== '0') driver.play();
+      var autoplay = params.get('autoplay') !== '0';
+      var seeking = skip > 0 ? (driver.seek ? driver.seek(skip) : driver.advance(skip)) : null;
+      // the worker's seek is asynchronous: play once it is there
+      if (seeking && typeof seeking.then === 'function') seeking.then(function () { if (autoplay) driver.play(); });
+      else if (autoplay) driver.play();
     }); });
   });
 })();
