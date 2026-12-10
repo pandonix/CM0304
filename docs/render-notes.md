@@ -146,4 +146,19 @@ Read from the 4.1.5 exe and checked against 4.1.5 recordings. H means the code w
 
   Against the recording the horizontal offset is 0 to 1 px. (H)
 - **Pitch canvas**: 911 px wide inside the plain box at 1024 × 768 (measured, M). The highlights bar takes 26 px from the pitch.
-- **Still open**: linesman positions and player names on the pitch need engine frames.
+- **Still open**: linesman positions and player names on the pitch need engine frames (done in §11).
+
+## 11. Engine frames in the screen (V6, 2026-12-09)
+
+Read from the 4.1.5 exe and checked against whole matches the original engine played in Unicorn (`tools/match-oracle/record_frames.py`, save 222 match 1051 and Brescia-20230101 match 203).
+
+- **What the controller reads per step** (`0059ceb0`, the pitch widget's update): for each person, the position at tick − 1 through `008c5980` (the position history before the person's last planned tick, else the current target at +0x38/+0x3c), the heading (+0x42 or the history entry's +0x10) and a height byte (history +8 or +0x40). The ball comes from `MATCH_BALL::point_at` (`009581a0`) at the same tick, height × 0.01 for the icon. (H)
+- **Height byte to icon height**: 1 → 1.0, 0xfe → 0, 0 or 0xff → 0.5; any other value leaves the icon's last height. In the recorded matches almost every value is 0; 0xff, 1 and 0xfe come up a few hundred times per match. (H)
+- **Name labels** (same function, `0059d900`..`0059d979`): a person whose byte +0xb20 is set gets icon flag 1 (the name shows). The controller first clears +0xb20 when the person's +0x34 is before the tick and his status +0x8a6 is not 1, 4 or 7. When +0xb20 is clear and the icon had flag 1, flag 1 is removed and flag 8 set. In save 222 match 1051 about one player carries the flag at any tick (35201 player-ticks in 35821 ticks), in line with the one or two names the 4.1.5 recordings show. The flags 2 and 4 (yellow and red names) are set elsewhere and are still unread. (H for flag 1, L for 2 and 4)
+- **Who is in which slot**: MATCH_TEAM +0x4cc lists the whole matchday squad (+0x528 entries), not just the eleven. Status +0x8a6 is 1 on the pitch, 8 on the bench and 3 after being substituted; the tactic role +0x831 (0 = keeper) is −1 off the pitch and is reshuffled when the manager moves players. The recording puts each player on the pitch in the slot of his role, so the keeper kit follows role 0 and a substitute takes over the number shown in the replaced role. Whether the original's icon list is ordered by role or by squad index is not read. (H for the fields, L for the icon order)
+- **Linesmen and referee**: MATCH +0x70 / +0x74 / +0x78, read like players. In the recordings one linesman runs on x = −20 (the top touchline on screen), the other on x = 770 for a 750-wide pitch, each in one half; the referee stays on the pitch. Drawn with the officials' colours MATCH +0x6c4 (fill) and +0x6c0 (outline and letter). (H)
+- **Beside the pitch**: the recorded positions of unused substitutes, physios and doctors match the §10 rule exactly (x −50 / −20 / −40, y as given). (H)
+- **Dot colours**: the team's +0x4b4/+0x4b8/+0x4bc and keeper +0x4c0/+0x4c4/+0x4c8 after kick-off are what the screen uses; the recording takes them from there, so the RNG kit choice of `008d4a40` is the engine's own. (H)
+- **Turf inputs**: condition = stadium +0x1e, covered = stadium +0x1c bit 0, capacity = stadium +0x30, temperature = MATCH +0x5a, date = SI_DATE at MATCH +0xc. Save 222 match 1051: condition 4 (dry), capacity 27000, 26 °C, 3 August 2003 15:00. Brescia match 203: condition 4, capacity 69041, 8 °C, 17 February 2010 19:30. (H)
+- **Ball at the holder's feet**: the recording adds `ball_at_feet`'s in-pitch offset (table at 4.1.5 `00dbf120`) to the holder's position but not its pull back for a holder beyond the lines. (M)
+

@@ -252,3 +252,105 @@ test('mock driver applies a substitution change', () => {
   assert.strictEqual(f.players.length, 22);
   assert.ok(f.players[0].x >= 0 && f.players[0].x <= 750 && f.players[0].y >= 0 && f.players[0].y <= 1100);
 });
+
+// ------------------------------------------------- screen fill space ---
+
+test('FILL_SPACE: screen area beside the menu bar and above the info bar', () => {
+  // A menu bar 89 wide down the left and an info bar from y 734, inset 8:
+  // the 1024 x 768 screen area of the original (95, 8, 921 x 718).
+  const r = L.fillSpace({ x: 0, y: 0, w: 1024, h: 768 }, [{ x: 0, y: 0, w: 89, h: 768 }, { x: 89, y: 734, w: 935, h: 34 }], 8);
+  // Right of the menu bar starts 2 px inside it (x = 89 - 2), and the info
+  // bar cuts the height at its top.
+  assert.deepStrictEqual(r, { x: 95, y: 8, w: 921, h: 718 });
+  // A sibling that does not overlap changes nothing.
+  assert.deepStrictEqual(L.fillSpace({ x: 0, y: 0, w: 100, h: 50 }, [{ x: 200, y: 0, w: 10, h: 10 }], 0), { x: 0, y: 0, w: 100, h: 50 });
+  // Left-of keeps 2 px of the sibling too, and wins when strictly larger.
+  assert.deepStrictEqual(L.fillSpace({ x: 0, y: 0, w: 100, h: 50 }, [{ x: 49, y: 0, w: 4, h: 50 }], 0), { x: 0, y: 0, w: 51, h: 50 });
+  // Equal areas keep the right-of candidate.
+  assert.deepStrictEqual(L.fillSpace({ x: 0, y: 0, w: 100, h: 50 }, [{ x: 48, y: 0, w: 4, h: 50 }], 0), { x: 50, y: 0, w: 50, h: 50 });
+});
+
+// ------------------------------------------------- thin_border band ---
+
+const SK = require('../ui/skin.js');
+
+test('border shade table: dark half scales the colour, light half raises HSL lightness', () => {
+  const t = SK.shadeTable([224, 0, 0]);
+  assert.deepStrictEqual(t[0], [0, 0, 0]);
+  assert.deepStrictEqual(t[64], [112, 0, 0]);
+  assert.deepStrictEqual(t[127], [222, 0, 0]);
+  // 128: the colour itself back through HSL.
+  assert.deepStrictEqual(t[128], [224, 0, 0]);
+  assert.deepStrictEqual(t[255], [255, 222, 222]);
+  // Grey stays grey; white saturates.
+  assert.deepStrictEqual(SK.shadeTable([128, 128, 128])[160], [159, 159, 159]);
+  assert.deepStrictEqual(SK.shadeTable([255, 255, 255])[200], [255, 255, 255]);
+});
+
+test('border band: 2 px inside the box, picture halves mapped like a 9-slice', () => {
+  // A 6 x 6 picture with grey value = 10 * row + column (weight 255: G - B - 1).
+  const px = [];
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) { const g = 10 * y + x; px.push(0, g, (g - 0xff - 1 + 0x100) & 0xff); }
+  const pic = { w: 6, h: 6, px };
+  const band = SK.borderBand(10, 8, pic, 2, [0, 128, 0]);
+  const g = (x, y) => band[y][x] && band[y][x][1];          // green channel = (128 * i) >> 7 = i below 128
+  assert.strictEqual(band[3][4], null);                     // inside: not painted
+  assert.strictEqual(g(0, 0), 0);
+  assert.strictEqual(g(1, 1), 11);
+  assert.strictEqual(g(4, 0), 3);                           // middle columns read the half column (3)
+  assert.strictEqual(g(9, 0), 5);                           // last column reads the picture's last
+  assert.strictEqual(g(8, 7), 54);                          // last row, column w - 2 -> picture 4
+  assert.strictEqual(g(0, 4), 30);                          // middle rows read the half row (3)
+});
+
+// ------------------------------------------------ recorded frames ---
+
+const FD = require('../ui/frame-driver.js');
+
+test('frame driver: plays a recording through the driver interface', () => {
+  const person = (x, y) => [x, y, 90, 0];
+  const row = (tick, clock, state, h, a, holder) => [tick, clock, state, h, a, 0, holder, 375, 550, 0]
+    .concat(...Array.from({ length: 22 }, (_, k) => person(10 * k, 20 * k)), person(1, 2), person(-20, 3), [770, 4, 270, 1]);
+  const squad = side => Array.from({ length: 13 }, (_, k) => ({ index: side * 13 + k, squad: k, uid: k, name: 'P ' + k, surname: 'S' + k, shirt: k + 1, slot: k, keeper: k === 0 }));
+  const doc = {
+    frameFields: ['tick', 'clock', 'state', 'scoreHome', 'scoreAway', 'upSide', 'holder', 'ballX', 'ballY', 'ballZ'],
+    personFields: ['x', 'y', 'heading', 'height'],
+    teams: [0, 1].map(s => ({ name: 'T' + s, short: 'T' + s, kit: { fill: 0xffe00000, text: 0xffffffff, outline: 0xff000000 }, gk: { fill: 0xff808080, text: 0xffffffff, outline: 0xff000000 }, squad: squad(s) })),
+    lineup: Array.from({ length: 22 }, (_, k) => [0, k, (k < 11 ? 0 : 13) + (k % 11)]).concat([[2, 1, 2], [2, 2, 1], [3, 5, 11]]),
+    sideline: [[0, [['sub', 0, 12, -50, 570, 90, 0], ['doctor', -1, -1, -40, 1060, 90, 0]]]],
+    frames: [row(0, 0, 0x40, 0, 0, -1), row(1, 1, 0x40, 0, 0, 3), row(2, 2, 0x40, 1, 0, -1), row(3, 2, 0x40, 1, 0, -1), row(4, 3, 0x8000080, 1, 0, -1)],
+    turf: { condition: 4, covered: false, capacity: 27000, temperature: 26 }, siDate: { day: 214, year: 2003, flag: 37 },
+  };
+  const d = FD.create(doc);
+  const seen = [];
+  d.on('incident', i => seen.push(i.type));
+  d.play(); d.pause();
+  const f0 = d.frame();
+  assert.strictEqual(f0.players.length, 22);
+  assert.deepStrictEqual(f0.players[1], { x: 10, y: 20, heading: 90, lift: 0.5 });
+  assert.strictEqual(f0.officials[2].kind, 'assistant');
+  assert.strictEqual(f0.officials[2].lift, 1);
+  assert.strictEqual(f0.sideline[0].slot, 12);
+  assert.strictEqual(d.teams[0].players[0].pos, 'GK');
+  d.advance(3 * 60 / 320);                                 // three ticks
+  assert.deepStrictEqual(d.state.score, [1, 0]);
+  assert.strictEqual(d.active(0)[5].surname, 'S11');
+  assert.deepStrictEqual(seen, ['goal', 'substitution']);
+  assert.strictEqual(d.frame().t, 3);
+  d.advance(1);
+  assert.strictEqual(d.state.finished, true);
+  assert.strictEqual(d.state.half, 2);
+  assert.strictEqual(FD.liftOf(7, 1), 1);
+});
+
+test('real thin_border_normal.pcx: 50 x 50 grey shade map', { skip }, () => {
+  const G = require('../ui/gen-data.js');
+  const pic = G.readPcx(fs.readFileSync(path.join(DATA, 'graphics', 'borders', 'thin_border_normal.pcx')));
+  assert.strictEqual(pic.w, 50);
+  assert.strictEqual(pic.h, 50);
+  const grey = (x, y) => pic.px[3 * (y * 50 + x) + 1];
+  // Neutral middle, lighter top, darker bottom and right.
+  assert.strictEqual(grey(25, 25), 0x80);
+  assert.ok(grey(25, 0) > 0x80 && grey(25, 49) < 0x80 && grey(49, 25) < 0x80);
+  for (let i = 0; i < pic.px.length; i += 3) assert.strictEqual((pic.px[i + 1] - pic.px[i + 2] - 1) & 0xff, 0xff);
+});

@@ -39,12 +39,9 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 
 .cm-ticker .lbl { justify-content: center; padding: 0 12px; }
 
-/* thin_border (style bit 0x4): a 2 px band shaded by the edge rows and
-   columns of graphics/borders/thin_border_normal.pcx (painter 0098dc00 ->
-   0099fb20): lighter at the top and left, darker at the right and bottom.
-   Strengths read from that picture's edge values; approximated. */
-.thin-border { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .18), inset 2px 0 0 rgba(255, 255, 255, .08),
-  inset -2px 0 0 rgba(0, 0, 0, .25), inset 0 -2px 0 rgba(0, 0, 0, .33); }
+/* thin_border (style bit 0x4): the shaded 2 px band is painted into a
+   canvas behind the box's label (skin.js paintBorderedBox). */
+.thin-border > canvas.sk-bdr { pointer-events: none; }
 .thin-border .lbl { padding: 0 8px; }
 .cm-poss .lbl { bottom: 0; }
 .cm-poss-well, .cm-poss-fill, .cm-poss-centre { position: absolute; }

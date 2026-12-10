@@ -15,6 +15,7 @@
 <script src="ui/text-zh.js"></script>
 <script src="ui/panels.js"></script>
 <script src="ui/mock-driver.js"></script>
+<script src="ui/frame-driver.js"></script>
 <script src="ui/replay.js"></script>
 <script src="ui/match-screen.js"></script>
 <!-- build:render (src/render/*.js are listed in match-data.js for the dev
@@ -55,9 +56,17 @@
       .then(function (face) { document.fonts.add(face); done(); }, function () { done(); });
   }
 
-  loadScripts(window.CM_RENDER_SCRIPTS || [], function () {
+  // ?frames=222-1051: play a match the original engine played, recorded by
+  // tools/match-oracle/record_frames.py to copy/match-frames/<name>.js
+  // (gitignored; development only). Otherwise the mock driver runs.
+  var framesName = /^[\w.-]+$/.test(params.get('frames') || '') ? params.get('frames') : null;
+  var frameScripts = framesName ? ['../copy/match-frames/' + framesName + '.js'] : [];
+  loadScripts((window.CM_RENDER_SCRIPTS || []).concat(frameScripts), function () {
     loadFont(function () {
-      var driver = CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
+      var rec = framesName ? window.CM_MATCH_FRAMES : null;
+      if (framesName && !rec) console.error('missing recording copy/match-frames/' + framesName + '.js');
+      var driver = rec ? CMFrameDriver.create(rec, { rate: Number(params.get('rate')) || 10 })
+        : CMMockDriver.create({ seed: Number(params.get('seed')) || 20031030, rate: Number(params.get('rate')) || 10 });
       // ?kits=ffffff,00208a: home and away background colours (QA against
       // recordings of other clubs; mock driver only).
       (params.get('kits') || '').split(',').forEach(function (h, i) {
@@ -69,12 +78,12 @@
         // ?pitch=1120x730: the stadium's pitch length x width in tenths of a
         // yard. Real matches take it from the stadium record (it varies, e.g.
         // 1090..1150 x 690..760 in the 4.1.5 saves); the default is 1100x750.
-        renderOptions: pitchParam(params.get('pitch')),
+        renderOptions: Object.assign(rec ? CMFrameDriver.renderOptions(rec) : {}, pitchParam(params.get('pitch'))),
         managerName: '经理',
       });
       window.cmMatch = { screen: screen, driver: driver };
       var skip = Number(params.get('t'));      // ?t=2700 jumps to that match second
-      if (skip > 0) driver.advance(skip);
+      if (skip > 0) { if (driver.seek) driver.seek(skip); else driver.advance(skip); }
       if (params.get('autoplay') !== '0') driver.play();
     });
   });

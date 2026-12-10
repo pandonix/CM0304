@@ -180,7 +180,142 @@
 
   const rgbCss = (c, a) => (a == null ? 'rgb(' + c.join(',') + ')' : 'rgba(' + c.join(',') + ',' + a + ')');
 
-  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, slice3Recoloured, recolourPixel, tinted, rgbCss };
+  // ------------------------------------------------- box border shading ---
+  //
+  // The 'thin_border' style (box style bit 4; box painter 0098dc00 loads
+  // graphics/borders/thin_border_normal.pcx and calls 0098c010 -> 0099fb20
+  // with a band width of 2). The border picture is a grey shade map: each
+  // pixel's grey value g picks entry g of a 256-entry table built from the
+  // box colour, and a band n px wide just inside the box edge is painted
+  // with those entries. The picture is mapped like a 9-slice from its two
+  // halves: a box column c <= half (half = min(box w, picture w) >> 1) reads
+  // picture column c, one past w - half reads picture column
+  // pictureW + (c - w), anything between reads the middle column `half`;
+  // rows the same. With the box alpha at 1.0 (the commentary box sets
+  // 'btrn' 1.0, 00599ac0) the entry replaces the pixel; the box is then
+  // filled inside the band with its colour.
+
+  // RGB -> HSL of the shade table (0099c8c0): channels times 1/255, l the
+  // mid-range, hue by the sextant of the largest channel.
+  function rgbToHsl(R, G, B) {
+    const k = 0.00392156862745098;
+    const r = R * k, g = G * k, b = B * k;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (min + max) * 0.5;
+    let h = 0, s = 0;
+    if (l > 0) {
+      const d = max - min;
+      s = d;
+      if (d > 0) {
+        s = d / (l > 0.5 ? (2 - max) - min : min + max);
+        const inv = 1 / d;
+        const rr = (max - r) * inv, gg = (max - g) * inv, bb = (max - b) * inv;
+        if (r === max) h = g === min ? bb + 5 : 1 - gg;
+        else if (g !== max) h = r === min ? gg + 3 : 5 - rr;
+        else h = b === min ? rr + 1 : 3 - bb;
+        h *= 0.16666666666666666;
+      }
+    }
+    return [h, s, l];
+  }
+
+  // HSL -> RGB (0099cb10): sextant model, channels truncated after x255.
+  function hslToRgb(h, s, l) {
+    const v = l > 0.5 ? (s + l) - s * l : (s + 1) * l;
+    if (!(v > 0)) return [0, 0, 0];
+    const m = l + l - v;
+    const sv = (v - m) / v;
+    const h6 = h * 6;
+    const sext = Math.trunc(h6 < 5 ? h6 : 5);
+    const vsf = v * sv * (h6 - sext);
+    const mid1 = m + vsf, mid2 = v - vsf;
+    const out = [[v, mid1, m], [mid2, v, m], [m, v, mid1], [m, mid2, v], [mid1, m, v], [v, m, mid2]][sext];
+    return out.map(x => Math.min(255, Math.trunc(x * 255) & 0xff));
+  }
+
+  // The 256 shades of a colour (0099fb20 table): below 128 the colour
+  // scaled by i/128 (integer, >> 7); from 128 up the colour's lightness
+  // raised by (i - 128) / 256, clamped to 0..1.
+  function shadeTable(rgb) {
+    const [R, G, B] = rgb;
+    const [h, s, l] = rgbToHsl(R, G, B);
+    const t = new Array(256);
+    for (let i = 0; i < 256; i++) {
+      if (i < 128) t[i] = [(R * i) >> 7, (G * i) >> 7, (B * i) >> 7];
+      else {
+        let L = (i - 128) * 0.00390625 + l;
+        if (L <= 0) L = 0; else if (L >= 1) L = 1;
+        t[i] = hslToRgb(h, s, L);
+      }
+    }
+    return t;
+  }
+
+  // Pixels of a w x h box with the border band: array of [r, g, b] rows,
+  // or null where the band does not paint (the fill shows). pic is the
+  // border picture { w, h, px: [r, g, b, ...] }.
+  function borderBand(w, h, pic, n, rgb) {
+    const t = shadeTable(rgb);
+    const hw = Math.min(w, pic.w) >> 1, hh = Math.min(h, pic.h) >> 1;
+    const map = (c, size, half, psize) => (c <= half ? c : c > size - half ? psize + (c - size) : half);
+    const out = [];
+    for (let y = 0; y < h; y++) {
+      const row = [];
+      for (let x = 0; x < w; x++) {
+        if (x >= n && x < w - n && y >= n && y < h - n) { row.push(null); continue; }
+        const py = map(y, h, hh, pic.h), px = map(x, w, hw, pic.w);
+        const i = 3 * (py * pic.w + px);
+        const R = pic.px[i], G = pic.px[i + 1], B = pic.px[i + 2];
+        const wgt = (G - B - 1) & 0xff;
+        if (!wgt) { row.push(null); continue; }
+        // The picture is loaded as 32-bit pixels; the index is the low byte
+        // of (pixel >> 8) * 255 / weight, i.e. the green byte for a grey.
+        const idx = Math.trunc((((R << 8) | G) * 255) / wgt) & 0xff;
+        if (wgt === 0xff) row.push(t[idx]);
+        else row.push({ shade: t[idx], weight: wgt });
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
+  // Paint a box element's background: its colour plus the border band.
+  // The canvas is the box's first child and is redrawn only when the
+  // colour or size changes.
+  function paintBorderedBox(el, rgb, pic, n) {
+    const w = Math.round(parseFloat(el.style.width) || el.clientWidth), h = Math.round(parseFloat(el.style.height) || el.clientHeight);
+    let c = el.querySelector(':scope > canvas.sk-bdr');
+    const key = rgb.join(',') + '|' + w + 'x' + h;
+    if (c && c.dataset.key === key) return c;
+    if (!c) {
+      c = document.createElement('canvas');
+      c.className = 'sk-bdr';
+      el.insertBefore(c, el.firstChild);
+    }
+    c.dataset.key = key;
+    c.width = w; c.height = h;
+    css(c, { position: 'absolute', left: '0', top: '0', width: w + 'px', height: h + 'px' });
+    const g = c.getContext('2d');
+    const d = g.createImageData(w, h);
+    const band = pic ? borderBand(w, h, pic, n, rgb) : null;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let p = band ? band[y][x] : null;
+        if (p && !Array.isArray(p)) {
+          const a = p.weight, b = 255 - a;
+          p = rgb.map((v, k) => Math.trunc((v * b + p.shade[k] * a) / 255));
+        }
+        const q = p || rgb, o = 4 * (y * w + x);
+        d.data[o] = q[0]; d.data[o + 1] = q[1]; d.data[o + 2] = q[2]; d.data[o + 3] = 255;
+      }
+    }
+    g.putImageData(d, 0, 0);
+    el.style.background = 'none';
+    return c;
+  }
+
+  const api = { setAssets, asset, has, slice3, slice3v, slice9, slice3Tinted, slice3Recoloured, recolourPixel, tinted, rgbCss,
+    rgbToHsl, hslToRgb, shadeTable, borderBand, paintBorderedBox };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMSkin = api;
 })(this);

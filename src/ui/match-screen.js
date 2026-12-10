@@ -113,13 +113,11 @@
       const global = L.clone(data.trees.global);
       L.layout(global, { x: 0, y: 0, w: W, h: H }, lay());
       const menu = L.find(global, 'menu').abs, info = L.find(global, 'info').abs;
-      // The screen area: from 4 px right of the menu bar to 4 px from the
-      // right edge, 4 px from the top to 4 px above the info bar; the screen
-      // content sits 4 px inside it. Inferred from the global panels'
-      // stko offsets and matched to the reference screenshots (notes).
-      const screen = { x: menu.x + menu.w - 1 + 4, y: 4 };
-      screen.w = W - 4 - screen.x; screen.h = info.y - 4 - screen.y;
-      const content = { x: screen.x + 4, y: screen.y + 4, w: screen.w - 8, h: screen.h - 8 };
+      // The screen takes the space the visible global panels leave in their
+      // box, less 8 on each side (FILL_SPACE, see layout.js fillSpace). In a
+      // match the global title bar and tab panels are hidden, so only the
+      // menu bar and the info bar count: x 95, 921 wide at 1024 x 768.
+      const content = L.fillSpace({ x: 0, y: 0, w: W, h: H }, [menu, info], 8);
 
       const match = L.clone(data.trees.match);
       L.layout(match, content, lay());
@@ -450,14 +448,12 @@
       const c = el('canvas', 'cm-pitch', p.el);
       c.setAttribute('aria-label', '2D 球场');
       const dpr = root.devicePixelRatio || 1;
-      // The pitch widget keeps the default stks inset of 4 (009a8fa0), and
-      // its width counts one pixel less: at 1024 x 768 the 920 x 542 body
-      // gives a 911 x 534 widget. 911 is measured, not read from code: with
-      // 912 every even-width pitch sat 1 px right of the original (screenshot
-      // 05 at 1120 x 730 and the 4.1.5 recording at 1200 x 710), while
-      // screenshot 04 (odd width, 1100 x 750) is the same either way.
+      // The pitch widget keeps the default stks inset of 4 (009a8fa0): at
+      // 1024 x 768 the 921 x 542 body gives a 913 x 534 widget at x 99.
+      // (Before the screen's FILL_SPACE rule was read, the body was 920 at
+      // x 96 and a measured 911 stood in for this.)
       const inset = PITCH_INSET;
-      const w = ui.bodySize.w - 2 * inset - 1, h = ui.bodySize.h - 2 * inset;
+      const w = ui.bodySize.w - 2 * inset, h = ui.bodySize.h - 2 * inset;
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       c.style.width = w + 'px'; c.style.height = h + 'px';
       c.style.left = inset + 'px'; c.style.top = inset + 'px';
@@ -515,11 +511,13 @@
       return teams.map((tm, side) => {
         const list = driver.active ? driver.active(side) : tm.players;
         return {
-          // create_squad's rule turns the club colours into dot colours.
-          kit: RI && RI.squadKit ? RI.squadKit({ foreground: argb(tm.fg), background: argb(tm.bg), trim: argb(tm.trim || tm.fg) })
-            : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) },
+          // A driver with engine state gives the dot colours the team holds
+          // (MATCH_TEAM +0x4b4..; the kit choice uses the engine RNG);
+          // otherwise create_squad's rule turns the club colours into them.
+          kit: tm.kit || (RI && RI.squadKit ? RI.squadKit({ foreground: argb(tm.fg), background: argb(tm.bg), trim: argb(tm.trim || tm.fg) })
+            : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) }),
           gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
-          numbers: list.map(p => p.num), names: list.map(p => p.name.split(' ').slice(1).join(' ')), gkSlot: 0,
+          numbers: list.map(p => (p ? p.num : null)), names: list.map(p => (p ? p.surname || p.name.split(' ').slice(1).join(' ') : null)), gkSlot: 0,
           // Unused substitutes keep their shirt slot (11 + bench order).
           subs: (tm.bench || []).map((p, i) => (list.includes(p) || p.used ? null : { slot: 11 + i, num: p.num, keeper: p.pos === 'GK' }))
             .filter(Boolean),
@@ -781,6 +779,13 @@
     // overview's own box instead of the bar under the panels (00599ac0: view
     // 'bmin' -> that panel's 'cmpc' / 'cmnt'; the bar stays hidden, so the
     // possession bar shows).
+    // Both commentary boxes are 'cmpc' boxes with the thin_border style:
+    // their colour plus the shaded 2 px band (skin.js borderBand).
+    function thinBorder(box, bg) {
+      const pic = data.borders && data.borders.thin;
+      if (pic && SK.paintBorderedBox) SK.paintBorderedBox(box, bg, pic, 2);
+      else box.style.background = rgb(bg);
+    }
     function paintCommentary() {
       const box = ui.refs['cmpc:box'], txt = ui.refs['cmnt:text'];
       const c = ui.commentary;
@@ -791,7 +796,7 @@
       if (!line || onOverview) { box.hidden = true; if (ui.refs.ls5m) ui.refs.ls5m.hidden = false; return; }
       box.hidden = false;
       if (ui.refs.ls5m) ui.refs.ls5m.hidden = true;
-      box.style.background = rgb(line.bg);
+      thinBorder(box, line.bg);
       txt.style.color = rgb(line.fg);
       txt.textContent = line.text + (c.placeholder ? '  ' + t('commentary_placeholder') : '');
     }
@@ -814,7 +819,7 @@
         label(b, '', pt(17), null, 'centre');
       }
       b.hidden = false;
-      b.style.background = rgb(line.bg);
+      thinBorder(b, line.bg);
       const s = b.querySelector('.lbl');
       s.style.color = rgb(line.fg);
       s.textContent = line.text + (ui.commentary.placeholder ? '  ' + t('commentary_placeholder') : '');

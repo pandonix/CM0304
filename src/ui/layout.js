@@ -440,6 +440,37 @@
     }
   }
 
+  // FILL_SPACE: the attachment a screen gets when it is shown (SCREEN vf45
+  // 00991d30 adds it with inset 8; constructor 009e78f0, layout 009e7810,
+  // per-sibling step 009e75e0). Start from the parent's rectangle; for each
+  // visible sibling that overlaps what is left, keep the largest of four
+  // candidates: right of it (from its x + w - 2), left of it (up to its
+  // x + 1), below it, above it. The horizontal candidates overlap the
+  // sibling by 2 px; the vertical ones do not. A candidate wins only with a
+  // strictly larger area, tried in that order. The inset is then taken off
+  // every side. With the menu bar at x -1 (90 wide) and the info bar at
+  // y 734, a 1024 x 768 screen gets x 95, y 8, 921 x 718.
+  function fillSpace(parent, siblings, inset) {
+    const f = { x: parent.x || 0, y: parent.y || 0, w: parent.w, h: parent.h };
+    const overlaps = s => f.x + f.w - 1 >= s.x && s.x + s.w - 1 >= f.x && f.y + f.h - 1 >= s.y && s.y + s.h - 1 >= f.y;
+    for (const s of siblings) {
+      if (!s || !overlaps(s)) continue;
+      const area = r => (r.w < 0 || r.h < 0 ? 0 : r.w * r.h);
+      const ax = s.x + s.w - 2;
+      let best = { x: ax, y: f.y, w: f.w > ax - f.x ? f.w - (ax - f.x) : 0, h: f.h };
+      let a = area(best);
+      const cands = [
+        { x: f.x, y: f.y, w: s.x - f.x + 2, h: f.h },
+        (() => { const by = s.y + s.h; return { x: f.x, y: by, w: f.w, h: f.h > by - f.y ? f.h - (by - f.y) : 0 }; })(),
+        { x: f.x, y: f.y, w: f.w, h: s.y - f.y },
+      ];
+      for (const c of cands) { const k = area(c); if (k > a) { a = k; best = c; } }
+      Object.assign(f, best);
+    }
+    const i = inset || 0;
+    return { x: f.x + i, y: f.y + i, w: f.w - 2 * i, h: f.h - 2 * i };
+  }
+
   function sizeTree(node, opts) {
     const s = initialSize(node, opts);
     node.rect = { x: 0, y: 0, w: s.w, h: s.h };
@@ -496,7 +527,7 @@
   function clone(node) { return JSON.parse(JSON.stringify(node)); }
 
   const api = {
-    parseXml, parse, parseSettings, layout, clone, find, findAll, isHidden,
+    parseXml, parse, parseSettings, layout, clone, find, findAll, isHidden, fillSpace,
     flagBits, FLAG_BITS, bool, num,
     _internal: { stickToSides, stickToObject, centreInParent, arrange, fitChildren, ordered },
   };

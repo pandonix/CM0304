@@ -12,11 +12,35 @@ const path = require('path');
 const L = require('./layout.js');
 const C = require('./commentary.js');
 const TX = require('./text-zh.js');
+module.exports = { readPcx: buf => readPcx(buf) };
 
 function readText(p) {
   const buf = fs.readFileSync(p);
   if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le').replace(/^﻿/, '');
   return buf.toString('latin1');
+}
+
+// ZSoft PCX, version 5, run-length encoded, 8 bits per plane (the border
+// shade pictures in data/graphics/borders are 24-bit, three planes).
+// Returns { w, h, px: [r, g, b, ...] }.
+function readPcx(buf) {
+  if (buf[0] !== 0x0a || buf[2] !== 1 || buf[3] !== 8) throw new Error('unsupported PCX');
+  const w = buf.readUInt16LE(8) - buf.readUInt16LE(4) + 1, h = buf.readUInt16LE(10) - buf.readUInt16LE(6) + 1;
+  const planes = buf[65], bpl = buf.readUInt16LE(66);
+  const line = planes * bpl, raw = Buffer.alloc(line * h);
+  let i = 128, o = 0;
+  while (o < raw.length && i < buf.length) {
+    const b = buf[i++];
+    if (b >= 0xc0) { const n = b & 0x3f, v = buf[i++]; for (let k = 0; k < n && o < raw.length; k++) raw[o++] = v; }
+    else raw[o++] = b;
+  }
+  const px = new Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      for (let c = 0; c < 3; c++) px[3 * (y * w + x) + c] = raw[y * line + (planes === 3 ? c : 0) * bpl + x];
+    }
+  }
+  return { w, h, px };
 }
 
 function main() {
@@ -75,9 +99,11 @@ function main() {
     trees,
     commentary: { source: 'data/match events/events.cfg', events: slim },
     lang,
+    // Border shade pictures of the box styles (box painter 0098dc00).
+    borders: { thin: readPcx(fs.readFileSync(need('graphics/borders/thin_border_normal.pcx'))) },
   };
   fs.writeFileSync(out, JSON.stringify(doc));
   console.log('wrote ' + out + ' (' + Object.keys(slim).length + ' commentary events, ' + (lang ? Object.keys(lang).length + ' original UI strings' : 'no .ltf') + ')');
 }
 
-main();
+if (require.main === module) main();
