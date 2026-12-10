@@ -14,13 +14,13 @@ const DIR = path.resolve(__dirname, '../../copy/wholejs/222-1051-auto');
 const have = ['snap.json.gz', 'orig.json.gz'].every(f => fs.existsSync(path.join(DIR, f))) &&
   fs.existsSync(path.resolve(__dirname, '../../copy/fixtures/match/image-4.1.5.bin'));
 
-test('whole match 222/1051 in JS alone equals the original', { skip: have ? false : 'copy/wholejs/222-1051-auto missing' }, () => {
+function wholeMatch(dir) {
   process.env.CM_SIM_TICK = process.env.CM_SIM_TICK || '0';
   const { main } = require('../io/match-run.js');
   const log = console.log;
   let rep;
   console.log = () => {};
-  try { rep = main([DIR, '--out', 'json']); } finally { console.log = log; }
+  try { rep = main([dir, '--out', 'json']); } finally { console.log = log; }
   assert.strictEqual(rep.gap, null, JSON.stringify(rep.gap));
   assert.ok(rep.ended, 'the match did not end');
   assert.strictEqual(rep.first_divergence, null, JSON.stringify(rep.first_divergence));
@@ -31,6 +31,20 @@ test('whole match 222/1051 in JS alone equals the original', { skip: have ? fals
   assert.deepStrictEqual(rep.result.score, rep.original.result.score);
   assert.strictEqual(rep.pack.vs_original_full_time.bytes, 0);
   assert.strictEqual(rep.pack.vs_save.outside_post_match_bytes, 0);
+}
+
+test('whole match 222/1051 in JS alone equals the original', { skip: have ? false : 'copy/wholejs/222-1051-auto missing' }, () => {
+  wholeMatch(DIR);
+});
+
+// Roma/50 (restore on) reaches, at tick 29315, a tactical change that
+// allocates through a stack-local view of memory several levels down
+// (simulate, referee decisions, withLocal, 009712b0, 0096c760). It ran
+// wrong while a view kept its own heap end (P3-FX1, src/core/mem.js).
+const ROMA = path.resolve(__dirname, '../../copy/wholejs/Roma-50-on');
+const haveRoma = have && ['snap.json.gz', 'orig.json.gz'].every(f => fs.existsSync(path.join(ROMA, f)));
+test('whole match Roma/50 (an allocation through nested views) equals the original', { skip: haveRoma ? false : 'copy/wholejs/Roma-50-on missing' }, () => {
+  wholeMatch(ROMA);
 });
 
 // Stage B: the port builds the kick-off from the .pkm in the pre-match world

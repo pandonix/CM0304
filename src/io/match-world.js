@@ -70,20 +70,7 @@ function readDoc(file) {
 }
 
 // A Mem from a snapshot or state document (whole_js.py state_doc).
-// opts.bindAlloc: give the Mem its allocator as own functions bound to it.
-// Several core ports pass a view of memory (Object.create(m)) down to code
-// that allocates; Mem.malloc then advances the view's brk, not the Mem's
-// (a port bug, reported by P3-J1: outer-match.js withLocal reaching
-// tactical-change.js on Roma/50). Bound functions keep one heap end, as the
-// original has. Off by default, so the runs measure the port as it is.
-function bindAllocator(m) {
-  for (const k of ['malloc', 'alloc', 'realloc', 'free']) {
-    const f = Object.getPrototypeOf(m)[k];
-    m[k] = (...a) => f.apply(m, a);
-  }
-}
-
-function loadWorld(doc, opts = {}) {
+function loadWorld(doc) {
   const heap = gunzipB64(doc.heap);
   const m = new Mem(doc.heap_base, doc.heap_size);
   m.bytes.set(heap);
@@ -98,7 +85,6 @@ function loadWorld(doc, opts = {}) {
   m.standin = m.addSegment(doc.standin[0], st);
   m.standinLen = sb.length;
   if (doc.tactic_library) m.tacticLibrary = TL.replayWorld(doc.tactic_library);
-  if (opts.bindAlloc) bindAllocator(m);
   return { m, match: doc.match >>> 0, tick: doc.tick };
 }
 
@@ -251,23 +237,6 @@ function buildFromPkm(preDoc, pkm) {
   if (comp !== 0) m.w16(comp + 0x60, m.u16(match + 0x3e));
   const clubInfo = new Map(input.log.filter(([, kind]) => kind === 'club').map(([h, , info]) => [h, info]));
   if (preDoc.restore_is_away) S.restoreIsAway(m, match);
-  // MATCH::start(0, 1) sets +0x41da8 (the commentary byte) and then, at the
-  // read of that byte, attaches the event handler (MATCH +0x5eec) to the
-  // match: 008ead70, ported as outer-match.js attach, which start.js does
-  // not call yet (it stops there with "not reached"). Until it does, the
-  // call is made here at that very read, and start sees the byte clear so
-  // it goes on; the byte itself stays set in memory, as in the original.
-  // Nothing else reads +0x41da8 during start.
-  const OX = require('../core/outer-match.js');
-  const u8 = m.u8;
-  let attachAt = (match + 0x41da8) >>> 0;
-  m.u8 = function (a) {
-    if (attachAt !== 0 && (a >>> 0) === attachAt) {
-      attachAt = 0;
-      if (u8.call(m, a) !== 0) { OX.attach(m, (match + 0x5eec) >>> 0, match); return 0; }
-    }
-    return u8.call(m, a);
-  };
   try {
     S.start(m, match, 0, 1, Object.assign({
     kitColour: (club, which, idx) => {
@@ -280,9 +249,8 @@ function buildFromPkm(preDoc, pkm) {
       },
     }, input));
   } finally {
-    delete m.u8;
+    delete m.malloc;
   }
-  m.malloc = malloc;
   return { m, match, allocs, preBrk: preDoc.brk >>> 0, input };
 }
 
@@ -400,4 +368,4 @@ function compareWorlds(L, mtA, mtB, limit = 20) {
 }
 
 module.exports = { loadWorld, readDoc, playTick, persons, matchObjects, objectsCrc, fullFp, maskedHeap, row,
-  result, packStats, CHUNK, bindAllocator, buildFromPkm, Linker, compareWorlds, MATCH_SIZE };
+  result, packStats, CHUNK, buildFromPkm, Linker, compareWorlds, MATCH_SIZE };

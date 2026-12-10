@@ -2,7 +2,7 @@
 // original (tools/match-oracle/whole_js.py).
 //
 //   node src/io/match-run.js <dir | snap.json.gz> [--orig orig.json.gz] [--out json]
-//        [--diff-state state-<tick>.json.gz | state-end.json.gz] [--limit N] [--bind-alloc]
+//        [--diff-state state-<tick>.json.gz | state-end.json.gz] [--limit N]
 //
 // <dir> is copy/wholejs/<save>-<id>-<restore>/ (snap.json.gz, orig.json.gz).
 // From the snapshot (the first match-loop head after MATCH::start) the port
@@ -17,8 +17,6 @@
 //
 // --diff-state: also stop at that state's tick (or at the end) and list
 // every differing byte run of the heap and the globals, named by object.
-// --bind-alloc: the allocator bound to the Mem (match-world.js
-// bindAllocator), the work-around for memory views that allocate.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,14 +26,13 @@ const hex = n => '0x' + (n >>> 0).toString(16).padStart(8, '0');
 const STATS_RECORD = 3806;
 
 function args(argv) {
-  const a = { input: null, orig: null, out: 'text', diffState: null, limit: 40, bindAlloc: false };
+  const a = { input: null, orig: null, out: 'text', diffState: null, limit: 40 };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '--orig') a.orig = argv[++i];
     else if (v === '--out') a.out = argv[++i];
     else if (v === '--diff-state') a.diffState = argv[++i];
     else if (v === '--limit') a.limit = Number(argv[++i]);
-    else if (v === '--bind-alloc') a.bindAlloc = true;
     else if (!a.input) a.input = v;
     else throw new Error('unexpected argument ' + v);
   }
@@ -132,10 +129,10 @@ function main(argv) {
   const t0 = Date.now();
   const snap = W.readDoc(a.snap);
   const orig = a.orig ? W.readDoc(a.orig) : null;
-  const { m, match: mt } = W.loadWorld(snap, { bindAlloc: a.bindAlloc });
+  const { m, match: mt } = W.loadWorld(snap);
   const tLoad = Date.now() - t0;
   const stopTick = a.diffState ? (() => { const d = W.readDoc(a.diffState); return d.tick === 'end' ? null : d.tick; })() : null;
-  const rep = { save: snap.save, id: snap.id, restore: snap.restore, start_tick: snap.tick, bind_alloc: a.bindAlloc, ticks: 0,
+  const rep = { save: snap.save, id: snap.id, restore: snap.restore, start_tick: snap.tick, ticks: 0,
     first_divergence: null, full_checks: 0, full_mismatches: 0, first_full_mismatch: null, gap: null };
   const want = orig ? orig.ticks : [];
   let i = 0, ended = false;
@@ -253,11 +250,10 @@ function main(argv) {
 //   node src/io/match-run.js <dir> --pkm [--every 500] [--out json]
 function mainPkm(argv) {
   const zlib = require('node:zlib');
-  const a = { dir: null, out: 'text', every: 500, limit: 12, bindAlloc: false };
+  const a = { dir: null, out: 'text', every: 500, limit: 12 };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '--pkm') continue;
-    if (v === '--bind-alloc') { a.bindAlloc = true; continue; }
     if (v === '--out') a.out = argv[++i];
     else if (v === '--every') a.every = Number(argv[++i]);
     else if (v === '--limit') a.limit = Number(argv[++i]);
@@ -272,8 +268,7 @@ function mainPkm(argv) {
   const snap = W.readDoc(path.join(a.dir, 'snap.json.gz'));
   const origPath = path.join(a.dir, 'orig.json.gz');
   const orig = fs.existsSync(origPath) ? W.readDoc(origPath) : null;
-  const A = W.loadWorld(snap, { bindAlloc: a.bindAlloc });
-  if (a.bindAlloc) W.bindAllocator(B.m);
+  const A = W.loadWorld(snap);
   const L = new W.Linker(A.m, B.m, pre.brk);
   const mA = A.m, mB = B.m, ta = A.match, tb = B.match;
   const rep = { save: pre.save, id: pre.id, restore: pre.restore, stage: 'B', restore_is_away: pre.restore_is_away,

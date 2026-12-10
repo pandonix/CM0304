@@ -14,6 +14,15 @@
 // The heap allocator is a bump allocator with 16-byte alignment. The
 // oracle's stand-in for the CRT allocator follows the same rule, so both
 // sides hand out the same addresses.
+//
+// Views: ports overlay a stack frame or a few locals with
+// `Object.create(m)` plus own u8/w32/... functions. Such a view must
+// still allocate from the one heap the memory has, as the original has a
+// single CRT heap. So the allocator state (the heap end `brk` and the
+// block sizes) lives in one `arena` object the root Mem owns; `brk` and
+// `sizes` are accessors over it, so reading or assigning either through
+// any view, or a view of a view, reaches the same state. The byte access
+// functions do not touch the arena, so they pay nothing for this.
 (function (root) {
   'use strict';
 
@@ -32,10 +41,13 @@
       this.segments = [this.heap];
       this.base = this.heap.base;
       this.bytes = this.heap.bytes;
-      this.brk = this.base;
-      this.sizes = new Map();
+      this.arena = { brk: this.base, sizes: new Map() };
       this.hooks = {};
     }
+    get brk() { return this.arena.brk; }
+    set brk(v) { this.arena.brk = v; }
+    get sizes() { return this.arena.sizes; }
+    set sizes(v) { this.arena.sizes = v; }
     // A heap whose first bytes are `bytes` (allocation continues after them),
     // with `slack` free bytes for allocations made while running.
     static from(base, bytes, slack = 0) {
@@ -65,18 +77,19 @@
 
     // -- allocator (mirrors tools/match-oracle/machine.py alloc) -------------
     malloc(size) {
-      const addr = this.brk;
+      const a = this.arena;
+      const addr = a.brk;
       const step = (Math.max(size, 1) + 15) & ~15;
-      if (this.brk + step > this.heap.end) throw new RangeError('heap exhausted');
-      this.brk += step;
-      this.sizes.set(addr, size);
+      if (addr + step > this.heap.end) throw new RangeError('heap exhausted');
+      a.brk = addr + step;
+      a.sizes.set(addr, size);
       return addr;
     }
     alloc(size) { return this.malloc(size); }
     realloc(p, size) {
       if (p === 0) return this.malloc(size);
       const q = this.malloc(size);
-      const k = Math.min(this.sizes.get(p >>> 0) || 0, size);
+      const k = Math.min(this.arena.sizes.get(p >>> 0) || 0, size);
       if (k) this.copy(q, p, k);
       return q;
     }

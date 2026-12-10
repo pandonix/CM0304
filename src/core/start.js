@@ -20,6 +20,9 @@
   const BALL = req ? req('./ball.js') : root.CMBall;
   const MV = req ? req('./movement.js') : root.CMMove;
   const U = req ? req('./unpack.js') : root.CMUnpack;
+  // outer-match.js depends (through outer-late.js and others) on this file,
+  // so it is looked up when first needed rather than at load time.
+  const outerMatch = () => (req ? req('./outer-match.js') : root.CMOuterMatch);
 
   const div = (a, b) => C.div(a, b);
   const abs = v => (v < 1 ? -v : v) | 0;
@@ -871,7 +874,9 @@
       }
       z(0x43190, 0x17700);
     }
-    if (m.u8(match + 0x41da8) !== 0) notReached('008ead70 (start with a second argument)');
+    // the commentary byte set above (b != 0): attach the event handler that
+    // sits at MATCH +0x5eec to this MATCH (008ead70)
+    if (m.u8(match + 0x41da8) !== 0) outerMatch().attach(m, (match + 0x5eec) >>> 0, match);
     m.w32(match + 0x6c8, 0x220251);
     m.w8(match + 0x6cd, 0); m.w8(match + 0x6cc, 0);
     for (const o of [0x4269c, 0x42408, 0x423f8, 0x4267c, 0x4240c]) m.w32(match + o, 0);
