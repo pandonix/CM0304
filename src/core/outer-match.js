@@ -40,6 +40,11 @@
   const RK = node ? require('./restart-kickoff.js') : root.CMRestartKickoff;
   const TI = node ? require('./team-instructions.js') : root.CMTeamInstructions;
   const TC = node ? require('./tactical-change.js') : root.CMTacticalChange;
+  const DM = node ? require('./dismiss.js') : root.CMDismiss;
+  const BK = node ? require('./booking.js') : root.CMBooking;
+  const K = node ? require('./knock.js') : root.CMKnock;
+  const PA = node ? require('./pathing.js') : root.CMPathing;
+  const RD = node ? require('./referee-decision.js') : root.CMRefereeDecision;
 
   const { div, i16 } = C;
   const SCRATCH = 0x00dbf11c;
@@ -1337,7 +1342,320 @@
     for (let k = 0; k < 0x2d8; k++) m.w32(h + 0x3a984 + 4 * k, 0);
   }
 
-  const api = { Unported, goal, fullTime, incidentShot, seedFrom, attach, goalY, centreX };
+  // 008d9bf0 (008cf4e0) and 008d9ff0 (008cf8e0): carry out the referee's
+  // queued decisions. The MATCH keeps two queues, A and B: a count, the
+  // players (+4 each), the decision kinds 1 / 2 / 3 (a word for him, a
+  // booking, a sending-off) and a reason byte, plus a dword per entry
+  // (+0x58 below the kinds) that only moves when the queue is compacted.
+  // A player on the pitch (+0x8a6 1, 4 or 7) found in the other queue too
+  // has the two decisions merged first (a sending-off wins; two bookings
+  // make one sending-off in the queue being processed). Sending-offs
+  // leave the pitch (0090c0f0) and add a MATCH_STATS record, kind 0xf;
+  // bookings go through 0090f7e0; then the knock check (00911440, in A
+  // only for a decision left standing). If processing added no entries,
+  // both managers react (009712b0: 1 or 2 by whether a sent-off player of
+  // that side had flag bit 0 in +0x882, 4 for the other side's manager
+  // when that team has no record byte +0x19), the queue empties and +0x104
+  // goes to -1; A then nudges the restart spot +0x6e4 100 towards the
+  // last processed player's goal (rules bit 0x200, an advantage flag, the
+  // kind one past the queue's end 2 or 3). Otherwise the entries added
+  // move to the front, and A sets +0x104 to the tick + 50.
+  const QA = { n: 0x4242c, p: 0x42430, k: 0x424e0, b: 0x42538, x: 0x42488 };
+  const QB = { n: 0x42550, p: 0x42554, k: 0x42604, b: 0x4265c, x: 0x425ac };
+
+  function decisions(m0, mt, first) {
+    const [Q0, Q1] = first ? [QA, QB] : [QB, QA];
+    // The original's stack bytes: +0x12 "a decision acted", +0x13 "some
+    // player was on the pitch", +0x14 + side "a sent-off or booked player
+    // of that side had +0x882 bit 0" (book() writes it through a pointer),
+    // +0x18 the count on entry.
+    withLocal(m0, (m, L) => {
+      const n0 = m.i32(mt + Q0.n);
+      m.w32(L + 0x18, n0);
+      m.w8(L + 0x12, 0); m.w8(L + 0x13, 0); m.w8(L + 0x14, 0); m.w8(L + 0x15, 0);
+      const sideByte = p => {
+        const o = 0x14 + m.i8(p + 0x74);
+        if (o < 0 || o >= 0x20) throw new Unported(`side byte ${o}`);
+        return L + o;
+      };
+      let team = 0, i = 0;
+      for (; i < m.i32(L + 0x18); i++) {
+        const pa = (mt + Q0.p + 4 * i) >>> 0, ka = pa + 0xb0;
+        const p = m.u32(pa);
+        const st = m.u8(p + 0x8a6);
+        if (st !== 1 && st !== 4 && st !== 7) continue;
+        m.w8(L + 0x13, 1);
+        let j = -1;
+        for (let k = 0; k < m.i32(mt + Q1.n); k++) {
+          if (m.u32(mt + Q1.p + 4 * k) === p) { j = k; break; }
+        }
+        if (j >= 0) {
+          const kb = (mt + Q1.k + 4 * j) >>> 0;
+          if (first) {
+            const vb = m.i32(kb);
+            if (vb === 3) m.w32(ka, 0);
+            else {
+              const va = m.i32(ka);
+              if (va === 3) m.w32(kb, 0);
+              else if (vb === 2) m.w32(ka, va !== 2 ? 0 : 3);
+              else if (va === 2) m.w32(kb, 0);
+              else if (vb === 1) m.w32(ka, 0);
+            }
+          } else {
+            const va = m.i32(ka);
+            if (va === 3) m.w32(kb, 0);
+            else {
+              const vb = m.i32(kb);
+              if (vb === 3) m.w32(ka, 0);
+              else if (va === 2) { m.w32(kb, 0); if (vb === 2) m.w32(ka, 3); }
+              else if (vb === 2) m.w32(ka, 0);
+              else if (va === 1) m.w32(kb, 0);
+            }
+          }
+        }
+        const kind = m.i32(ka);
+        const reason = (mt + Q0.b + i) >>> 0;
+        if (kind === 3) {
+          const q = m.u32(pa);
+          if (m.u8(q + 0x882) & 1) m.w8(sideByte(q), 1);
+          DM.leavePitch(m, q, 2, 0x1ff8, m.u8(reason));
+          const d2 = m.i8(reason), tk = m.i32(mt + 0xb0);
+          const q2 = m.u32(pa);
+          const mn = P.periodMinute(m, mt, m.i32(mt + 0xac));
+          A.appendRecord18(m, m.u32(mt + 0x90), m.u8(q2 + 0x74), m.u8(q2 + 0x830), 0xf, mn, tk, d2, -1);
+          if (first) m.w8(L + 0x12, 1);
+        } else if (kind === 2) {
+          const q = m.u32(pa);
+          BK.book(m, q, m.u8(reason), sideByte(q));
+          if (first) m.w8(L + 0x12, 1);
+        } else if (kind === 1) {
+          EV.playerEvent(m, m.u32(pa), 0x210a, 0, 0);
+          m.w8(m.u32(pa) + 0xaa1, 1);
+        }
+        if (!first || m.i32(ka) !== 0) {
+          const q = m.u32(pa);
+          K.knock(m, q, m.u8(m.u32(q + 0xc60) + 0x1a) > 0 ? 1 : 0);
+        }
+        if (first) team = m.u32(m.u32(pa) + 0x6c);
+      }
+      const n1 = m.i32(L + 0x18);
+      if (m.i32(mt + Q0.n) !== n1) {
+        // decisions queued meanwhile: they move to the front
+        for (let k = 0; k < ((m.i32(mt + Q0.n) - n1) | 0); k++) {
+          const s = (k + n1) | 0;
+          m.w32(mt + Q0.p + 4 * k, m.u32(mt + Q0.p + 4 * s));
+          m.w32(mt + Q0.k + 4 * k, m.u32(mt + Q0.k + 4 * s));
+          m.w8(mt + Q0.b + k, m.u8(mt + Q0.b + s));
+          m.w32(mt + Q0.x + 4 * k, m.u32(mt + Q0.x + 4 * s));
+        }
+        m.w32(mt + Q0.n, (m.i32(mt + Q0.n) - n1) | 0);
+        if (first) m.w32(mt + 0x104, (m.i32(mt + 0xb0) + 0x32) | 0);
+        return;
+      }
+      if (m.u8(L + 0x13)) {
+        const rec19 = t => m.u8(m.u32(t + 0x628) + 0x19);
+        const react = (t, o, flag) => {
+          if (!rec19(t)) return;
+          TC.change(m, m.u32(t + 0x444), m.u8(flag) === 0 ? 2 : 1, null);
+          const u = m.u32(mt + o);
+          if (!rec19(u)) TC.change(m, m.u32(u + 0x444), 4, null);
+        };
+        react(m.u32(mt + 0x88), 0x8c, L + 0x14);
+        react(m.u32(mt + 0x8c), 0x88, L + 0x15);
+      }
+      m.w32(mt + Q0.n, 0);
+      m.w32(mt + 0x104, -1);
+      if (!first || team === 0 || !m.u8(L + 0x12)) return;
+      if (!(m.u32(mt + 0x6c8) & 0x1000)) {
+        const q = m.u32(mt + 0x423f8);
+        if (q === 0 || m.i8(q + 0x9c4) >= 0) return;
+      }
+      if (!(m.u32(mt + 0x38) & 0x200)) return;
+      const k = m.i32(mt + QA.k + 4 * i);
+      if (k !== 2 && k !== 3) return;
+      const y = m.i32(mt + 0x6e4);
+      if (team === m.u32(mt + 0x5ebc)) {
+        if (y <= 0xc8) return;
+        m.w8(mt + 0x1fd, 1);
+        const v = (y - 0x64) | 0;
+        m.w32(mt + 0x6e4, v > 0xc8 ? v : 0xc8);
+      } else {
+        const pitch = m.u32(mt + 0x7c);
+        if (y >= ((m.i32(pitch + 8) - 0xc8) | 0)) return;
+        m.w8(mt + 0x1fd, 1);
+        const lim = (m.i32(pitch + 8) - 0xc8) | 0, v = (y + 0x64) | 0;
+        m.w32(mt + 0x6e4, v < lim ? v : lim);
+      }
+    });
+  }
+
+  // 008e23c0 (008d6e00): the physio at MATCH +0x78 has reached his patient
+  // (his +0x88): the patient is marked (+0xb20) with the tick (+0xb24).
+  // Unless the treatment figure +0x94 is in 500..512, or always when the
+  // stoppage is not a long one, the patient's squad's +0xbcc figures are
+  // scaled (0095e190, the patient himself by the whole percentage) by a
+  // draw: below 500 + 200, or below 300 + 100 (below 200 + 100 inside
+  // 500..512) when the match is not stopped (+0x6c8 bit 0x10000) and no
+  // restart kind 5 with a taker or a flagged player at +0x423f8 calls for
+  // it. An injury +0x98 of 1..4: the physio heads back half way to the
+  // restart spot (+0x6e0 / +0x6e4) at a pace drawn around his own, the
+  // patient follows a step ahead of him, +0x100 waits for the later of the
+  // two plus a draw below 40, and the lines 0x2109 (and 0x20f5 for an
+  // injury over 1) are queued. Otherwise the referee's decision is applied
+  // (008d9950).
+  const DIR_STEP = 0x00d55b00;      // per heading (stride 0x4b0): a step's dx, dy
+
+  function physioArrived(m, mt) {
+    const ph = () => m.u32(mt + 0x78);
+    m.w8(m.u32(ph() + 0x88) + 0xb20, 1);
+    m.w32(m.u32(ph() + 0x88) + 0xb24, m.i32(mt + 0xb0));
+    const sev = m.i32(ph() + 0x98);
+    const hurt = sev === 3 || sev === 4 || sev === 2 || sev === 1;
+    const e = m.i32(ph() + 0x94);
+    const urgent = () => {
+      if (m.u32(mt + 0x6c8) & 0x10000) return true;
+      if (m.i32(mt + 0x5ec4) !== 5) return false;
+      if (m.u32(mt + 0x42424) !== 0) return true;
+      const q = m.u32(mt + 0x423f8);
+      return q !== 0 && (m.u32(q + 0x9c4) & 0x200) !== 0;
+    };
+    let pct = null;
+    if (e < 0x1f4 || e > 0x200) {
+      pct = urgent() ? (B.randomLogged(m, mt, 0x1f4) + 0xc8) | 0 : (B.randomLogged(m, mt, 0x12c) + 0x64) | 0;
+    } else if (urgent()) {
+      pct = (B.randomLogged(m, mt, 0xc8) + 0x64) | 0;
+    }
+    if (pct !== null) {
+      const pat = m.u32(ph() + 0x88);
+      OL.scaleSquadBcc(m, m.u32(pat + 0x6c), pat, pct);
+    }
+    if (!hurt) { RD.apply(m, mt); return; }
+    const p = ph();
+    const x = (div(m.i32(p + 0x48), 2) + div(m.i32(mt + 0x6e0), 2)) | 0;
+    const y = (div(m.i32(p + 0x4c), 2) + div(m.i32(mt + 0x6e4), 2)) | 0;
+    const a = Mv.paceC(m, p);
+    const b = Mv.paceC(m, ph());
+    const sp = Mv.randRangeHundredths(m, ph(), (b - 0x28) | 0, a);
+    PA.planPath(m, ph(), x, y, sp, 0x10, -1, 0);
+    const h = i16(Mv.headingTo(m, ph(), x, y));
+    const at = (DIR_STEP + Math.imul(h, 0x4b0)) >>> 0;
+    const dy = m.i32(at + 4), dx = m.i32(at);
+    PA.runTo(m, m.u32(ph() + 0x88), (dx + x) | 0, (dy + y) | 0, 0x1e, 0x10);
+    const t1 = m.i32(ph() + 0x34), t2 = m.i32(m.u32(ph() + 0x88) + 0x34);
+    const later = t1 > t2 ? t1 : t2;
+    m.w32(mt + 0x100, (later + B.randomLogged(m, mt, 0x28)) | 0);
+    SH.playerSideEvent(m, mt, 0x2109, m.u32(ph() + 0x88), 0, 0);
+    if (m.i32(ph() + 0x98) > 1) A.queueEvent(m, mt, 0x20f5, 0, m.u32(ph() + 0x88));
+  }
+
+  // 008daf30 (008d0820) MATCH::half_time. The minute goes to +0x4277c and
+  // MATCH_STATS +0xe2, the state +0x6c8 to the second half (0x220291), and
+  // two MATCH_STATS bytes are copied (+0x6c to +0x6d, +0x72 to +0x73).
+  // Incidents only (+8): the end minute +0x6b8 is 90 and each team's
+  // score is kept in +0x4ad. Otherwise the second half's clock, end,
+  // stoppage (a draw) and step ticks are set from the half length
+  // +0xa0f48 (4.1.0 kept it at +0xa0f40, the only change); the half-time
+  // event, the injured treated, both squads' stamina, both managers'
+  // tactical change, the restart state cleared, the ball on its spot, the
+  // kick-off side changed and both teams set up again; then the step list
+  // is stamped (008d17b0).
+  const HT_CLOCK = 0x00c42c10;      // the second half's clock, in half-lengths
+  const HT_END = 0x00c42c08;        // its end
+  const HT_A4 = 0x00c42c00;
+
+  function halfTime(m, mt) {
+    const mn = P.periodMinute(m, mt, m.i32(mt + 0xac));
+    m.w8(mt + 0x4277c, mn);
+    m.w16(m.u32(mt + 0x90) + 0xe2, mn & 0xff);
+    m.w32(mt + 0x6c8, 0x220291);
+    { const s = m.u32(mt + 0x90); m.w8(s + 0x6d, m.u8(s + 0x6c)); }
+    { const s = m.u32(mt + 0x90); m.w8(s + 0x73, m.u8(s + 0x72)); }
+    if (m.u8(mt + 8) !== 0) {
+      m.w32(mt + 0x6b8, 0x5a);
+      for (let k = 0; k < 2; k++) {
+        const t = m.u32(mt + 0x88 + 4 * k);
+        m.w8(t + 0x4ad, m.u8(t + 0x4ac));
+      }
+      return;
+    }
+    const q = A.f64(m, ONE) / A.f64(m, mt + 0xa0f48);
+    m.w32(mt + 0xac, Mv.ftol(A.f64(m, HT_CLOCK) * q + A.f64(m, ONE)));
+    m.w32(mt + 0xa0, Mv.ftol(A.f64(m, HT_END) * q + m.i32(mt + 0xb0) + A.f64(m, ONE)));
+    const n = Mv.ftol(q * A.f64(m, TO_MIN));
+    const v = B.randomLogged(m, mt, n);
+    const q2 = A.f64(m, ONE) / A.f64(m, mt + 0xa0f48);
+    const f = m.u32(mt + 0x6c8);
+    m.w32(mt + 0xb4, v);
+    m.w32(mt + 0x110, -1);
+    m.w8(mt + 0xb8, 0);
+    m.w32(mt + 0x6c8, f | 0x10000000);
+    const tk = m.i32(mt + 0xb0);
+    m.w32(mt + 0xa4, Mv.ftol(q2 * A.f64(m, HT_A4) + tk + A.f64(m, ONE)));
+    m.w32(mt + 0xbc, Mv.ftol(q2 * A.f64(m, ET_BC) + tk + A.f64(m, ONE)));
+    m.w32(mt + 0x48, 0);
+    if (m.u8(mt + 0x41da8) !== 0) EV.addEvent(m, mt + 0x5eec, 0x20f1, -1, 0, -1, 1, 0, 0, 0, -1, -1);
+    m.w32(mt + 0x427a4, 0x1388);
+    {
+      const p = m.u32(mt + 0x1f8);
+      if (p !== 0 && m.u8(p + 0x8a8) === 0) {
+        OF.treatInjured(m, mt);
+        m.w32(mt + 0x10c, m.i32(mt + 0xb0));
+        m.w32(mt + 0x1f8, 0);
+      }
+    }
+    OL.squadStamina(m, m.u32(mt + 0x88), 0xf, 0);
+    OL.squadStamina(m, m.u32(mt + 0x8c), 0xf, 0);
+    {
+      const a = m.i32(mt + 0x10c), t = m.i32(mt + 0xb0);
+      m.w32(mt + 0x10c, a < t ? a : t);
+    }
+    TC.change(m, m.u32(m.u32(mt + 0x88) + 0x444), 4, null);
+    TC.change(m, m.u32(m.u32(mt + 0x8c) + 0x444), 4, null);
+    {
+      const p = m.u32(mt + 0x42408);
+      m.w32(mt + 0x5edc, -1);
+      if (p !== 0) { m.w8(p + 0x8a2, 0); m.w32(mt + 0x42408, 0); }
+    }
+    {
+      const p = m.u32(mt + 0x423f8);
+      m.w32(mt + 0x1ec, -1);
+      for (const o of [0x42410, 0x42414, 0x42418]) m.w32(mt + o, 0);
+      m.w32(mt + 0x42688, -1);
+      m.w32(mt + 0x42684, 0);
+      if (p !== 0) { m.w8(p + 0x8a1, 0); m.w32(mt + 0x423f8, 0); }
+    }
+    m.w32(mt + 0x423e0, -1);
+    m.w32(mt + 0x423dc, 0);
+    m.w32(mt + 0x42420, 0);
+    FM.clearTickWords(m, mt);
+    const pitch = m.u32(mt + 0x7c);
+    m.w32(mt + 0x42424, 0);
+    m.w8(mt + 0xcc, 0);
+    m.w8(mt + 0x6ce, 0);
+    m.w8(mt + 0x6cc, 0);
+    m.w32(mt + 0x6e0, m.i32(pitch + 0x10));
+    m.w32(mt + 0x6e4, m.i32(pitch + 0x14));
+    {
+      const ball = m.u32(mt + 0x68);
+      if (m.i32(ball + 8) <= m.i32(ball + 0x3f20)) B.placeAt(m, ball, m.i32(mt + 0x6d0), m.i32(mt + 0x6d4), 0);
+    }
+    const home = m.u32(mt + 0x88);
+    m.w8(mt + 0x1f4, 2);
+    const v2 = m.u32(mt + 0x5eb8) === home ? m.u32(mt + 0x8c) : home;
+    for (const o of [0x5ed4, 0x5eb8, 0x5ec0, 0x5eb4]) m.w32(mt + o, v2);
+    m.w32(mt + 0x5ebc, m.u32(mt + 0x5ebc) === home ? m.u32(mt + 0x8c) : home);
+    for (let k = 0; k < 2; k++) {
+      const t = m.u32(mt + 0x88 + 4 * k);
+      m.w8(t + 0x4ad, m.u8(t + 0x4ac));
+      OL.applyTacticRoles(m, t);
+      OL.setDirections(m, t);
+      RK.restartPositions(m, t);
+      TI.instruct(m, m.u32(t + 0x444));
+    }
+    OL.stampList(m, mt);
+  }
+
+  const api = { Unported, goal, fullTime, incidentShot, seedFrom, attach, goalY, centreX, decisions, physioArrived, halfTime };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMOuterMatch = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

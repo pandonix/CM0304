@@ -20,6 +20,22 @@ const PORTS = {
   },
   '00982980': (m, ecx, [vt, a, b]) => { OX.seedFrom(m, ecx, a, b); },  // 4.1.0 00974ad0
   '008ead70': (m, ecx, [mt]) => { OX.attach(m, ecx, mt >>> 0); },  // 4.1.0 008e0460
+  '008d9bf0': (m, ecx) => {  // 4.1.0 008cf4e0
+    m.eventTable = eventTable(m);
+    return withLog(m, ecx, () => { OX.decisions(m, ecx, true); });
+  },
+  '008daf30': (m, ecx) => {  // 4.1.0 008d0820
+    m.eventTable = eventTable(m);
+    return withLog(m, ecx, () => { OX.halfTime(m, ecx); });
+  },
+  '008e23c0': (m, ecx) => {  // 4.1.0 008d6e00
+    m.eventTable = eventTable(m);
+    return withLog(m, ecx, () => { OX.physioArrived(m, ecx); });
+  },
+  '008d9ff0': (m, ecx) => {  // 4.1.0 008cf8e0
+    m.eventTable = eventTable(m);
+    return withLog(m, ecx, () => { OX.decisions(m, ecx, false); });
+  },
 };
 
 module.exports = { PORTS };

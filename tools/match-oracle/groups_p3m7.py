@@ -39,6 +39,10 @@ FNS = {
     0x008cdd60: (0x008c3ad0, 3091, None, 'M5'),
     0x008ead70: (0x008e0460, 93, None, 'M2-rest'),
     0x00982980: (0x00974ad0, 18, None, 'M2-rest'),
+    0x008d9bf0: (0x008cf4e0, 1014, None, 'M5'),
+    0x008d9ff0: (0x008cf8e0, 744, None, 'M5'),
+    0x008e23c0: (0x008d6e00, 592, None, 'M5'),
+    0x008daf30: (0x008d0820, 880, None, 'M5'),
 }
 RETURNS = dict(M3.RETURNS)
 for _f, (_a, _n, _k, _b) in FNS.items():
@@ -500,6 +504,582 @@ def gen_goal_edges(rec, r):
     return M1.draws(rec, r, calls[0], 2)
 
 
+def counts_on(n, how, rr):
+    """Goal counts that reach the +0x840 hundred line with n goals added
+    (this one and the match's before it), every line before it missing,
+    and a misread of the test's first compare matching: `how` names the
+    misread (the dword at +0x83d, +0x83b, +0x841 or +0x83f, or the two
+    dwords below the player, -0x840 / -0x83c). Returns {offset: dword}
+    or None."""
+    for _ in range(20000):
+        out = {}
+        if how == 0x83d:
+            # bytes 0x83d..0x840 = bytes 0x840..0x843
+            d, c, b = rr.randrange(1, 128), rr.randrange(256), rr.randrange(256)
+            v = d << 24 | c << 16 | b << 8 | d
+            x = c << 24 | b << 16 | d << 8 | rr.randrange(256)
+            c838 = rr.randrange(1000, 100000)
+        elif how == 0x83b:
+            # bytes 0x83b..0x83e = bytes 0x840..0x843
+            v = rr.randrange(1 << 24, 1 << 31)
+            v -= (v + n) % 100
+            x = (rr.randrange(1, 128) << 24) | (v >> 8)
+            c838 = ((v & 0xff) << 24) | rr.randrange(1000, 100000)
+        elif how == 0x841:
+            # bytes 0x841..0x844 = +0x83c: +0x844's low byte set to match
+            v = rr.randrange(1 << 8, 1 << 31)
+            v -= (v + n) % 100
+            b844 = rr.randrange(1, 128)
+            x = (v >> 8) | b844 << 24
+            out[0x844] = None, b844
+            c838 = rr.randrange(1000, 100000)
+        elif how == 0x83f:
+            # bytes 0x83f..0x842 = +0x83c: its top byte repeats v's byte 2
+            v = rr.randrange(1 << 16, 1 << 23)
+            v -= (v + n) % 100
+            b0, b1, b2 = v & 0xff, v >> 8 & 0xff, v >> 16 & 0xff
+            x = b2 << 24 | b1 << 16 | b0 << 8 | b2
+            c838 = rr.randrange(1000, 100000)
+        else:
+            v = 100 * rr.randrange(1, 6) - n
+            x = v + rr.choice([3, 7, 11])
+            c838 = rr.randrange(1000, 3000)
+            out[-0x840] = x, None
+            out[-0x83c] = v, None
+        if not (0 <= v < 1 << 31 and 0 <= x < 1 << 31 and 0 <= c838 < 1 << 31) or x == v:
+            continue
+        if (v + n) % 100 or v + n < 100:
+            continue
+        tot = c838 + n
+        if tot in (1, 0x32) or (tot >= 100 and tot % 100 == 0):
+            continue
+        h2 = x + n
+        if x != c838 and (h2 == 0x32 or (h2 >= 100 and h2 % 100 == 0)):
+            continue
+        out.update({0x838: (c838, None), 0x83c: (x, None), 0x840: (v, None)})
+        return out
+    return None
+
+
+def probe_reads(rec, call, outs):
+    """Run the call (fn 4.1.0, ecx, args) in the original on the case's
+    memory, read the dwords at outs, and put memory back."""
+    mc = rec.mc
+    fn, ecx, args = call
+    try:
+        mc.call(fn, args, ecx=ecx)
+        got = [mc.i32(a) for a in outs]
+    except oracle_lib.OracleError:
+        got = None
+    for page in rec.dirty:
+        mc.write(page << 12, bytes(rec.reference(page)))
+    for a, hx in rec.writes:
+        mc.write(a, bytes.fromhex(hx))
+    mc.brk = rec.w.end
+    mc.sizes = dict(rec.w.sizes)
+    return got
+
+
+CHANCE_410 = 0x008c83e0      # 008d2980 (chance value), 4.1.0
+
+
+KILL_MODES = ['ver238', 'ver257', 'b188', 'dist', 'dist', 'a383', 'a388', 'b402', 'end', 'sum', 'sum', 'sum', 'b453', 'm613', 'm613',
+              'recent', 'minute', 'minute', 'blame', 'blame', 'blame']
+
+
+KILL2_MODES = ['d94', 'b180', 'b201', 'own', 'own', 'p458', 'take', 'take', 'head', 'head', 'feet', 'b464', 'sum2',
+               'sum2', 'sum2', 'l2204']
+
+
+def gen_goal_kill2(rec, r):
+    """gen_goal_kill on the second set of edges (the mutants the first
+    whole run left)."""
+    return gen_goal_kill(rec, r, KILL2_MODES)
+
+
+KILL3_MODES = ['p631', 'f6c8', 'at', 'at', 'at', 'left', 'left', 'left', 'crowd', 'crowd', 'crowd', 'crowd', 'w598']
+
+
+def gen_goal_kill3(rec, r):
+    """gen_goal_kill on the edges the second whole run left (the scoreline
+    lines, the chant lines and the wrap-up)."""
+    return gen_goal_kill(rec, r, KILL3_MODES)
+
+
+def gen_goal_kill(rec, r, modes=None):
+    """008d6f00 on the mutants the other groups leave: each case aims at one
+    test and sets what it reads on its edge (with the other terms of its
+    condition true): a scorer of 0 under a set byte just above the field
+    (the misaligned reads), the scorer's or the shot's spot on the edges of
+    the box and end tests, the shot's distance and the chance's base on
+    their lines, goal counts whose misaligned neighbours match, the recent
+    line ticks, the minute by the kept-minute flag, and the keeper's blame
+    with the shot point in a cone so its angle passes 25."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    calls = gen_goal(rec, r)
+    fn, mt, (team, rep) = calls[0]
+    side = 0 if team == w.teams[0] else 1
+    opp = w.teams[1 - side]
+    own, their = M1.squad(mc, team), M1.squad(mc, opp)
+    if not own or not their:
+        return calls
+    tick = mc.i32(m + 0xb0)
+    ball = mc.u32(m + 0x68)
+    mode = pick(modes or KILL_MODES)
+    rep = pick([0, 0, 0, 1]) if mode not in ('b188', 'minute', 'recent', 'sum2', 'l2204', 'b201') + tuple(KILL3_MODES) \
+        else pick([0, 0, 0, 0, 0, 1])
+    f64 = lambda a: struct.unpack('<d', bytes(mc.read(a, 8)))[0]
+    hl, per480 = f64(m + 0xa0f48), f64(0x00be8b00)
+
+    def ticks_for(want, add=0.0):
+        """the middle of the tick counts v with trunc(v * half * 1/480 + add) == want"""
+        if not hl:
+            return None
+        v0 = int((want + 0.5 - add) / (hl * per480))
+        vs = [v for v in range(max(0, v0 - 400), v0 + 400) if int(v * hl * per480 + add) == want]
+        return vs[len(vs) // 2] if vs else None
+    rec.i8(m + 8, 0)
+    rec.i16(m + 6, pick([0xe0, mc.u16(m + 6)]))
+    s = pick(own)
+    nonshot = [0x12d, 0x12e, 0x12f, 0x130, 0x131, 0x136, 0x138, 0x139, 0x13c, 0x12b, 0x12c]
+    isown = lambda q: mc.u32(m + 0x5ebc) == mc.u32(q + 0x6c)
+    L_ = lambda q: mc.i32(q + 0x78)
+
+    def scorer_path(q):
+        """non-taken-over scoring by q: the last on the ball is q himself"""
+        rec.i32(m + 0x42414, q)
+        rec.i32(m + 0x42420, q)
+        rec.i32(m + 0x42418, 0)
+    if mode == 'b188':
+        rec.i32(m + 0x42414, 0)
+        rec.i8(m + 0x42413, r.randint(1, 255))
+        rec.i32(m + 0x1a0, 0x130)
+        if P_(r, 0.5):
+            rec.i32(m + 0x5ec8, team)
+            rec.i32(m + 0x5ed0, tick)
+            rec.i32(m + 0x5ecc, pick([1, 8, 12]))
+    elif mode == 'take':
+        a = pick([q for q in own if q != s] or [s])
+        rec.i32(m + 0x42414, s)
+        rec.i32(m + 0x42420, a)
+        rec.i32(m + 0x42418, 0)
+        rec.i32(m + 0x1a0, pick(nonshot))
+        rec.i32(m + 0x1b0, pick([181, 200, 251, 351, r.randint(181, 400)]))
+        if P_(r, 0.5):
+            rec.i32(a + 0x48, mc.i32(a + 0x80) + pick([219, 220, 221, -219, -220, -221]))
+            dy = pick([100, 179, 1])
+        else:
+            rec.i32(a + 0x48, mc.i32(a + 0x80) + pick([0, 50, -50]))
+            dy = pick([179, 180, 181])
+        rec.i32(a + 0x4c, L_(a) - dy if isown(a) else dy)
+    elif mode == 'dist':
+        scorer_path(s)
+        rec.i32(m + 0x1a0, pick(nonshot))
+        rec.i32(m + 0x1b0, pick([224, 223, 225, 200, 201, 249, 250, 251, 199]))
+        if P_(r, 0.3):
+            rec.i32(s + 0x4c, L_(s) // 2)
+        else:
+            rec.i32(s + 0x48, mc.i32(s + 0x80) + pick([0, 30, 219, 220, 221, -219, -220, -221]))
+            dy = pick([100, 179, 180, 181, 1])
+            rec.i32(s + 0x4c, L_(s) - dy if isown(s) else dy)
+    elif mode in ('a383', 'a388', 'end'):
+        scorer_path(s)
+        rec.i32(m + 0x1a0, pick(nonshot + [0x132]))
+        cx = mc.i32(s + 0x80)
+        if mode == 'a388':
+            # the shot's distance on 200 with the rest of the test true
+            rec.i32(m + 0x1b0, pick([199, 200, 201]))
+            rec.i32(m + 0x1bc, pick([700, 701, 699, 1000]))
+            rec.i32(m + 0x1ac, pick([20, 21, 19, 50]))
+            dx, dy = pick([0, 50, 300]), pick([400, 181, 300])
+        else:
+            rec.i32(m + 0x1b0, pick([200, 250, 301, 350, 101, 99]))
+            rec.i32(m + 0x1bc, pick([700, 701, 399, 500]))
+            rec.i32(m + 0x1ac, pick([20, 50]))
+            dx = pick([0, 50, 219, 220, 221, -219, -220, -221])
+            dy = pick([179, 180, 181, 100])
+        rec.i32(m + 0x1cc, cx + dx)
+        rec.i32(m + 0x1d0, L_(s) - dy if isown(s) else dy)
+        if mode == 'end':
+            ty = pick([299, 300, 301, 449, 450, 451])
+            rec.i32(s + 0x990, L_(s) - ty if isown(s) else ty)
+            rec.i32(s + 0x98c, mc.i32(s + 0x48) + pick([300, -300, 500]))
+    elif mode == 'd94':
+        # the distance line's value (d + 25) / 50 * 5 where d + 26 is a fifty
+        scorer_path(s)
+        rec.i32(m + 0x1a0, pick(nonshot))
+        rec.i32(m + 0x1b0, pick([274, 324, 374, 424, 273, 275]))
+    elif mode == 'b180':
+        # incidents only, no provider under a set byte
+        rec.i8(m + 8, 1)
+        rec.i32(m + 0x42414, s)
+        rec.i32(m + 0x42674, 0)
+        rec.i8(m + 0x42673, r.randint(1, 255))
+    elif mode == 'b201':
+        # the opponent remembered at +0x423fc within 80 ticks: his count
+        # +0xb1c odd or even, the byte below it set
+        q = pick(their)
+        rec.i32(m + 0x423fc, q)
+        rec.i32(m + 0x42404, tick - pick([0, 1, 79]))
+        rec.i32(q + 0xb1c, pick([0, 1, 2, 3, 6, 7]))
+        rec.i8(q + 0xb1b, pick([0, 0, r.randint(1, 255)]))
+    elif mode == 'own':
+        d = pick(their)
+        if P_(r, 0.5):
+            # the defender last on the ball: an own goal with a scorer or not
+            rec.i32(m + 0x42418, d)
+            rec.i32(m + 0x42420, d)
+            if P_(r, 0.5):
+                rec.i32(m + 0x42414, s)
+            else:
+                rec.i32(m + 0x42414, 0)
+                rec.i8(m + 0x42413, r.randint(1, 255))
+        else:
+            # no scorer (a set byte above), another defender last on the ball
+            rec.i16(m + 6, pick([0xcc, 0xe0]))
+            rec.i32(m + 0x42418, d)
+            rec.i32(m + 0x42420, pick([x for x in their if x != d] or [d]))
+            rec.i32(m + 0x42414, 0)
+            rec.i8(m + 0x42413, r.randint(1, 255))
+        if P_(r, 0.5):
+            rec.i32(m + 0x42674, pick([x for x in own if x != s] or [s]))
+        else:
+            rec.i32(m + 0x42674, 0)
+            rec.i8(m + 0x42673, r.randint(1, 255))
+        rec.i16(m + 0x42678, pick([0x00ff, -256, -1, 0, 0x7f80]))
+    elif mode == 'p458':
+        scorer_path(s)
+        rec.i32(m + 0x42674, pick([x for x in own if x != s] or [s]))
+        rec.i16(m + 0x42678, pick([0x00ff, -256, -1, 0, 0x7f80]))
+    elif mode == 'head':
+        # the last on the ball a defender, the ball's path inside the window;
+        # the heading difference on 45 or the distance on 20 (the other test
+        # false), or no scorer under a set byte
+        rec.i32(m + 0x42420, pick(their))
+        rec.i32(m + 0x42418, 0)
+        if P_(r, 0.3):
+            rec.i32(m + 0x42414, 0)
+            rec.i8(m + 0x42413, r.randint(1, 255))
+        else:
+            rec.i32(m + 0x42414, s)
+        b4 = mc.i32(ball + 4)
+        rec.i32(m + 0x1bc, pick([0, 100, 300]))
+        rec.i32(m + 0xf0, b4 - pick([0, 1, 8]))
+        rec.i32(m + 0xf4, b4)
+        h = r.randint(0, 359)
+        rec.i16(ball + 0x3eec, h)
+        x0, y0 = mc.i32(m + 0x1a4), mc.i32(m + 0x1a8)
+        if P_(r, 0.5):
+            rec.i16(m + 0x1c6, (h + pick([44, 45, 46, -44, -45, -46])) % 360)
+            rec.i32(m + 0x6d0, x0 + 100)
+            rec.i32(m + 0x6d4, y0)
+        else:
+            rec.i16(m + 0x1c6, (h + 90) % 360)
+            k = pick([19, 20, 21])
+            dx, dy = pick([(k, 0), (0, k), (-k, 0), (0, -k)])
+            rec.i32(m + 0x6d0, x0 + dx)
+            rec.i32(m + 0x6d4, y0 + dy)
+        a = mc.u32(m + 0x42420)
+        rec.i16(a + 0x882, mc.u16(a + 0x882) & ~1)
+        rec.i32(a + 0x8f4, 0)
+    elif mode == 'feet':
+        # the run's distance (from his feet) on 200
+        scorer_path(s)
+        h = mc.i16(s + 0x50)
+        if 0 <= h < 360:
+            fd = 0x00dbf120 + h * 0x3c
+            fx, fy = mc.i32(fd), mc.i32(fd + 4)
+            dd = pick([199, 200, 201, 202])
+            if P_(r, 0.5):
+                rec.i32(s + 0x98c, mc.i32(s + 0x48) + fx + dd)
+                rec.i32(s + 0x990, mc.i32(s + 0x4c) + fy)
+            else:
+                rec.i32(s + 0x98c, mc.i32(s + 0x48) + fx)
+                rec.i32(s + 0x990, mc.i32(s + 0x4c) + fy + pick([dd, -dd]))
+    elif mode == 'b464':
+        rec.i32(ball + 0x3ef8, mc.i32(ball + 4) + pick([1, 5]))
+        if P_(r, 0.5):
+            rec.i32(ball + 0x3f00, 0)
+            rec.i8(ball + 0x3eff, r.randint(1, 255))
+        else:
+            rec.i32(ball + 0x3f00, pick([0x1000000, 0x7f000000]))
+            rec.i8(ball + 0x3eff, 0)
+    elif mode == 'l2204':
+        # the scorer's first goal of the match with the lines 0x2204 /
+        # 0x21fd / 0x2205 allowed (form, rating and record counts past their
+        # bounds, the line bytes clear)
+        scorer_path(s)
+        rec.i8(m + 0x41da8, 1)
+        g = mc.u32(s + 0xc60)
+        if g:
+            rec.i8(g + 0xe, 0)
+            rec.i8(g + 0x1f, pick([0, 0xc4, 0x9c]))
+            rec.i8(g + 0x14, pick([0, 1, 2]))
+            rec.i8(g + 0x34, pick([0, 2, 3]))
+            rec.i8(g + 0x13, pick([0, 1, 3]))
+        rec.i32(s + 0xa8c, pick([8000, 9999, 0x26ac]))
+        rec.i32(s + 0xbac, pick([10, 11, 50]))
+        for line in (0x2204, 0x21fd, 0x2205):
+            rec.i8(m + 0x2d8 * mc.i8(s + 0x74) + line + 0x3fee5, pick([0, 0, 1]))
+    elif mode == 'p631':
+        # the provider is the scorer himself: dropped after the chance value
+        # (his value over 3000) with the byte below the field set
+        scorer_path(s)
+        rec.i32(m + 0x42674, s)
+        rec.i8(m + 0x42673, r.randint(1, 255))
+        rec.i32(m + 0x1dc, 0)
+        rec.i32(m + 0x5ed0, tick - 1)
+        rec.i32(s + 0x944, tick)
+        rec.i32(s + 0x988, tick)
+        rec.i32(s + 0x93c, 0)
+        rec.i32(s + 0x938, pick([3001, 5000, 9000]))
+    elif mode == 'f6c8':
+        rec.i32(m + 0x6c8, (mc.u32(m + 0x6c8) & ~0x1000000 & 0xffffffff) | 1)
+    elif mode == 'at':
+        # the teams' last-goal ticks one past a step tick + e * j (e from
+        # the double -480 over the half length), the pressure lines off
+        e = int(f64(0x00c42ba0) / hl) if hl else 0
+        if tick & 1 and P_(r, 0.8):
+            # an even step tick, so that the tick one past it is odd
+            tick -= 1
+            rec.i32(m + 0xb0, tick)
+        rec.i32(opp + 0x598, 0)
+        rec.i32(team + 0x598, 0)
+        a, b = pick([(0, 1), (1, 2), (1, 0), (2, 0), (0, 0), (1, 1)])
+        rec.i8(team + 0x4ac, a)
+        rec.i8(opp + 0x4ac, b)
+        rec.i8(team + 4, 0)
+        rec.i8(opp + 4, 0)
+        at = lambda j: tick + e * j
+        if a + 1 == b:
+            rec.i32(opp + 0x58c, at(3) + pick([1, 1, 0, 2]))
+        else:
+            rec.i32(opp + 0x58c, pick([tick - 100000, at(5) - 1]))
+            rec.i32(team + 0x58c, at(pick([2, 3, 4, 5])) + pick([1, 1, 0, 2]))
+    elif mode == 'left':
+        # minutes left on 10 / 20 / 30 with one scored against two or three
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x1000060 & 0xffffffff)
+        rec.i8(m + 0x3c, 0)
+        v = ticks_for(pick([21, 20, 22, 21, 11, 10, 31, 30]))
+        if v is not None:
+            rec.i32(m + 0xa0, tick + v)
+        rec.i8(team + 0x4ac, 0)
+        rec.i8(opp + 0x4ac, pick([2, 2, 3, 1]))
+        rec.i8(team + 4, 0)
+        rec.i8(opp + 4, 0)
+    elif mode == 'crowd':
+        # the chant lines: the records' counts one or two apart, the team
+        # ahead, the minute on 6 or early, the manager figure +0x8cc set so
+        # that its misaligned read differs in sign
+        if mc.i32(m + 0x44) == 3:
+            rec.i32(m + 0x44, 0)
+        rec.i8(team + 0x4ac, 1)
+        rec.i8(opp + 0x4ac, 0)
+        rec.i8(team + 4, 0)
+        rec.i8(opp + 4, 0)
+        ro, rt = mc.u32(opp + 0x628), mc.u32(team + 0x628)
+        if ro and rt:
+            x, y = pick([(0, 1), (1, 0), (0, 2), (2, 0)])
+            rec.i8(ro + 9, x)
+            rec.i8(rt + 9, y)
+        base = m + side * 0x2d8
+        for o in (0x420d6, 0x420d7, 0x420d8, 0x420d9):
+            rec.i8(base + o, 0)
+        rec.i16(team + 0x24, pick([5999, 3000]))
+        rec.i8(team + 0x418, 1)
+        rec.i8(opp + 0x418, pick([0, 1]))
+        g4, o4 = mc.u32(team + 0x444), mc.u32(opp + 0x444)
+        if P_(r, 0.5):
+            v = ticks_for(6, f64(0x00ab62b8))
+            if v is not None:
+                rec.i32(m + 0xac, v)
+            rec.i16(opp + 0x24, 8001)
+            if g4:
+                rec.i32(g4 + 0x8cc, pick([0, 5]))
+            if o4:
+                rec.i32(o4 + 0x8cc, pick([0, 1]))
+        else:
+            v = ticks_for(pick([1, 2, 3]), f64(0x00ab62b8))
+            if v is not None:
+                rec.i32(m + 0xac, v)
+            rec.i16(opp + 0x24, pick([100, 8000]))
+            if g4:
+                rec.i32(g4 + 0x8cc, pick([0x00800000, -0x80000000, 0x00ff0000, 3]))
+    elif mode == 'w598':
+        # the pressure figures cleared at the end: high bytes and the byte
+        # below them set
+        for t in (team, opp):
+            rec.i32(t + 0x598, pick([0x01000010, 0x7f000000, 0, 2001]))
+            rec.i8(t + 0x597, pick([0, r.randint(1, 255)]))
+    elif mode == 'b402':
+        scorer_path(s)
+        if P_(r, 0.5):
+            rec.i32(ball + 0x3f00, 0)
+            rec.i8(ball + 0x3eff, r.randint(1, 255))
+        else:
+            rec.i32(ball + 0x3f00, pick([0x1000000, 0x7f000000]))
+            rec.i8(ball + 0x3eff, 0)
+    elif mode in ('sum', 'sum2'):
+        # the chance value b and the sum on 3000: the chance's base c 5000,
+        # b set through the scorer's +0x938 (b less its base, found by
+        # running 008d2980 first), the provider's value d (his +0x938) so
+        # that the sum b + d / 3 lands where wanted
+        scorer_path(s)
+        q = pick([x for x in own if x != s] or [0])
+        rec.i32(m + 0x42674, q)
+        rec.i32(team + 0x580, pick([5000, 4000, 3002] if mode == 'sum' else [3001, 3000, 5005, 5000, 5010, 4000]))
+        rec.i32(team + 0x584, 0)
+        rec.i32(m + 0x1dc, s)
+        rec.i32(s + 0x938, 0)
+        rec.i32(s + 0x988, tick)
+        rec.i32(s + 0x944, tick)
+        rec.i32(s + 0x93c, 0)
+        if q:
+            rec.i32(m + 0x5ed0, tick - 1)
+            rec.i32(q + 0x944, tick)
+            rec.i32(q + 0x988, tick)
+            rec.i32(q + 0x93c, 0)
+        if mode == 'sum2':
+            # the chance-line thresholds: b on 5000, 3000 and 1500
+            rec.i8(m + 0x41da8, 1)
+            g = mc.u32(s + 0xc60)
+            if g:
+                rec.i8(g + 0xe, 0)
+            for line in (0x2204, 0x21fd, 0x2205):
+                rec.i8(m + 0x2d8 * mc.i8(s + 0x74) + line + 0x3fee5, pick([0, 1]))
+        b, want = pick([(5000, 9000), (5001, 9000), (3000, 9000), (3001, 9000), (1500, 9000), (1501, 9000),
+                        (5002, 9000), (3002, 9000)]) if mode == 'sum2' else pick([(2999, 3300), (3000, 3300), (3001, 3001), (3002, 3002), (3500, 2999), (3500, 3000),
+                        (3500, 3001), (3500, 3002)])
+        out = w.buf + 0x3a0
+
+        def value(x):
+            rec.i32(s + 0x938, x)
+            got = probe_reads(rec, (CHANCE_410, m, [team, out, out + 4, out + 8, out + 0xc, 2]), [out + 4])
+            return None if got is None else got[0]
+        # b is scaled on the way (the shot kind's factors), so the base is
+        # found by secant steps
+        x0, x1 = b, 2 * b
+        f0, f1 = value(x0), value(x1)
+        for _ in range(12):
+            if f0 is None or f1 is None or f1 == b:
+                break
+            if f1 == f0:
+                x0, x1 = x1, x1 + (b - f1) + pick([-50, 50])
+                f0, f1 = f1, value(x1)
+                continue
+            x2 = int(round(x1 + (b - f1) * (x1 - x0) / (f1 - f0)))
+            x2 = max(-(1 << 30), min(1 << 30, x2))
+            if x2 == x1:
+                x2 += 1 if b > f1 else -1
+            x0, f0, x1, f1 = x1, f1, x2, value(x2)
+        if f1 is not None:
+            rec.i32(s + 0x938, x1)
+            if q:
+                d = 3 * (want - b) if want < b else 300
+                rec.i32(q + 0x938, d)
+                got = probe_reads(rec, (CHANCE_410, m, [team, out, out + 4, out + 8, out + 0xc, 2]), [out + 8])
+                if got is not None:
+                    rec.i32(q + 0x938, 2 * d - got[0])
+    elif mode == 'b453':
+        rec.i32(m + 0x42674, 0)
+        rec.i8(m + 0x42673, r.randint(1, 255))
+    elif mode == 'm613':
+        scorer_path(s)
+        g = mc.u32(s + 0xc60)
+        e = pick([0, 1, 2])
+        if g:
+            rec.i8(g + 0xe, e)
+        n = e + 1          # the goal is counted before the lines, or added by a retold one
+        got = counts_on(n, pick([0x83d, 0x83b, 0x841, 0x83f, 0]), r)
+        rec.i8(team + 0x630, 0)
+        rec.i32(s + 0x848, pick([1, 30]))
+        rec.i32(s + 0x850, 3)
+        for o, (dw, by) in (got or {}).items():
+            if dw is not None:
+                rec.i32(s + o, dw)
+            else:
+                rec.i8(s + o, by)
+    elif mode == 'recent':
+        # the lines 0x2203 / 0x2202 (pressure on a side late on): the
+        # recent-line ticks of 0x2201..0x2204 either way, the pressure
+        # figures on 2000, the side's clock figure +0x427a4 on its line
+        rec.i8(m + 0x41da8, 1)
+        for k in (0x2201, 0x2202, 0x2203, 0x2204):
+            rec.i32(m + 0x38b70 + 4 * k, pick([tick, -100000]))
+        rec.i32(opp + 0x598, pick([0x7d1, 3000, 0x7d0, 0]))
+        rec.i32(team + 0x598, pick([0x7d1, 0x7d2, 0x7d0, 3000]))
+        rec.i32(team - 0x598, pick([0, 5000]))
+        rec.i8(team + 0x59c, pick([0, 0, 1]))
+        home = team == mc.u32(m + 0x88)
+        rec.i32(m + 0x427a4, pick([2999, 3000, 2000]) if (home ^ P_(r, 0.3)) else pick([7001, 7000, 9000]))
+        rec.i8(team + 0x4ac, pick([0, 1]))
+        rec.i8(opp + 0x4ac, pick([0, 1]))
+        rec.i8(team + 4, 0)
+        rec.i8(opp + 4, 0)
+    elif mode == 'minute':
+        # the kept minute (+0x4277c, read when flag 8 is set) on the lines,
+        # the period stage (0x20000 with 0x10 / 0x40) both ways
+        f = (mc.u32(m + 0x6c8) & ~0x10200f0 & 0xffffffff) | 8 | pick([0x20000, 0x20040, 0x20010, 0x20010, 0x20050])
+        rec.i32(m + 0x6c8, f)
+        # scores before the goal: one up after it, two up, level, or else
+        a, b = pick([(0, 0), (1, 1), (0, 0), (1, 0), (2, 1), (0, 1), (1, 2), (3, 1), (0, 2)])
+        lines = {1: [79, 80, 81, 109, 110, 111], 2: [69, 70, 71, 105, 106, 107], 0: [69, 70, 71, 100]}
+        rec.i8(m + 0x4277c, pick(lines.get(a + 1 - b, [69, 70, 71, 80, 110])))
+        rec.i8(m + 0x3c, pick([0, 0, 2]))
+        rec.i8(team + 0x4ac, a)
+        rec.i8(opp + 0x4ac, b)
+        rec.i8(team + 4, 0)
+        rec.i8(opp + 4, 0)
+    elif mode == 'ver238':
+        # the own-goal defender set and not the last on the ball: from
+        # 0xcc the goal goes to the scorer
+        rec.i16(m + 6, pick([0xcb, 0xcc, 0xcd]))
+        a, d = pick(own), pick(their)
+        rec.i32(m + 0x42414, pick([s, s, 0]))
+        rec.i32(m + 0x42420, a)
+        rec.i32(m + 0x42418, d)
+    elif mode == 'ver257':
+        # the last on the ball a defender, the ball's path within 16 ticks
+        # (two steps of 8 from 0xcd, one before) and the heading close
+        rec.i16(m + 6, pick([0xcb, 0xcc, 0xcd, 0xce]))
+        rec.i32(m + 0x42414, s)
+        rec.i32(m + 0x42420, pick(their))
+        rec.i32(m + 0x42418, 0)
+        rec.i32(m + 0x1bc, pick([500, 600, 699, 450, 550]))
+        b4 = mc.i32(ball + 4)
+        f0 = b4 - pick([8, 9, 12, 16, 17])
+        rec.i32(m + 0xf0, f0)
+        rec.i32(m + 0xf4, pick([f0, b4, b4 + 1]))
+        h = r.randint(0, 359)
+        rec.i16(ball + 0x3eec, h)
+        rec.i16(m + 0x1c6, (h + pick([0, 10, -10, 45])) % 360)
+    elif mode == 'blame':
+        a = pick([q for q in own if q != s] or [s])
+        rec.i32(m + 0x42414, s)
+        rec.i32(m + 0x42420, a)
+        rec.i32(m + 0x42418, 0)
+        kp = mc.u32(m + 4 * (0x108fb - side))
+        if kp:
+            rec.i32(m + 0xd8, tick - 100)
+            rec.i32(kp + 0x968, tick - 100)
+            rec.i32(kp + 0x960, pick([0x325, 0]))
+            bx, by = mc.i32(ball + 0x14), mc.i32(ball + 0x18)
+            pitch = mc.u32(m + 0x7c)
+            gx = mc.i32(pitch + 0x10)
+            gy = mc.i32(pitch + 8) if team == mc.u32(m + 0x5ebc) else 0
+            import math
+            # the angle e = the cone's angle + (d - 60) (- 10 for +0x960
+            # 0x325) aimed at 25 by d
+            deg = r.randint(30, 54)
+            th = math.atan2(gy - by, gx - bx) + math.radians(deg) * pick([1, -1])
+            d = 85 - deg + (10 if mc.i32(kp + 0x960) == 0x325 else 0) + pick([-2, -1, 0, 0, 1, 2])
+            d = max(30, min(59, d)) if P_(r, 0.9) else r.randint(1, 29)
+            rec.i32(m + 0x1e0, bx + int(round(d * math.cos(th))))
+            rec.i32(m + 0x1e4, by + int(round(d * math.sin(th))))
+    return M1.draws(rec, r, (fn, mt, [team, rep]), 2)
+
+
 # -- 008cdd60 ------------------------------------------------------------------------------
 
 IS_FIELDS = (0xba0, 0xba4, 0xba8, 0xbb0, 0xbb8, 0xbc4, 0xbd0, 0xbe8, 0xbec, 0xc0c, 0xc10, 0x344, 0x348, 0x350)
@@ -545,6 +1125,109 @@ def gen_incident(rec, r):
     rec.i32(a, r.getrandbits(32))
     rec.i32(b, r.getrandbits(32))
     return M1.draws(rec, r, (F(0x008cdd60), m, [p, a, b]), 3)
+
+
+# -- draws steered one at a time ------------------------------------------------------------
+# The draws of a call use the MATCH RANDOM's cells in a fixed order (the
+# index counts down), so draw j always reads the same cell whatever the
+# path. steer() probes the call in the original, asks plan(j, n, before)
+# (before: the sizes of the earlier draws) for the tempered value of the
+# first draw it has not set yet, writes that cell and probes again, since
+# the path after it may change.
+
+def y_for(n, v, edge=0):
+    """A tempered value whose draw below n is v: the middle of v's band
+    (edge 0), its top (edge 1: the draw below n + 1 then gives v + 1) or its
+    bottom (edge -1: the draw below n - 1 gives v - 1)."""
+    k = abs(n)
+    if k == 0:
+        return 0
+    lo = -((-v << 31) // k)
+    hi = -((-(v + 1) << 31) // k) - 1
+    y = {0: (lo + hi) // 2, 1: hi, -1: lo}[edge]
+    return max(0, min(0x7fffffff, y))
+
+
+def steer(rec, r, call, plan, rounds=24):
+    """Set the call's draws on the MATCH RANDOM by plan (see above); the
+    state index is put far from a twist first."""
+    m = rec.w.match
+    st0 = m + L.MATCH_RANDOM + 4
+    rec.i32(st0 + 0x9c0, r.randint(500, 624))
+    done = set()
+    for _ in range(rounds):
+        ds = [(cell, n) for st, cell, n in L.probe_draws(rec, *call) if st == st0]
+        moved = False
+        for j, (cell, n) in enumerate(ds):
+            if cell in done:
+                continue
+            done.add(cell)
+            y = plan(j, n, [d[1] for d in ds[:j]])
+            if y is not None:
+                rec.i32(st0 + 4 * cell, L._untemper(y))
+                moved = True
+                break
+        if not moved:
+            break
+    return [call]
+
+
+def nth(before, n):
+    """How many earlier draws were below n."""
+    return sum(1 for k in before if k == n)
+
+
+def gen_incident_kill(rec, r):
+    """008cdd60 on the mutants the plain cases leave: the team's record
+    pointer 0 under a set byte just below it (the save tests), the first
+    sum exactly ten above the second with it even, and the big-chance chain
+    driven by its draws to the compare against a draw below 100 with the
+    value on the edge of that draw."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    allp = [q for sq in squads(mc, w) for q in sq] or w.players
+    p = pick(allp)
+    for o in IS_FIELDS:
+        rec.i32(p + o, 0)
+    a, b = w.buf + 0x3f0, w.buf + 0x3f8
+    rec.i32(a, r.getrandbits(32))
+    rec.i32(b, r.getrandbits(32))
+    call = (F(0x008cdd60), m, [p, a, b])
+    mode = pick(['rec', 'ten', 'big', 'big'])
+    s = 2 * r.randint(3, 45)
+    if mode == 'rec':
+        t = mc.u32(p + 0x6c)
+        rec.i32(t + 0x628, 0)
+        rec.i32(t + 0x624, (mc.u32(t + 0x624) & 0xffffff) | (r.randint(1, 255) << 24))
+        for o in IS_FIELDS:
+            rec.i32(p + o, r.randint(0, 30))
+        rec.i32(p + 0xc10, pick([9, 10, 20, 40]))
+        rec.i32(p + 0xbe8, pick([6, 8, 20, 40]))
+        return M1.draws(rec, r, call, 2)
+    rec.i32(p + 0xba0, s // 2)
+    rec.i32(p + 0xbec, s - s // 2)
+    own = s + (10 if mode == 'ten' else pick([10, 11, 12, 20]))
+    rec.i32(p + 0x348, own // 2)
+    rec.i32(p + 0x350, own - own // 2)
+    if mode == 'ten':
+        M1.draws(rec, r, call, 2)
+        return steer(rec, r, call, lambda j, n, bf: y_for(5, pick([1, 2, 3])) if j >= 3 and n == 5 and nth(bf[3:], 5) == 0 else None)
+
+    def plan(j, n, bf):
+        if j < 3:          # the three sums
+            return None
+        bf = bf[3:]
+        if n == 5 and nth(bf, 5) == 0:
+            return y_for(5, pick([1, 2, 3]))
+        if n == 0x1e and nth(bf, 0x1e) == 0:
+            return y_for(0x1e, 0)
+        if n == 0x96 and nth(bf, 0x96) == 0:
+            return y_for(0x96, r.randint(s + 1, 0x95))
+        if n == 100 and nth(bf, 100) == 0:
+            return y_for(100, s + pick([0, 0, -1]), 1)
+        return None
+    M1.draws(rec, r, call, 1)
+    return steer(rec, r, call, plan)
 
 
 # -- 008db2a0 ------------------------------------------------------------------------------
@@ -660,6 +1343,227 @@ def gen_fulltime(rec, r):
     return M1.draws(rec, r, calls[0], 2)
 
 
+# -- 008d9bf0 / 008d9ff0 ------------------------------------------------------------------
+
+QUEUES = {True: (0x4242c, 0x42430, 0x424e0, 0x42538, 0x42488), False: (0x42550, 0x42554, 0x42604, 0x4265c, 0x425ac)}
+
+
+def gen_decisions(first):
+    """008d9bf0 (first) / 008d9ff0: both decision queues filled with players
+    of both squads (on the pitch by +0x8a6 1 / 4 / 7 or not), some in both
+    queues, kinds 0..3 (and junk), reason bytes; the side flag bit +0x882,
+    the cautions and sent-off bytes of their records (a second caution
+    sends off, queuing more), the teams' record byte +0x19, the advantage
+    flags and the restart spot +0x6e4 on its 200 lines for queue A."""
+    def gen(rec, r):
+        w, mc, m = rec.w, rec.mc, rec.w.match
+        pick = r.choice
+        # no random logger: the managers' reactions draw past the spare
+        # buffer's room and the step array would be reallocated from it
+        home, away = w.teams
+        allp = [q for sq in squads(mc, w) for q in sq]
+        if not allp:
+            return [(F(0x008d9bf0 if first else 0x008d9ff0), m, [])]
+        both = []
+        for side in (True, False):
+            n_, pl, kd, rb, xx = QUEUES[side]
+            n = pick([0, 1, 1, 2, 3, 4, 6]) if side == first else pick([0, 0, 1, 2, 3])
+            rec.i32(m + n_, n)
+            for i in range(max(n, 0) + 1):
+                q = pick(both) if both and P_(r, 0.35) else pick(allp)
+                if i < n:
+                    rec.i32(m + pl + 4 * i, q)
+                    both.append(q)
+                rec.i32(m + kd + 4 * i, pick([0, 1, 2, 2, 3, 3, 4, -1]))
+                rec.i8(m + rb + i, r.getrandbits(8))
+                rec.i32(m + xx + 4 * i, r.getrandbits(32))
+        for q in set(both):
+            # the state moved only among the on-pitch ones (1 / 4 / 7): a
+            # bench player marked on the pitch makes the managers' re-pick
+            # (0096c760) run past its eleven
+            if mc.u8(q + 0x8a6) in (1, 4, 7) and P_(r, 0.5):
+                rec.i8(q + 0x8a6, pick([1, 1, 4, 7]))
+            if P_(r, 0.4):
+                rec.i16(q + 0x882, (mc.u16(q + 0x882) & ~1) | pick([0, 1]))
+            cr = mc.u32(q + 0xc60)
+            if cr:
+                rec.i8(cr + 0x19, pick([0, 0, 1]))
+                rec.i8(cr + 0x1a, pick([0, 0, 1, 2]))
+        for t in (home, away):
+            g = mc.u32(t + 0x628)
+            if g and P_(r, 0.6):
+                rec.i8(g + 0x19, pick([0, 1, 2]))
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ (0x1000 if P_(r, 0.4) else 0) ^ (1 if P_(r, 0.2) else 0))
+        # the slot just below each kind array (the last person slot) set,
+        # the decision tick +0x104 and the byte past it holding something
+        for side in (True, False):
+            if P_(r, 0.4):
+                rec.i32(m + QUEUES[side][2] - 4, pick([pick(allp), 2, 3, 1]))
+        if P_(r, 0.5):
+            rec.i32(m + 0x104, pick([0, mc.i32(m + 0xb0) + 50, 0x7fffff00]))
+            rec.i8(m + 0x108, pick([0, r.randint(1, 255)]))
+        if allp and P_(r, 0.5):
+            q = pick(allp)
+            rec.i32(m + 0x423f8, q)
+            rec.i8(q + 0x9c4, pick([0x80, 0xff, 0, 0x7f]))
+        elif P_(r, 0.2):
+            rec.i32(m + 0x423f8, 0)
+        rec.i32(m + 0x38, mc.u32(m + 0x38) ^ (0x200 if P_(r, 0.5) else 0))
+        L_ = mc.i32(mc.u32(m + 0x7c) + 8)
+        rec.i32(m + 0x6e4, pick([199, 200, 201, 299, 300, 301, 500, L_ - 199, L_ - 200, L_ - 201, L_ - 299,
+                                 L_ - 300, L_ - 301]))
+        if P_(r, 0.5):
+            rec.i32(m + 0x5ebc, pick([home, away]))
+        # the queued players' history padding near now zeroed: the knock
+        # check and the walk off copy records forward, so the original's
+        # stack leftovers (masked) would otherwise travel into records the
+        # port copies from the world's own older bytes
+        # (200 records: a walk off writes well ahead of now)
+        rec.p2l2_mask = padded_persons(mc, m)
+        zero_pad_near(rec, sorted(set(both)), 200)
+        return M1.draws(rec, r, (F(0x008d9bf0 if first else 0x008d9ff0), m, []), 2)
+    gen.__name__ = f'gen_decisions_{"a" if first else "b"}'
+    return gen
+
+
+# -- 008e23c0 ------------------------------------------------------------------------------
+
+def zero_pad_near(rec, persons, n=64):
+    """Zero the history padding of persons from just before now on (n
+    records): what the call writes or copies there is then the original's
+    stack leftovers (masked) against the port's zeros."""
+    mc, m = rec.mc, rec.w.match
+    now = mc.i32(m + 0xb0)
+    for q in persons:
+        h = mc.u32(q + 0x14) if q else 0
+        if h:
+            # inside the history (0x10680 bytes): a stale base puts now past
+            # its end (the history is moved back to its start before writing)
+            cap = 0x10680 // 0x1c
+            i0 = now - mc.i32(q + 0x24) - 2
+            starts = [max(0, min(i0, cap - n))] if 0 <= i0 + 2 < cap else [0]
+            for s0 in starts:
+                a = h + s0 * 0x1c
+                rec.put(a, M3.zeroed_padding(bytes(mc.read(a, min(n, cap - s0) * 0x1c))))
+
+
+def gen_physio(rec, r):
+    """008e23c0: the physio (MATCH +0x78) at his patient (+0x88): the
+    injury +0x98 around 1..4, the treatment figure +0x94 on 500 / 512, the
+    stopped flag, the restart kind 5 with a taker or a flagged player at
+    +0x423f8, the two walking-back spots odd and negative (the halving),
+    the two arrival ticks either way."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    M3.set_logger(rec, r, 0.3)
+    ph = mc.u32(m + 0x78)
+    allp = [q for sq in squads(mc, w) for q in sq]
+    pat = mc.u32(ph + 0x88) if ph else 0
+    if ph and allp and P_(r, 0.3):
+        pat = pick(allp)
+        rec.i32(ph + 0x88, pat)
+    if ph:
+        rec.i32(ph + 0x98, pick([0, 1, 2, 3, 4, 5, -1, 1, 2]))
+        rec.i32(ph + 0x94, pick([499, 500, 501, 511, 512, 513, 0, 1000, r.randint(0, 1200)]))
+        if P_(r, 0.5):
+            rec.i32(ph + 0x48, pick([-1, 1, -3, 3, r.randint(-700, 700)]))
+            rec.i32(ph + 0x4c, pick([-1, 1, -3, 3, r.randint(-100, 1200)]))
+        if pat and P_(r, 0.5):
+            t = mc.i32(ph + 0x34)
+            rec.i32(pat + 0x34, t + pick([-1, 0, 1, 50, -50]))
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ (0x10000 if P_(r, 0.4) else 0))
+    rec.i32(m + 0x5ec4, pick([5, 5, 4, 6, 0, mc.i32(m + 0x5ec4)]))
+    rec.i32(m + 0x42424, pick([0, 0, pat or 1]))
+    if mc.u32(m + 0x42424) == 0 and P_(r, 0.3):
+        rec.i8(m + 0x42428, r.randint(1, 255))     # the byte past the taker field
+    if P_(r, 0.2):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) ^ 1)    # the bit below the stopped flag
+    if allp and P_(r, 0.6):
+        q = pick(allp)
+        rec.i32(m + 0x423f8, q)
+        rec.i32(q + 0x9c4, mc.u32(q + 0x9c4) ^ (0x200 if P_(r, 0.5) else 0))
+    elif P_(r, 0.3):
+        rec.i32(m + 0x423f8, 0)
+    if P_(r, 0.5):
+        rec.i32(m + 0x6e0, pick([-1, 1, 3, r.randint(-700, 700)]))
+        rec.i32(m + 0x6e4, pick([-1, 1, 3, r.randint(-100, 1200)]))
+    zero_pad_near(rec, [ph, pat])
+    rec.p2l2_mask = list(dict.fromkeys([q for q in (ph, pat) if q] + padded_persons(mc, m)))
+    return M1.draws(rec, r, (F(0x008e23c0), m, []), 2)
+
+
+# -- 008daf30 ------------------------------------------------------------------------------
+
+def gen_halftime(rec, r):
+    """008daf30: incidents only or the 2D match; the clock against the
+    minute lines (the kept minute by flag 8 now and then), the injured
+    player (treated or not), the remembered restart players, the ball's
+    path against its tick, the kick-off sides, commentary on or off, the
+    tick +0x10c either side of now."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    home, away = w.teams
+    allp = [q for sq in squads(mc, w) for q in sq]
+    M3.set_logger(rec, r, 0.3)
+    rec.i8(m + 8, 1 if P_(r, 0.25) else 0)
+    rec.i8(m + 0x41da8, pick([0, 1, 1]))
+    if P_(r, 0.4) and allp:
+        q = pick(allp)
+        rec.i32(m + 0x1f8, q)
+        rec.i8(q + 0x8a8, pick([0, 0, 1]))
+    elif P_(r, 0.3):
+        rec.i32(m + 0x1f8, 0)
+    for o in (0x42408, 0x423f8):
+        if allp and P_(r, 0.4):
+            rec.i32(m + o, pick(allp))
+        elif P_(r, 0.3):
+            rec.i32(m + o, 0)
+    ball = mc.u32(m + 0x68)
+    if P_(r, 0.5):
+        rec.i32(ball + 0x3f20, mc.i32(ball + 8) + pick([-1, 0, 1, 50]))
+    tk = mc.i32(m + 0xb0)
+    if P_(r, 0.4):
+        rec.i32(m + 0x10c, tk + pick([-1, 0, 1, 100, -100]))
+    for o in (0x5eb8, 0x5ebc):
+        if P_(r, 0.5):
+            rec.i32(m + o, pick([home, away]))
+    if P_(r, 0.5):
+        rec.i32(m + 0x6c8, pick([0, 0x40, 0x20040, 0x8, 0x8000000, 0x220208, r.getrandbits(32)]))
+        rec.i8(m + 0x4277c, r.randint(0, 0x80))
+        rec.i32(m + 0x6b4, r.randint(0, 0x80))
+        scale = struct.unpack('<d', bytes(mc.read(m + 0xa0f48, 8)))[0]
+        if 0 < scale < 1e6:
+            rec.i32(m + 0xac, int(r.uniform(0, 0x60) * 480 / scale) + r.choice([-1, 0, 1]))
+    for t in (home, away):
+        if P_(r, 0.4):
+            rec.i8(t + 0x4ac, r.randint(0, 4))
+    if P_(r, 0.6):
+        # the fields reset here holding something (with their neighbours'
+        # bytes set), so a reset one byte off shows: the restart players,
+        # the restart words, the flag bytes +0x6cc..+0x6cf, +0x48 and
+        # +0x5edc
+        pp = lambda: pick(allp + [0]) if allp else 0
+        for o in (0x42410, 0x42414, 0x42418, 0x4241c, 0x42424):
+            rec.i32(m + o, pp())
+        rec.i32(m + 0x42684, pick([0, 1, 0x01000000, 0x100]))
+        rec.i32(m + 0x42688, pick([-1, 0, 3, 0x01020304]))
+        rec.i8(m + 0x42683, pick([0, r.randint(1, 255)]))
+        for o in (0x6cc, 0x6cd, 0x6ce, 0x6cf):
+            rec.i8(m + o, pick([0, 0, 1, 0x80]))
+        rec.i32(m + 0x48, pick([0, 1, 0x01000001]))
+        rec.i8(m + 0x47, pick([0, r.randint(1, 255)]))
+        rec.i32(m + 0x5edc, pick([-1, 0, 5]))
+        if mc.u8(m + 8):
+            o84 = mc.u32(m + 0x84)
+            if o84:
+                rec.i8(o84 + 0x4ac, r.randint(0, 3))
+                rec.i8(o84 + 0x4ad, r.randint(0, 3))
+    if P_(r, 0.15):
+        rec.i16(m + 0x5eec + 0x3a980, 0)     # the event list empty (its "now" tick)
+    rec.p2l2_mask = padded_persons(mc, m)
+    return M1.draws(rec, r, (F(0x008daf30), m, []), 2)
+
+
 # -- 008ead70 / 00982980 -------------------------------------------------------------------
 
 MOD = 0x00d44428
@@ -705,9 +1609,18 @@ def _add(name, fn415, gen, weight, every=1, events=True, world=snap):
 _add('goal', 0x008d6f00, gen_goal, 8.0)
 _add('edges', 0x008d6f00, gen_goal_edges, 16.0)
 _add('edgesb', 0x008d6f00, gen_goal_edges, 16.0)     # a second draw of the same generator (rare branch combinations)
+_add('kill', 0x008d6f00, gen_goal_kill, 16.0)       # each case on one test's edge (the mutants the others leave)
+_add('killb', 0x008d6f00, gen_goal_kill2, 16.0)     # the same on the edges the first whole run left
+_add('killc', 0x008d6f00, gen_goal_kill3, 16.0)     # and on those the second run left
 for _k in range(nsamples(0x008d6f00)):
     GROUPS[f'm4-p3m7-shot-s{_k}'] = (snap(0x008d6f00, _k), gen_incident, 8.0 / max(1, nsamples(0x008d6f00)))
+    GROUPS[f'm4-p3m7-shotk-s{_k}'] = (snap(0x008d6f00, _k), gen_incident_kill, 8.0 / max(1, nsamples(0x008d6f00)))
 _add('full', 0x008db2a0, gen_fulltime, 8.0, world=full_world)
+_add('physio', 0x008e23c0, gen_physio, 8.0, world=full_world)
+_add('half', 0x008daf30, gen_halftime, 8.0, world=full_world)
+for _k in range(nsamples(0x008d6f00)):
+    for _f, _n in ((True, 'qa'), (False, 'qb')):
+        GROUPS[f'm4-p3m7-{_n}-s{_k}'] = (full_world(0x008d6f00, _k), gen_decisions(_f), 8.0 / max(1, nsamples(0x008d6f00)))
 _add('attach', 0x008ead70, gen_attach, 0.3, events=False)
 _add('seed', 0x00982980, gen_seed, 0.5, every=2, events=False)
 

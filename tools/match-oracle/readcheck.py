@@ -72,7 +72,11 @@ MATCH_FULL_PADDED_FNS = {0x008e2840, 0x008df600, 0x0095d900, 0x00962920}
 # list (+0x4cc, count byte +0x528), the squad (+0x534, count +0x568), the
 # bench (+0x44c, count byte +0x564) and the physio (+0x448), then MATCH
 # +0x70/+0x74/+0x78/+0x80/+0x84.
-MATCH_ALL_PADDED_FNS = {0x008d2690, 0x008dbc20, 0x008dc170, 0x008dc7f0, 0x009643f0}
+# Also the decision queues, physio arrival, half time and the match loop
+# (shadow-run.js additionally scans touched pages for these; here the whole
+# machine is readable, so the team lists always resolve).
+MATCH_ALL_PADDED_FNS = {0x008d2690, 0x008dbc20, 0x008dc170, 0x008dc7f0, 0x009643f0,
+                        0x008d9bf0, 0x008d9ff0, 0x008e23c0, 0x008daf30, 0x008e3100}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}

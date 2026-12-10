@@ -189,7 +189,14 @@ const MATCH_FULL_PADDED_FNS = new Set(['008e2840', '008df600', '0095d900', '0096
 // (009643f0) on a MATCH_TEAM (MATCH at +0x62c): every person the match moves
 // (groups_p3m7.padded_persons): per team the own list, squad, bench and
 // physio (+0x448), then MATCH +0x70/+0x74/+0x78/+0x80/+0x84.
-const MATCH_ALL_PADDED_FNS = new Set(['008d2690', '008dbc20', '008dc170', '008dc7f0', '009643f0']);
+// Also the referee decision queues (008d9bf0 / 008d9ff0), physio arrival
+// (008e23c0), half time (008daf30) and the match loop itself (008e3100).
+// For the first four the team lists are often not on the pages the call
+// touched, so they also take every object on a touched page whose match
+// pointer (+0x68) is this match (SCAN_PADDED_FNS).
+const MATCH_ALL_PADDED_FNS = new Set(['008d2690', '008dbc20', '008dc170', '008dc7f0', '009643f0',
+  '008d9bf0', '008d9ff0', '008e23c0', '008daf30', '008e3100']);
+const SCAN_PADDED_FNS = new Set(['008d9bf0', '008d9ff0', '008e23c0', '008daf30']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);
@@ -262,6 +269,13 @@ function historyPadding(h, base) {
         persons.push(readU32(base, t + 0x448));
       }
       for (const o of [0x70, 0x74, 0x78, 0x80, 0x84]) persons.push(readU32(base, mt + o));
+      if (SCAN_PADDED_FNS.has(fn)) {
+        for (const [p, pg] of base) for (let o = 0; o + 4 <= PAGE; o += 4) {
+          const obj = (p * PAGE + o - 0x14) >>> 0;
+          const v = (pg[o] | pg[o + 1] << 8 | pg[o + 2] << 16 | pg[o + 3] << 24) >>> 0;
+          if (v >= 0x10000000 && readU32(base, obj + 0x68) === mt) persons.push(obj);
+        }
+      }
     }
     persons = persons.filter((q, i) => q && persons.indexOf(q) === i);
   } else if (MATCH_FULL_PADDED_FNS.has(fn)) {
