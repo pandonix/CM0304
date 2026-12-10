@@ -130,4 +130,19 @@ for (const f of files) {
   });
 }
 
+// Loaded as a plain script (no `module`, as in a browser page) the file must
+// hang its api on the global object instead of exporting it. Its own
+// dependencies still come through `require` here, so only the export branch
+// of simulate.js is exercised.
+test('simulate.js loads as a plain script and sets CMSimulate', () => {
+  const vm = require('node:vm');
+  const core = path.resolve(__dirname, '../core');
+  const file = path.join(core, 'simulate.js');
+  const ctx = { require: p => require(path.resolve(core, p)) };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
+  assert.strictEqual(typeof ctx.CMSimulate, 'object');
+  assert.strictEqual(typeof ctx.CMSimulate.simulate, 'function');
+  assert.strictEqual(typeof ctx.CMSimulate.tickBody, 'function');
+});
+
 module.exports = { runFile };

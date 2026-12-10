@@ -149,11 +149,12 @@
   function cells(m, LO, n) {
     const buf = new DataView(new ArrayBuffer(n));
     const at = a => { const o = ((a >>> 0) - LO) >>> 0; return o < n ? o : -1; };
+    // Only the accessors the three users (stringKeep, foulCode,
+    // positionNow4) can reach on their cells; signed 8/16-bit reads are
+    // never made through these views and fall through to m.
     const f = Object.create(m);
     f.u8 = a => { const o = at(a); return o < 0 ? m.u8(a) : buf.getUint8(o); };
-    f.i8 = a => { const o = at(a); return o < 0 ? m.i8(a) : buf.getInt8(o); };
     f.u16 = a => { const o = at(a); return o < 0 ? m.u16(a) : buf.getUint16(o, true); };
-    f.i16 = a => { const o = at(a); return o < 0 ? m.i16(a) : buf.getInt16(o, true); };
     f.u32 = a => { const o = at(a); return o < 0 ? m.u32(a) : buf.getUint32(o, true); };
     f.i32 = a => { const o = at(a); return o < 0 ? m.i32(a) : buf.getInt32(o, true); };
     f.w8 = (a, v) => { const o = at(a); if (o < 0) m.w8(a, v); else buf.setUint8(o, v & 0xff); };
