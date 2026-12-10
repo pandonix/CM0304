@@ -1372,6 +1372,186 @@ def gen_modes(rec, r):
     return [call]
 
 
+def _cdiv(a, b):
+    q = abs(a) // abs(b)
+    return q if (a >= 0) == (b > 0) else -q
+
+
+def gen_kick_ready(rec, r):
+    """A shoot-out kick on its way (0x80000, 008e3382) that is still in
+    play, the taker ready (+0x9c8 at most the tick, his +0x8a1 clear, the
+    ball not held) and named at +0x42424: the event chosen by the shoot-out
+    score; or the ball steered over a line (a miss or a goal)."""
+    calls = gen_shoot(rec, r)
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    t = mc.i32(m + 0xb0)
+    f = mc.u32(m + 0x6c8) & ~(0x40000 | 0x100000)
+    rec.i32(m + 0x6c8, f | 0x80000)
+    rec.i8(m + 0x42694, 0)
+    sq = SIM.squads(mc, w)
+    allp = [q for s in sq for q in s]
+    p = mc.u32(m + 0x42698) or pick(allp)
+    rec.i32(m + 0x42698, p)
+    rec.i32(m + 0x42424, p if P_(r, 0.8) else 0)
+    rec.i32(m + 0x42420, pick([0, 0, p]))
+    rec.i32(p + 0x9c8, t - pick([0, 1, 5]))
+    rec.i8(p + 0x8a1, 0)
+    b = mc.u32(m + 0x68)
+    rec.i32(b + 0x3ef8, t - pick([1, 3]))
+    end = t + pick([3, 20])
+    rec.i32(b + 8, end)
+    rec.i32(b + 0x3f20, pick([end, end + 4, 0x7fff0000]))      # not before the path's end: the ball is not held
+    for tm in w.teams:
+        rec.i8(tm + 0x4b1, pick([0, 1, 2, 3, 4]))
+        rec.i8(tm + 0x4b2, pick([0, 1, 2, 3]))
+    if P_(r, 0.3):
+        steer_ball(rec, r)
+    return calls
+
+
+def gen_mode6(rec, r):
+    """simulate called in mode 6 on a plain tick: every period byte (0x10 /
+    0x20 times 0x40 / 0x80, none or both) and a3, with a span of 0 or a few
+    clock steps and a stop tick a few ticks on, so the per-tick period test
+    (008e8648 on) decides when the call returns."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    f = mc.u32(m + 0x6c8) & ~0xf0
+    f |= pick([0x10, 0x20, 0x30, 0]) | pick([0x40, 0x80, 0xc0, 0])
+    rec.i32(m + 0x6c8, f)
+    t1 = mc.i32(m + 0xb0) + 1
+    call = (SIM410, m, [6, pick([-1, 0, 1, 1, 2, 3, 4, 5]), pick([0, 0, 0, 1]), pick([0, 0, 1, 2]),
+                        t1 + pick([1, 2, 4])])
+    rec.p2l2_mask = M7.padded_persons(mc, m)
+    return [call]
+
+
+def gen_press(rec, r):
+    """The 8-tick pressure step of D (008e3e36) on a multiple of 8, the
+    teams' +0x598 set so that after the step one side ends at 0xbb8 or
+    next to it (the 0x2201 event, 008e3ee7), bits 0x200 / 0x400 clear and
+    +0x41da8 set."""
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    t = mc.i32(m + 0xb0)
+    if t & 7:
+        raise ValueError('not a multiple of 8')
+    rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x600)
+    rec.i8(m + 0x41da8, pick([1, 1, 1, 0]))
+    s = mc.i32(m + 0xa0f88)
+    q = _cdiv(0x9c4, s) if s else 0
+    if q == 0:
+        raise ValueError('no pressure scale')
+    x = mc.i32(m + 0x427a4)
+    dh = s - _cdiv(0x1388 - x, q)
+    da = s - _cdiv(x - 0x1388, q)
+    home, away = mc.u32(m + 0x88), mc.u32(m + 0x8c)
+    hit = 0xbb8 + pick([-1, 0, 0, 1, 1, 50])
+    low = pick([0, 0x100, 0xbb8 - 1])
+    if P_(r, 0.6):
+        rec.i32(home + 0x598, max(0, hit - dh))
+        rec.i32(away + 0x598, max(0, low - da))
+    else:
+        rec.i32(home + 0x598, max(0, low - dh))
+        rec.i32(away + 0x598, max(0, hit - da))
+    return finish(rec, r, tick_call(rec, r, p_driver=0.3), p_draws=0.3)
+
+
+def gen_lastmin(rec, r):
+    """The last minute of a period in C (008e390f): no restart queued after
+    the tick, +0xb8 and +0x1f8 clear, bit 0x200 clear and 0x400 set with
+    +0x5edc + 0x28 on either side of the tick (008e396c)."""
+    mc, m = rec.mc, rec.w.match
+    pick = r.choice
+    t = mc.i32(m + 0xb0)
+    rec.i32(m + 0x48, 0)
+    rec.i8(m + 0xb8, 0)
+    rec.i32(m + 0x1f8, 0)
+    for o in (0x100, 0x104, 0x108, 0x10c):
+        if mc.i32(m + o) >= t:
+            rec.i32(m + o, t - pick([1, 9]))
+    f = (mc.u32(m + 0x6c8) & ~0x200) | 0x400 | 0x20000
+    rec.i32(m + 0x6c8, f & ~0x18000000)
+    if mc.u32(m + 0x42424) == 0:
+        # a restart pending (0x400) has its taker
+        allp = [q for sq in SIM.squads(mc, rec.w) for q in sq]
+        rec.i32(m + 0x42424, pick(allp))
+    rec.i32(m + 0x5edc, t - 0x28 - pick([-1, 0, 1, 2]))
+    rec.i32(m + 0xa0, t + pick([0, 1, 2, 10]))
+    rec.i16(m + VERSION, pick([0xd3, 0xd4, 0xdc, 0xdd]))
+    return finish(rec, r, tick_call(rec, r, p_driver=0.3), p_draws=0.3)
+
+
+def gen_skip2(rec, r):
+    """gen_skip with the tick at +0x423e0 or +0x1ec now and then, and the
+    receiver +0x42408 cleared with its neighbour's high byte set."""
+    calls = gen_skip(rec, r)
+    mc, m = rec.mc, rec.w.match
+    t = mc.i32(m + 0xb0)
+    if P_(r, 0.5):
+        rec.i32(m + 0x423e0, t)
+    if P_(r, 0.3):
+        rec.i32(m + 0x42408, 0)
+        rec.i8(m + 0x42407, r.choice([1, 0x10, 0x80]))
+    return calls
+
+
+def gen_marked(rec, r):
+    """008e47c0: a restart still marked (+0x5ec0) after the ball block with
+    +0x423f8 and +0x42424 clear and the receiver +0x42408 clear, its
+    neighbour byte +0x42407 set or not."""
+    calls = gen_mix(rec, r)
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    if mc.u32(m + 0x5ec0) == 0:
+        rec.i32(m + 0x5ec0, pick([x for x in w.teams if x]))
+    rec.i32(m + 0x423f8, 0)
+    rec.i32(m + 0x42424, 0)
+    rec.i32(m + 0x42408, 0)
+    rec.i8(m + 0x42407, pick([0, 1, 0x10]))
+    rec.i32(m + 0x5ec4, pick([1, 1, 0, 4]))
+    rec.i16(m + VERSION, pick([0xdc, 0xdd, 0xdb]))
+    return calls
+
+
+def gen_atrest(rec, r):
+    """The restart's taker not yet at the spot and the ball at rest
+    (008e77e5): the spot off the pitch with no restart set (0x400 clear),
+    the ball thrown back over a distance short of 0xc8, near 0x258 or past
+    it; or the spot on the pitch (someone fetches the ball)."""
+    calls = gen_take(rec, r)
+    mc, m, w = rec.mc, rec.w.match, rec.w
+    pick = r.choice
+    t = mc.i32(m + 0xb0)
+    rec.i8(m + 0xcc, 0)
+    tk = mc.u32(m + 0x42424)
+    if tk == 0:
+        tk = pick([q for sq in SIM.squads(mc, w) for q in sq])
+        rec.i32(m + 0x42424, tk)
+    rec.i32(tk + 0x34, t - pick([0, 1]))
+    rec.i32(tk + 0x64, pick([0x1e, 0x40]))
+    rec.i32(m + 0x4269c, 0)
+    b = mc.u32(m + 0x68)
+    end = t - pick([0, 2])
+    rec.i32(b + 8, end)
+    rec.i32(b + 0x3f20, end + pick([0, 5]))
+    if P_(r, 0.8):
+        rec.i32(m + 0x6c8, mc.u32(m + 0x6c8) & ~0x400)
+    pitch = mc.u32(m + 0x7c)
+    W, L_ = mc.i32(pitch + 0xc), mc.i32(pitch + 8)
+    x, y = pick([(-5, L_ // 2), (W + 5, L_ // 3), (W // 2, -3), (W // 3, L_ + 3), (W // 2, L_ // 2)])
+    rec.i32(m + 0x6d0, x)
+    rec.i32(m + 0x6d4, y)
+    d = pick([50, 199, 200, 598, 599, 600, 900])
+    rec.i32(m + 0x6e0, x + d if x < W // 2 else x - d)
+    rec.i32(m + 0x6e4, y)
+    return calls
+
+
+KILL_GENS = [gen_kick_ready, gen_mode6, gen_press, gen_lastmin, gen_skip2, gen_marked, gen_atrest]
+
+
 GUIDE_GENS = [gen_skip, gen_queue, gen_take, gen_take, gen_blow, gen_deadball, gen_shootball, gen_adv, gen_adv,
               gen_modes, gen_modes]                # steered seeds of guide only (not in the base fixtures)
 P_BALL = 0.0                          # guide --ball: share of tries that steer the ball
@@ -1404,7 +1584,7 @@ def steer_ball(rec, r):
         rec.i32(b + 0x3ef0, pick([0] + [x for x in rec.w.teams if x]))
 
 
-def guide(names, seconds, seed, base, want=2, p_fresh=0.25):
+def guide(names, seconds, seed, base, want=2, p_fresh=0.25, plant=0):
     """Search each world for cases that take new branch directions or kill
     gate mutants not yet killed `want` times (see above)."""
     from oracle_lib import TargetMachine, write_image
@@ -1438,10 +1618,16 @@ def guide(names, seconds, seed, base, want=2, p_fresh=0.25):
                 mc = rec.mc
                 pr = SimProbe(mc, m, jumps)
                 _sane_setup(rec)
-            if r.random() < p_fresh or not corpus:
+            if plant and nk >= plant:
+                break
+            if plant or r.random() < p_fresh or not corpus:
                 rec.kind = None
                 try:
-                    calls = gen_mix(rec, r) if r.random() < 0.6 else r.choice(GUIDE_GENS)(rec, r)
+                    if plant:
+                        gname = GUIDE_GENS[n % len(GUIDE_GENS)].__name__
+                        calls = GUIDE_GENS[n % len(GUIDE_GENS)](rec, r)
+                    else:
+                        calls = gen_mix(rec, r) if r.random() < 0.6 else r.choice(GUIDE_GENS)(rec, r)
                 except Exception:          # noqa: BLE001  (a generator reading a broken world)
                     _reset(rec)
                     faults += 1
@@ -1513,6 +1699,16 @@ def guide(names, seconds, seed, base, want=2, p_fresh=0.25):
             newb = pr.bounds - bounds
             hits = set(pr.gates)
             killed = _kill_check(rec, writes, calls, case, hits, kills, sites, want=want) if hits else []
+            if plant:
+                new, newb, killed = set(), set(), []
+                recipe = {'writes': writes, 'calls': [list(c) for c in calls],
+                          'why': [f'plant {gname}']}
+                kept.append(recipe)
+                nk += 1
+                with open(path + '.tmp', 'w') as f:
+                    json.dump(kept, f, separators=(',', ':'))
+                os.replace(path + '.tmp', path)
+                continue
             if new or killed or newb:
                 seen |= new
                 bounds |= newb
@@ -1552,6 +1748,8 @@ def main(argv):
     ap.add_argument('--part', help='guide: i/k, every k-th world from i')
     ap.add_argument('--secs', type=float, default=15)
     ap.add_argument('--rng', type=float, default=0.0, help='guide: share of tries with scripted random draws')
+    ap.add_argument('--plant', type=int, default=0,
+                    help='guide: keep this many cases per world from --gens in turn, new coverage or not')
     ap.add_argument('--gens', help='guide: comma list of steered generators (default GUIDE_GENS)')
     ap.add_argument('--fresh', type=float, default=0.25, help='guide: share of tries from a fresh generated case')
     ap.add_argument('--skip', type=int, default=0, help='guide: leave out the first N worlds (of the part)')
@@ -1587,9 +1785,9 @@ def main(argv):
             names = names[:a.limit]
         global P_BALL, P_CALL, P_RNG, GUIDE_GENS
         if a.gens:
-            GUIDE_GENS = [globals()[g] for g in a.gens.split(',')]
+            GUIDE_GENS = [g for n in a.gens.split(',') for g in (KILL_GENS if n == 'KILL' else [globals()[n]])]
         P_BALL, P_CALL, P_RNG = a.ball, a.call, a.rng
-        guide(names, a.secs, a.seed, a.base, p_fresh=a.fresh)
+        guide(names, a.secs, a.seed, a.base, p_fresh=a.fresh, plant=a.plant)
 
 
 if __name__ == '__main__':
