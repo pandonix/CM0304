@@ -185,6 +185,11 @@ const MATCH_BENCH_PADDED_FNS = new Set(['008d9950', '008db2a0']);
 // gather (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists
 // (+0x4cc, count byte +0x528) and the officials (MATCH +0x70/+0x74/+0x78).
 const MATCH_FULL_PADDED_FNS = new Set(['008e2840', '008df600', '0095d900', '00962920']);
+// Extra time and the shoot-out on the MATCH, and the penalty-taker line-up
+// (009643f0) on a MATCH_TEAM (MATCH at +0x62c): every person the match moves
+// (groups_p3m7.padded_persons): per team the own list, squad, bench and
+// physio (+0x448), then MATCH +0x70/+0x74/+0x78/+0x80/+0x84.
+const MATCH_ALL_PADDED_FNS = new Set(['008d2690', '008dbc20', '008dc170', '008dc7f0', '009643f0']);
 function readU32(base, a) {
   a >>>= 0;
   const pg = base.get(a >>> 12);
@@ -242,6 +247,23 @@ function historyPadding(h, base) {
         if (q && !persons.includes(q)) persons.push(q);
       }
     }
+  } else if (MATCH_ALL_PADDED_FNS.has(fn)) {
+    const mt = fn === '009643f0' ? readU32(base, (h.ecx >>> 0) + 0x62c) : h.ecx >>> 0;
+    persons = [];
+    if (mt) {
+      for (const t of [readU32(base, mt + 0x88), readU32(base, mt + 0x8c)]) {
+        if (!t) continue;
+        const byteAt = a => { const pg = base.get(a >>> 12); return pg ? pg[a & 0xfff] : 0; };
+        const sq = readU32(base, t + 0x568);
+        for (const [off, n] of [[0x4cc, byteAt(t + 0x528)], [0x534, Math.min(sq === null ? 0 : sq, 64)], [0x44c, byteAt(t + 0x564)]]) {
+          if (n >= 0x80) continue;
+          for (let j = 0; j < n; j++) persons.push(readU32(base, t + off + 4 * j));
+        }
+        persons.push(readU32(base, t + 0x448));
+      }
+      for (const o of [0x70, 0x74, 0x78, 0x80, 0x84]) persons.push(readU32(base, mt + o));
+    }
+    persons = persons.filter((q, i) => q && persons.indexOf(q) === i);
   } else if (MATCH_FULL_PADDED_FNS.has(fn)) {
     const mt = (fn === '0095d900' || fn === '00962920') ? readU32(base, (h.ecx >>> 0) + 0x62c) : h.ecx >>> 0;
     persons = [];

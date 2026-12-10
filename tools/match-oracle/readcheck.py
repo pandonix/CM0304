@@ -66,6 +66,13 @@ MATCH_BENCH_PADDED_FNS = {0x008d9950, 0x008db2a0}
 # (0095d900) on a MATCH_TEAM (MATCH at +0x62c): both teams' own lists and the
 # officials (MATCH +0x70/+0x74/+0x78).
 MATCH_FULL_PADDED_FNS = {0x008e2840, 0x008df600, 0x0095d900, 0x00962920}
+# Extra time and the shoot-out (P3-SIM) on the MATCH, and the penalty-taker
+# line-up (009643f0) on a MATCH_TEAM (MATCH at +0x62c): every person the
+# match moves, as groups_p3m7.padded_persons lists them: per team the own
+# list (+0x4cc, count byte +0x528), the squad (+0x534, count +0x568), the
+# bench (+0x44c, count byte +0x564) and the physio (+0x448), then MATCH
+# +0x70/+0x74/+0x78/+0x80/+0x84.
+MATCH_ALL_PADDED_FNS = {0x008d2690, 0x008dbc20, 0x008dc170, 0x008dc7f0, 0x009643f0}
 # The player's action: its fixtures mask the padding of every player and
 # official (the action moves the fouler, the puller and others too).
 ALL_PADDED_FNS = {0x0093e8a0}
@@ -148,6 +155,20 @@ def padding(mc, call):
                 q = mc.u32(t + 0x44c + 4 * i)
                 if q and q not in persons:
                     persons.append(q)
+    elif fn in MATCH_ALL_PADDED_FNS:
+        mt = mc.u32(ecx + 0x62c) if fn == 0x009643f0 else ecx
+        persons = []
+        if mt:
+            for t in (mc.u32(mt + 0x88), mc.u32(mt + 0x8c)):
+                if not t:
+                    continue
+                for base, n in ((0x4cc, mc.u8(t + 0x528)), (0x534, min(mc.u32(t + 0x568), 64)), (0x44c, mc.u8(t + 0x564))):
+                    if n >= 0x80:
+                        continue
+                    persons += [mc.u32(t + base + 4 * j) for j in range(n)]
+                persons.append(mc.u32(t + 0x448))
+            persons += [mc.u32(mt + o) for o in (0x70, 0x74, 0x78, 0x80, 0x84)]
+            persons = [q for i, q in enumerate(persons) if q and q not in persons[:i]]
     elif fn in MATCH_FULL_PADDED_FNS:
         mt = mc.u32(ecx + 0x62c) if fn in (0x0095d900, 0x00962920) else ecx
         persons = []
