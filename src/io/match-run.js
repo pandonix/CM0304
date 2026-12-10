@@ -17,6 +17,14 @@
 //
 // --diff-state: also stop at that state's tick (or at the end) and list
 // every differing byte run of the heap and the globals, named by object.
+//
+// P3-I1: a match that ends then goes through the game's post-match step
+// (match-world.js postMatch), and the record packed after it is compared
+// in full with the save's (the acceptance test) and with the original's own
+// pack after its step (comparePostMatch; a match whose original replay does
+// not give the save's record either is reported as R1 and held to the
+// original's pack). --flip-post-match-byte K changes byte K of that record
+// before the comparison: a negative control, the run must then fail.
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,13 +34,14 @@ const hex = n => '0x' + (n >>> 0).toString(16).padStart(8, '0');
 const STATS_RECORD = 3806;
 
 function args(argv) {
-  const a = { input: null, orig: null, out: 'text', diffState: null, limit: 40 };
+  const a = { input: null, orig: null, out: 'text', diffState: null, limit: 40, flip: null };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '--orig') a.orig = argv[++i];
     else if (v === '--out') a.out = argv[++i];
     else if (v === '--diff-state') a.diffState = argv[++i];
     else if (v === '--limit') a.limit = Number(argv[++i]);
+    else if (v === '--flip-post-match-byte') a.flip = Number(argv[++i]);
     else if (!a.input) a.input = v;
     else throw new Error('unexpected argument ' + v);
   }
@@ -69,6 +78,32 @@ function runsOf(idx) {
     if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]);
   }
   return out.map(([x, y]) => (x === y ? `${x}` : `${x}-${y}`));
+}
+
+// The post-match step on a world that has ended (P3-I1), its record
+// compared with the original's side when there is one. flip: the negative
+// control's byte (see the head of this file).
+function postMatchReport(m, mt, save, id, orig, flip) {
+  try {
+    const pm = W.postMatch(m, mt, save, id);
+    if (flip !== null && flip !== undefined) pm.pack[flip] ^= 0x01;
+    const out = { category: pm.category, category_known: pm.category_known, flipped_byte: flip ?? undefined };
+    if (orig) return Object.assign(out, W.comparePostMatch(pm.pack, orig));
+    return Object.assign(out, { bytes: pm.pack.length, ok: true });
+  } catch (e) {
+    return { error: String(e && e.message || e), at: String(e && e.stack || '').split('\n').slice(1, 7).map(s => s.trim()), ok: false };
+  }
+}
+function postMatchLine(p) {
+  if (p.error) return `post-match step: ERROR ${p.error}`;
+  const cat = `category ${p.category}${p.category_known ? '' : ' (not in the save)'}`;
+  if (!p.vs_original_after_post_match) return `post-match step: ${cat}; record ${p.bytes} bytes (no original to compare)`;
+  return `after the post-match step (${cat}): vs save (${STATS_RECORD} bytes) ` +
+    (p.vs_save ? `${p.vs_save.bytes} differ` + (p.vs_save.bytes ? ` (${p.vs_save.runs.join(' ')})` : '') : 'no saved record') +
+    `; vs original after its post-match ${p.vs_original_after_post_match.bytes}` +
+    (p.vs_original_after_post_match.bytes ? ` (${p.vs_original_after_post_match.runs.join(' ')})` : '') +
+    (p.r1 ? `; R1: the original's own record differs from the save in ${p.original_after_post_match_vs_save} bytes, target the original's` : '') +
+    `; ${p.ok ? 'EQUAL' : 'DIFFERENT'}` + (p.flipped_byte !== undefined ? ` (negative control: byte ${p.flipped_byte} flipped)` : '');
 }
 
 // Name an address by the match object it falls in.
@@ -203,6 +238,8 @@ function main(argv) {
     }
   }
   if (a.diffState) rep.diff_state = diffState(m, mt, a.diffState, a.limit);
+  // after the state diff: the step changes the memory the diff compares
+  if (ended) rep.post_match = postMatchReport(m, mt, rep.save, rep.id, orig, a.flip);
   if (a.out === 'json') { console.log(JSON.stringify(rep, null, 1)); return rep; }
   const r = rep.result;
   const lines = [];
@@ -226,6 +263,7 @@ function main(argv) {
           `; original after post-match vs save ${p.original_after_post_match_vs_save}` : ''));
     }
   }
+  if (rep.post_match) lines.push(postMatchLine(rep.post_match));
   lines.push(`wall time: JS load ${rep.js_seconds.load} s, play ${rep.js_seconds.play} s` +
     (orig ? `; original (Unicorn) ${JSON.stringify(orig.seconds)}` : ''));
   if (rep.diff_state) {
@@ -247,16 +285,20 @@ function main(argv) {
 // without the heap end and crc, the match RANDOM (MATCH +0x427b8, 0x9d4
 // bytes, no pointers but its two vtables) and the heap growth since
 // kick-off.
-//   node src/io/match-run.js <dir> --pkm [--every 500] [--out json]
+// After the end both worlds run the post-match step (P3-I1): the port's
+// record against the reference world's, the save's and the original's,
+// and both worlds compared once more.
+//   node src/io/match-run.js <dir> --pkm [--every 500] [--out json] [--flip-post-match-byte K]
 function mainPkm(argv) {
   const zlib = require('node:zlib');
-  const a = { dir: null, out: 'text', every: 500, limit: 12 };
+  const a = { dir: null, out: 'text', every: 500, limit: 12, flip: null };
   for (let i = 0; i < argv.length; i++) {
     const v = argv[i];
     if (v === '--pkm') continue;
     if (v === '--out') a.out = argv[++i];
     else if (v === '--every') a.every = Number(argv[++i]);
     else if (v === '--limit') a.limit = Number(argv[++i]);
+    else if (v === '--flip-post-match-byte') a.flip = Number(argv[++i]);
     else a.dir = v;
   }
   const ROOT = path.resolve(__dirname, '../..');
@@ -338,6 +380,18 @@ function mainPkm(argv) {
         }
       }
     } catch (e) { rep.pack = { error: String(e && e.message || e) }; }
+    rep.post_match = postMatchReport(mB, tb, pre.save, pre.id, orig, a.flip);
+    let ref = null;
+    try { ref = W.postMatch(mA, ta, pre.save, pre.id).pack; } catch (e) { rep.post_match.reference_error = String(e && e.message || e); rep.post_match.ok = false; }
+    if (ref && !rep.post_match.error) {
+      const got = Buffer.from(W.packStats(mB, tb));
+      if (a.flip !== null) got[a.flip] ^= 0x01;
+      rep.post_match.vs_reference = W.byteDiff(got, ref, Math.max(got.length, ref.length));
+      const c = W.compareWorlds(L, ta, tb, a.limit);
+      rep.post_match.worlds = { pairs_differing: c.pairs_differing, bytes: c.bytes, globals_bytes: c.globals_bytes,
+        unmatched_port_allocations: c.unmatched_port_allocations, runs: c.runs.slice(0, 6) };
+      if (rep.post_match.vs_reference.bytes || c.pairs_differing || c.globals_bytes || c.unmatched_port_allocations) rep.post_match.ok = false;
+    }
   }
   if (a.out === 'json') { console.log(JSON.stringify(rep, null, 1)); return rep; }
   const k = rep.kickoff;
@@ -356,6 +410,13 @@ function mainPkm(argv) {
     `MATCH_STATS pack: vs the reference world ${rep.pack.vs_reference_bytes} bytes differ` +
     (rep.pack.vs_original_full_time !== undefined ? `; vs original at full time ${rep.pack.vs_original_full_time}` : '') +
     (rep.pack.vs_save !== undefined ? `; vs save ${rep.pack.vs_save} (${rep.pack.vs_save_outside_post_match} outside the post-match step's bytes)` : ''));
+  if (rep.post_match) {
+    const p = rep.post_match;
+    lines.push(postMatchLine(p));
+    if (p.reference_error) lines.push(`post-match step in the reference world: ERROR ${p.reference_error}`);
+    if (p.vs_reference) lines.push(`after the post-match step: vs the reference world's record ${p.vs_reference.bytes} bytes; worlds (paired) ` +
+      `${p.worlds.pairs_differing} allocations differ (${p.worlds.bytes} bytes), globals ${p.worlds.globals_bytes}, port's unpaired ${p.worlds.unmatched_port_allocations}`);
+  }
   lines.push(`wall time: JS build ${rep.js_seconds.build} s, both worlds played ${rep.js_seconds.play_both} s`);
   console.log(lines.join('\n'));
   return rep;
@@ -385,10 +446,10 @@ if (require.main === module && process.argv.includes('--one-tick')) {
   process.exitCode = d.run_count || d.heap_end.port !== d.heap_end.original ? 1 : 0;
 } else if (require.main === module && process.argv.includes('--pkm')) {
   const rep = mainPkm(process.argv.slice(2));
-  process.exitCode = rep.gap || rep.first_divergence || !rep.ended || rep.full_mismatches ? 1 : 0;
+  process.exitCode = rep.gap || rep.first_divergence || !rep.ended || rep.full_mismatches || !rep.post_match.ok ? 1 : 0;
 } else if (require.main === module) {
   const rep = main(process.argv.slice(2));
-  process.exitCode = rep.gap || rep.first_divergence || !rep.ended ? 1 : 0;
+  process.exitCode = rep.gap || rep.first_divergence || !rep.ended || !(rep.post_match && rep.post_match.ok) ? 1 : 0;
 }
 
 module.exports = { main, mainPkm };

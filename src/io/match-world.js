@@ -193,6 +193,106 @@ function packStats(m, mt) {
   return SW.packStatsRecord(m, mt);
 }
 
+// -- the post-match step (P3-I1) ------------------------------------------------------------
+//
+// After the driver returns, the game's post-match step (0061a120: MATCH
+// 008ddb30, then MATCH_STATS_MANAGER::add_match giving the record its
+// archive id) changes MATCH_STATS before the save files it; the port is
+// src/core/post-match.js. Its inputs from the game world:
+//   * the archive id (the save's id of the match) and the category the save
+//     filed it under (copy/save-matches/<save>/matches.json; 0 when the
+//     save's list has no such id, reported as not known);
+//   * the uid of the competition's nation record (vtable slot 2, asked by
+//     009675a0), answered by recordUid: in the replay's world (stage A) the
+//     record is a database stand-in whose slot-2 trap answers the uid kept
+//     at +4 (replay_pkm.py Database); in the world built from the .pkm
+//     (stage B) it is the nation handle buildFromPkm made, with the uid of
+//     the save's database. Any other record throws (not served).
+// The draws go to the MATCH's random logger, as in a tick (withLog).
+const STATS_RECORD = 3806;      // the bytes of the save's record MATCH_STATS packs
+const STANDIN_TRAPS_END = 0x0d010000;
+
+// The save's competition records and reference uids (comp_values.py), found
+// as replay_pkm.py finds them: beside the archives' directory or one up.
+function saveDatabase(preDoc) {
+  const members = path.dirname(path.join(ROOT, preDoc.pkm));
+  for (const d of [members, path.dirname(members)]) {
+    const p = path.join(d, 'comp_values.json');
+    if (fs.existsSync(p)) {
+      const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+      return j.refs ? { competitions: j.competitions, refs: j.refs } : null;
+    }
+  }
+  return null;
+}
+
+function archiveCategory(save, id) {
+  const p = path.join(ROOT, 'copy', 'save-matches', save, 'matches.json');
+  if (!fs.existsSync(p)) return { category: 0, known: false };
+  const rec = JSON.parse(fs.readFileSync(p, 'utf8')).matches.find(x => x.archive_id === id);
+  return rec ? { category: rec.category, known: true } : { category: 0, known: false };
+}
+
+function recordUid(m, rec) {
+  rec >>>= 0;
+  if (m.handleUids && m.handleUids.has(rec)) return m.handleUids.get(rec);
+  if (m.standin && rec >= STANDIN_TRAPS_END && rec < m.standin.base + STANDIN_SIZE) {
+    const slot2 = m.u32(m.u32(rec) + 8);
+    if (slot2 < m.standin.base || slot2 >= STANDIN_TRAPS_END) throw new Error(`record ${rec.toString(16)}: vtable slot 2 is not a stand-in trap`);
+    return m.i32(rec + 4);
+  }
+  throw new Error(`uid of database record ${rec.toString(16)} asked: not served by this world`);
+}
+function serveRecordUids(m) {
+  m.recordUid = rec => recordUid(m, rec);
+}
+
+// The post-match step on a world at full time, then the pack:
+// { pack (Buffer), category, category_known }.
+function postMatch(m, mt, save, id) {
+  const PM = require('../core/post-match.js');
+  const { withLog } = require('../test/ports-p3m3.js');
+  serveRecordUids(m);
+  const c = archiveCategory(save, id);
+  withLog(m, mt, () => PM.postMatchStep(m, mt, c.category, id));
+  return { pack: Buffer.from(packStats(m, mt)), category: c.category, category_known: c.known };
+}
+
+// Differing byte offsets of a and b over n bytes (a missing byte differs),
+// as a count and the first runs.
+function byteDiff(a, b, n, cap = 20) {
+  const idx = [];
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) idx.push(i);
+  const runs = [];
+  for (const i of idx) {
+    const l = runs[runs.length - 1];
+    if (l && l[1] === i - 1) l[1] = i; else runs.push([i, i]);
+  }
+  return { bytes: idx.length, runs: runs.slice(0, cap).map(([x, y]) => (x === y ? `${x}` : `${x}-${y}`)) };
+}
+
+// The record after the port's post-match step against the original's side
+// (orig.json.gz): the save's record (its first STATS_RECORD bytes) and the
+// original's own pack after its post-match step. The target is the save.
+// Where the original's own replay does not give the save's record either
+// (plan section 9.1 R1: a human club's input the archive does not hold) or
+// there is no saved record, the target is the original's pack, and the
+// match is flagged r1 so it is reported, not hidden.
+function comparePostMatch(got, orig) {
+  const post = Buffer.from(orig.pack_after_post_match, 'hex');
+  const out = { bytes: got.length,
+    vs_original_after_post_match: byteDiff(got, post, Math.max(got.length, post.length)) };
+  if (orig.saved) {
+    const sv = Buffer.from(orig.saved, 'hex').subarray(0, STATS_RECORD);
+    out.vs_save = byteDiff(got, sv, STATS_RECORD);
+    out.original_after_post_match_vs_save = byteDiff(post, sv, STATS_RECORD).bytes;
+  }
+  out.r1 = !!orig.saved && out.original_after_post_match_vs_save > 0;
+  out.target = orig.saved && !out.r1 ? 'save' : 'original after post-match';
+  out.ok = out.vs_original_after_post_match.bytes === 0 && (!out.vs_save || out.r1 || out.vs_save.bytes === 0);
+  return out;
+}
+
 // -- Stage B: the kick-off built by the port from the .pkm ------------------------------
 //
 // The world is the replay machine just before the MATCH is allocated
@@ -212,7 +312,8 @@ function packStats(m, mt) {
 //     people and clubs hold only what the archive embeds, the other lists
 //     answer every index (replay_pkm.Database, LIST_COUNT);
 //   * the competition record's u16 +0x60 from the archive's MATCH +0x3e
-//     (replay_pkm.Replay.set_competition_from_archive, the same step);
+//     (replay_pkm.Replay.set_competition_from_archive, the same step), and
+//     its nation reference +0x4c, for the post-match step (postMatch);
 //   * a club's kit colours from the save's records by uid (comp_values.json,
 //     replay_pkm.Replay._fill_team serves the same kits);
 //   * MATCH_TEAM +0x27 restored when replay_pkm's rule says so;
@@ -244,7 +345,8 @@ function buildFromPkm(preDoc, pkm) {
   const [lo, hi] = input.range();
   const texts = input.log.filter(([, kind]) => kind === 'string');
   const textBytes = texts.reduce((n, [, , t]) => n + 2 * t.length + 2, 0);
-  m.handles = m.addSegment(lo, new Uint8Array(Math.max(16, hi - lo) + textBytes));
+  const comps = input.log.filter(([, kind, info]) => kind === 'ref' && info.list === 'competitions');
+  m.handles = m.addSegment(lo, new Uint8Array(Math.max(16, hi - lo) + textBytes + 16 * comps.length));
   let tp = hi;
   for (const [h, kind, info] of input.log) {
     if (kind === 'ref') m.w32(h + 8, info.index);
@@ -262,6 +364,29 @@ function buildFromPkm(preDoc, pkm) {
       for (let k = 0; k < info.length; k++) m.w16(tp + 2 * k, info.charCodeAt(k));
       tp += 2 * info.length + 2;
     }
+  }
+  // A competition's nation reference (+0x4c), the record whose uid the
+  // post-match step asks (postMatch below): a handle after the texts whose
+  // uid comes from the save's database as replay_pkm.py serves it
+  // (_fill_competition: comp_values.json, the COMP record's x4c index into
+  // the nation table's uids; -1 or past the table: none). Without the save's
+  // database the handle has no uid, and asking it throws.
+  m.handleUids = new Map();
+  const db = comps.length ? saveDatabase(preDoc) : null;
+  for (const [h, , info] of comps) {
+    const nh = tp;
+    tp += 16;
+    m.w32(nh + 8, -1);
+    if (db) {
+      const rec = db.competitions[String(info.index)];
+      if (!rec) throw new Error(`competition ${info.index} is not in the save's database (comp_values.json)`);
+      const uids = db.refs['0x2c'];
+      if (!(rec.x4c >= 0 && rec.x4c < uids.length)) { m.w32(h + 0x4c, 0); continue; }
+      m.w32(nh + 4, uids[rec.x4c]);
+      m.w32(nh + 8, rec.x4c);
+      m.handleUids.set(nh, uids[rec.x4c] | 0);
+    }
+    m.w32(h + 0x4c, nh);
   }
   // The people table's main list answers what the archive embedded (the
   // original's unpack puts each embedded person there by its id; see
@@ -412,4 +537,5 @@ function compareWorlds(L, mtA, mtB, limit = 20) {
 }
 
 module.exports = { loadWorld, readDoc, playTick, persons, matchObjects, objectsCrc, fullFp, maskedHeap, row,
-  result, packStats, CHUNK, buildFromPkm, Linker, compareWorlds, MATCH_SIZE };
+  result, packStats, CHUNK, buildFromPkm, Linker, compareWorlds, MATCH_SIZE,
+  STATS_RECORD, saveDatabase, archiveCategory, recordUid, serveRecordUids, postMatch, byteDiff, comparePostMatch };

@@ -18,57 +18,21 @@
 // after its post-match step (orig.json.gz pack_after_post_match), and
 // before the step (how many bytes the step had to change).
 //
-// The world's one database call: 009675a0 asks the competition's nation
-// record for its uid (vtable slot 2). In a replay those records are the
-// database stand-ins of tools/match-oracle/replay_pkm.py (Database): the
-// slot-2 handler answers the uid the stand-in was given, kept at +4. The
-// port is served the same, and only for a record in the stand-in area whose
-// vtable slot 2 is a stand-in trap.
+// The step, its inputs (archive id, category, the nation record's uid the
+// world answers) and the comparison are shared with src/io/match-run.js:
+// src/io/match-world.js postMatch and comparePostMatch (P3-I1).
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '../..');
 const W = require(path.join(ROOT, 'src/io/match-world.js'));
-const PM = require(path.join(ROOT, 'src/core/post-match.js'));
-const { withLog } = require(path.join(ROOT, 'src/test/ports-p3m3.js'));
 
-const STATS_RECORD = 3806;
-const STANDIN = 0x0d000000, TRAPS_END = 0x0d010000, STANDIN_END = 0x0d800000;
-
-function serveUids(m) {
-  m.recordUid = rec => {
-    rec >>>= 0;
-    if (rec < TRAPS_END || rec >= STANDIN_END) throw new Error(`uid of a record outside the stand-ins (${rec.toString(16)})`);
-    const slot2 = m.u32(m.u32(rec) + 8);
-    if (slot2 < STANDIN || slot2 >= TRAPS_END) throw new Error(`record ${rec.toString(16)}: vtable slot 2 is not a stand-in trap`);
-    return m.i32(rec + 4);
-  };
-}
-
-function category(save, id) {
-  const p = path.join(ROOT, 'copy', 'save-matches', save, 'matches.json');
-  if (!fs.existsSync(p)) return { cat: 0, known: false };
-  const rec = JSON.parse(fs.readFileSync(p, 'utf8')).matches.find(x => x.archive_id === id);
-  return rec ? { cat: rec.category, known: true } : { cat: 0, known: false };
-}
-
-const diffCount = (a, b, n) => { let k = 0; for (let i = 0; i < n; i++) if (a[i] !== b[i]) k++; return k; };
-function runs(a, b, n, cap = 12) {
-  const out = [];
-  for (let i = 0; i < n; i++) {
-    if (a[i] === b[i]) continue;
-    const l = out[out.length - 1];
-    if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]);
-  }
-  return out.slice(0, cap).map(([x, y]) => (x === y ? `${x}` : `${x}-${y}`));
-}
+const STATS_RECORD = W.STATS_RECORD;
+const serveUids = W.serveRecordUids;
 
 // The post-match step on a world at full time; the packed record.
 function postMatch(m, mt, save, id) {
-  serveUids(m);
-  const { cat } = category(save, id);
-  withLog(m, mt, () => PM.postMatchStep(m, mt, cat, id));
-  return Buffer.from(W.packStats(m, mt));
+  return W.postMatch(m, mt, save, id).pack;
 }
 
 function check(dir, from) {
@@ -85,18 +49,20 @@ function check(dir, from) {
     for (;;) { ticks++; if (W.playTick(m, mt) !== 1) break; }
   }
   const before = Buffer.from(W.packStats(m, mt));
-  let got, error = null;
-  try { got = postMatch(m, mt, orig.save, orig.id); } catch (e) { error = String(e && e.stack || e); }
+  let pm, error = null;
+  try { pm = W.postMatch(m, mt, orig.save, orig.id); } catch (e) { error = String(e && e.stack || e); }
+  const c = W.archiveCategory(orig.save, orig.id);
   const rep = { dir: path.basename(dir), from, ticks: from === 'js' ? ticks : undefined, seconds: (Date.now() - t0) / 1000,
-    category: category(orig.save, orig.id), score: W.result(m, mt).score,
-    full_time_pack_vs_original: diffCount(before, ft, Math.max(before.length, ft.length)),
-    step_changes_in_original: diffCount(ft, post, STATS_RECORD) };
+    category: { cat: c.category, known: c.known }, score: W.result(m, mt).score,
+    full_time_pack_vs_original: W.byteDiff(before, ft, Math.max(before.length, ft.length)).bytes,
+    step_changes_in_original: W.byteDiff(ft, post, STATS_RECORD).bytes };
   if (error) { rep.error = error; return rep; }
-  rep.bytes = got.length;
-  rep.vs_save = diffCount(got, saved, STATS_RECORD);
-  rep.vs_save_runs = runs(got, saved, STATS_RECORD);
-  rep.vs_original_after_post_match = diffCount(got, post, Math.max(got.length, post.length));
-  rep.original_after_post_match_vs_save = diffCount(post, saved, STATS_RECORD);
+  const cmp = W.comparePostMatch(pm.pack, orig);
+  rep.bytes = cmp.bytes;
+  rep.vs_save = cmp.vs_save ? cmp.vs_save.bytes : W.byteDiff(pm.pack, saved, STATS_RECORD).bytes;
+  rep.vs_save_runs = cmp.vs_save ? cmp.vs_save.runs.slice(0, 12) : [];
+  rep.vs_original_after_post_match = cmp.vs_original_after_post_match.bytes;
+  rep.original_after_post_match_vs_save = cmp.vs_save ? cmp.original_after_post_match_vs_save : W.byteDiff(post, saved, STATS_RECORD).bytes;
   return rep;
 }
 
