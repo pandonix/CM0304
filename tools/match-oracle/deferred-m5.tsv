@@ -1,0 +1,127 @@
+# Match-engine functions deliberately not ported for the current goal (scope decision S1, 2026-12-09).
+# Goal: from a saved match archive, reproduce the match bit- and frame-exactly. None of these feed that.
+# Columns: address, bytes, name, 4.1.0 diff, class, needed for archive-in acceptance, reproduced by, reason.
+# Source: P3-M12 classification. Addresses and names only. Reopen per plan section 9.1 S1.
+address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
+008ecb60	8094		changed	UI/commentary	no		match-session
+005aec90	6782		changed	UI/commentary	no		match-session
+008ef950	6218	MATCH_EVENT_HANDLER::load_config	changed	UI/commentary	no (runs in MATCH ctor; events.cfg table: commentary variants only, own RANDOM +0x413d4)		every match: unpack (before the trace starts)
+00969b70	1352		changed	UI/commentary	no		match-session
+008eadd0	791		changed	UI/commentary	no		match-session
+008d6a00	734		changed	UI/commentary	no		match-session
+005b0ac0	576	MATCH_SESSION::calculate_incidents	same	UI/commentary	no		match-session
+005adf60	356	MATCH_SESSION::play_match_to_time	same	UI/commentary	no		match-session
+005a5fd0	346	MATCH_KEY_INCIDENT::vf1_005a5fd0	same	UI/commentary	no		pack
+005a6130	343	MATCH_KEY_INCIDENT::vf2_005a6130	same	UI/commentary	no		match-session
+005ae540	305	MATCH_SESSION::show_match_seeds_error	same	UI/commentary	no		match-session
+005a6c50	269		same	UI/commentary	no		match-session
+008ef780	269		same	UI/commentary	no		events-config
+008ea130	188		same	UI/commentary	no		match-session
+008ea1f0	166		same	UI/commentary	no		match-session
+005ac750	164	MATCH_SESSION::rebuild_match	changed	UI/commentary	no		match-session
+008c3660	133		same	UI/commentary	no		called-from-outside-engine
+008ef6d0	111		same	UI/commentary	no		events-config
+008ea0c0	110		same	UI/commentary	no		events-config
+008ea8f0	61		same	UI/commentary	no		match-session
+008c3ab0	60		same	UI/commentary	no		called-from-outside-engine
+005a6290	58		same	UI/commentary	no		match-session
+008ea810	50		same	UI/commentary	no		match-session
+005a5ec0	48	MATCH_INCIDENT_EVENTS::vf1_005a5ec0	same	UI/commentary	no		pack
+008d24b0	23		changed	UI/commentary	no		match-session
+009827a0	17		same	UI/commentary	no		called-from-outside-engine
+008f5080	1033	MATCH_PLAYER::vf1_008f5080	same	before: archive write	no		pack
+0095d060	885	MATCH_TEAM::vf1_0095d060	same	before: archive write	no		pack
+008dabe0	848	MATCH::pack	changed	before: archive write	no		pack
+009665d0	509	MATCH_MANAGER::vf1_009665d0	changed	before: archive write	no		pack
+008c5b30	495	MATCH_PERSON::vf1_008c5b30	changed	before: archive write	no		pack
+009657c0	361	MATCH_STADIUM::vf1_009657c0	same	before: archive write	no		pack
+008c33a0	157	MATCH_PLAYER_ACTION::vf1_008c33a0	same	before: archive write	no		pack
+0095cda0	136	MATCH_RELATIONSHIP::vf1_0095cda0	same	before: archive write	no		pack
+008d3d50	77		same	before: archive write	no		pack
+00965a40	74	MATCH_INJURY::vf1_00965a40	same	before: archive write	no		pack
+009828f0	11	RANDOM::vf1_009828f0	same	before: archive write	no		pack
+0096f380	7958		changed	before: build from database	no		build-from-database
+008e97c0	2298		same	before: build from database	no		build-from-database
+00964720	1773	MATCH_TEAM::create_squad	changed	before: build from database	no		build-from-database
+008c9f50	1014	MATCH_PERSON::init_from_person	changed	before: build from database	no		build-from-database
+008e9440	896		changed	before: build from database	no		build-from-database
+00972580	635		changed	before: build from database	no		build-from-database
+00967fc0	564		same	before: build from database	no		build-from-database
+009670c0	236		changed	before: build from database	no		build-from-database
+009671c0	205		changed	before: build from database	no		build-from-database
+008cdbf0	193		same	before: build from database	no		build-from-database
+0095cf40	94		same	before: build from database	no		build-from-database
+008f4680	93		changed	before: build from database	no		build-from-database
+00968200	90		same	before: build from database	no		build-from-database
+00901b80	60	PLAYING_DATA::copy	same	before: build from database	no		build-from-database
+0096a6c0	46		same	before: build from database	no		build-from-database
+00972840	15		same	before: build from database	no		build-from-database
+00973f50	5		same	before: build from database	no		build-from-database
+008d60c0	960	MATCH::load_direction_speed_tables	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d6490	358	MATCH::ball_at_feet_offsets	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d6600	358	MATCH::distance_angle_table	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d5e10	345	MATCH::setup_angle_table	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d5f70	336	MATCH::distance_lookup_table	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d6770	329	MATCH::si_sqrt_table	changed	before: table generator	no (tables installed from .mdt)		table-generator
+008d19f0	120		changed	before: table generator	no (tables installed from .mdt)		table-generator
+008e9330	226		same	never: destructor	no		destructor
+00964530	169		same	never: destructor	no		destructor
+008c5680	169		changed	never: destructor	no		destructor
+008e2e90	169		same	never: destructor	no		destructor
+008e2f40	169		same	never: destructor	no		destructor
+009652c0	166		same	never: destructor	no		destructor
+008e8d60	166		same	never: destructor	no		destructor
+008e8e10	158		same	never: destructor	no		destructor
+008e8ff0	158		same	never: destructor	no		destructor
+00965470	135		same	never: destructor	no		destructor
+00964690	111		changed	never: destructor	no		destructor
+008c2750	86		same	never: destructor	no		destructor
+005a5e90	48	MATCH_INCIDENT_EVENTS::vf0_005a5e90	same	never: destructor	no		destructor
+008f4540	38		same	never: destructor	no		destructor
+008c3850	30	MATCH_TEAM_STATS::vf0_008c3850	same	never: destructor	no		destructor
+008cd8e0	30	MATCH_OFFICIAL::vf0_008cd8e0	same	never: destructor	no		destructor
+008cd920	30	MATCH_STRETCHER_BEARER::vf0_008cd920	same	never: destructor	no		destructor
+00982a20	30	RANDOM::vf0_00982a20	same	never: destructor	no		destructor
+008c6b60	30	MATCH_PERSON::vf0_008c6b60	same	never: destructor	no		destructor
+00901b60	30	MATCH_PLAYER::vf0_00901b60	same	never: destructor	no		destructor
+008c3b80	30	MATCH_STATS::vf0_008c3b80	same	never: destructor	no		destructor
+008e9420	30	MATCH::vf0_008e9420	same	never: destructor	no		destructor
+00965500	30	MATCH_TEAM::vf0_00965500	same	never: destructor	no		destructor
+00964670	30	MATCH_MANAGER::vf0_00964670	same	never: destructor	no		destructor
+0095ceb0	30	MATCH_PHYSIO::vf0_0095ceb0	same	never: destructor	no		destructor
+005a6f00	30	MATCH_KEY_INCIDENT::vf0_005a6f00	same	never: destructor	no		destructor
+005b1f50	30	MATCH_SESSION::vf0_005b1f50	same	never: destructor	no		destructor
+008cd940	11		same	never: destructor	no		destructor
+008cd550	11		same	never: destructor	no		destructor
+0095ced0	11		same	never: destructor	no		destructor
+008d2650	59		same	never: no-caller-found	no		no-caller-found
+0095e6c0	6260		same	never: quick-result mode	no		quick-result
+00960480	3804		changed	never: quick-result mode	no		quick-result
+008fe8e0	1590		same	never: quick-result mode	no		quick-result
+008ff6e0	1378		same	never: quick-result mode	no		quick-result
+008fef20	1222		same	never: quick-result mode	no		quick-result
+0095ff40	1011		same	never: quick-result mode	no		quick-result
+008ff3f0	743		changed	never: quick-result mode	no		quick-result
+00900010	603		same	never: quick-result mode	no		quick-result
+008ffdf0	532		same	never: quick-result mode	no		quick-result
+008ffc50	401		same	never: quick-result mode	no		quick-result
+00960340	250		same	never: quick-result mode	no		quick-result
+0095d000	92		same	never: quick-result mode	no		quick-result
+0095cfb0	80		same	never: quick-result mode	no		quick-result
+008d22f0	72		new	never: quick-result mode	no		quick-result
+00960440	60		same	never: quick-result mode	no		quick-result
+0095e5f0	51		same	never: quick-result mode	no		quick-result
+009060d0	4170	MATCH_PLAYER::vf3_009060d0	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c9aa0	1186	MATCH_PERSON::vf3_008c9aa0	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c2b50	873	MATCH_TEAM_STATS::vf2_008c2b50	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c2310	527	MATCH_STATS::vf2_008c2310	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c3440	141	MATCH_PLAYER_ACTION::vf2_008c3440	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c3320	126	MATCH_INCIDENT::vf2_008c3320	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+00901a00	116		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c3610	79		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c6a20	71		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+00965a90	70	MATCH_INJURY::vf2_00965a90	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c6a70	51		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c6ab0	51		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+00982900	11	RANDOM::vf2_00982900	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+008c2f50	1	MATCH_PLAYER_STATS::vf2_008c2f50	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
