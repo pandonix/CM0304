@@ -36,6 +36,8 @@ A case is one call. Generators (each case keeps its generator's name in
   team     009639e0 (rating argument) likewise for a team
   rel      00963fa0 with random arguments
   cup      007761c0 on every competition kind and its neighbours
+The m5-pm1-kill-* groups (gen_kill, P3-PM2) hold inputs aimed at the
+mutants of the port that the mixes above left alive (see KILL_MIX).
 
   groups_pm1.py gen [n] [prefix]          fixtures copy/fixtures/match/m5-pm1-*.json (also the
                                           BIG_GROUPS gen_fixtures cannot hold; weight 0.2: n/5 cases)
@@ -491,6 +493,809 @@ def gen_cup(rec, r):
     return [(CUP, 0, [k])]
 
 
+# -- P3-PM2: inputs aimed at the mutants of src/core/post-match.js the mixes above
+# left alive (whole-file mutation run). Each sets the fields one comparison or
+# one product needs and leaves the rest random; the original decides.
+RANDOM_ST = L.MATCH_RANDOM + 4                        # the MATCH RANDOM's state
+
+
+def _cell(v, n):
+    """A tempered value that rand(n), n > 0, turns into v (0 <= v < n)."""
+    return min(-((-v << 31) // n), 0x7fffffff)
+
+
+def far_index(rec, r):
+    """Start the MATCH RANDOM far from a twist, so every draw of a call can
+    be placed (L.probe_draws stops at a twist)."""
+    rec.i32(rec.w.match + RANDOM_ST + 0x9c0, r.randint(300, 624))
+
+
+def set_draw(rec, call, j, v, top=False):
+    """Make the call's j-th draw on the MATCH RANDOM return v (moved into
+    its range), from the lowest tempered value that gives v or (top) the
+    highest. Returns the draws [(state, cell, n)] as probed before."""
+    st0 = rec.w.match + RANDOM_ST
+    ds = [d for d in L.probe_draws(rec, *call) if d[0] == st0]
+    if j < len(ds) and ds[j][2] > 0:
+        st, cell, n = ds[j]
+        v = max(0, min(v, n - 1))
+        y = (_cell(v + 1, n) - 1 if v + 1 < n else 0x7fffffff) if top else _cell(v, n)
+        rec.i32(st + 4 * cell, L._untemper(y))
+    elif j < len(ds) and ds[j][2] < 0:                 # rand(n), n < 0: n .. 0
+        st, cell, n = ds[j]
+        v = max(n, min(v, 0))
+        rec.i32(st + 4 * cell, L._untemper(min((v << 31) // n, 0x7fffffff)))
+    return ds
+
+
+def score(rec, r, team, opp, d):
+    """team d goals ahead of opp (behind for d < 0) in this match, no
+    earlier leg."""
+    b = r.randint(0, 2)
+    rec.i8(team + 4, 0)
+    rec.i8(opp + 4, 0)
+    rec.i8(team + 0x4ac, b + max(d, 0))
+    rec.i8(opp + 0x4ac, b + max(-d, 0))
+
+
+def fresh_uid(rec, r, avoid=()):
+    used = set(uids(rec)) | set(avoid)
+    u = r.getrandbits(31)
+    while u in used:
+        u = r.getrandbits(31)
+    return u
+
+
+def has_comp(rec):
+    m = rec.w.match
+    if not rec.mc.u32(m + 0x18):
+        rec.i32(m + 0x18, rec.w.spare_comp)
+    return rec.mc.u32(m + 0x18)
+
+
+def foreign(rec, r, p):
+    """A match abroad for person p (player or manager): a competition, his
+    club without +0x630, his two nation uids none of the match's, the
+    teams' (+0x634) or the competition nation's."""
+    has_comp(rec)
+    rec.i8(rec.mc.u32(p + 0x6c) + 0x630, 0)
+    for o in (0x37c, 0x380):
+        rec.i32(p + o, fresh_uid(rec, r))
+
+
+def not_singled(rec, r, p):
+    """p neither the winning goal's scorer nor its provider."""
+    w = rec.w
+    for o in (0x4240c, 0x4267c):
+        q = r.choice([0] + w.players)
+        rec.i32(w.match + o, 0 if q == p else q)
+
+
+def k_draw101(rec, r):
+    """A relationship draw pair whose second draw is exactly 101 (the third
+    draw's range is clamped to 100)."""
+    w, mc = rec.w, rec.mc
+    p = r.choice(w.players)
+    fuzz_player(rec, r, p)
+    score(rec, r, mc.u32(p + 0x6c), mc.u32(p + 0x70), r.randint(1, 3))
+    rec.i32(p + 0xa8c, r.randint(9000, 12000))
+    far_index(rec, r)
+    call = (PLAYER, p, [])
+    ds = set_draw(rec, call, 10 ** 6, 0)
+    js = [j for j in range(1, len(ds)) if ds[j - 1][2] >= 1000 and ds[j][2] > 101]
+    if js:
+        j = r.choice(js)
+        set_draw(rec, call, j - 1, 0)
+        set_draw(rec, call, j, 101)
+        set_draw(rec, call, j + 1, r.choice([99, 99, r.randint(0, 99)]), top=True)   # rand(100), not rand(101)
+    return [call]
+
+
+def k_draw_neg(rec, r):
+    """The manager pair of 008fc320's relationship draws with a negative
+    limit (the manager's reputations far below 5000) and a negative spread
+    (the reputations fall): first draw -2 or lower, second -1."""
+    w, mc = rec.w, rec.mc
+    p = r.choice(w.players)
+    fuzz_player(rec, r, p)
+    own = mc.u32(p + 0x6c)
+    score(rec, r, own, mc.u32(p + 0x70), r.randint(1, 3))
+    rec.i32(w.match + 0x4267c, p)                     # the provider: draws whatever his rating
+    rec.i32(w.match + 0x4240c, 0)
+    rec.i32(p + 0xa8c, r.randint(1000, 6000))
+    for o in (0x806, 0x808, 0x80a):
+        rec.i16(p + o, r.randint(8000, 10000))
+    g = mc.u32(own + 0x444)
+    rec.i16(g + 0x7e4, r.randint(-30000, 0))
+    rec.i16(g + 0x7e6, r.randint(-30000, 0))
+    far_index(rec, r)
+    call = (PLAYER, p, [])
+    ds = set_draw(rec, call, 10 ** 6, 0)
+    js = [j for j in range(len(ds) - 1) if ds[j][2] < -2 and ds[j + 1][2] < 0]
+    if js:
+        j = r.choice(js)
+        set_draw(rec, call, j, r.randint(ds[j][2], -2))
+        set_draw(rec, call, j + 1, -1)
+    return [call]
+
+
+def k_uid(rec, r):
+    """009675a0: the competition nation's uid (even, or odd) equal to one of
+    the manager's two nation uids, the teams' uids neither."""
+    w, mc = rec.w, rec.mc
+    side = r.randrange(2)
+    g, own, opp = w.managers[side], w.teams[side], w.teams[1 - side]
+    fuzz_match(rec, r, 0.4)
+    fuzz_score(rec, r, 0.5)
+    rec.i8(w.match + 0x3d, 0)
+    comp = has_comp(rec)
+    rec.i32(comp + 0x4c, w.spare_nation)
+    u = fresh_uid(rec, r) & ~1 | (1 if P_(r, 0.2) else 0)
+    rec.i32(w.spare_nation + 4, u)
+    rec.i8(own + 0x630, 0)
+    o1, o2, o3 = fresh_uid(rec, r, [u]), fresh_uid(rec, r, [u]), fresh_uid(rec, r, [u])
+    a, b = r.choice([(u, o1), (o1, u), (u, u)])
+    rec.i32(g + 0x37c, a)
+    rec.i32(g + 0x380, b)
+    rec.i32(own + 0x634, o2)
+    rec.i32(opp + 0x634, o3)
+    for o in (0x7d8, 0x7da, 0x7dc):
+        if P_(r, 0.4):
+            rec.i16(g + o, r.randint(0, 10000))
+    rating = r.choice([r.randint(5000, 9000), r.randint(-2000, 12000)])
+    return draws(rec, r, (MANAGER, g, [rating]), p=0.3)
+
+
+def k_byte17(rec, r):
+    """008fc320 in a friendly (no competition) whose MATCH byte +0x17, next
+    to the competition pointer, is not zero."""
+    w = rec.w
+    p = r.choice(w.players)
+    fuzz_match(rec, r, 0.5)
+    fuzz_player(rec, r, p)
+    rec.i32(w.match + 0x18, 0)
+    rec.i8(w.match + 0x17, r.randint(1, 255))
+    if P_(r, 0.7):
+        rec.i8(rec.mc.u32(p + 0x6c) + 0x630, 0)
+        for o in (0x37c, 0x380):
+            rec.i32(p + o, fresh_uid(rec, r))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_cup2(rec, r):
+    """008fc320, competition class 2, a cup kind or 0x11/0x12/0x14, a club
+    without +0x630, often abroad: the floors on their thresholds (opponent
+    reputation 5500, rating 7500/8000) and with low or negative
+    reputations, so that floors of 0 or 1 show."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    own, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    fuzz_player(rec, r, p)
+    has_comp(rec)
+    rec.i8(own + 0x630, 0)
+    rec.i8(m + 0x3d, r.choice([0, 0, 1]))
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice(CUP_KINDS + [0x11, 0x12, 0x14] * 4))
+    rec.i16(m + 0x3e, r.choice([r.randint(0, 20), r.randint(-5, 25)]))
+    if P_(r, 0.6):
+        foreign(rec, r, p)
+    rec.i16(opp + 0x24, r.choice([near(r, 0x157c, spread=2), r.randint(0x157c, 10000), r.randint(10000, 0x7fff)]))
+    rec.i32(p + 0xa8c, r.choice([near(r, 7500, 8000, spread=2), r.randint(7000, 12000), r.randint(12000, 200000)]))
+    for o in (0x806, 0x808, 0x80a):
+        rec.i16(p + o, r.choice([r.randint(-300, 1500), r.randint(-3000, 0), r.randint(0, 10000)]))
+    rec.i16(p + 0x80e, r.choice([r.randint(-50, 50), r.randint(0, 200)]))
+    if P_(r, 0.6):
+        rec.i32(m + 0x40, r.choice([r.randint(1, 50), r.randint(500, 5000), r.randint(-50, -1)]))
+    for o in (0xaa2, 0xaa3):
+        rec.i8(p + o, 0 if P_(r, 0.8) else 1)
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_par(rec, r):
+    """008fc320 with the rating on ten times the divisor +0x40 (or one
+    below): the reputation gain d is 0 or -1; divisors large enough that
+    the products wrap."""
+    w = rec.w
+    p = r.choice(w.players)
+    fuzz_match(rec, r, 0.5)
+    fuzz_player(rec, r, p)
+    m40 = r.choice([r.randint(1, 100), r.randint(100, 1000), r.randint(20000, 200000), -r.randint(1, 100),
+                    -r.randint(20000, 200000)])
+    rec.i32(w.match + 0x40, m40)
+    rec.i32(p + 0xa8c, 10 * m40 + r.choice([0, -1, 0, -1, 1, -2]))
+    for o in (0x806, 0x808, 0x80a):
+        if P_(r, 0.6):
+            rec.i16(p + o, r.choice([r.randint(-300, 1500), r.randint(0, 10000)]))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_morale_lo(rec, r):
+    """008fc320, a 'near goal' (+0xaa3) only, rating 6800..6999: the morale
+    floor -5 against rating / 200 - 40 = -6; behind, a large fall."""
+    w, mc = rec.w, rec.mc
+    p = r.choice(w.players)
+    own, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    fuzz_player(rec, r, p)
+    rec.i8(p + 0xaa2, 0)
+    rec.i8(p + 0xaa3, 1)
+    rec.i32(p + 0xa8c, r.choice([r.randint(6800, 6999), r.randint(6600, 7200)]))
+    not_singled(rec, r, p)
+    v = r.randint(-14, 20)
+    rec.i8(p + 0x818, v)
+    rec.i8(p + 0x819, v if P_(r, 0.8) else r.randint(-20, 20))
+    score(rec, r, own, opp, -r.randint(1, 3))
+    for o in (0x41c, 0x420, 0x424, 0x428):
+        rec.i32(own + o, r.randint(0, 30))
+    rec.i32(p + 0xb98, r.choice([-1, 0, 0, 1, r.randint(0, 20)]))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_rep_c(rec, r):
+    """008fc320, third reputation 10001 (or near) with an ability band that
+    keeps it: the 10000 cap."""
+    w = rec.w
+    m = w.match
+    p = r.choice(w.players)
+    fuzz_match(rec, r, 0.3)
+    fuzz_player(rec, r, p)
+    rec.i8(m + 0x3d, 0)
+    rec.i16(m + 0x3e, r.randint(0, 20))
+    rec.i16(p + 0x80a, near(r, 10001, spread=1))
+    rec.i16(p + 0x80e, r.randint(176, 250))
+    rec.i32(p + 0xa8c, r.randint(12000, 30000))
+    rec.i32(m + 0x40, r.randint(1, 50))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_rep_c_step(rec, r):
+    """008fc320 with a negative weight L (MATCH +0x3e -6..-20): the third
+    reputation's step band is upside down (upper end below the lower); the
+    ability band puts the value exactly on the step's lower end."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    fuzz_player(rec, r, p)
+    has_comp(rec)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, r.choice([0, 4, 5]))
+    rec.i16(m + 0x3e, -r.randint(6, 20))
+    while True:
+        c = r.randint(2000, 10000)
+        g = 2000 - int(c / 10)
+        lo = c - int(g * 500 / 1000)
+        if lo % 50 == 0:
+            break
+    rec.i16(p + 0x80a, c)
+    rec.i32(m + 0x40, r.randint(1, 20))
+    if P_(r, 0.5):                                     # held at the band's top
+        rec.i16(p + 0x80e, lo // 50 - 25)
+        rec.i32(p + 0xa8c, r.randint(20000, 100000))
+    else:                                              # lifted to the band's bottom
+        rec.i16(p + 0x80e, lo // 50 + 200)
+        rec.i32(p + 0xa8c, r.randint(-100000, 5000))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_young(rec, r):
+    """008fc320, the club's pull on a young player's first reputation
+    (+0x630 clear, L > 10) with that reputation negative, and floors that
+    wrapped negative (opponent reputation 20000+, rating 100000+)."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    own, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    fuzz_player(rec, r, p)
+    has_comp(rec)
+    rec.i8(own + 0x630, 0)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice(CUP_KINDS + [0x11, 0x12, 0x14] * 4))
+    rec.i16(m + 0x3e, r.randint(11, 20))
+    rec.i16(opp + 0x24, r.randint(20000, 0x7fff))
+    rec.i32(p + 0xa8c, r.randint(100000, 250000))
+    rec.i32(m + 0x40, r.randint(1, 20))
+    rec.i16(p + 0x808, r.randint(-3000, -700))
+    rec.i16(p + 0x80e, r.randint(-10, 40))
+    rec.i8(p + 0x833, r.choice([-1, 0, 6, 7, 1, 2, 3, 4, 5, -128, 127]))
+    rec.i32(p + 0x384, r.randint(9, 30))
+    rec.i8(p + 0xaa2, 0)
+    rec.i8(p + 0xaa3, 0)
+    if P_(r, 0.5):
+        rec.i16(own + 0x24, r.randint(-2000, 0x7fff))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_scorer(rec, r):
+    """008fc320: the scorer of the winning goal, rating 7999/8000/8001,
+    his team ahead (the relationship draws run)."""
+    w, mc = rec.w, rec.mc
+    p = r.choice(w.players)
+    fuzz_player(rec, r, p)
+    rec.i32(w.match + 0x4240c, p)
+    q = r.choice([0] + w.players)
+    rec.i32(w.match + 0x4267c, 0 if q == p else q)
+    rec.i32(p + 0xa8c, near(r, 8000, spread=1))
+    score(rec, r, mc.u32(p + 0x6c), mc.u32(p + 0x70), r.randint(1, 3))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def relation_limit(c94, c2c):
+    """The base limit of the relationship draws (as 008fc320 / 009675a0
+    compute it), for the search below."""
+    if c94:
+        return 50000
+    if c2c == 0:
+        return 250000
+    v = min(max(150 - c2c, 50), 150)
+    return v * 250000 // 150
+
+
+def k_l2(rec, r):
+    """008fc320: the second relationship draw's limit (base limit less
+    x358^2 * x368^2 * L / 10) exactly 999, 1000 or 1001 (its floor is
+    1000). A search over the inputs of the limit."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    own, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    fuzz_player(rec, r, p)
+    target = r.choice([999, 999, 1000, 1001])
+    for _ in range(200000):
+        c94 = P_(r, 0.3)
+        c2c = r.choice([0, r.randint(-128, 127)])
+        aa2, aa3 = r.choice([(0, 0), (1, 0), (0, 1)])
+        role = r.choice(['scorer', 'provider', 'none'])
+        g848 = r.choice([0, 1])
+        games = r.choice([0, 1, 2, r.randint(3, 255)])
+        L_ = r.randint(1, 20)
+        lim = relation_limit(c94, c2c)
+        lim //= 5 if aa2 else (2 if aa3 else 1)
+        lim //= 3 if role == 'scorer' else (2 if role == 'provider' else 1)
+        lim //= 2 if g848 == 0 else 1
+        if games > 2:
+            lim //= games - 1
+        n = lim - target
+        if n < 0:
+            continue
+        # x358^2 * x368^2 * L / 10 == n: x368 = 1, x358^2 in [10n / L, (10n + 9) / L]
+        lo, hi = -(-10 * n // L_), (10 * n + 9) // L_
+        x = int(lo ** 0.5)
+        while x * x < lo:
+            x += 1
+        if x * x <= hi and x < 46000:
+            break
+    else:
+        return draws(rec, r, (PLAYER, p, []), p=0.3)
+    has_comp(rec)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, 0)
+    rec.i16(m + 0x3e, L_)
+    rec.i8(m + 0x94, int(c94))
+    rec.i8(own + 0x2c, c2c)
+    rec.i8(p + 0xaa2, aa2)
+    rec.i8(p + 0xaa3, aa3)
+    rec.i32(m + 0x4240c, p if role == 'scorer' else 0)
+    rec.i32(m + 0x4267c, p if role == 'provider' else 0)
+    rec.i32(p + 0x848, g848)
+    rec.i8(mc.u32(p + 0xc60) + 0xe, games)
+    rec.i32(p + 0xa8c, r.randint(9000, 12000))
+    rec.i32(p + 0x358, r.choice([x, -x]))
+    rec.i32(p + 0x368, r.choice([1, -1]))
+    rec.i16(p + 0x860, r.randint(0, 1000))
+    score(rec, r, own, opp, r.randint(1, 3))
+    far_index(rec, r)
+    call = (PLAYER, p, [])
+    # rand(1000) and rand(999) differ by one at the low end of a value's
+    # bucket: the pair's second draw on that value decides "second > first"
+    ds = set_draw(rec, call, 10 ** 6, 0)
+    js = [j for j in range(len(ds) - 1) if ds[j][2] == 1000 and ds[j + 1][2] > 2]
+    if js and target == 999:
+        j = js[-1]
+        v = r.randint(1, min(999, ds[j + 1][2] - 1))
+        set_draw(rec, call, j, v)
+        set_draw(rec, call, j + 1, v)
+    return [call]
+
+
+def k_minute(rec, r):
+    """008fc320 with the match clock moved (MATCH +8, +0x38, +0xac, +0x6b4,
+    +0x6c8, +0x4277c: the minute shown, odd ones too, from the tick) and
+    the record's flags +0x2c (and the byte before) set: the 'worked hard'
+    flags by minutes played."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    fuzz_player(rec, r, p)
+    rec.i32(m + 0x6c8, r.choice([0x40, 0x80, 0x60, 0x20, 0x8000000, 0x8, 0, 0x70, 0x30, 0xa0, r.getrandbits(32)]))
+    rec.i8(m + 8, r.choice([0, 0, 1]))
+    rec.i32(m + 0x6b4, r.randint(0, 130))
+    rec.i32(m + 0xac, r.choice([r.randint(0, 3000), r.randint(0, 60000), r.randint(0, 600)]))
+    rec.i32(m + 0x38, r.choice([0, 1, 0x80, 0x81, r.getrandbits(8)]))
+    rec.i8(m + 0x4277c, r.randint(0, 130))
+    st = mc.u32(p + 0xc60)
+    rec.i8(st + 0x1f, r.choice([0, 0, r.randint(0, 40)]))
+    rec.i8(p + 0x830, r.randint(0, 20))
+    rec.i32(p + 0xb60, r.choice([r.randint(0, 6000), r.randint(0, 2500)]))
+    if P_(r, 0.8):
+        rec.i8(st + 0x2b, r.randint(0, 255))
+        rec.i32(st + 0x2c, r.getrandbits(32) & ~0x17)
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_mgr_db(rec, r):
+    """009675a0 abroad with L = 20 and second reputation 12000..13999: the
+    divisor's floor of 4 against 5; the rating just below ten times
+    +0x40, so the reputations fall a little."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    side = r.randrange(2)
+    g, own, opp = w.managers[side], w.teams[side], w.teams[1 - side]
+    comp = has_comp(rec)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, r.choice([0, 1, 2, 4]))
+    rec.i32(m + 0x34, r.choice(KINDS))
+    rec.i16(m + 0x3e, r.randint(20, 40))
+    rec.i32(comp + 0x4c, r.choice([0, w.spare_nation]))
+    foreign(rec, r, g)
+    for t in (own, opp):
+        rec.i32(t + 0x634, fresh_uid(rec, r, [mc.u32(g + 0x37c), mc.u32(g + 0x380)]))
+    rec.i16(g + 0x7d8, r.randint(12000, 13999))
+    for o in (0x7da, 0x7dc):
+        if P_(r, 0.5):
+            rec.i16(g + o, r.randint(0, 14000))
+    b = r.randint(0, 25)
+    rec.i8(mc.u32(own + 0x628) + 9, b)
+    rec.i8(mc.u32(opp + 0x628) + 9, b)
+    rec.i32(g + 0x8d0, 0)
+    m40 = r.randint(100, 1000)
+    rec.i32(m + 0x40, m40)
+    rating = 10 * m40 - r.randint(0, 1200)
+    return draws(rec, r, (MANAGER, g, [rating]), p=0.3)
+
+
+def mgr_setup(rec, r, side=None):
+    """A manager, his team and the opponent; the match's +0x3d clear (else
+    009675a0 returns at once), a competition, no margin adjustment of the
+    rating (equal +0x628 bytes, expected margin 0)."""
+    w, mc = rec.w, rec.mc
+    side = r.randrange(2) if side is None else side
+    g, own, opp = w.managers[side], w.teams[side], w.teams[1 - side]
+    has_comp(rec)
+    rec.i8(w.match + 0x3d, 0)
+    b = r.randint(0, 25)
+    rec.i8(mc.u32(own + 0x628) + 9, b)
+    rec.i8(mc.u32(opp + 0x628) + 9, b)
+    rec.i32(g + 0x8d0, 0)
+    return g, own, opp
+
+
+def k_mgr_par(rec, r):
+    """009675a0 with the rating on ten times +0x40 (or one below): d is 0
+    or -1; divisors large enough that the products wrap."""
+    w = rec.w
+    fuzz_match(rec, r, 0.4)
+    g, own, opp = mgr_setup(rec, r)
+    m40 = r.choice([r.randint(1, 100), r.randint(100, 1000), r.randint(20000, 200000), -r.randint(1, 100),
+                    -r.randint(20000, 200000)])
+    rec.i32(w.match + 0x40, m40)
+    for o in (0x7d8, 0x7da, 0x7dc):
+        if P_(r, 0.6):
+            rec.i16(g + o, r.choice([r.randint(-300, 1500), r.randint(0, 10000)]))
+    return draws(rec, r, (MANAGER, g, [10 * m40 + r.choice([0, -1, 0, -1, 1, -2])]), p=0.3)
+
+
+def mgr_rep_c(m40, L, c, rating, c630):
+    """The third reputation 009675a0 reaches before its step band (the
+    search's model; the original decides the case)."""
+    def div(a, b):
+        q = abs(a) // abs(b)
+        return q if (a < 0) == (b < 0) else -q
+    d = div((rating - 10 * m40) * 13, 10)
+    k = div((div(L, 2) + 5) * d * 50, 1000)
+    q = div(L * rating * 25, m40)
+    if d < 0:
+        q = div(q * rating, m40 * 10)
+    n = max(k + c, q)
+    steps = max(div(c, 1000) + 16, 0x15)
+    dc = steps - L if c630 else 0xcd - 10 * L
+    n = div((dc - 1) * c + n, dc)
+    cap = 300 * L + 4000
+    if n >= max(cap, c):
+        n = max(cap, c)
+    return n
+
+
+def k_mgr_c_step(rec, r):
+    """009675a0 with a negative weight L (-6..-20): the third reputation's
+    step band upside down, the value exactly on its lower end."""
+    w = rec.w
+    m = w.match
+    g, own, opp = mgr_setup(rec, r)
+    rec.i32(m + 0x44, r.choice([0, 4]))
+    for _ in range(300):
+        L_ = -r.randint(6, 20)
+        if L_ in (-10, -11):
+            continue
+        c = r.randint(1000, 10000)
+        gc = 2000 - int(c / 10)
+        lo = c - int(gc * 500 / 1000)
+        m40 = r.randint(1, 1000)
+        c630 = r.choice([0, 1])
+        steps = max(c // 1000 + 16, 0x15)
+        dc = steps - L_ if c630 else 0xcd - 10 * L_
+        f = int(L_ / 2) + 5
+        # nC = ((dC - 1) c + c + k) / dC = lo  ->  k ~ (lo - c) dC;  k ~ f d / 20;  d ~ 1.3 (rating - 10 m40)
+        k = (lo - c) * dc
+        mid = 10 * m40 + int(k * 20 / f / 1.3)
+        hit = [x for x in range(mid - 400, mid + 400) if mgr_rep_c(m40, L_, c, x, c630) == lo]
+        if hit:
+            rating = r.choice(hit)
+            break
+    else:
+        return draws(rec, r, (MANAGER, g, [r.randint(-2000, 12000)]), p=0.3)
+    rec.i16(m + 0x3e, L_)
+    rec.i32(m + 0x40, m40)
+    rec.i16(g + 0x7dc, c)
+    rec.i8(own + 0x630, c630)
+    return draws(rec, r, (MANAGER, g, [rating]), p=0.3)
+
+
+def k_mgr_big_l(rec, r):
+    """009675a0, class 2, kind 0x11/0x12/0x14, a club without +0x630:
+    L = max(20, +0x3e) can pass 25, so 400 L passes the 10000 caps;
+    reputations just under 10000, a high rating or one below ten times
+    +0x40 (dC = steps - L + 1 negative: the value rises past 10000)."""
+    w = rec.w
+    m = w.match
+    g, own, opp = mgr_setup(rec, r)
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice([0x11, 0x12, 0x14]))
+    rec.i8(own + 0x630, 0)
+    rec.i16(m + 0x3e, r.choice([r.randint(24, 60), r.randint(20, 400)]))
+    rec.i32(m + 0x40, r.randint(1, 1000))
+    if P_(r, 0.5):
+        foreign(rec, r, g)
+    for o in (0x7d8, 0x7da, 0x7dc):
+        rec.i16(g + o, r.choice([r.randint(9300, 9999), r.randint(9900, 10001), r.randint(0, 10000)]))
+    m40 = mc_u32(rec, w.match + 0x40)
+    rating = r.choice([r.randint(10000, 20000), r.randint(10000, 200000), 10 * m40 - r.randint(0, 4000)])
+    return draws(rec, r, (MANAGER, g, [rating]), p=0.3)
+
+
+def s32(v):
+    v &= 0xffffffff
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def cdiv(a, b):
+    """C division (truncating)."""
+    q = abs(a) // abs(b)
+    return q if (a < 0) == (b < 0) else -q
+
+
+def mgr_rep_big(r_, L, m40, rating, dx):
+    """A reputation of 009675a0 after its cap, before its step band, with
+    the rating unadjusted (the search's model of the 32-bit arithmetic)."""
+    d = cdiv(s32((rating - 10 * m40) * 13), 10)
+    k = cdiv(s32(s32((cdiv(L, 2) + 5) * d) * 50), 1000)
+    n = s32(r_ + k)
+    q = cdiv(s32(s32(L * rating) * 25), m40)
+    if d < 0:
+        q = cdiv(s32(q * rating), s32(m40 * 10))
+    n = max(n, q)
+    n = cdiv(s32((dx - 1) * r_ + n), dx)
+    cap = s32(L * 300 + 4000)
+    if n >= max(cap, r_):
+        n = max(cap, r_)
+    return n
+
+
+def k_mgr_step_big(rec, r):
+    """009675a0, class 2, kind 0x11/0x12/0x14, a club without +0x630 at
+    home: L = +0x3e passes 54, so the cap 300 L + 4000 passes a first or
+    second reputation above 20010, whose step band is then upside down;
+    the value exactly on the band's lower end."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    g, own, opp = mgr_setup(rec, r)
+    comp = has_comp(rec)
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice([0x11, 0x12, 0x14]))
+    rec.i8(own + 0x630, 0)
+    rec.i32(comp + 0x4c, 0)                            # no nation record: compared by the teams' uids
+    rec.i32(opp + 0x634, mc.u32(g + 0x37c))           # ... and at home
+    which = r.choice([0x7da, 0x7d8])
+    for _ in range(300):
+        rv = r.randint(20010, 0x7fff)
+        gx = 2000 - cdiv(rv, 10)
+        lo = rv - cdiv(gx * 250, 1000)
+        L_ = r.randint(max(21, (lo - 4000) // 300 + 1), 400)
+        m40 = r.randint(1, 1000)
+        dx = max(cdiv(rv, 1000) + 16, 0x16) - 20
+        f = cdiv(L_, 2) + 5
+        k = lo * dx - (dx - 1) * rv - rv
+        mid = 10 * m40 + int(k * 20 / f / 1.3)
+        hit = [x for x in range(mid - 300, mid + 300) if mgr_rep_big(rv, L_, m40, x, dx) == lo]
+        if hit:
+            break
+    else:
+        return draws(rec, r, (MANAGER, g, [r.randint(-2000, 12000)]), p=0.3)
+    rec.i16(m + 0x3e, L_)
+    rec.i32(m + 0x40, m40)
+    rec.i16(g + which, rv)
+    return draws(rec, r, (MANAGER, g, [r.choice(hit)]), p=0.3)
+
+
+def k_cup2_edge(rec, r):
+    """008fc320, class 2, kind 0x11/0x12/0x14, a club without +0x630: the
+    opponent's reputation exactly on 5500 (or 5501), the rating at 7500 or
+    above, low reputations, so that the floors show."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    p = r.choice(w.players)
+    own, opp = mc.u32(p + 0x6c), mc.u32(p + 0x70)
+    fuzz_player(rec, r, p)
+    has_comp(rec)
+    rec.i8(own + 0x630, 0)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice([0x11, 0x12, 0x14]))
+    rec.i16(m + 0x3e, r.randint(0, 20))
+    rec.i16(opp + 0x24, r.choice([0x157c, 0x157c, 0x157d, 0x157b]))
+    rec.i32(p + 0xa8c, r.choice([r.randint(7500, 12000), near(r, 7500, spread=1)]))
+    for o in (0x806, 0x808, 0x80a):
+        rec.i16(p + o, r.randint(-300, 1000))
+    rec.i16(p + 0x80e, r.randint(-50, 50))
+    rec.i8(p + 0xaa2, 0)
+    rec.i8(p + 0xaa3, 0)
+    if P_(r, 0.5):
+        # a cup kind, rating 8000 (floors of 0) with L <= 0 and negative
+        # reputations, so that a floor of 0 against 1 shows
+        rec.i32(m + 0x34, r.choice(CUP_KINDS))
+        rec.i32(p + 0xa8c, near(r, 8000, spread=1))
+        st = mc.u32(p + 0xc60)                         # no markdown of a rating of 8000 or more
+        rec.i8(st + 0xe, r.randint(1, 3))
+        rec.i8(st + 0x14, 1)
+        rec.i8(st + 0x10, 0)
+        rec.i8(st + 0x11, 0)
+        rec.i8(st + 0x1a, 0)
+        rec.i16(opp + 0x24, r.randint(0x157d, 0x7fff))
+        rec.i16(m + 0x3e, r.randint(-5, 0))
+        rec.i32(m + 0x40, r.randint(1, 5000))
+        for o in (0x806, 0x808, 0x80a):
+            rec.i16(p + o, r.randint(-3000, 0))
+    return draws(rec, r, (PLAYER, p, []), p=0.3)
+
+
+def k_mgr_l2(rec, r):
+    """009675a0: the second relationship draw's limit exactly 999, 1000 or
+    1001 (its floor is 1000); the team ahead, the relationship draws on."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    g, own, opp = mgr_setup(rec, r)
+    rec.i32(m + 0x44, 0)
+    target = r.choice([999, 999, 1000, 1001])
+    for _ in range(200000):
+        c94 = P_(r, 0.3)
+        c2c = r.choice([0, r.randint(-128, 127)])
+        L_ = r.randint(1, 20)
+        n = relation_limit(c94, c2c) - target
+        lo, hi = -(-10 * n // L_), (10 * n + 9) // L_
+        # x358^2 * x368^2 in [lo, hi]: x368 = 1 or 2
+        y = r.choice([1, 2])
+        lo2, hi2 = -(-lo // (y * y)), hi // (y * y)
+        x = int(lo2 ** 0.5)
+        while x * x < lo2:
+            x += 1
+        if x * x <= hi2:
+            break
+    else:
+        return draws(rec, r, (MANAGER, g, [r.randint(-2000, 12000)]), p=0.3)
+    rec.i16(m + 0x3e, L_)
+    rec.i8(m + 0x94, int(c94))
+    rec.i8(own + 0x2c, c2c)
+    rec.i32(g + 0x358, r.choice([x, -x]))
+    rec.i32(g + 0x368, r.choice([y, -y]))
+    rec.i8(g + 0x878, mc.u8(g + 0x878) & ~1)
+    score(rec, r, own, opp, r.randint(1, 3))
+    far_index(rec, r)
+    return [(MANAGER, g, [r.randint(5000, 12000)])]
+
+
+def k_team(rec, r):
+    """009639e0 on its small edges: the rating's part a of 0 or 1 (rating
+    10 x +0x40 plus 0..5), reputation differences near multiples of 250,
+    reputations near 0 and 10000; any score."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    t = r.choice(w.teams)
+    o = mc.u32(t + 0x28)
+    fuzz_match(rec, r, 0.4)
+    fuzz_score(rec, r, 0.7)
+    has_comp(rec)
+    rec.i8(m + 0x3d, 0)
+    if P_(r, 0.5):
+        rec.i32(m + 0x44, r.choice([1, 2, 2, 0]))
+        rec.i32(m + 0x34, r.choice([0x11, 0x12, 0x14] + CUP_KINDS[:3] + [6]))
+    rep = r.choice([near(r, 0, 10000, 10001, 9999, spread=2), r.randint(-300, 12000)])
+    rec.i16(t + 0x24, rep)
+    rec.i16(o + 0x24, rep - r.choice([250 * r.randint(-8, 8) + r.randint(-4, 4), r.randint(-3000, 3000)]))
+    m40 = r.randint(1, 1000)
+    rec.i32(m + 0x40, m40)
+    rating = 10 * m40 + r.choice([r.randint(0, 5), r.randint(-5, 5), r.randint(-600, 600)])
+    return [(TEAM, t, [rating])]
+
+
+def k_team_double(rec, r):
+    """009639e0, class 2, kind 0x11/0x12/0x14 (the change doubled), not
+    ahead: part a 0 and the reputation lead a multiple of 250, so the
+    doubled change is a multiple of -100 (the division by 100 exact)."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    t = r.choice(w.teams)
+    o = mc.u32(t + 0x28)
+    has_comp(rec)
+    rec.i8(m + 0x3d, 0)
+    rec.i32(m + 0x44, 2)
+    rec.i32(m + 0x34, r.choice([0x11, 0x12, 0x14]))
+    score(rec, r, t, o, r.choice([0, -1, -2]))
+    rep = r.randint(3000, 9000)
+    rec.i16(t + 0x24, rep)
+    rec.i16(o + 0x24, rep - 250 * r.randint(1, 8) - r.randint(0, 4))
+    m40 = r.randint(1, 1000)
+    rec.i32(m + 0x40, m40)
+    return [(TEAM, t, [10 * m40 + r.randint(-2, 2)])]
+
+
+def k_team17(rec, r):
+    """009639e0 in a friendly whose MATCH byte +0x17 is not zero."""
+    w = rec.w
+    t = r.choice(w.teams)
+    fuzz_match(rec, r, 0.5)
+    rec.i8(w.match + 0x3d, 0)
+    rec.i32(w.match + 0x18, 0)
+    rec.i8(w.match + 0x17, r.randint(1, 255))
+    return [(TEAM, t, [r.randint(-2000, 12000)])]
+
+
+def k_after_clock(rec, r):
+    """008ddb30 with the match clock moved (the minute shown, odd ones too,
+    from the tick) and players with +0x1f = -1 or no minutes recorded."""
+    w, mc = rec.w, rec.mc
+    m = w.match
+    rec.i32(m + 0x6c8, r.choice([0x40, 0x80, 0x60, 0x20, 0x8000000, 0x8, 0, 0x70, 0x30, 0xa0, r.getrandbits(32)]))
+    rec.i8(m + 8, r.choice([0, 0, 1]))
+    rec.i32(m + 0x6b4, r.randint(0, 130))
+    rec.i32(m + 0xac, r.choice([r.randint(0, 3000), r.randint(0, 60000), r.randint(0, 600)]))
+    rec.i32(m + 0x38, r.choice([0, 1, 0x80, 0x81, r.getrandbits(8)]))
+    rec.i8(m + 0x4277c, r.randint(0, 130))
+    for ps in w.lists:
+        for j, p in enumerate(ps):
+            st = mc.u32(p + 0xc60)
+            k = r.random()
+            if k < 0.3:
+                rec.i8(st + 0x1d, 0)
+                rec.i8(st + 0x21, 0)
+            if j >= 11 and P_(r, 0.3):
+                rec.i8(st + 0x1f, r.choice([-1, -1, r.randint(-128, 127)]))
+    return draws(rec, r, (AFTER, m, []), p=0.3)
+
+
+KILL_MIX = [(0.03, k_draw101), (0.06, k_draw_neg), (0.10, k_uid), (0.14, k_byte17), (0.23, k_cup2), (0.28, k_par), (0.33, k_morale_lo),
+            (0.36, k_rep_c), (0.41, k_rep_c_step), (0.47, k_young), (0.50, k_scorer), (0.55, k_l2), (0.61, k_minute),
+            (0.65, k_mgr_db), (0.69, k_mgr_par), (0.74, k_mgr_c_step), (0.79, k_mgr_big_l), (0.84, k_mgr_l2),
+            (0.86, k_team), (0.875, k_team_double), (0.89, k_team17), (0.93, k_after_clock), (0.97, k_cup2_edge), (1.01, k_mgr_step_big)]
+
+
+def gen_kill(rec, r):
+    k = r.random()
+    for limit, gen in KILL_MIX:
+        if k < limit:
+            return gen(rec, r)
+    raise AssertionError
+
+
 def gen_mix(rec, r):
     k = r.random()
     for limit, gen, name in MIX:
@@ -527,10 +1332,13 @@ def group_name(d):
 
 GROUPS = {group_name(d): (world(d), gen_mix, 0.2) for d in WORLD_DIRS}
 BIG_GROUPS = {group_name(d): (world(d), gen_mix, 0.2) for d in BIG_DIRS}
+# P3-PM2: the aimed cases (gen_kill) on four of the worlds
+KILL_DIRS = ['liverpool-689-auto', 'Roma-50-on', '222-1456-auto', 'Juventus-875-auto']
+KILL_GROUPS = {'m5-pm1-kill-' + group_name(d)[len('m5-pm1-'):]: (world(d), gen_kill, 0.05) for d in KILL_DIRS}
 
 
 def all_groups():
-    return {**GROUPS, **BIG_GROUPS}
+    return {**GROUPS, **BIG_GROUPS, **KILL_GROUPS}
 
 
 def machine_for(group):
