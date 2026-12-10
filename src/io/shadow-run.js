@@ -162,7 +162,7 @@ function sameReturn(kind, got, eax) {
 // (00911440) move the player through the same path code; so does action
 // (0093e8a0: runTo in most cases, plan_path in 0x1b1). The linesman and
 // referee runs (00972850, 00972ad0) move their official the same way.
-const PADDED_FNS = new Set(['00972850', '00972ad0', '008c6ef0', '00972f70', '008f5b80', '008c8340', '0090c0f0', '0090f7e0', '00911440', '0093e8a0']);
+const PADDED_FNS = new Set(['009498b0', '00972850', '00972ad0', '008c6ef0', '00972f70', '008f5b80', '008c8340', '0090c0f0', '0090f7e0', '00911440', '0093e8a0']);
 const PAD_OFFSETS = new Set([9, 10, 11, 0x12, 0x13]);
 // restart_positions (00961ea0) runs on a MATCH_TEAM and moves every player
 // of both squads through 008f5b80, so the padding of each of their

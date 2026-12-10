@@ -23,6 +23,7 @@ import groups_p2l as L                                # noqa: E402
 import groups_p3m1 as M1                              # noqa: E402
 import groups_p1m as P1M                              # noqa: E402
 import groups_p3e as E                                # noqa: E402
+import groups_p2l4 as L4                              # noqa: E402
 from unicorn import UC_HOOK_CODE                      # noqa: E402
 from machine import HEAP                              # noqa: E402
 
@@ -38,6 +39,8 @@ FNS = {
     0x0095e630: (0x00952300, 133, None),
     0x0095d900: (0x009515d0, 857, None),
     0x00962920: (0x009565c0, 1885, None),
+    0x009498b0: (0x00938f60, 3548, None),
+    0x008f7170: (0x008ecab0, 220, None),
 }
 RETURNS = dict(M1.RETURNS)
 RETURNS[P1M.QSORT] = None
@@ -637,6 +640,21 @@ def set_logger_m3(rec, r, p):
     M3.set_logger(rec, r, p)
 
 
+def set_ball_end(rec, ball, end):
+    """Move the ball's path end (+8) to tick end the way a real path would
+    look: never before its start (+4), and a longer path repeats its last
+    point (the ball at rest) rather than exposing stale entries."""
+    mc = rec.mc
+    start, old = mc.i32(ball + 4), mc.i32(ball + 8)
+    end = max(start, min(end, start + 990))
+    old = max(old, start)
+    if end > old:
+        last = mc.read(ball + 0x58 + 16 * (old - start), 16)
+        for k in range(old - start + 1, end - start + 1):
+            rec.put(ball + 0x58 + 16 * k, bytes(last))
+    rec.i32(ball + 8, end)
+
+
 def gen_celebrate(rec, r):
     """00962920: the scorer's team celebrates. Varies the replay byte, the
     gather switch (+0x6cd), who celebrates (+0x4241c, +0x42674, +0x42414,
@@ -705,10 +723,13 @@ def gen_celebrate(rec, r):
                 rec.i8(p + 0x388, 1)
     ball = mc.u32(m + 0x68)
     if P_(r, 0.5):
-        rec.i32(ball + 8, now + pick([-20, -9, -8, -7, 0, 5, 20]))
+        set_ball_end(rec, ball, now + pick([-20, -9, -8, -7, 0, 5, 20]))
         rec.i32(m + 0xbc, now + pick([-5, 7, 8, 9, 30, 200, 2000]))
     if P_(r, 0.03):
         rec.i8(t + 0x528, 0)               # no squad: the loop is skipped
+        # and the other side kicks off: 00961ea0 for a kicking team with no
+        # one to take the kick reads through a null player (P3-M10)
+        rec.i32(m + 0x5eb4, opp)
     if P_(r, 0.4):
         # P3-M6: steer into the fetch (behind by one, under 20 minutes left,
         # not a final) with the ball's path near the centre spot (a short kick)
@@ -730,7 +751,30 @@ def gen_celebrate(rec, r):
             rec.i32(ball + 0x60, pick([0, 0, 5, 30, 120]))     # height: the bounce's vertical speed in use
             rec.i32(m + 0xbc, now + pick([-5, 0, 7]))
         if P_(r, 0.5):
+            rec.i32(m + 0xbc, pick([0x7fffffff, 0x10000000]))
+        if P_(r, 0.5):
+            # the word before the MATCH, which the original never reads: a
+            # port reading it in place of +0xbc then takes another branch
             rec.i32(m - 0xbc, pick([0x7fffffff, 0x10000000]))
+        if P_(r, 0.5):
+            # P3-M10: a long kick from a ball off the ground (far from the
+            # centre spot, often in or by a goal): the points after the
+            # landing tick depend on the vertical speed 0095ac70 is given
+            pl, pw = mc.i32(ball + 0x20), mc.i32(ball + 0x24)
+            cx = mc.i32(ball + 0x28)
+            x = pick([r.randint(0, pw), cx + r.randint(-39, 39), pick([0, pw])])
+            y = pick([r.randint(-20, 0), r.randint(pl, pl + 20), r.randint(0, pl)])
+            rec.i32(ball + 4, now)
+            rec.i32(ball + 8, now)
+            rec.i32(ball + 0x58, x)
+            rec.i32(ball + 0x5c, y)
+            rec.i32(ball + 0x60, pick([r.randint(1, 26), r.randint(1, 26), r.randint(27, 200)]))
+            if mc.u16(m + 6) >= 0xd7 and P_(r, 0.6):
+                # a slow fetcher (+0x30 high: both paces low, held at 30
+                # from version 0xd7), so the kick takes 200 ticks or more
+                # and lands late enough for the vertical speed to show
+                for q in qs:
+                    rec.i32(q + 0x30, pick([60, 100, 150, 300]))
     if P_(r, 0.4):
         # reach exactly 749 (one below the cap): +0xb40 124 in a final with +0x94
         for p in r.sample(sq, min(len(sq), 4)):
@@ -739,6 +783,21 @@ def gen_celebrate(rec, r):
         rec.i32(m + 0x44, 3)
         rec.i8(t + 0x630, 0)
         rec.i8(m + 0x94, pick([0, 1]))
+    if qs and P_(r, 0.2):
+        # P3-M10: the corner run (ahead by one, no final, the manager's
+        # +0x8cc at most 2) with members close to q: their points reach
+        # past the touchline plus 50, the bound itself included
+        rec.i8(t + 4, 0)
+        rec.i8(t + 0x4ac, a + 1)
+        rec.i8(opp + 4, 0)
+        rec.i8(opp + 0x4ac, a)
+        rec.i32(g + 0x8cc, pick([0, 1, 2]))
+        rec.i32(m + 0x44, pick([0, 1, 2]))
+        for p in sq:
+            rec.i32(p + 0x64, pick([20, 30, 40, 60]))
+            rec.i32(p + 0xb40, 125)
+            v = mc.i32(p + 0x7c)
+            rec.i32(p + 0x7c, v + (v & 1))
     if P_(r, 0.5):
         for p in sq:                       # even pitch sizes: the bounds +50 are even
             for o in (0x7c, 0x78):
@@ -792,7 +851,209 @@ for _k in range(M1.nsamples(0x0095e630)):
     GROUPS[f'm4-p3m6-note-s{_k}'] = (snap(0x0095e630, _k), gen_note_edge, 0.2 / max(1, M1.nsamples(0x0095e630)))
 
 
-PADDED = {'00962920'}
+# -- P3-M10: the restart taker gets ready (009498b0) and 008f7170 ------------------
+
+BRANCH_BITS = 0x400 | 0x800 | 0x1000 | 0x2000 | 0x4000 | 0x8000 | 0x10000 | 0x20000
+
+
+def taker_logger(rec, r, p_on):
+    """A logger on the MATCH (as gen_celebrate's) with room for every draw."""
+    if not P_(r, p_on):
+        return
+    import groups_p3m3 as M3
+    w, m = rec.w, rec.w.match
+    buf = w.scratch
+    rec.i32(buf, M3.LOG_VT)
+    rec.i32(buf + 4, buf + 0x10)
+    rec.i32(buf + 8, r.choice([0, 1, r.randint(0, 40)]))
+    rec.i32(buf + 0xc, (SCRATCH - 0x10) // 4)
+    rec.i32(m + 0x427a8, buf)
+
+
+def gen_taker(rec, r):
+    """009498b0: the restart taker gets ready. On the M5 worlds of its real
+    calls (the sample's taker, now and then another man on the pitch):
+    the restart bits of MATCH +0x6c8 that pick the branch (0x1000, 0x10000,
+    0x400, 0x800, 0x2000, 0x4000, 0x8000) and bit 17, the version on
+    0xd1 / 0xd2 / 0xd3, the byte argument, the manager's +0x890, the
+    closing distance (team +0x570, +0xc68 bits, the manager's +0x884) set
+    so the figure 10 - d / 2 sits on 4 / 5 / 6 and on 19 / 20 / 21 against
+    20 less a draw below +0xc38 / MATCH +0xa0f48 + 1, the match record's
+    +0x19 and +0xb90, MATCH +0xa0d90 round the clamp, +0xc3c, +0xc4c and
+    +0xc50 (both headings' wraps and the -60 / 60 clamp), the restart spot
+    near the goal centre line, +0x48 either side of +0x80, the team's
+    +0x534 / +0x538 against the taker, and a logger."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.p2l2_mask = L.persons_of(w) + list(w.officials) + [q for t in w.teams for q in M1.squad(mc, t)]
+    p = w.call['ecx']
+    if P_(r, 0.25):
+        on = [q for t in w.teams for q in M1.squad(mc, t) if mc.u8(q + 0x8a6) == 1]
+        p = pick(on) if on else p
+    team = mc.u32(p + 0x6c)
+    g = mc.u32(team + 0x444)
+    quick = pick([0, 0, 1, 1, 2, 0x100])
+    f = mc.u32(m + 0x6c8)
+    if P_(r, 0.75):
+        f &= ~BRANCH_BITS
+        f |= pick([0x1000, 0x10000, 0x400, 0x800, 0x2000, 0x4000, 0x8000, 0, 0])
+        if P_(r, 0.3):
+            f |= pick([0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000])
+    if P_(r, 0.5):
+        f ^= 0x20000
+    if P_(r, 0.2):
+        f ^= 1                         # a bit next to the 0x400 test
+    rec.i32(m + 0x6c8, f)
+    if P_(r, 0.6):
+        rec.i16(m + 6, pick([0xd1, 0xd2, 0xd3]))
+    if g:
+        rec.i8(g + 0x890, pick([0, 0, 1]))
+    if P_(r, 0.7):
+        rec.i8(team + 0x570, pick([0, 0, 0, 1]))
+        c68 = mc.u32(p + 0xc68) & ~0xfc0000
+        c68 |= pick([0x800000, 0x800000, 0x40000, 0x80000, 0x100000, 0x200000, 0])
+        rec.i32(p + 0xc68, c68)
+        if g:
+            rec.i32(g + 0x884, pick([-22, -20, -18, 8, 9, 10, 11, 12, 13, 0, 20, 40]))
+    if P_(r, 0.5):
+        rec.i32(p + 0xc38, pick([0, 0, 5, 12, 40]))
+    if g and P_(r, 0.2):
+        # a figure below 5 capped by a big draw (above 20 less it): the cap's
+        # own test on 5 both ways
+        rec.i8(team + 0x570, 0)
+        rec.i32(p + 0xc68, mc.u32(p + 0xc68) & ~0xfc0000 | 0x800000)
+        rec.i32(g + 0x884, pick([10, 11, 12, 13]))
+        rec.i32(p + 0xc38, pick([40, 60]))
+    rc = mc.u32(p + 0xc60)
+    if rc and P_(r, 0.5):
+        rec.i8(rc + 0x19, pick([0, 1]))
+    if P_(r, 0.5):
+        rec.i32(p + 0xb90, pick([-5, -4, 0, 1, 15]))
+    if P_(r, 0.4):
+        rec.i32(m + 0xa0d90, pick([0, 1, 3, 100, 300, -1, -3, 600]))
+    if P_(r, 0.5):
+        rec.i32(p + 0xc3c, pick([0, 1, 2, 5, 14]))
+    if P_(r, 0.6):
+        c50 = pick([20, 20, 5, 1, r.randint(0, 25)])
+        rec.i32(p + 0xc50, c50)
+        rec.i32(p + 0xc4c, c50 + pick([-9, -8, -7, -1, 0, 1, 7, 8, 9, r.randint(-20, 20)]))
+    cx = mc.i32(p + 0x80)
+    if P_(r, 0.6):
+        rec.i32(m + 0x6e0, cx + pick([0, 0, 1, -1, 2, -2, 5, -5, r.randint(-300, 300)]))
+        rec.i32(m + 0x6e4, pick([r.randint(0, mc.i32(p + 0x78)), 0, mc.i32(p + 0x78), r.randint(-20, 20)]))
+    if P_(r, 0.4):
+        rec.i32(p + 0x48, cx + pick([-1, 0, 1, r.randint(-300, 300)]))
+    if P_(r, 0.3):
+        rec.i32(team + 0x538, pick([p, p, 0, mc.u32(team + 0x534)]))
+    if P_(r, 0.25):
+        # the heading from the spot one degree either side of the goal
+        # centre line (359 / 1) with no bend: the wrap test on 359 itself
+        side = mc.i32(p + 0x78) if mc.u8(p + 0x5b) else 0
+        dx = pick([1, -1, 2, -2, 3, -3])
+        rec.i32(m + 0x6e0, cx + dx)
+        rec.i32(m + 0x6e4, side + pick([1, -1]) * abs(dx) * pick([55, 57, 60, 70]))
+        c50 = pick([20, 5, 1])
+        rec.i32(p + 0xc50, c50)
+        rec.i32(p + 0xc4c, c50)
+    if P_(r, 0.3):
+        # the MATCH's kick record filled before (the 0x400 branch clears it)
+        for o in range(0x15c, 0x1a0, 4):
+            rec.i32(m + o, r.getrandbits(32))
+    taker_logger(rec, r, 0.25)
+    return M1.draws(rec, r, (F(0x009498b0), p, [quick]), 3)
+
+
+def gen_face(rec, r):
+    """008f7170 with every turn / snap byte: (x, y) near and away from the
+    goal centre line (headings near 0 / 360 for the wraps), +0xc4c / +0xc50
+    round small and wide differences, the byte arguments 0 / 1 / 2 and a
+    value whose low byte is 0."""
+    w, mc, m = rec.w, rec.mc, rec.w.match
+    pick = r.choice
+    rec.p2l2_mask = L.persons_of(w) + list(w.officials) + [q for t in w.teams for q in M1.squad(mc, t)]
+    on = [q for t in w.teams for q in M1.squad(mc, t)]
+    p = pick(on) if on and P_(r, 0.6) else w.call['ecx']
+    cx = mc.i32(p + 0x80)
+    x = cx + pick([0, 0, 1, -1, 2, -2, 3, -3, r.randint(-400, 400)])
+    y = pick([r.randint(0, mc.i32(p + 0x78)), 0, mc.i32(p + 0x78), r.randint(-50, 1300)])
+    c50 = pick([20, 20, 5, 1, r.randint(0, 25)])
+    rec.i32(p + 0xc50, c50)
+    rec.i32(p + 0xc4c, c50 + pick([-9, -2, -1, 0, 1, 2, 9, r.randint(-20, 20), r.randint(-120, 120)]))
+    if P_(r, 0.4):
+        rec.i8(p + 0x5b, pick([0, 1]))
+    if P_(r, 0.4):
+        rec.i32(p + 0x48, x + pick([0, 1, -1, r.randint(-30, 30)]))
+        rec.i32(p + 0x4c, y + pick([0, 1, -1, r.randint(-30, 30)]))
+    snap_ = pick([0, 1, 1, 2, 0x100])
+    turn = pick([0, 1, 1, 3, 0x100])
+    return [(F(0x008f7170), p, [x, y, snap_, turn])]
+
+
+def _function_ranges():
+    import bisect
+    rows = []
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'closure-4.1.5.tsv')) as fh:
+        for line in fh:
+            if line.startswith('#') or line.startswith('address'):
+                continue
+            c = line.rstrip('\n').split('\t')
+            if len(c) > 2 and c[2].isdigit():
+                rows.append((int(c[0], 16), int(c[2])))
+    rows.sort()
+    starts = [a for a, _ in rows]
+
+    def owner(eip):
+        i = bisect.bisect_right(starts, eip) - 1
+        if i >= 0 and eip < rows[i][0] + rows[i][1]:
+            return rows[i]
+        return None
+    return owner
+
+
+def guard_code_reads_wide(mc):
+    """groups_p2l4.guard_code_reads, with every engine function's own
+    jump tables allowed: a read of code from inside a function of the
+    closure is fine up to 0x1000 bytes past that function's end (the
+    taker's callees restart_move, kick_plan and action keep their tables
+    there, further than 0x1000 from the jumps)."""
+    from unicorn import UC_HOOK_MEM_READ
+    from unicorn.x86_const import UC_X86_REG_EIP
+    owner = _function_ranges()
+
+    def hook(uc, access, addr, size, value, _):
+        eip = uc.reg_read(UC_X86_REG_EIP)
+        if abs(addr - eip) <= 0x1000:
+            return
+        f = owner(eip)
+        if f and f[0] <= addr < f[0] + f[1] + 0x1000:
+            return
+        mc.fault = f'reads code memory {addr:#x} as data from eip {eip:#x}'
+        uc.emu_stop()
+    mc.uc.hook_add(UC_HOOK_MEM_READ, hook, begin=0x00401000, end=oracle_lib.IMAGE_LO - 1)
+
+
+class TakerSnap(SnapM4):
+    """SnapM4 with the wider code-read guard."""
+
+    def build(self):
+        keep = L4.guard_code_reads
+        L4.guard_code_reads = guard_code_reads_wide
+        try:
+            super().build()
+        finally:
+            L4.guard_code_reads = keep
+
+
+def taker_snap(k):
+    return type(f'TakerSnap_{k}', (TakerSnap,), {'FN': 0x009498b0, 'K': k})
+
+
+for _k in range(M1.nsamples(0x009498b0)):
+    GROUPS[f'm4-p3m10-taker-s{_k}'] = (taker_snap(_k), gen_taker, 1.5 / max(1, M1.nsamples(0x009498b0)))
+    GROUPS[f'm4-p3m10-face-s{_k}'] = (snap(0x009498b0, _k), gen_face, 0.6 / max(1, M1.nsamples(0x009498b0)))
+
+
+PADDED = {'00962920', '009498b0'}
 
 
 def write_real(fns):
@@ -830,7 +1091,8 @@ def write_real(fns):
                     # history records the path code writes (groups_p2l.mask_padding):
                     # both squads and the officials
                     mc = ck.machine(w, doc['world_ref'])
-                    mt = mc.u32(c['calls'][0]['ecx'] + 0x62c)
+                    this = c['calls'][0]['ecx']
+                    mt = mc.u32(this + (0x68 if fn == '009498b0' else 0x62c))   # a player's or a team's MATCH
                     who = [mc.u32(t + 0x4cc + 4 * j) for t in (mc.u32(mt + 0x88), mc.u32(mt + 0x8c))
                            for j in range(mc.u8(t + 0x528))]
                     who += [q for q in (mc.u32(mt + o) for o in (0x70, 0x74, 0x78)) if q]

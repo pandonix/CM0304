@@ -444,11 +444,43 @@
   // ---- placing the players --------------------------------------------------
 
   // 008f7170: face the player at (x, y) towards the goal centre line.
+  // `turn` (a byte) adds three times the 16-bit difference +0xc50 - +0xc4c
+  // to the heading, brought back into 0..359 once. `snap` (a byte) makes
+  // the player stand there from this tick: +0x24 / +0x34 the tick, the
+  // position moved back by the heading's ball-at-feet offset (+0x48 / +0x4c
+  // and +0x38 / +0x3c), the heading in +0x42, and the first history record
+  // rewritten to match (x, y, heading, +0xc set to 1).
+  const FEET = 0x00dbf120;           // per heading: x, y offsets, 0x3c bytes a heading
   function faceGoal(m, p, x, y, snap, turn) {
     const side = m.u8(p + 0x5b) === 0 ? 0 : m.i32(p + 0x78);
     m.w16(p + 0x50, P.angleTo(m, x, y, m.i32(p + 0x80), side));
-    if (turn) notReached('008f7170 with a turn');
-    if (snap) notReached('008f7170 snapping to the tick');
+    if ((turn & 0xff) !== 0) {
+      const d = (m.u16(p + 0xc50) - m.u16(p + 0xc4c)) & 0xffff;
+      m.w16(p + 0x50, m.u16(p + 0x50) + Math.imul(d, 3));
+      const h = m.i16(p + 0x50);
+      if (h < 0) m.w16(p + 0x50, h + 0x168);
+      else if (h > 0x167) m.w16(p + 0x50, h - 0x168);
+    }
+    if ((snap & 0xff) !== 0) {
+      const row = Math.imul(m.i16(p + 0x50), 0x3c);
+      const now = m.i32(m.u32(p + 0x68) + 0xb0);
+      m.w32(p + 0x34, now);
+      m.w32(p + 0x24, now);
+      const dx = m.i32((FEET + row) >>> 0);
+      const nx = (m.i32(p + 0x48) - dx) | 0;
+      m.w32(p + 0x38, nx);
+      m.w32(p + 0x48, nx);
+      m.w32(m.u32(p + 0x14), nx);
+      const row2 = Math.imul(m.i16(p + 0x50), 0x3c);
+      const ny = (m.i32(p + 0x4c) - m.i32((FEET + 4 + row2) >>> 0)) | 0;
+      m.w32(p + 0x3c, ny);
+      m.w32(p + 0x4c, ny);
+      m.w32(m.u32(p + 0x14) + 4, ny);
+      const h = m.u16(p + 0x50);
+      m.w16(p + 0x42, h);
+      m.w16(m.u32(p + 0x14) + 0x10, h);
+      m.w32(m.u32(p + 0x14) + 0xc, 1);
+    }
   }
 
   // 00911410 / 0090f700: place, then read the position back from the history.
@@ -964,7 +996,7 @@
     }
   }
 
-  const api = { chooseCaptain, start, restoreIsAway, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
+  const api = { faceGoal, chooseCaptain, start, restoreIsAway, stepArrayAppend, teamSetup, kickoffPositions, managerSetup, formationGrid, formationPoint, stadiumSetup, competitionKind,
     lineSlot, lineOf, NotReached, posFlag, kickoffWeight, roleIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMStart = api;
