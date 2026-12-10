@@ -670,3 +670,23 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 008ead70			src/core/outer-match.js attach	ported	4.1.5		P3-M7/M9: real + generated pass; no branches; mutation killed; read check and shadow pending	008e0460
 00982980			src/core/outer-match.js seedFrom	ported	4.1.5		P3-M7/M9: real + generated pass; no branches; mutation killed; read check and shadow pending	00974ad0
 009498b0		3548	src/core/restart-setup.js takerReady	ported	4.1.5	4199	P3-M10: 13 real + generated (logger cases incl.); 156/156 directions; gate 0xd2 K+-1 killed; mutation 606: 575 killed, 31 argued equivalent; read check 0 extra; shadow diffs all taker history padding, rule added (9 dumps replay OK), full rerun pending	00938f60
+008c1bb0		9	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_INCIDENT element ctor (vtable only), inline in build.js statsCtor; P1-B kickoff_compare stage start equal on 222 47/47 (P3-M12 ledger catch-up)	
+008c2740		9	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_PLAYER_STATS element ctor (vtable only), inline in build.js statsCtor; P1-B kickoff_compare (P3-M12)	
+008c37e0		100	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_TEAM_STATS ctor, inline in build.js statsCtor; P1-B kickoff_compare (P3-M12)	
+008cd960		21	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH person slot ctor (MATCH +0x204 array), inline in build.js matchCtor; P1-B kickoff_compare (P3-M12)	
+008f1380	MATCH_EVENT_HANDLER::MATCH_EVENT_HANDLER	110	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	inline in build.js matchCtor (RANDOM ctor, +0x3a980/+0x3a982); its load_config 008ef950 not ported (commentary table only, writes no engine state in the oracle); P1-B kickoff_compare (P3-M12)	
+008cd530		18	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_LINESMAN ctor, unpack.js VT.LINESMAN; P1-B kickoff_compare (P3-M12)	
+008cd8c0		18	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_REFEREE ctor, unpack.js VT.REFEREE; P1-B kickoff_compare (P3-M12)	
+008cd900		18	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	MATCH_STRETCHER_BEARER ctor, unpack.js VT.MANAGER_SLOT; P1-B kickoff_compare (P3-M12)	
+0095cb40		29	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	tactic-change header copy, unpack.js change log; P1-B kickoff_compare (P3-M12)	
+0095cbd0	PLAYER_TACTICS_CHANGE::vf2_0095cbd0	54	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	unpack.js change kind 2; P1-B kickoff_compare (P3-M12)	
+0095cc90	SUBSTITUTION::vf2_0095cc90	55	build.js/unpack.js/start.js	subsystem-verified	4.1.5	0	unpack.js change kind 4; P1-B kickoff_compare (P3-M12)	
+0095cc10		8	build.js/unpack.js/start.js	ported	4.1.5	0	unpack.js change kinds 3/5; no traced archive carries these kinds (rare_paths human-command)	
+0095cd30	PLAYER_INJURED::vf2_0095cd30	16	build.js/unpack.js/start.js	ported	4.1.5	0	unpack.js change kind 6; no traced archive carries this kind	
+0095e4c0		13	src/core/outer-match.js goal	ported	4.1.5	0	inline centreX in 008d6f00 (P3-M7/M11); status follows 008d6f00	
+0095e4d0		24	src/core/outer-match.js goal	ported	4.1.5	0	inline goalY in 008d6f00; status follows 008d6f00	
+00966390		11	src/core/outer-match.js goal	ported	4.1.5	0	inline timesMinus20 in 008d6f00; status follows 008d6f00	
+008d4a40		5044	src/core/outer-setup.js chooseKit	fn-verified	4.1.5	17500	P3-M12: whole-file mutation 597, every survivor killed or argued equivalent; read check 0 extra; no real samples or shadow calls exist (build-time only; the match reseeds its RANDOM at start, so build draws never reach the match); 186/206 directions, 20 dead (kit count clamped to >=2 by the world getter, implied dBg, loop exit)	008ca380
+008d15c0		265	src/core/outer-setup.js blueFamily	fn-verified	4.1.5	1250	P3-M12: whole-file mutation 597, every survivor killed or argued equivalent; read check 0 extra; no real samples or shadow calls exist (build-time only; the match reseeds its RANDOM at start, so build draws never reach the match); 36/36	008c7070
+008d16d0		119	src/core/outer-setup.js maroonFamily	fn-verified	4.1.5	1250	P3-M12: whole-file mutation 597, every survivor killed or argued equivalent; read check 0 extra; no real samples or shadow calls exist (build-time only; the match reseeds its RANDOM at start, so build draws never reach the match); 16/16	008c7180
+008d1750		93	src/core/outer-setup.js redFamily	fn-verified	4.1.5	1250	P3-M12: whole-file mutation 597, every survivor killed or argued equivalent; read check 0 extra; no real samples or shadow calls exist (build-time only; the match reseeds its RANDOM at start, so build draws never reach the match); 12/12	008c7200
