@@ -340,20 +340,25 @@
   // line (4/5 when a goal was scored), 3 over a touchline.
   function keepInPlay(m, b, px, py) {
     if ((~m.u32(m.u32(b + 0x54) + 0x6c8) & 0x200) !== 0) return 0;
-    const L = m.i32(b + 0x20), W = m.i32(b + 0x24);
+    // the length (+0x20) and width (+0x24) are read only where the
+    // original reads them
+    const L = () => m.i32(b + 0x20);
     const x = m.i32(px);
     const touch = edge => {
       m.w32(px, edge);
       if (m.i32(py) < 0) { m.w32(py, 0); return 1; }
-      if (L < m.i32(py)) { m.w32(py, L); return 2; }
+      const l = L();
+      if (l < m.i32(py)) { m.w32(py, l); return 2; }
       return 3;
     };
     if (x < 0) return touch(0);
+    const W = m.i32(b + 0x24);
     if (W < x) return touch(W);
-    if (m.i32(py) < 0 || L < m.i32(py)) {
+    if (m.i32(py) < 0 || L() < m.i32(py)) {
       const goal = m.i32(b + 0x3ef0) === 0 ? 0 : 3;
       if (m.i32(py) < 0) { m.w32(py, 0); return goal + 1; }
-      if (L < m.i32(py)) { m.w32(py, L); return goal + 2; }
+      const l = L();
+      if (l < m.i32(py)) { m.w32(py, l); return goal + 2; }
     }
     return 0;
   }
