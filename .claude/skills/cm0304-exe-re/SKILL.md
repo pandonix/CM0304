@@ -177,11 +177,14 @@ Open targets, in priority order:
 - 2026-12-04: Oracle and first verified port (plan M1): RNG, attribute chain,
   rolls, ball curve and integer square roots match the original on 10,000
   cases each. Corrections: RNG first draw after a twist, captain blend.
+- 2026-12-04: Match engine second pass: home advantage (venue modifier), foul
+  attempt, foul classes and the referee's card tables, cached attributes and
+  roll getters, RANDOM::get behaviour for n <= 0. Ported into the 2D demo.
+- 2026-12-04: Match recording: MATCH::pack/unpack, `match_<id>.pkm` archive
+  bundled into the save, re-simulation replay, "Save match to file".
 - 2026-12-04: Kick-off setup verified (plan M2 part 1): `setup_for_kickoff`,
   the functions it calls and `init_engine_constants` (34 in all) match the
   original (position pool, positions and penalty, cached values and rolls). Three more wrong-`this` calls found.
-- 2026-12-04: Match recording: MATCH::pack/unpack, `match_<id>.pkm` archive
-  bundled into the save, re-simulation replay, "Save match to file".
 - 2026-12-04: Match archive checked on a 4.1.5 Chinese save: ring buffers,
   archive ids and the `.pkm` header confirmed. 4.1.5 Chinese exe decompiled
   to `copy/re/cm0304-4.1.5-chs`: MATCH::pack order unchanged; person

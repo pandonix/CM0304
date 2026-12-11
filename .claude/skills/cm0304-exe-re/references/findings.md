@@ -40,6 +40,11 @@ Rules are paraphrased here. The decompiled C stays in `copy/re/`.
   2. Mask it to 31 bits: `y`.
   3. Return `(y * 2n) >> 32`, which is uniform in [0, n).
 - Unlike reference MT, it reads the state array from index 623 down to 0.
+- **Quirk (confirmed by the oracle):** the twist sets the read index to 625,
+  not 624. The next draw decrements it to 624 and reads the index cell
+  itself, so the first value after every twist (and after seeding) is the
+  tempered number 624. Each block therefore yields 625 draws: that constant,
+  then state[623] down to state[0].
 - `random_below(n)` (`009748c0`) is the wrapper used by game rules; there are 324 call sites.
 - Seeds come from `rand()` after `srand(time)`, reduced modulo a global.
   Network play compares "random index" values between server and client
@@ -282,6 +287,109 @@ two terms.
   (copied per player at kick-off, by shirt number up to 10 or above). The
   meaning of most fields is still open.
 
+- Correction to the accessor: the flag-selected modifiers are a **penalty**.
+  The function returns `max(1, curve − modifier)`. So the per-match variation
+  `+0xb34` (consistency) always makes a player worse, and `+0xb40`/`+0xb58`
+  (captain influence) work as bonuses because they enter with a minus sign.
+- Correction (confirmed by the oracle): with flag 0x100000 the result is
+  `((50 − w)·own + w·captain) / 50`, where `captain` is the **captain's own**
+  value for the same attribute and flags (without 0x100000) and `w` is the
+  captain's `+0xbfc`. The decompiler shows the recursive call on `this`;
+  the disassembly loads the captain into ecx (`008ee559`).
+- The penalty clamp is `[min(−10, ⌊(−10 − curve)/8⌋), max(10, ⌊(curve + 10)/8⌋)]`;
+  with flags 0xd000 the upper bound is at least `+0xb5c / 10`.
+
+### Ball flight curve (confirmed by the oracle)
+
+- A 0x4c-byte CURVE object steps a cubic Bezier by forward differencing in
+  1/16384 units: `0094c500` init (start, end, bend, steps), `0094bb80`
+  coefficients, `0094c7b0` one step, `0094bc60` next segment (the control
+  polygon is reflected about the end point). Bend 0 is a straight line.
+  The control points sit at a third and two thirds of the way, pushed
+  sideways by 4/3 of the bend.
+- `008c64d0` is the rounded length of a vector (11-bit restoring square
+  root of dx² + dy² as uint32); `008c6560` the rounded square root of a
+  uint32.
+
+### Cached attributes and contests (confirmed)
+
+- `refresh_cached_attributes` (`008f8390`) calls `attribute_with_modifiers`
+  once per attribute and caches the result on the MATCH_PLAYER, e.g. finishing
+  `+0xbc4`, heading `+0xbe8`, long shots `+0xc0c`, crossing `+0xbc0`, passing
+  `+0xbbc`, tackling `+0xbdc`, decisions `+0xb90`, reflexes `+0xbe4`, handling
+  `+0xbe0`, penalties `+0xc14`, set pieces `+0xc10`, strength `+0xbb8`
+  (curve "/2 + 10"), dirtiness `+0xbc8` (raw), aggression `+0xbb4`. Finishing
+  uses the "×2" curve, decisions "×3/2".
+- In-match contests roll on the cached values: small getters such as
+  `roll_finishing` (`008e9960`) return `rand(cached + 2)`; the engine compares
+  one roll against another (or against a fixed `rand(n)`).
+- `RANDOM::get(n)` multiplies a 31-bit draw by `2n` and keeps the high word:
+  for n > 0 it returns 0..n−1, for n = 0 always 0, for n < 0 a value in
+  n..−1 (never 0). Several card rolls rely on this, because their size goes
+  to zero or below for strict referees.
+
+### Home advantage (code-only, structure confirmed)
+
+- `MATCH_TEAM::create_squad` (`00958510`; the constructor is `00959160`) sets
+  flag `+0x26` = "this is the home team": the team `MATCH_STADIUM::setup`
+  (`00959310`) returns as playing at its own ground, none at a neutral venue (used
+  that way by the team-mentality code, which raises the home side one notch).
+- At kick-off (`setup_for_kickoff`) every player gets a venue value `+0xb38`;
+  the accessor subtracts `round(b38 / 40)` from the cached value (flags with
+  0x4000 or 0x100: technical and mental attributes, not pace, acceleration,
+  strength or stamina):
+  - home player: `b38 = −40 − crowd term`, where the crowd term grows with the
+    attendance relative to capacity (thousands of spectators + 50, times the
+    fill ratio and the home share). A full ground of ~38,000 gives about −120,
+    a bonus of about 3 cached points.
+  - away player: `b38 = max(0, (40 − p)·3 − away fan share % − q²/10)`; `p` is
+    one of the person attributes at `+0x364` (1–20, default 10) and `q` the
+    player byte at `+0x818`. About +60 to +80, a penalty of about 2 points.
+  - A separate branch (match flag `+8`) uses club reputation instead: the
+    lower-reputation home side gets up to +20 (bonus), the away side −5 to −30.
+- The referee does not favour the home side: `judge_challenge` has a "same team
+  as the referee" branch, but the referee's team field is never set.
+
+### Fouls and cards (code-only, structure confirmed)
+
+- Foul attempt (`00911840`, the tackling code): only when the tackler fails a
+  decisions roll (`rand(decisions + 5) == 0`); then foul if
+  `rand(40 + (one-on-one ? rand(decisions + 5)·10 : 0)) < severity`. The
+  severity function (`008fda10`) rolls on dirtiness (plus `rand(5)` far from
+  the player's own goal) and holds back booked players unless they fail another
+  decisions roll. Its exact return value is lost in the decompilation.
+- `choose_foul_type` (`00904030`) picks a foul class from the angle between
+  the two players' headings, a severity roll `rand((yellows + 1)·1000) < severity`,
+  a sliding-tackle flag (`+0x8af`) and strength rolls:
+  severe + head-on → 0x1f7; severe + sliding → 0x1fa; sliding → 0x1f9;
+  from behind (headings within 60°) → 0x1f5 or 0x1f8 (coin flip);
+  victim away from the ball → 0x1f6 if `rand(30) < rand(strength + 2)`;
+  otherwise 0x1f9 if `rand(20) < rand(strength + 2)`, else 0x1f8.
+  `foul_type_severity` (`008eb4e0`) maps the classes to injury severities
+  (103 … 500).
+- `judge_challenge` (`008be440`): per call the referee draws
+  `b = rand(L)/4 − 5`, where `L` is one of the official's 1–20 person
+  attributes (`MATCH_PERSON +0x35c`, default 10). So `b` is usually −5 … −1.
+  Higher `b` = more lenient. For each class there is a "not seen" roll, then
+  red / yellow / warning rolls, for example (no previous cards):
+  - 0x1f8: missed 1/((10−b)·2); red 1/(900b + 5000); yellow 1/(b + 10 + 20·yellows);
+    otherwise warning with chance 1 − 1/(5·yellows + 2).
+  - 0x1f9: missed 1/(7 − b/2); yellow only when `(b + yellows + 1)·50` is 0 (b = −1);
+    otherwise mostly no card.
+  - 0x1f7: red unless `rand(b + 2)` is 0, which needs b ≥ −1.
+  - When the victim was through on goal (`00904430`), 0x1f5/0x1f8 become red
+    with chance 1 − 1/(10 − b).
+  - Non-foul challenges can be called as fouls by mistake (separate small rolls).
+- Card codes: 1 warning (sets `+0xaa1`; a later warning-level card on the same
+  player becomes a yellow; the flag is only cleared at kick-off), 2 yellow
+  (second yellow sends off), 3 straight red, 4 red for denying a goal chance.
+  `apply_referee_decision` (`008cf240`) applies them; `book` (`00904720`) adds
+  a yellow.
+- The referee whistles through `MATCH_REFEREE::whistle` (`008bce60`), storing
+  offender `+0x88`, victim `+0x8c`, type `+0x90`, card `+0x98`, position
+  `+0xa4/+0xa8`. A foul whose position is inside the penalty area becomes a
+  penalty.
+
 ### Kick-off setup (confirmed by the oracle, 2026-12-04)
 
 Ported and compared with the original on 10,000 cases (plan M2, part 1).
@@ -339,10 +447,14 @@ Ported and compared with the original on 10,000 cases (plan M2, part 1).
 
 ### Not yet found
 
-- Shot, save and goal resolution; tackle and foul rolls; card thresholds; the
-  home-advantage mechanism. Trace callers of `attribute_with_modifiers` by
-  attribute (finishing 14 + one-on-ones 31 + reflexes 33 → shots; tackling 21,
-  dirtiness 54, aggression 58 → fouls).
+- Shot and save resolution is physical: the kick code (`009234a0`, with case
+  labels per kick type) computes an aim error inversely proportional to the
+  attribute (for penalties `6480 / (20·penalties)` plus `rand(−20, 20)`), and
+  the ball flight and keeper reaction follow from geometry (reflexes roll
+  `rand(reflexes + 2)` × a reach value against the shot). Porting it needs the
+  ball model and the `.mdt` tables, so the 2D demo keeps its xG model.
+- What `+0x364` and `+0x818` are (a person attribute and a player byte), and
+  the meaning of the referee's attribute behind `+0x35c`.
 
 ### Main loop, time and units (confirmed in the emulator, 2026-12-05)
 

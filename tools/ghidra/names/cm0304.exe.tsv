@@ -42,6 +42,20 @@ address	namespace	name	kind	source
 008ee170	MATCH_PLAYER	attribute_with_modifiers	function	user
 008edf90	MATCH_PLAYER	roll_by_rating	function	user
 009598d0	MATCH	init_engine_constants	function	user
+008f8390	MATCH_PLAYER	refresh_cached_attributes	function	user
+008e9960	MATCH_PLAYER	roll_finishing	function	user
+008e9970	MATCH_PLAYER	roll_tackling	function	user
+008e9980	MATCH_PLAYER	roll_heading	function	user
+008e99d0	MATCH_PLAYER	roll_long_shots	function	user
+008c3470	MATCH_PLAYER	roll_reflexes	function	user
+008c0020	MATCH_PERSON	init_from_person	function	user
+00958510	MATCH_TEAM	create_squad	function	user
+008bce60	MATCH_REFEREE	whistle	function	user
+008be440	MATCH_REFEREE	judge_challenge	function	user
+008eb4e0	MATCH	foul_type_severity	function	user
+008cf240	MATCH	apply_referee_decision	function	user
+00904030	MATCH_PLAYER	choose_foul_type	function	user
+00904720	MATCH_PLAYER	book	function	user
 # Ball flight curve and integer square roots (verified against the original in tools/match-oracle).
 0094c500	CURVE	init	function	user
 0094bb80	CURVE	coefficients	function	user
@@ -49,14 +63,6 @@ address	namespace	name	kind	source
 0094c7b0	CURVE	step	function	user
 008c6560		isqrt32	function	user
 008c64d0		vector_length	function	user
-# Kick-off setup (verified against the original in tools/match-oracle).
-008cc730	MATCH_PERSON	alloc_position_history	function	user
-008c6080	MATCH	angle_to	function	user
-008bba10	MATCH_PERSON	place_at	function	user
-008bccc0	MATCH_PERSON	init_for_match	function	user
-008f8280	MATCH_PLAYER	apply_tactic_role	function	user
-008ea2a0	MATCH_PLAYER	order_positions	function	user
-008ea390	MATCH_PLAYER	update_position_penalty	function	user
 008d04d0	MATCH	pack	function	user
 008dde10	MATCH	unpack	function	user
 00717f00		pack_attribute_block	function	user
@@ -67,7 +73,13 @@ address	namespace	name	kind	source
 007d6e10	MATCH_STATS_MANAGER	add_match	function	user
 005ab360	MATCH_SESSION	rebuild_match	function	user
 0059f8c0	MATCH_CONTROLS_PANEL	save_match_to_file	function	user
-008c0020	MATCH_PERSON	init_from_person	function	user
+008cc730	MATCH_PERSON	alloc_position_history	function	user
+008c6080	MATCH	angle_to	function	user
+008bba10	MATCH_PERSON	place_at	function	user
+008bccc0	MATCH_PERSON	init_for_match	function	user
+008f8280	MATCH_PLAYER	apply_tactic_role	function	user
+008ea2a0	MATCH_PLAYER	order_positions	function	user
+008ea390	MATCH_PLAYER	update_position_penalty	function	user
 008d88f0	MATCH	simulate	function	user
 008d7b40	MATCH	start	function	user
 008de850	MATCH	MATCH	function	user
@@ -115,4 +127,3 @@ address	namespace	name	kind	source
 0094c4e0	MATCH_BALL	last_tick	function	user
 0094cbb0	MATCH_BALL	plot_bounce	function	user
 0094e980	MATCH_BALL	plot_kick	function	user
-00958510	MATCH_TEAM	create_squad	function	user
