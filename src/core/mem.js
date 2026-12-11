@@ -102,15 +102,19 @@
     }
 
     // -- access ---------------------------------------------------------------
-    u8(a) { const s = this.seg(a, 1); return s.bytes[(a >>> 0) - s.base]; }
+    // Each access tries the heap first, inline (P5-A3: the engine spends
+    // about a fifth of a match in these; the inline check took 222/1051 from
+    // 9.9 to 8.6 s). Anything outside the heap goes through seg() as before,
+    // so the bytes read and the errors thrown are the same.
+    u8(a) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o < h.bytes.length) return h.bytes[o]; const s = this.seg(a, 1); return s.bytes[a - s.base]; }
     i8(a) { return (this.u8(a) << 24) >> 24; }
-    u16(a) { const s = this.seg(a, 2); return s.view.getUint16((a >>> 0) - s.base, true); }
-    i16(a) { const s = this.seg(a, 2); return s.view.getInt16((a >>> 0) - s.base, true); }
-    u32(a) { const s = this.seg(a, 4); return s.view.getUint32((a >>> 0) - s.base, true); }
-    i32(a) { const s = this.seg(a, 4); return s.view.getInt32((a >>> 0) - s.base, true); }
-    w8(a, v) { const s = this.seg(a, 1); s.bytes[(a >>> 0) - s.base] = v; }
-    w16(a, v) { const s = this.seg(a, 2); s.view.setUint16((a >>> 0) - s.base, v & 0xffff, true); }
-    w32(a, v) { const s = this.seg(a, 4); s.view.setUint32((a >>> 0) - s.base, v >>> 0, true); }
+    u16(a) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 2 <= h.bytes.length) return h.view.getUint16(o, true); const s = this.seg(a, 2); return s.view.getUint16(a - s.base, true); }
+    i16(a) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 2 <= h.bytes.length) return h.view.getInt16(o, true); const s = this.seg(a, 2); return s.view.getInt16(a - s.base, true); }
+    u32(a) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 4 <= h.bytes.length) return h.view.getUint32(o, true); const s = this.seg(a, 4); return s.view.getUint32(a - s.base, true); }
+    i32(a) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 4 <= h.bytes.length) return h.view.getInt32(o, true); const s = this.seg(a, 4); return s.view.getInt32(a - s.base, true); }
+    w8(a, v) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o < h.bytes.length) { h.bytes[o] = v; return; } const s = this.seg(a, 1); s.bytes[a - s.base] = v; }
+    w16(a, v) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 2 <= h.bytes.length) { h.view.setUint16(o, v & 0xffff, true); return; } const s = this.seg(a, 2); s.view.setUint16(a - s.base, v & 0xffff, true); }
+    w32(a, v) { a >>>= 0; const h = this.heap, o = a - h.base; if (o >= 0 && o + 4 <= h.bytes.length) { h.view.setUint32(o, v >>> 0, true); return; } const s = this.seg(a, 4); s.view.setUint32(a - s.base, v >>> 0, true); }
     // Fill n bytes (rep stosd / memset in the original).
     fill(a, n, v = 0) {
       for (let i = 0; i < n; i++) this.w8(a + i, v);
