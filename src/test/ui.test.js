@@ -354,3 +354,22 @@ test('real thin_border_normal.pcx: 50 x 50 grey shade map', { skip }, () => {
   assert.ok(grey(25, 0) > 0x80 && grey(25, 49) < 0x80 && grey(49, 25) < 0x80);
   for (let i = 0; i < pic.px.length; i += 3) assert.strictEqual((pic.px[i + 1] - pic.px[i + 2] - 1) & 0xff, 0xff);
 });
+
+// Copyright guard: the placeholder lines are our own words. None may equal
+// (tags and punctuation aside) a line of the original
+// events.cfg, which is read from copy/ and never written here.
+test('placeholder lines are not original lines', { skip }, () => {
+  const buf = fs.readFileSync(path.join(DATA, 'match events', 'events.cfg'));
+  const ev = C.parseEventsCfg(buf.toString('utf16le').replace(/^﻿/, ''));
+  const bare = t => String(t || '').replace(/<[^>]*>/g, '').replace(/[\s!！.。,，:：|]/g, '');
+  const orig = new Set();
+  for (const k of Object.keys(ev)) for (const lang of Object.values(ev[k].langs || {})) for (const v of lang)
+    for (const t of [v.ingame, v.report]) for (const part of String(t || '').split('|')) { const b = bare(part); if (b) orig.add(b); }
+  const hits = [];
+  for (const [k, lines] of Object.entries(C.PLACEHOLDER)) for (const t of lines) {
+    const b = bare(t);
+    if (orig.has(b)) hits.push(k + ': ' + t);
+  }
+  assert.ok(orig.size > 1000);
+  assert.deepStrictEqual(hits, []);
+});
