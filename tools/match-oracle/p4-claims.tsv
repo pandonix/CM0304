@@ -64,3 +64,5 @@ startWorker (wrap: commands.prefetch)	src/ui/engine-driver.js	P6-I1	one method o
 sameThread (prefetch)	src/ui/commands.js	P6-I1	the same on the calling thread
 standalone (tags)	src/build_pages.py	P6-H2	optional tags=(name, text): data-build tags inlined as scripts run where they stand; fails if a data-build tag is left (no change to --new-matches output)
 main (--play), play	src/build_pages.py	P6-H2	dist/cm0304-play.html: play.html with play-data.js and play-pool.js inlined
+rows (008ef950, 008ef780, 008ef6d0, 008ea0c0)	tools/match-oracle/port-ledger.tsv	P7-T	load_config and its helpers
+notes (UI/commentary rows)	tools/match-oracle/deferred-m5.tsv	P7-T	per-function status of the commentary class

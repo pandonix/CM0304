@@ -3,32 +3,32 @@
 # Columns: address, bytes, name, 4.1.0 diff, class, needed for archive-in acceptance, reproduced by, reason.
 # Source: P3-M12 classification. Addresses and names only. Reopen per plan section 9.1 S1.
 address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
-008ecb60	8094		changed	UI/commentary	no		match-session
+008ecb60	8094		changed	UI/commentary	no	not ported (P7-T: text builder through the game formatter; docs/commentary-text.md §4); src/ui/commentary.js format is the read-code stand-in	match-session
 005aec90	6782		changed	UI/commentary	no	src/io/highlights.js create (P3-UI5; lists equal the original on 222-1051/1062/1456, highlights_oracle.py)	match-session
-008ef950	6218	MATCH_EVENT_HANDLER::load_config	changed	UI/commentary	no (runs in MATCH ctor; events.cfg table: commentary variants only, own RANDOM +0x413d4)		every match: unpack (before the trace starts)
-00969b70	1352		changed	UI/commentary	no		match-session
+008ef950	6218	MATCH_EVENT_HANDLER::load_config	changed	UI/commentary	no (runs in MATCH ctor; events.cfg table: commentary variants only, own RANDOM +0x413d4)	src/io/event-config.js loadConfig (P7-T; original run in Unicorn, 728/728 records equal; ported, not yet fn-verified)	every match: unpack (before the trace starts)
+00969b70	1352		changed	UI/commentary	no	not ported (P7-T: formation text for <fm>, only from 008ecb60)	match-session
 008eadd0	791		changed	UI/commentary	no	src/core/incidents.js importance (P3-UI5; via 005aec90 lists)	match-session
 008d6a00	734		changed	UI/commentary	no	src/core/incidents.js stoppageKind (P3-UI5; via 005aec90 lists)	match-session
-005b0ac0	576	MATCH_SESSION::calculate_incidents	same	UI/commentary	no		match-session
-005adf60	356	MATCH_SESSION::play_match_to_time	same	UI/commentary	no		match-session
-005a5fd0	346	MATCH_KEY_INCIDENT::vf1_005a5fd0	same	UI/commentary	no		pack
-005a6130	343	MATCH_KEY_INCIDENT::vf2_005a6130	same	UI/commentary	no		match-session
-005ae540	305	MATCH_SESSION::show_match_seeds_error	same	UI/commentary	no		match-session
-005a6c50	269		same	UI/commentary	no		match-session
-008ef780	269		same	UI/commentary	no		events-config
-008ea130	188		same	UI/commentary	no		match-session
-008ea1f0	166		same	UI/commentary	no		match-session
-005ac750	164	MATCH_SESSION::rebuild_match	changed	UI/commentary	no		match-session
-008c3660	133		same	UI/commentary	no		called-from-outside-engine
-008ef6d0	111		same	UI/commentary	no		events-config
-008ea0c0	110		same	UI/commentary	no		events-config
+005b0ac0	576	MATCH_SESSION::calculate_incidents	same	UI/commentary	no	no JS counterpart needed (P7-T: session driver; the JS drivers play once; cross-check messages only)	match-session
+005adf60	356	MATCH_SESSION::play_match_to_time	same	UI/commentary	no	no JS counterpart needed (P7-T: session play-to-time with a random-index cross-check)	match-session
+005a5fd0	346	MATCH_KEY_INCIDENT::vf1_005a5fd0	same	UI/commentary	no	not in a match (P7-T: key-incident write; session save)	pack
+005a6130	343	MATCH_KEY_INCIDENT::vf2_005a6130	same	UI/commentary	no	not in a match (P7-T: key-incident read; session load)	match-session
+005ae540	305	MATCH_SESSION::show_match_seeds_error	same	UI/commentary	no	no JS counterpart needed (P7-T: error message only)	match-session
+005a6c50	269		same	UI/commentary	no	src/io/highlights.js (P7-T note: MATCH_KEY_INCIDENT ctor; the fields highlights.js fills)	match-session
+008ef780	269		same	UI/commentary	no	src/io/event-config.js (P7-T; list clear, via 008ef950)	events-config
+008ea130	188		same	UI/commentary	no	not in a match (P7-T: event record write)	match-session
+008ea1f0	166		same	UI/commentary	no	not in a match (P7-T: event record read)	match-session
+005ac750	164	MATCH_SESSION::rebuild_match	changed	UI/commentary	no	no JS counterpart needed (P7-T: rebuild MATCH from the archive; the JS builds from the .pkm)	match-session
+008c3660	133		same	UI/commentary	no	nothing to port (P7-T: MATCH_STATS destructor)	called-from-outside-engine
+008ef6d0	111		same	UI/commentary	no	src/io/event-config.js (P7-T; record constructor, via 008ef950)	events-config
+008ea0c0	110		same	UI/commentary	no	src/io/event-config.js (P7-T; variant constructor, via 008ef950)	events-config
 008ea8f0	61		same	UI/commentary	no	src/core/incidents.js goalEvent (P3-UI5; via 005aec90 lists)	match-session
-008c3ab0	60		same	UI/commentary	no		called-from-outside-engine
-005a6290	58		same	UI/commentary	no		match-session
+008c3ab0	60		same	UI/commentary	no	nothing to port (P7-T: pointer-array append outside the engine)	called-from-outside-engine
+005a6290	58		same	UI/commentary	no	nothing to port (P7-T: empties a list of lists)	match-session
 008ea810	50		same	UI/commentary	no	src/core/incidents.js mergeStop (P3-UI5; via 005aec90 lists)	match-session
-005a5ec0	48	MATCH_INCIDENT_EVENTS::vf1_005a5ec0	same	UI/commentary	no		pack
-008d24b0	23		changed	UI/commentary	no		match-session
-009827a0	17		same	UI/commentary	no		called-from-outside-engine
+005a5ec0	48	MATCH_INCIDENT_EVENTS::vf1_005a5ec0	same	UI/commentary	no	not in a match (P7-T: incident-events read)	pack
+008d24b0	23		changed	UI/commentary	no	not ported (P7-T: clock seconds for the report prefix of 008ecb60; not called while playing)	match-session
+009827a0	17		same	UI/commentary	no	nothing to port (P7-T: DATA_STREAM_CLIENT destructor)	called-from-outside-engine
 008f5080	1033	MATCH_PLAYER::vf1_008f5080	same	before: archive write	no		pack
 0095d060	885	MATCH_TEAM::vf1_0095d060	same	before: archive write	no		pack
 008dabe0	848	MATCH::pack	changed	before: archive write	no		pack
