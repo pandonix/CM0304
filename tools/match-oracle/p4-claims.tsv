@@ -62,3 +62,5 @@ compose: prematch (new option)	src/io/compose.js	P6-I1	pre-match team instructio
 workerMain (init)	src/ui/engine-driver.js	P6-I1	init with world.compose (a new-match spec): the worker builds the world itself (src/io/new-match.js buildDoc) and plays it
 startWorker (wrap: commands.prefetch)	src/ui/engine-driver.js	P6-I1	one method on driver.commands: ask the worker for frames (stop rows ahead of a paused screen)
 sameThread (prefetch)	src/ui/commands.js	P6-I1	the same on the calling thread
+standalone (tags)	src/build_pages.py	P6-H2	optional tags=(name, text): data-build tags inlined as scripts run where they stand; fails if a data-build tag is left (no change to --new-matches output)
+main (--play), play	src/build_pages.py	P6-H2	dist/cm0304-play.html: play.html with play-data.js and play-pool.js inlined

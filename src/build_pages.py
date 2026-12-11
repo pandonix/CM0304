@@ -1,10 +1,15 @@
 """Standalone pages (P6-H1): one HTML file that opens by double-click.
 
     python3 -I src/build_pages.py --new-matches [--out dist/cm0304-new-matches.html]
+    python3 -I src/build_pages.py --play [--out dist/cm0304-play.html]
 
 --new-matches: the ten new matches composed from the original saves (P6-N1,
 copy/engine-worlds/new-index.js and new-1.js .. new-10.js), listed by the
 match picker and played live by the JS engine on the match screen.
+
+--play (P6-H2): the play page (src/play.html) with P6-I1's new matches built
+in the page: pick two clubs and a side, set the tactics, play, change at a
+stop, full time.
 
 How a page becomes standalone (standalone() below, for any page of src/
 written like index.html):
@@ -46,13 +51,22 @@ def stored_script(src, text):
     return '<script type="text/x-cm-inline" data-src="%s">\n%s\n</script>\n' % (src.replace('"', '&quot;'), body)
 
 
-def standalone(page, out, inline=(), data_dir=build.DEFAULT_DATA, skin='ter', version=None, title=None):
+def page_script(text):
+    """A script run where it stands (escaped as stored_script)."""
+    return '<script>\n%s\n</script>' % text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
+
+
+def standalone(page, out, inline=(), data_dir=build.DEFAULT_DATA, skin='ter', version=None, title=None, tags=()):
     """Write `page` (a file of src/, e.g. 'index.html') to `out` as one file.
 
     inline: (src, text) pairs, src as the page's loader names the script
     (e.g. '../copy/engine-worlds/index.js'), text the script itself. They are
     run on request (CMInline.run), never fetched. The page's loader must call
-    CMInline.run first (index.html loadScripts). Returns the output's size."""
+    CMInline.run first (index.html loadScripts).
+    tags: (name, text) pairs for the page's other data tags,
+    <script src="..." data-build="<name>"></script>, which the page needs
+    when it starts (play.html: play, pool): each is replaced by its script,
+    run where it stands. Returns the output's size."""
     data, assets, renders = build.load_page_data(data_dir, skin, version)
     full = build.full_page_data(data, assets, data_dir)
     html = open(os.path.join(HERE, page), encoding='utf-8').read()
@@ -63,6 +77,14 @@ def standalone(page, out, inline=(), data_dir=build.DEFAULT_DATA, skin='ter', ve
     # the helper first among the page's scripts, the stored scripts at the end of <head>
     html = html.replace('<!-- build:render', '<script src="ui/inline.js"></script>\n<!-- build:render', 1)
     html = build.inline_page(html, full, renders, build.engine_bundle())
+    for name, text in tags:
+        tag = re.compile(r'<script src="[^"]*" data-build="%s"></script>' % re.escape(name))
+        html, n = tag.subn(lambda m: page_script(text), html, count=1)
+        if n != 1:
+            build.fail('%s has no data-build="%s" tag' % (page, name))
+    left = re.findall(r'<script src="[^"]*" data-build="[^"]*"></script>', html)
+    if left:
+        build.fail('%s: data still loaded by path in the standalone page: %s' % (page, ', '.join(left)))
     stored = ''.join(stored_script(src, text) for src, text in inline)
     i = html.index('</head>')
     html = html[:i] + stored + html[i:]
@@ -164,17 +186,47 @@ def new_matches(out, data_dir, skin, version):
         os.path.relpath(out, ROOT), size / 1048576, len(index['matches']), len(inline)))
 
 
+PLAY_DATA = os.path.join(build.BUILD_DIR, 'play-data.js')
+PLAY_POOL = os.path.join(build.BUILD_DIR, 'play-pool.js')
+
+
+def play(out, data_dir, skin, version):
+    """dist/cm0304-play.html: the play page (play.html) with P6-I1's pool of
+    new matches. Everything it starts with is in the page (tags): the play
+    screens' data (play-gen.js) and the pool (play_pool.js: clubs, pairs,
+    archives, the pre-match world). The engine bundle (with io/new-match.js,
+    compose.js, kickoff-build.js) builds the chosen match in a worker made
+    from a Blob, or on the page's thread. Nothing is loaded later, so the
+    page needs no stored scripts."""
+    if not os.path.exists(PLAY_DATA):
+        build.fail('missing %s (node src/ui/play-gen.js)' % PLAY_DATA)
+    if not os.path.exists(PLAY_POOL):
+        import subprocess
+        print('no %s: running tools/match-oracle/play_pool.js' % os.path.relpath(PLAY_POOL, ROOT))
+        subprocess.run(['node', os.path.join(ROOT, 'tools', 'match-oracle', 'play_pool.js')], check=True, cwd=ROOT)
+        if not os.path.exists(PLAY_POOL):
+            build.fail('play_pool.js did not write %s' % PLAY_POOL)
+    tags = [(name, open(p, encoding='utf-8').read()) for name, p in (('play', PLAY_DATA), ('pool', PLAY_POOL))]
+    size = standalone('play.html', out, (), data_dir, skin, version, tags=tags)
+    print('wrote %s (%.1f MB): play page, %s' % (os.path.relpath(out, ROOT), size / 1048576,
+          ', '.join('%s %.1f MB' % (n, len(t.encode('utf-8')) / 1048576) for n, t in tags)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--new-matches', action='store_true', help='dist/cm0304-new-matches.html (P6-N1 worlds)')
+    ap.add_argument('--play', action='store_true', help='dist/cm0304-play.html (the play page, P6-I1 new matches)')
     ap.add_argument('--data', default=os.environ.get('CM0304_DATA', build.DEFAULT_DATA))
     ap.add_argument('--skin', default='ter')
     ap.add_argument('--version', default=None)
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
-    if not args.new_matches:
-        ap.error('name a page: --new-matches')
-    new_matches(args.out or os.path.join(ROOT, 'dist', 'cm0304-new-matches.html'), args.data, args.skin, args.version)
+    if args.new_matches == args.play:
+        ap.error('name one page: --new-matches or --play')
+    if args.play:
+        play(args.out or os.path.join(ROOT, 'dist', 'cm0304-play.html'), args.data, args.skin, args.version)
+    else:
+        new_matches(args.out or os.path.join(ROOT, 'dist', 'cm0304-new-matches.html'), args.data, args.skin, args.version)
 
 
 if __name__ == '__main__':
