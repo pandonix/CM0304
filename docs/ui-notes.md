@@ -252,3 +252,14 @@ XML 的 `<layout kind=...>` 在 exe 里是 LAYOUT_ATTACHMENT 的子类。规则�
 - 点球大战列表和“Penalty Shoot-out”标签的位置；+0x50 位 0x10（35 码点球）。
 - 加时里帧驱动的 `st.half` 回到 1（加时状态又有 0x40），只影响用 `half` 的地方（活动区域的时段下标等），本轮未改。
 - 构建数据里事件的数值叫 `bytes`（`gen-data.js`），解析器里叫 `fields`。`match-screen.js` 的 keyOf 和节奏回调里的 flag3 只读 `def.fields`，在页面里总是假（不影响 Node 测试）。flashCommentary 两种都读。
+
+## 13. 战术界面与单场比赛页（P6-T1，2026-12-11）
+
+依据：原版在网页模拟器里的战术界面（`copy/web-ref/index.md` §14，截图 `copy/web-ref/t1/`）和 `data/screens/tactics.xml`、`panels/team_selection.xml`、`team_instructions.xml`、`team_sp_instructions.xml`。页面 `src/play.html`，代码 `src/ui/play*.js`、`tactics-model.js`、`tactics-screen.js`。
+
+- **数据**：`node src/ui/play-gen.js` 在 `src/build.py` 之后运行，把上面四份 XML、`data/tactics/*.tac` 的名字（快速读取菜单）、这些界面用到的 .ltf 中文、球队池写进 `copy/ui-build/play-data.js`。球队池优先取 P6-N1 的 `copy/new-matches/pool.json`（每队取最近一场开球档案的比赛名单），引擎世界按“存档 + 队名”对上（两边的俱乐部编号不是同一套）。
+- **布局**：战术界面画在比赛界面的同一舞台上。标题条占比赛标题栏的位置（`panels/titlebar` 按球队颜色着色），其下按 `tactics.xml` 用 layout.js 排版：按钮行 `buts`、左半 `squd`（阵容选择表，列宽 45,25,-1,40,80,30，行高 22）、右半 `tdmb`（球场或球队指令）。信息栏的动作区换成“取消 / 取消上次操作 / 确定”。（中：区块位置由 XML 排出，表内细节对照截图）
+- **行为**（照原版）：比赛进行中点本队战术，按钮变“正在等待”，到下一个死球（`pacing.inPlay()` 为假，即帧状态位 0x200 清零）时暂停并打开；比赛暂停时立即打开。拖号码按钮到另一行：两名场上球员交换位置；替补拖到场上球员是换人（行不动，红色左箭头、绿色右箭头）。拖球场圆点时显示可放的格子并吸附。任何改动标题加“[修改]”，可逐步撤销。确定有改动时弹“回到比赛?”，取消有改动时弹“取消改变吗?”；回到比赛后保持暂停。（H：均在模拟器里看到）
+- **我们自己的规则**（原版未解）：球场格子 7 列 × 6 行加门将；赛前阵型按 4-4-2 与球员顺序摆放；快速读取按阵型名的数字摆放，`.tac` 里的位置数据未解码。开赛前替补与首发交换视为选人，不算换人。
+- **引擎通道**：改动经 `play-commands.js` 发出，P6-O1 的指令接口（`CMCommands`）到位后直接走它；在那之前引擎驱动不接受指令，改动只记在页面上并提示，不在比赛里假装生效。模拟驱动（`?mock=1`）可做换人。
+- 原版 03/04 没有场边喊话。

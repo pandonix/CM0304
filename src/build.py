@@ -36,13 +36,13 @@ BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item',
                'table/heading', 'icons', 'league table']
 UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js', 'ui/pacing.js', 'ui/frame-driver.js',
-              'ui/engine-driver.js', 'ui/replay.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
+              'ui/commands.js', 'ui/engine-driver.js', 'ui/replay.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
 # The engine the page runs live (?engine=, src/ui/engine-driver.js): every
 # src/core module plus the frame reader and the world loader, as CommonJS
 # modules in one script (engine_bundle). Our own code only; the world it
 # plays is loaded from copy/engine-worlds/.
 ENGINE_IO = ['io/frames.js', 'io/engine-world.js', 'io/stats-world.js', 'io/record-uid.js', 'io/checkpoints.js',
-             'io/highlights.js']
+             'io/highlights.js', 'io/match-commands.js']
 # The bundle is one function, CMEngineBundle(root) -> CMEngineModules, so the
 # page can also start it in a Web Worker from its own source text
 # (src/ui/engine-driver.js workerSource: Function.prototype.toString).

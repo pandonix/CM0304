@@ -1,0 +1,551 @@
+// The tactics screen of the play page (stream P6-T1), before kick-off and in
+// the match. Drawn over the match screen's stage, in its logical pixels,
+// from the original's screen definition (data/screens/tactics.xml laid out
+// with the same rules, layout.js) with the match screen's skin:
+//
+//   title    the match title bar's place, the team's colour (panels/
+//            titlebar tinted), "<Team> Tactics" and the tactic's name with
+//            " [Modified]" while there are changes
+//   buttons  tactics.xml 'buts': File (Quick Load), View, Set Positions,
+//            Set Instructions (Player, Team), Set Priorities
+//   left     'squd' Team Selection: team_selection.xml's table (columns
+//            45,25,-1,40,80,30, rows 22): number button, arrow, name,
+//            captain tag, rating; the eleven, a dashed line, the bench
+//   right    'tdmb': the pitch ('posn', own goal at the bottom, dots that
+//            snap to the slot grid while dragged) or the team instructions
+//            ('tetb': team_instructions.xml and team_sp_instructions.xml)
+//   foot     the info bar's action box: Cancel, Undo Last, Confirm, with
+//            the original's two dialogs ("Cancel Changes?", "Return to
+//            match?")
+// What the original shows is described in copy/web-ref/index.md §14.
+(function (root) {
+  'use strict';
+  const L = root.CMLayout, SK = root.CMSkin, P = root.CMPanels, M = root.CMTacticsModel, PT = root.CMPlayText;
+  const t = (k, v) => PT.t(k, v);
+  const pt = v => Math.round(v * 4 / 3);
+  function el(tag, cls, parent, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function at(e, r) {
+    e.style.left = r.x + 'px'; e.style.top = r.y + 'px';
+    e.style.width = Math.max(0, r.w) + 'px'; e.style.height = Math.max(0, r.h) + 'px';
+    return e;
+  }
+  const rgb = (c, a) => SK.rgbCss(c, a);
+
+  // pbtn ids -> the word the original shows on a greyed (team default)
+  // dropdown (copy/web-ref t1/007)
+  const DEFAULT_WORD = { mtss: 'Mixed', mfps: 'Mixed', mttk: 'Normal', mtpr: 'Stand Off', mtme: 'Normal' };
+  // pitch slot -> place in the field, as fractions (measured on t1/001:
+  // field x 487..783, y 118..583 in canvas pixels; rows SW..F, keeper)
+  const ROW_Y = { '-1': 0.91, 0: 0.815, 1: 0.725, 2: 0.56, 3: 0.415, 4: 0.26, 5: 0.10 };
+  const colX = c => 0.11 + c * 0.126;
+  const KEEPER = [40, 160, 70], ON = [44, 150, 70], OFF = [45, 100, 175];
+
+  function open(opts) {
+    const S = opts.data.settings || {};
+    const selc = S.selc || [255, 255, 51], dscl = S.dscl || [160, 160, 160];
+    const txcl = Array.isArray(S.txcl) ? S.txcl : [255, 255, 255];
+    const fonts = { control: pt(S.cnsn || 9), small: pt(S.cnss || 7), title: pt(S.tlss || 22), text: pt(S.txsn || 10) };
+    const stage = opts.stage, lay = opts.layout, team = opts.team, model = opts.model, ro = !!opts.readOnly;
+    const play = opts.play;
+    const W = lay.W, H = lay.H;
+    const R = lay.match.abs;
+    const mttl = (L.find(lay.match, 'mttl') || lay.match).abs;
+    const pnls = L.find(lay.match, 'pnls');
+    const top = pnls ? pnls.abs.y : mttl.y + mttl.h + 16;
+    const ui = { view: 'posn', dialog: null, menu: null };
+
+    const root_ = el('div', 'cm-tac', stage);
+    root_.setAttribute('role', 'dialog');
+    root_.setAttribute('aria-modal', 'true');
+    at(root_, { x: 0, y: 0, w: W, h: H });
+    // the match screen's own buttons in the info bar give way to ours
+    const acts = stage.querySelector('[data-id="acts"]');
+    if (acts) acts.style.visibility = 'hidden';
+    // the menu bar's top button reads "Back To Match" while the screen is
+    // open (t1/001) and acts as Confirm
+    const navBtn = stage.querySelector('[data-id="mtpl"] button');
+    const navLbl = navBtn && navBtn.querySelector('.lbl');
+    const navText = navLbl ? navLbl.textContent : '';
+    const navClick = ev => { ev.stopImmediatePropagation(); ev.preventDefault(); action('cocc'); };
+    if (navBtn) { navBtn.addEventListener('click', navClick, true); if (navLbl) navLbl.textContent = t('Back To Match'); }
+
+    function bgCopy(parent, r) {
+      const bg = at(el('div', 'cm-bg', parent), { x: -r.x, y: -r.y, w: W, h: H });
+      const pic = SK.asset('bg/default');
+      if (pic) bg.style.backgroundImage = 'url("' + pic.url + '")';
+      el('div', 'cm-bg-shade', bg).style.background = rgb(S.bgcl || [0, 0, 0], L.num(S.bgop, 0.7));
+    }
+    function skinButton(parent, r, text, onClick, o) {
+      o = o || {};
+      const holder = at(el('div', 'w', parent), r);
+      const b = el('button', 'cm-btn', holder);
+      b.type = 'button';
+      SK.slice3(b, 'button/button');
+      const s = el('span', 'lbl', b, text);
+      s.style.fontSize = fonts.control + 'px';
+      s.style.color = rgb(txcl);
+      const state = st => SK.slice3(b, 'button/button', st);
+      b.addEventListener('pointerenter', () => !b.disabled && state('over'));
+      b.addEventListener('pointerleave', () => state(b.disabled ? 'disabled' : null));
+      if (onClick) b.addEventListener('click', ev => { if (!b.disabled) onClick(ev, b); });
+      b.setEnabled = on => { b.disabled = !on; state(on ? null : 'disabled'); s.style.color = rgb(on ? txcl : dscl); };
+      if (o.disabled) b.setEnabled(false);
+      if (o.id) b.dataset.act = o.id;
+      return b;
+    }
+    const measure = (text, px) => {
+      const c = measure.c || (measure.c = document.createElement('canvas').getContext('2d'));
+      c.font = 'bold ' + px + 'px CMText, sans-serif';
+      return Math.ceil(c.measureText(text).width);
+    };
+
+    // ------------------------------------------------------------ build ---
+    function build() {
+      root_.textContent = '';
+      // the screen area (title to the commentary bar's bottom) over the match screen
+      const area = at(el('div', 'cm-tac-area', root_), R);
+      bgCopy(area, R);
+      const rel = r => ({ x: r.x - R.x, y: r.y - R.y, w: r.w, h: r.h });
+
+      // title bar
+      const tb = at(el('div', 'w cm-tac-title', area), rel(mttl));
+      if (SK.asset('panels/titlebar_left')) SK.slice3Tinted(tb, 'panels/titlebar', team.bg);
+      else tb.style.background = rgb(team.bg);
+      const h1 = el('div', 'lbl title cm-tac-h1', tb, t('<%team#1-short> Tactics', { team: team.short || team.name }));
+      h1.style.fontSize = fonts.title + 'px'; h1.style.color = rgb(team.fg);
+      const h2 = el('div', 'lbl cm-tac-h2', tb, '');
+      h2.style.fontSize = fonts.control + 'px'; h2.style.color = rgb(team.fg);
+      ui.subtitle = h2;
+
+      // the screen definition, laid out in the space under the title
+      const tree = L.clone(play.trees.tactics);
+      L.layout(tree, { x: R.x, y: top, w: R.w, h: R.y + R.h - top }, { defaultWidth: L.num(S.dcwd, 128), defaultHeight: 22 });
+      const buts = L.find(tree, 'buts').abs, squd = L.find(tree, 'squd').abs, tdmb = L.find(tree, 'tdmb').abs;
+
+      // button row: File, View at the left; Set Positions, Set Instructions, Set Priorities at the right
+      const row = rel({ x: buts.x, y: buts.y, w: buts.w, h: 22 });
+      const bw = text => measure(text, fonts.control) + 32;
+      let x = row.x;
+      const leftBtn = (id, text, fn) => { const w = bw(text); const b = skinButton(area, { x, y: row.y, w, h: 22 }, text, fn, { id }); x += w + 4; return b; };
+      leftBtn('film', t('File') + ' ▼', (ev, b) => fileMenu(b));
+      leftBtn('viem', t('View') + ' ▼', (ev, b) => listMenu(b, L.find(tree, 'viem').props.itms, null));
+      const right = [['posn', t('Set Positions[COMMENT: tactics screen button - positions/pitch]'), () => showView('posn')],
+        ['sein', t('Set Instructions') + ' ▼', (ev, b) => listMenu(b, L.find(tree, 'sein').props.itms, id => id === 'tetb' ? showView('tetb') : null, ['tetb'])],
+        ['shom', t('Set Priorities') + ' ▼', (ev, b) => listMenu(b, L.find(tree, 'shom').props.itms, null)]];
+      let rx = row.x + row.w;
+      ui.posnBtn = null;
+      for (let k = right.length - 1; k >= 0; k--) {
+        const [id, text, fn] = right[k], w = bw(text);
+        rx -= w;
+        const b = skinButton(area, { x: rx, y: row.y, w, h: 22 }, text, fn, { id });
+        if (id === 'posn') ui.posnBtn = b;
+        rx -= 4;
+      }
+
+      // Team Selection
+      const tsRect = rel(squd);
+      const { body, client } = P.titledBox(document, area, tsRect, t('Team Selection'));
+      ui.listBody = body; ui.listClient = client;
+      drawList();
+
+      // right half
+      ui.right = at(el('div', 'w cm-tac-right', area), rel(tdmb));
+      ui.rightRect = rel(tdmb);
+      drawRight();
+
+      // info bar actions
+      const ia = (L.find(lay.infoBar, 'acts') || lay.infoBar).abs;
+      const foot = at(el('div', 'w cm-tac-foot', root_), { x: ia.x, y: ia.y, w: ia.w, h: ia.h });
+      const names = [['cchc', t('Cancel')], ['uchc', t('Undo Last')], ['cocc', ro ? t('Back To Match') : t('Confirm')]];
+      let fx = ia.w;
+      const bh = 22, by = Math.max(0, Math.round((ia.h - bh) / 2));
+      ui.foot = {};
+      for (let k = names.length - 1; k >= 0; k--) {
+        const [id, text] = names[k];
+        if (ro && id !== 'cocc') continue;
+        const w = bw(text);
+        fx -= w;
+        ui.foot[id] = skinButton(foot, { x: fx, y: by, w, h: bh }, text, () => action(id), { id });
+        fx -= 4;
+      }
+      refresh();
+    }
+
+    // --------------------------------------------------- team selection ---
+    const LAYO = '45,25,-1,40,80,30';
+    function drawList() {
+      const body = ui.listBody, client = ui.listClient;
+      body.textContent = '';
+      const st = model.state;
+      const header = [t('No.') === 'No.' ? 'No' : t('No.'), '', t('Player'), '', 'Rat', ''].map(text => ({ text }));
+      P.table(document, body, { x: 0, y: 0, w: client.w, h: 17 }, { layo: LAYO, rowh: 22, header, headerHeight: 17, rows: [], fontSize: fonts.control }, SK);
+      const rowh = 22, gap = 1;
+      let y = 19;
+      ui.rowEls = {};
+      st.rows.forEach((r, k) => {
+        if (k === 11) { // the dashed line between the eleven and the bench
+          const d = at(el('div', 'cm-tac-dash', body), { x: 4, y: y + 3, w: client.w - 8, h: 1 });
+          d.setAttribute('aria-hidden', 'true');
+          y += 7;
+        }
+        const on = !!st.place[r.id];
+        const e = at(el('div', 'cm-tac-row', body), { x: 0, y, w: client.w, h: rowh });
+        e.dataset.id = r.id;
+        e.setAttribute('role', 'row');
+        if (k % 2 === 0) e.style.background = 'rgba(0,0,0,0.15)';
+        const cols = colWidths(client.w);
+        let cx = 0;
+        const cell = (i, cls) => { const c = at(el('div', 'cm-tac-cell ' + (cls || ''), e), { x: cx, y: 0, w: cols[i], h: rowh }); cx += cols[i] + 1; return c; };
+        const c0 = cell(0);
+        const btn = el('button', 'cm-tac-num', c0, String(r.num));
+        btn.type = 'button';
+        btn.style.background = rgb(r.status === 'used' ? [90, 90, 110] : on ? ON : OFF);
+        btn.dataset.id = r.id;
+        btn.title = t('drag_hint');
+        btn.setAttribute('aria-label', r.num + ' ' + r.name);
+        if (!ro && !r.unavailable) btn.addEventListener('pointerdown', ev => startRowDrag(ev, r, btn));
+        else btn.disabled = true;
+        const c1 = cell(1, 'arrow');
+        if (r.status === 'off') { c1.textContent = '←'; c1.style.color = 'rgb(230,40,40)'; }
+        if (r.status === 'on') { c1.textContent = '→'; c1.style.color = 'rgb(60,220,60)'; }
+        const c2 = cell(2, 'name');
+        c2.textContent = r.name;
+        c2.style.fontSize = fonts.control + 'px';
+        c2.style.color = rgb(r.status === 'off' || r.status === 'used' || r.unavailable ? dscl : txcl);
+        const c3 = cell(3);
+        const p = team.squad ? team.squad.find(q => q.id === r.id) : null;
+        if (p && p.captain && on) { const cp = el('span', 'cm-tac-capt', c3, 'Capt'); cp.style.fontSize = fonts.small + 'px'; }
+        const c4 = cell(4, 'num');
+        c4.textContent = p && p.rating != null ? String(Math.round(p.rating)) : '';
+        c4.style.fontSize = fonts.control + 'px';
+        cell(5);
+        ui.rowEls[r.id] = e;
+        y += rowh + gap;
+      });
+    }
+    function colWidths(w) {
+      const spec = LAYO.split(',').map(Number);
+      const fixed = spec.filter(v => v > 0).reduce((a, b) => a + b, 0) + (spec.length - 1);
+      return spec.map(v => (v > 0 ? v : Math.max(40, w - fixed)));
+    }
+
+    // Drag a number button onto another row (swap / substitution / lineup)
+    function startRowDrag(ev, r, btn) {
+      ev.preventDefault();
+      const ghost = el('div', 'cm-tac-ghost', root_, String(r.num));
+      ghost.style.background = btn.style.background;
+      const k = scale();
+      const base = root_.getBoundingClientRect();
+      const moveTo = e2 => { ghost.style.left = ((e2.clientX - base.left) / k - 13) + 'px'; ghost.style.top = ((e2.clientY - base.top) / k - 9) + 'px'; };
+      moveTo(ev);
+      let target = null;
+      const mv = e2 => {
+        moveTo(e2);
+        ghost.style.display = 'none';
+        const hit = document.elementFromPoint(e2.clientX, e2.clientY);
+        ghost.style.display = '';
+        const rowEl = hit && hit.closest ? hit.closest('.cm-tac-row') : null;
+        if (target && target !== rowEl) target.classList.remove('drop');
+        target = rowEl && rowEl.dataset.id !== r.id ? rowEl : null;
+        if (target) target.classList.add('drop');
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+        ghost.remove();
+        if (target) { target.classList.remove('drop'); dropRows(r.id, target.dataset.id); }
+      };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    }
+    function dropRows(a, b) {
+      const res = model.drop(a, b);
+      if (!res.ok) { flash(res.why === 'no_subs' ? t('no_subs_left') : ''); return; }
+      drawList(); drawRight(); refresh();
+    }
+
+    // ------------------------------------------------------- right half ---
+    function showView(v) { ui.view = v; drawRight(); refresh(); }
+    function drawRight() {
+      const box = ui.right, r = ui.rightRect;
+      box.textContent = '';
+      if (ui.view === 'tetb') drawInstructions(box, r); else drawPitch(box, r);
+    }
+    function fieldRect(r) { return { x: Math.round(r.w * 0.09), y: Math.round(r.h * 0.055), w: Math.round(r.w * 0.82), h: Math.round(r.h * 0.89) }; }
+    function slotXY(f, s) { return { x: f.x + f.w * colX(s.col), y: f.y + f.h * ROW_Y[s.row] }; }
+    function drawPitch(box, r) {
+      const turf = at(el('div', 'cm-tac-turf', box), { x: 0, y: 0, w: r.w, h: r.h });
+      const f = fieldRect(r);
+      const line = (x, y, w, h, cls) => at(el('div', 'cm-tac-line ' + (cls || ''), turf), { x, y, w, h });
+      line(f.x, f.y, f.w, f.h);                                   // touch and goal lines
+      line(f.x, f.y + f.h / 2, f.w, 0, 'half');                   // halfway
+      const cr = f.w * 0.17;
+      at(el('div', 'cm-tac-circle', turf), { x: f.x + f.w / 2 - cr / 2, y: f.y + f.h / 2 - cr / 2, w: cr, h: cr });
+      const bw = f.w * 0.59, bh = f.h * 0.16, sw = f.w * 0.27, sh = f.h * 0.055;
+      line(f.x + (f.w - bw) / 2, f.y, bw, bh); line(f.x + (f.w - sw) / 2, f.y, sw, sh);
+      line(f.x + (f.w - bw) / 2, f.y + f.h - bh, bw, bh); line(f.x + (f.w - sw) / 2, f.y + f.h - sh, sw, sh);
+      ui.field = f; ui.turf = turf;
+      const st = model.state;
+      ui.dots = {};
+      for (const id of Object.keys(st.place)) {
+        const r0 = model.row(id);
+        const s = st.place[id], p = slotXY(f, s);
+        const d = el('div', 'cm-tac-dot', turf);
+        d.style.left = (p.x - 13) + 'px'; d.style.top = (p.y - 13) + 'px';
+        const keeper = s.row === -1;
+        const kit = keeper ? KEEPER : (team.bg || [200, 0, 0]);
+        d.style.background = rgb(kit);
+        d.style.color = rgb(keeper ? [255, 255, 255] : (team.fg || [255, 255, 255]));
+        el('span', 'n', d, String(r0 ? r0.num : ''));
+        const lab = el('div', 'cm-tac-dotname', turf, r0 ? r0.pitchName : '');
+        lab.style.left = (p.x - 60) + 'px'; lab.style.top = (p.y + 13) + 'px';
+        lab.style.fontSize = fonts.small + 'px';
+        d.dataset.id = id;
+        if (!ro) d.addEventListener('pointerdown', ev => startDotDrag(ev, id, d, lab));
+        ui.dots[id] = d;
+      }
+    }
+    function startDotDrag(ev, id, dot, lab) {
+      ev.preventDefault();
+      const f = ui.field, turf = ui.turf, k = scale();
+      const keeper = model.state.place[id].row === -1;
+      const grid = [];
+      if (!keeper) for (let row = 0; row < M.ROWS; row++) for (let col = 0; col < M.COLS; col++) {
+        const p = slotXY(f, { col, row });
+        const g = el('div', 'cm-tac-slot', turf);
+        g.style.left = (p.x - 10) + 'px'; g.style.top = (p.y - 10) + 'px';
+        grid.push({ col, row, x: p.x, y: p.y });
+      }
+      const base = turf.getBoundingClientRect();
+      let pos = null;
+      const mv = e2 => {
+        const x = (e2.clientX - base.left) / k, y = (e2.clientY - base.top) / k;
+        dot.style.left = (x - 13) + 'px'; dot.style.top = (y - 13) + 'px';
+        lab.style.left = (x - 60) + 'px'; lab.style.top = (y + 13) + 'px';
+        pos = { x, y };
+      };
+      const up = () => {
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+        let best = null, bd = Infinity;
+        if (pos) for (const g of grid) { const d2 = (g.x - pos.x) ** 2 + (g.y - pos.y) ** 2; if (d2 < bd) { bd = d2; best = g; } }
+        if (best) model.move(id, { col: best.col, row: best.row });
+        drawRight(); refresh();
+      };
+      document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+    }
+
+    // Team instructions and team set pieces: the two panels' tables, rows
+    // of a tick box and a dropdown or an explanation label ('lnkw').
+    function drawInstructions(box, r) {
+      const half = Math.round(r.h * 0.52);
+      const sets = [[play.trees.teamInstructions, 'instructions', t('<%team#1-short> Team Instructions', { team: team.short || team.name }), { x: 0, y: 0, w: r.w, h: half - 4 }],
+        [play.trees.teamSetPieces, 'setPieces', t('<%team#1-short> Set Piece Instructions', { team: team.short || team.name }), { x: 0, y: half, w: r.w, h: r.h - half }]];
+      for (const [tree, group, title, rect] of sets) {
+        const { body, client } = P.titledBox(document, box, rect, title);
+        const tab = tree.children.find(c => c.kind === 'tabl');
+        if (!tab) continue;
+        const rowh = Number(tab.props.rowh) || 25;
+        const values = group === 'setPieces' ? model.state.setPieces : model.state.instructions;
+        const byId = {};
+        tab.children.forEach(c => { if (c.props.id) byId[c.props.id] = c; });
+        const colW = Math.floor(client.w / 2);
+        tab.children.filter(c => c.kind === 'cbox').forEach(cb => {
+          const rr = Number(cb.props.row) || 0, y = rr * rowh;
+          const link = byId[cb.props.lnkw];
+          const val = values[cb.props.id];
+          const ticked = val != null;
+          const lab = at(el('label', 'cm-tac-check', body), { x: 0, y, w: colW, h: rowh });
+          const boxEl = el('span', 'cm-tac-tick' + (ticked ? ' on' : ''), lab, ticked ? '✓' : '');
+          boxEl.setAttribute('role', 'checkbox');
+          boxEl.setAttribute('aria-checked', ticked ? 'true' : 'false');
+          boxEl.tabIndex = ro ? -1 : 0;
+          const txt = el('span', 'cm-tac-ctext', lab, t(cb.props.text));
+          txt.style.fontSize = fonts.control + 'px';
+          if (cb.props.hint) lab.title = t(cb.props.hint);
+          const toggle = () => {
+            if (ro) return;
+            let v = null;
+            if (!ticked) v = link && link.kind === 'pbtn' ? String(link.props.slct || (link.props.itms[0] && link.props.itms[0].id)) : true;
+            if (model.setInstruction(group, cb.props.id, v)) { drawRight(); refresh(); }
+          };
+          lab.addEventListener('click', ev => { ev.preventDefault(); toggle(); });
+          boxEl.addEventListener('keydown', ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); toggle(); } });
+          if (link && link.kind === 'pbtn') {
+            const items = link.props.itms || [];
+            const cur = items.find(i => String(i.id) === String(val));
+            const word = cur ? t(cur.name) : t(DEFAULT_WORD[link.props.id] || 'Mixed');
+            const b = skinButton(body, { x: colW, y: y + 2, w: client.w - colW, h: 21 }, word + '  ▼',
+              (e2, btn) => listMenu(btn, items, id => { if (model.setInstruction(group, cb.props.id, String(id))) { drawRight(); refresh(); } }, null, String(val)),
+              { id: link.props.id });
+            b.querySelector('.lbl').style.justifyContent = 'flex-start';
+            if (!ticked || ro) b.setEnabled(false);
+          } else if (link && link.kind === 'labl' && ticked) {
+            const l = at(el('div', 'cm-tac-expl', body), { x: colW, y, w: client.w - colW, h: rowh }, null);
+            l.textContent = t(link.props.text);
+            l.style.color = rgb(selc);
+            l.style.fontSize = fonts.small + 'px';
+          }
+        });
+      }
+    }
+
+    // -------------------------------------------------------------- menus ---
+    function closeMenu() { if (ui.menu) { ui.menu.remove(); ui.menu = null; } }
+    function placeMenu(m, anchor) {
+      const k = scale(), b = anchor.getBoundingClientRect(), base = root_.getBoundingClientRect();
+      m.style.left = Math.round((b.left - base.left) / k) + 'px';
+      m.style.top = Math.round((b.bottom - base.top) / k + 2) + 'px';
+      // keep it on the stage
+      requestAnimationFrame(() => {
+        const r = m.getBoundingClientRect();
+        if ((r.bottom - base.top) / k > H) m.style.top = Math.max(0, Math.round((b.top - base.top) / k - r.height / k - 2)) + 'px';
+        if ((r.right - base.left) / k > W) m.style.left = Math.max(0, Math.round(W - r.width / k - 4)) + 'px';
+      });
+    }
+    // items: [{ name, id, itms? }]; onPick(id) or null (shown, not available here)
+    function listMenu(anchor, items, onPick, enabled, checked) {
+      if (ui.menu && ui.menu.anchor === anchor) { closeMenu(); return; }
+      closeMenu();
+      const m = el('div', 'cm-menu cm-tac-menu', root_);
+      m.anchor = anchor;
+      m.setAttribute('role', 'menu');
+      SK.slice9(m, 'menu/box');
+      (items || []).forEach(it => {
+        if (it.id === '----') { el('div', 'cm-tac-sep', m); return; }
+        const b = el('button', 'cm-menu-item', m, t(it.name));
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.dataset.id = it.id;
+        const can = onPick && (!enabled || enabled.includes(it.id)) && !it.itms;
+        if (checked != null && String(it.id) === checked) b.setAttribute('aria-checked', 'true');
+        if (!can) { b.disabled = true; b.style.color = rgb(dscl); b.title = t('not_available'); }
+        else b.addEventListener('click', () => { closeMenu(); onPick(it.id); });
+      });
+      placeMenu(m, anchor);
+      ui.menu = m;
+    }
+    function fileMenu(anchor) {
+      const items = (L.find(play.trees.tactics, 'film').props.itms || []);
+      if (ui.menu && ui.menu.anchor === anchor) { closeMenu(); return; }
+      closeMenu();
+      const m = el('div', 'cm-menu cm-tac-menu', root_);
+      m.anchor = anchor;
+      m.setAttribute('role', 'menu');
+      SK.slice9(m, 'menu/box');
+      items.forEach(it => {
+        if (it.id === '----') { el('div', 'cm-tac-sep', m); return; }
+        const b = el('button', 'cm-menu-item', m, t(it.name) + (it.id === 'fqui' ? '  ▶' : ''));
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.dataset.id = it.id;
+        if (it.id !== 'fqui' || ro) { b.disabled = true; b.style.color = rgb(dscl); return; }
+        const sub = () => {
+          if (m.sub) return;
+          const s = el('div', 'cm-menu cm-tac-menu cm-tac-stock', root_);
+          SK.slice9(s, 'menu/box');
+          (play.stock || []).forEach(name => {
+            const ok = !!M.formationSlots(name);
+            const q = el('button', 'cm-menu-item', s, t(name));
+            q.type = 'button'; q.dataset.id = name;
+            if (!ok) { q.disabled = true; q.style.color = rgb(dscl); return; }
+            q.addEventListener('click', () => { closeMenu(); if (model.quickLoad(name)) { drawList(); drawRight(); refresh(); } });
+          });
+          const k = scale(), bb = b.getBoundingClientRect(), base = root_.getBoundingClientRect();
+          s.style.left = Math.round((bb.right - base.left) / k + 4) + 'px';
+          s.style.top = Math.max(4, Math.round((bb.top - base.top) / k - 10)) + 'px';
+          m.sub = s;
+        };
+        b.addEventListener('click', sub);
+        b.addEventListener('pointerenter', sub);
+      });
+      const close0 = closeMenu;
+      placeMenu(m, anchor);
+      ui.menu = m;
+      const orig = m.remove.bind(m);
+      m.remove = () => { if (m.sub) m.sub.remove(); orig(); };
+      void close0;
+    }
+    root_.addEventListener('pointerdown', ev => {
+      if (ui.menu && !ui.menu.contains(ev.target) && !(ui.menu.sub && ui.menu.sub.contains(ev.target)) && ev.target !== ui.menu.anchor && !(ui.menu.anchor && ui.menu.anchor.contains(ev.target))) closeMenu();
+    });
+
+    // ------------------------------------------------------------ dialogs ---
+    function dialog(title, lines, onYes) {
+      closeDialog();
+      const d = el('div', 'cm-dialog cm-tac-dialog', root_);
+      d.setAttribute('role', 'alertdialog');
+      SK.slice9(d, 'boxes/plain');
+      const h = el('h2', null, d, title);
+      h.id = 'cm-tac-dlg-title';
+      d.setAttribute('aria-labelledby', h.id);
+      h.style.color = rgb(selc);
+      lines.forEach(s => { const p = el('p', 'cm-tac-dlg-text', d, s); p.style.fontSize = fonts.control + 'px'; });
+      const bs = el('div', 'cm-tac-dlg-btns', d);
+      const mk = (text, fn) => { const holder = el('div', 'cm-dlg-btn', bs); return skinButton(holder, { x: 0, y: 0, w: measure(text, fonts.control) + 32, h: 22 }, text, fn); };
+      mk(t('No'), () => closeDialog());
+      const yes = mk(t('Yes'), () => { closeDialog(); onYes(); });
+      ui.dialog = d;
+      yes.focus();
+    }
+    function closeDialog() { if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; } }
+
+    function action(id) {
+      closeMenu();
+      if (id === 'uchc') { if (model.undo()) { drawList(); drawRight(); refresh(); } return; }
+      if (id === 'cchc') {
+        if (!model.modified()) return finish(false);
+        return dialog(t('Cancel Changes?'), [t('Do you want to discard all your changes?')], () => finish(false));
+      }
+      if (id === 'cocc') {
+        if (ro || !model.modified()) return finish(false);
+        return dialog(t('Return to match?'), [t('You have made tactical changes.'), t('Do you want to keep these changes and return to the match?')], () => finish(true));
+      }
+    }
+    function finish(keep) {
+      const changes = keep ? model.changes(opts.side) : [];
+      close();
+      if (opts.onClose) opts.onClose(changes, keep);
+    }
+
+    // -------------------------------------------------------------- state ---
+    let flashTimer = null;
+    function flash(text) {
+      if (!text) return;
+      ui.subtitle.textContent = text;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(refresh, 1800);
+    }
+    function refresh() {
+      const name = model.state.tacticName;
+      ui.subtitle.textContent = (name ? t(name) : '') + (model.modified() ? ' [' + t('Modified') + ']' : '');
+      if (ui.foot.uchc) ui.foot.uchc.setEnabled(model.canUndo());
+      if (ui.posnBtn) ui.posnBtn.setEnabled(ui.view !== 'posn');
+    }
+    function scale() {
+      const r = stage.getBoundingClientRect();
+      return r.width && W ? r.width / W : 1;
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.stopPropagation(); if (ui.dialog) closeDialog(); else if (ui.menu) closeMenu(); else action(ro ? 'cocc' : 'cchc'); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    function close() {
+      closeMenu(); closeDialog();
+      document.removeEventListener('keydown', onKey, true);
+      if (acts) acts.style.visibility = '';
+      if (navBtn) { navBtn.removeEventListener('click', navClick, true); if (navLbl) navLbl.textContent = navText; }
+      root_.remove();
+    }
+
+    build();
+    return { close, el: root_, model, action, showView, rebuild: build, get view() { return ui.view; } };
+  }
+
+  const api = { open };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CMTacticsScreen = api;
+})(this);

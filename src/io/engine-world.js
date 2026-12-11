@@ -231,7 +231,58 @@ function liveMatch(doc, bytes, opts) {
     if (out.ended || !hl || cost.highlightsError) return Infinity;
     return hl.settled();
   }
-  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats, settled };
+  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats, settled,
+    humanSides, holdAt, commitAt, releaseHold, get held() { return held; } };
+
+  // P6-O1: a human manager's commands (src/io/match-commands.js,
+  // src/ui/commands.js). out.stops (not in the recording) gets a row [frame, tick, type, downHome,
+  // downAway, flag] for each stop the session would list (005aec90), frame
+  // being the frame count when the engine stands after it. holdAt keeps the
+  // engine there (playOne does nothing) until commitAt puts the batch on the
+  // change list or releaseHold. Commits are kept: after a rewind to before
+  // one, it goes on again at its frame, so a seek back and forth replays it.
+  const MC = require('./match-commands.js');
+  const stops = out.stops = [];
+  out.humans = humanSides();
+  let held = null;
+  const commits = [];
+  function humanSides() {
+    return [0, 1].map(s => (m.u8(m.u32(m.u32(match + 0x88 + 4 * s) + 0x444) + 0x878) & 1) !== 0);
+  }
+  function holdAt(side, frame) {
+    const F = rec.doc.frames;
+    const stop = stops.find(s => s[0] === frame);
+    if (!stop) return { error: 'no stop at frame ' + frame };
+    if (!humanSides()[side]) return { error: 'side ' + side + ' has no human manager' };
+    if (F.length > frame && rewindTo(frame) < 0) return { error: 'cannot go back to frame ' + frame };
+    held = null;
+    while (!out.ended && F.length < frame) playOne();
+    if (F.length !== frame || m.i32(match + 0xb0) !== stop[1]) return { error: 'the engine did not reach the stop' };
+    held = { side, frame, tick: stop[1] };
+    return { state: MC.teamState(m, match, side), stop };
+  }
+  function commitAt(side, commands) {
+    if (!held || held.side !== side) return { ok: false, error: 'not holding for side ' + side };
+    let recs;
+    try { recs = MC.buildRecords(m, match, side, held.tick, commands || []); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+    if (recs.length) {
+      MC.appendLive(m, match, recs);
+      commits.push({ frame: held.frame, recs, done: true });
+      // checkpoints from the stop on hold the match without the batch
+      dropCheckpointsFrom(held.frame);
+    }
+    held = null;
+    return { ok: true, records: recs.map(r => `${r.kind}@${r.tick}/${r.side}`) };
+  }
+  function releaseHold() { held = null; }
+  function replayCommits() {
+    const n = rec.doc.frames.length;
+    for (const c of commits) if (!c.done && c.frame === n) { MC.appendLive(m, match, c.recs); c.done = true; }
+  }
+  function afterStep() {
+    const s = MC.stopAfterStep(m, match);
+    if (s) stops.push([rec.doc.frames.length, s.tick, s.type, s.down[0], s.down[1], s.flag]);
+  }
 
   // P3-UI3: checkpoints for going back (opts.checkpointEvery loop heads
   // apart; 0 or absent: none). Each is the engine memory
@@ -278,6 +329,8 @@ function liveMatch(doc, bytes, opts) {
     if (hl && c.hl) { hl.rewind(c.hl); rec.doc.highlights = hlRows(hl.lists); }
     cps.length = k + 1;
     CP.keep(cps.map(x => x.mem));
+    while (stops.length && stops[stops.length - 1][0] > c.frames) stops.pop();
+    for (const x of commits) if (x.frame >= c.frames) x.done = false;
     out.ended = false;
     out.postMatch = null;
     delete out.fullTimePack;
@@ -287,12 +340,22 @@ function liveMatch(doc, bytes, opts) {
     cpCost.lastRestore = { frames: c.frames, pages, ms: dt };
     return c.frames;
   }
+  function dropCheckpointsFrom(frame) {
+    if (!CP) return;
+    let n = cps.length;
+    while (n > 1 && cps[n - 1].frames >= frame) n--;
+    if (n === cps.length) return;
+    cps.length = n;
+    CP.keep(cps.map(x => x.mem));
+  }
   function checkpointStats() {
     return Object.assign({ every, kept: cps.length, bytes: CP ? CP.bytes() : 0, at: cps.map(c => c.frames) }, cpCost);
   }
 
   function playOne() {
     if (out.ended) return false;
+    if (held) return true;
+    if (commits.length) replayCommits();
     checkpoint();
     const t0 = now();
     rec.loopHead();
@@ -306,6 +369,7 @@ function liveMatch(doc, bytes, opts) {
     const dt = now() - t0;
     cost.ticks++; cost.ms += dt; if (dt > cost.max) cost.max = dt;
     if (dt > 1000 / 64) cost.over++;
+    if (!cost.error) afterStep();
     if (v !== 1) finish();
     return !out.ended;
   }

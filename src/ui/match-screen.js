@@ -1395,6 +1395,7 @@
     // Tactics: for now only the substitution, sent as driver.applyChange.
     function openTactics(side, anchor) {
       closePopup(); closeDialog();
+      if (opts.onTactics) return opts.onTactics(side, anchor);   // P6-T1: the play page's tactics screen
       const team = teams[side];
       const dlg = el('div', 'cm-dialog', stage);
       dlg.setAttribute('role', 'dialog');

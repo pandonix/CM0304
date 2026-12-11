@@ -46,3 +46,9 @@ silent + eventByte (new)	src/ui/commentary.js	P4-W4	read the '=' numbers from 'f
 keyOf / setBar format flag3	src/ui/match-screen.js	P4-W4	CM.eventByte(def, 3) instead of def.fields[3] (one line each)
 §3, §6, §8 lines; §12 (new)	docs/ui-notes.md	P4-W4	goal flash done, hfts colour = selc; overview/header/bar rules (§11 is P4-W6's)
 test: commentary colours (card field)	src/test/ui.test.js	P4-W5	expected line gains card: 'yellow'
+openTactics	src/ui/match-screen.js	P6-T1	one line: opts.onTactics(side, button) takes over the Tactics buttons (play page); without it the old dialog
+liveMatch	src/io/engine-world.js	P6-O1	stops rows (match-commands.js stopAfterStep) and commandAt (hold at a stop, append change records)
+workerMain	src/ui/engine-driver.js	P6-O1	messages hold / commit / release (human commands)
+startWorker	src/ui/engine-driver.js	P6-O1	driver.commands (src/ui/commands.js API); ROW_KEYS gains stops
+create	src/ui/engine-driver.js	P6-O1	driver.commands on the calling thread too
+ENGINE_IO, UI_SCRIPTS	src/build.py	P6-O1	add io/match-commands.js to the engine bundle and ui/commands.js to the page scripts

@@ -160,6 +160,12 @@
     let live = null, track = null, busy = false, want = 0, wantClock = -1, lead = 640, slice = 12;
     const replay = makeReplayCheck();
     const stats = () => statsOf(live.cost, live.ended, live.postMatch, live.checkpointStats(), replay.stats);
+    // P6-O1: the stop rows (live.stops), sent whole when they changed
+    let stopsSent = -1;
+    const post = msg => {
+      if (live && live.stops && live.stops.length !== stopsSent) { msg.stops = live.stops.slice(); stopsSent = live.stops.length; }
+      self.postMessage(msg);
+    };
     // a seek: the frame reaching the clock, and one after it (the screen
     // shows up to the last frame but one while the match goes on)
     function seekPending() {
@@ -180,7 +186,7 @@
       return settledAt;
     }
     function need() {
-      if (!live || live.ended || stopped) return false;
+      if (!live || live.ended || stopped || live.held) return false;
       return live.doc.frames.length < want + lead || seekPending() || settledFrames() < want + (lead >> 1);
     }
     // Yield between slices through a MessageChannel: nested timers are
@@ -215,7 +221,7 @@
       }
       if (err) msg.error = err;
       if (live.ended && chan) { chan.port1.close(); chan.port2.close(); chan = null; }
-      self.postMessage(msg);
+      post(msg);
       busy = false;
       if (!err) schedule();
     }
@@ -227,12 +233,27 @@
           live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null,
             checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
-          self.postMessage({ type: 'ready', doc: headOf(live.doc) });
+          self.postMessage({ type: 'ready', doc: headOf(live.doc), humans: live.humans });
           schedule();
         }).catch(e => self.postMessage({ type: 'error', message: String(e && e.stack || e) }));
       } else if (msg.type === 'want') {
         if (msg.frames > want) want = msg.frames;
         if (msg.clock != null && msg.clock > wantClock) wantClock = msg.clock;
+        schedule();
+      } else if (msg.type === 'hold' || msg.type === 'commit' || msg.type === 'release') {
+        // P6-O1 (src/ui/commands.js): hold at a stop, then a batch of
+        // commands (or none); the rows after the stop are made again
+        let res;
+        stopsSent = -1;
+        if (msg.type === 'hold') {
+          res = live.holdAt(msg.side, msg.frame);
+          if (!res.error) want = Math.max(want, msg.frame);
+        } else if (msg.type === 'commit') res = live.commitAt(msg.side, msg.commands);
+        else { live.releaseHold(); res = { ok: true }; }
+        const fields = headOf(live.doc);
+        for (const k of ROW_KEYS) delete fields[k];
+        post({ type: 'delta', rows: track(), stats: stats(), fields, settled: live.settled(),
+          command: { id: msg.id, type: msg.type, result: res } });
         schedule();
       } else if (msg.type === 'stop') {
         // the page is done with the engine (engine.terminate): no more work
@@ -247,11 +268,12 @@
         while (lo < hi) { const mid = (lo + hi) >> 1; if (F[mid][1] < msg.clock) lo = mid + 1; else hi = mid; }
         const old = F.slice();
         const back = live.rewindTo(Math.max(0, lo - 1));
+        stopsSent = -1;
         if (back >= 0) replay.start(back, old.slice(back));
         want = msg.frames; wantClock = msg.clock;
         const fields = headOf(live.doc);
         for (const k of ROW_KEYS) delete fields[k];
-        self.postMessage({ type: 'delta', rows: track(), stats: stats(), fields, settled: live.settled(),
+        post({ type: 'delta', rows: track(), stats: stats(), fields, settled: live.settled(),
           rewound: { id: msg.id, frames: back, ms: clockNow() - t0 } });
         schedule();
       }
@@ -290,6 +312,11 @@
     let seeking = null, scan = 0, onFirst = null, rewindId = 0, rewinding = null;
     const finishWaiters = [];
     const post = m => w.postMessage(m);
+    // P6-O1: commands (src/ui/commands.js), answered in the deltas
+    const cmdWait = new Map();
+    let stopRows = [], humans = [false, false];
+    let cmdId = 0;
+    const command = (type, extra) => new Promise(ok => { const id = ++cmdId; cmdWait.set(id, ok); post(Object.assign({ type, id }, extra)); });
     function ask(frames, clock) {
       if (clock == null && frames <= asked) return;
       if (frames > asked) asked = frames;
@@ -366,6 +393,7 @@
         const msg = ev.data;
         if (msg.type === 'ready') {
           doc = msg.doc;
+          humans = msg.humans || [false, false];
           return;
         }
         if (msg.type === 'error' || msg.error) {
@@ -392,6 +420,12 @@
             scan = 0;
             ask(asked, seeking.want);
           }
+        }
+        if (msg.stops) stopRows = msg.stops;
+        if (msg.command) {
+          if (msg.fields) { ended = false; Object.assign(doc, msg.fields); }
+          const k = cmdWait.get(msg.command.id);
+          if (k) { cmdWait.delete(msg.command.id); k(msg.command.result); }
         }
         if (msg.ended) { ended = true; Object.assign(doc, msg.fields); }
         const dt = now() - t0;
@@ -457,6 +491,29 @@
         },
         terminate() { post({ type: 'stop' }); w.terminate(); },
       };
+      // P6-O1: the human manager's commands (API at the head of src/ui/commands.js)
+      const cmds = d.commands = {
+        held: null, pending: [],
+        stops: () => stopRows,
+        humanSides: () => humans.slice(),
+        get heldFrame() { return cmds.held ? cmds.held.frame : -1; },
+        hold(side, frame) {
+          return command('hold', { side, frame }).then(r => {
+            if (r.error) throw new Error(r.error);
+            cmds.held = { side, frame, state: r.state };
+            cmds.pending = [];
+            return r.state;
+          });
+        },
+        commit(commands) {
+          if (!cmds.held) return Promise.resolve({ ok: false, error: 'not holding' });
+          return command('commit', { side: cmds.held.side, commands: commands || cmds.pending }).then(r => {
+            if (r.ok) { cmds.held = null; cmds.pending = []; asked = Math.max(asked, 0); ensure(fd.cursor()); }
+            return r;
+          });
+        },
+        release() { return command('release', {}).then(() => { cmds.held = null; cmds.pending = []; ensure(fd.cursor()); }); },
+      };
     }
   }
 
@@ -514,6 +571,9 @@
       finish() { ensure(Infinity); return Promise.resolve(); },
       memory: live.m, match: live.match,
     };
+    // P6-O1: the human manager's commands (src/ui/commands.js)
+    const CC = node ? require('./commands.js') : root.CMCommands;
+    if (CC) driver.commands = CC.sameThread(live);
     return driver;
   }
 

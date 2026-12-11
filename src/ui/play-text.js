@@ -1,0 +1,51 @@
+// Texts of the player's single-match page (stream P6-T1).
+//
+// KEYS: the English strings the exe passes to its translate call on the
+// tactics screen and its dialogs; play-gen.js takes their Chinese from the
+// 4.1.5 .ltf at build time (with every text of tactics.xml and the
+// instruction panels). OWN: our own ids for the parts the original does not
+// have in this form (the club pool screen), in our own words; also the
+// fallback when a key is missing from the .ltf.
+(function (root) {
+  'use strict';
+  const KEYS = [
+    'Tactics', '<%team#1-short> Tactics', 'Back To Match', 'Confirm', 'Undo Last', 'Cancel', 'Team Selection',
+    'Return to match?', 'You have made tactical changes.', 'Do you want to keep these changes and return to the match?',
+    'Cancel Changes?', 'Do you want to discard all your changes?', 'Modified', 'Waiting', 'Yes', 'No',
+    '<%team#1-short> Team Instructions', '<%team#1-short> Set Piece Instructions', 'Team Instructions',
+    'Mixed', 'Normal', 'Stand Off', 'Kick Off', 'Go To Match', 'Home', 'Away', 'Search:', 'Club', 'Clubs', 'Squad',
+    'Match Setup', 'Processing', 'Waiting...', 'Opposition', 'Player', 'Goalkeeper', 'Select',
+    'Ask Assistant To Pick', 'Default Team Selection',
+  ];
+  const OWN = {
+    play_title: '单场比赛', play_sub: '选择两支球队，选定你执教的一方，然后安排阵容和战术',
+    pool_box: '球队', pool_count: '{n} 支球队 · {m} 场开球档案', pool_save: '存档', pool_fixture: '对阵',
+    pool_temp: '临时球队池：每个开球档案的两队固定配对（等待 P6-N1 的球队池）',
+    pick_home: '主队', pick_away: '客队', you_manage: '你执教', start_match: '下一步：阵容与战术',
+    choose_home: '先选主队', choose_away: '再选客队', no_pair: '这两队没有现成的开球档案（需要 P6-N1）',
+    loading_match: '正在准备比赛…', load_failed: '比赛数据载入失败',
+    sub_pending: '换人已提交，等待引擎执行（P6-O1）', engine_pending: '引擎尚未接入此类指令（等待 P6-O1）；改动只保留在界面上',
+    subs_left: '剩余换人 {n}', no_subs_left: '换人名额已用完', mock_mode: '模拟驱动（界面测试）',
+    formation: '阵型', versus: '对', not_available: '暂不可用', pool_date: '最近一场', drag_hint: '拖动号码按钮可交换位置或换人', go_to_match: '进入比赛',
+  };
+  const TX = () => (root.CMText || (typeof require === 'function' ? require('./text-zh.js') : null));
+  let ORIG = {};
+  function install(lang) { ORIG = lang || {}; }
+  const strip = s => String(s).replace(/<COMMENT[^>]*>/g, '').replace(/\[COMMENT[^\]]*\]/g, '');
+  // An original key (the .ltf's Chinese, or the English with the field
+  // markers filled), or one of our own ids.
+  function t(key, vars) {
+    let s = ORIG[key] != null ? ORIG[key] : OWN[key] != null ? OWN[key] : key;
+    if (vars) {
+      s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+      s = s.replace(/<%team#1[^>]*>/g, vars.team != null ? vars.team : '');
+      s = s.replace(/<%person#1[^>]*>/g, vars.person != null ? vars.person : '');
+      s = s.replace(/<%number#(\d)[^>]*>/g, (m, n) => (vars['n' + n] != null ? vars['n' + n] : m));
+    }
+    return strip(s).trim();
+  }
+  const has = key => ORIG[key] != null;
+  const api = { KEYS, OWN, install, t, has, TX };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.CMPlayText = api;
+})(this);
