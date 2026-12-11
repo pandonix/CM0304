@@ -70,3 +70,5 @@ rows (008ddcf0 and the 16 quick-result functions)	tools/match-oracle/port-ledger
 quick-result rows (98-113)	tools/match-oracle/deferred-m5.tsv	P7-Q	"reproduced by" column of the quick-result class
 quick_oracle kits (kick doc)	tools/match-oracle/quick_oracle.py	P7-Q	P7-Q own file
 P7-W pack	tools/match-oracle/port-ledger.tsv	P7-W	ledger rows of the 11 archive-write functions (008dabe0 MATCH::pack class); deferred-m5.tsv "reproduced by" column for those rows
+startBody, teamSetup (STRING notes, stack TACTICS)	src/core/start.js	P7-Q2	the eight debug STRINGs and the per-team stack TACTICS of 008e01d0 / 009640e0 (pool bytes only); quick-run.js stand-in removed
+P7-Q2 quick fixtures	tools/match-oracle/groups_p7q.py, src/test/ports-p7q.js, tools/match-oracle/quick_*.js, src/io/quick-run.js	P7-Q2	P7-Q own files continued

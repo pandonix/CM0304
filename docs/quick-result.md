@@ -137,12 +137,28 @@ compares the whole state after start and after the driver byte for byte.
 `MATCH::start` also builds and drops a few STRINGs that only touch the
 world's STRING pools: eight debug notes on its stack, and per team a stack
 TACTICS (`008beab0` / `004014b0`) inside `009640e0` with three name strings.
-`start.js` leaves these out. Its worlds may have no pools made. The quick
-runner replays them right after start, in the order a Unicorn probe
-showed: four notes, the home TACTICS, a note, the away TACTICS, three
-notes. Without this step only the pool bytes differed. With it, the whole
-state is equal. The full-engine path has the same gap in `start.js`, but
-whole-state checks there start from the original's state after start.
+P7-Q2 moved these into `start.js` itself (`debugNote`, `tacticsNames`, at the
+addresses noted there), so start's state is now equal on the full-engine
+path too. The quick runner no longer has a stand-in for them.
+
+The full-engine checks had not seen the gap because the pools sit in heap
+made before the MATCH. The kick-off and world comparisons treat that heap
+as database memory and do not compare it. On 222-1051 the original changes
+7268 bytes there during start, and the port before the fix changed 1. After
+the fix, the pool runs are equal.
+
+### Per-function cases (P7-Q2)
+
+`tools/match-oracle/groups_p7q.py gen` builds the 12 kick worlds in Unicorn,
+snapshots them after start and after the driver, and writes cases for each
+of the 17 functions into `copy/quick-fx/<group>.json.gz`. A case lists its
+writes, the call, the changes (heap, image, stand-ins), and the return
+value. Draws are placed by untempering the RANDOM state, which puts a draw
+exactly on a boundary.
+`src/io/quick-run.js compareCases` replays a case on the port.
+`groups_p7q.py reads` records the original's reads for a sample.
+`tools/match-oracle/quick_readcheck.js` checks that the port reads nothing
+more.
 
 ## Status (2026-12-11, hand-back of P7-Q)
 
@@ -157,3 +173,40 @@ whole-state checks there start from the original's state after start.
   of 2330 mutants): 79 killed, 14 alive.
 - Not yet fn-verified: no per-function fixtures, no read check, coverage
   and mutation incomplete. Version gates: none in these 17 functions.
+
+## Status (2026-12-11, hand-back of P7-Q2)
+
+- Port fixes:
+  - The bonus draws of 008fe8e0, 008fef20 and 008ff6e0 take
+    their byte sum unsigned (`movzx` at 008fed19, 008ff1c8, 008ffa24).
+    Before the fix the port signed it. Attribute bytes below 0 showed the
+    difference.
+  - Five reads were made lazy, as the original reads them: the products
+    in `playerShare`, `played` (+0x8a6 first), `oneKeeperLine` slot by
+    slot, `pickPlayer`'s keeper-line and +0x854 tests.
+- Per-function cases: 27 groups, 6940 cases in `copy/quick-fx` (12 kick
+  worlds, at start and at the end). All are equal on the port
+  (`src/test/quick-result.test.js` runs them).
+- Branch coverage, whole runs and cases together: every block of the 17
+  is entered except:
+  - `drawM`'s throw, a port-only guard;
+  - `chance`'s `s2c < s20` sides of the scorer's bonus draw. These are
+    reachable only with both values below 0 (the draw at the end of the
+    five kinds returns early otherwise). `q7-neg-team` aims at them, but
+    coverage has not been rerun on it.
+- Read check: 880 sampled cases, 0 extra reads (`quick_readcheck.js`).
+  The reverse control on `played` reports 12.
+- Version gates: none in the 17.
+- Mutation: 2350 mutants (`quick_mutate.js`). The first pass
+  (`--fx-quick`: the function's own groups and 80 cases of each driver
+  group) covered 0-539 and 1175-1496, 862 mutants:
+  - 792 killed, each with its case.
+  - 70 alive, with verdicts in `copy/quick-mut/verdicts.tsv`:
+    - 56 argued equivalent, with the line;
+    - 7 killed in a second pass (all cases, then whole runs) in a fresh
+      process, by the new edge groups;
+    - 7 open: 447, 452, 522, 523, 531 and 533, which need cases on exact
+      boundaries, and 481.
+  - The planted shoot-out mutant (`r1 > 5` to `>=`, number 1879) is killed
+    by q7-shoot#2 in a fresh process.
+  - Not yet run: 540-1174 and 1497-2349.

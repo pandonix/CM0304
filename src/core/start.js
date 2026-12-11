@@ -39,6 +39,66 @@
   const checkpoint = label => { if (stopAt === label) throw new Stop(label); };
   const notReached = what => { throw new NotReached(`${what}: not reached at kick-off (not ported)`); };
 
+  // ---- STRINGs on start's stack (pool bytes only) ---------------------------
+  //
+  // MATCH::start builds eight debug STRINGs on its stack from fixed texts and
+  // destroys each at once (0097cd70, the empty hook 009c58d0 taking a copy
+  // that holds no node, 0097acb0), with +8 set or not; MATCH_TEAM's
+  // setup_for_kickoff keeps a TACTICS on its stack (constructor 008beab0,
+  // destructor 004014b0) whose three name STRINGs start on the empty text
+  // and are set by 00977690 (it trims spaces; the fixed text has none, so it
+  // ends as 0097cbb0, setText, does) and 0097cef0 twice. None of this
+  // reaches the engine state; it moves the STRING pools (world memory: the
+  // small pool's slot text, in-use bytes and tidy order), so a whole-state
+  // comparison from a kick-off world (src/io/quick-run.js) sees it. The
+  // kick-off comparisons (kickoff_compare.py, match-world.js Linker) count
+  // that memory as the database's and do not.
+  // The STRING objects live in a frame of this module (the stack is not
+  // engine memory); every other access goes to m itself, so allocations
+  // share m's heap. A world without pools (EMPTY not made: the original
+  // makes them on first use, 009c6b20, not ported) is left as it is.
+  const SA = () => (req ? req('./string-alloc.js') : root.CMStringAlloc);
+  const SP = () => (req ? req('./string-pool.js') : root.CMStringPool);
+  const EMPTY_TEXT = 0x00eedc64;
+  const FRAME = 0xfffff000, FRAME_SIZE = 0x40;
+  const T_NAMES = 0x00c41aa4, T_NAME2 = 0x00c41aa0, T_NAME3 = 0x00ab6849;   // 008beb4b, 008beb5c, 008beb68
+  function stackView(m) {
+    const b = new DataView(new ArrayBuffer(FRAME_SIZE));
+    const at = a => { const o = ((a >>> 0) - FRAME) >>> 0; return o < FRAME_SIZE ? o : -1; };
+    const own = {
+      u8: a => { const o = at(a); return o < 0 ? m.u8(a) : b.getUint8(o); },
+      u16: a => { const o = at(a); return o < 0 ? m.u16(a) : b.getUint16(o, true); },
+      u32: a => { const o = at(a); return o < 0 ? m.u32(a) : b.getUint32(o, true); },
+      i8: a => { const o = at(a); return o < 0 ? m.i8(a) : b.getInt8(o); },
+      i16: a => { const o = at(a); return o < 0 ? m.i16(a) : b.getInt16(o, true); },
+      i32: a => { const o = at(a); return o < 0 ? m.i32(a) : b.getInt32(o, true); },
+      w8: (a, v) => { const o = at(a); if (o < 0) m.w8(a, v); else b.setUint8(o, v & 0xff); },
+      w16: (a, v) => { const o = at(a); if (o < 0) m.w16(a, v); else b.setUint16(o, v & 0xffff, true); },
+      w32: (a, v) => { const o = at(a); if (o < 0) m.w32(a, v); else b.setUint32(o, v >>> 0, true); },
+    };
+    return new Proxy(m, {
+      get: (t, k) => (k in own ? own[k] : (typeof t[k] === 'function' ? t[k].bind(t) : t[k])),
+      set: (t, k, v) => { t[k] = v; return true; },
+    });
+  }
+  // one debug STRING of 008e01d0 (text at `text`): built and destroyed
+  function debugNote(m, text) {
+    if (m.u32(EMPTY_TEXT) === 0) return;
+    const f = stackView(m);
+    SA().construct(f, FRAME, text);
+    SP().destroy(f, FRAME);
+  }
+  // the stack TACTICS of 009640e0: its three names, made (008beab0) ...
+  function tacticsNames(m) {
+    if (m.u32(EMPTY_TEXT) === 0) return null;
+    const f = stackView(m), T = FRAME + 0x10;
+    for (const o of [6, 0x12, 0x1e]) { SA().initEmpty(f, T + o + 4); f.w32(T + o, 0x00ab53f8); f.w32(T + o + 8, 0); }
+    SA().setText(f, T + 6, T_NAMES);
+    SA().setText(f, T + 0x12, T_NAME2);
+    SA().setText(f, T + 0x1e, T_NAME3);
+    return () => { for (const o of [0x1e, 0x12, 6]) SP().destroy(f, T + o); };   // ... and dropped (004014b0)
+  }
+
   // Image globals written here
   const G = {
     TABLES_PENDING: 0x00d2ab1e,   // byte: the .mdt tables still to load (start loads them once)
@@ -745,9 +805,10 @@
 
   // 009640e0 MATCH_TEAM::setup_for_kickoff
   function teamSetup(m, team, match, input) {
-    // A stack TACTICS is built and destroyed here (008beab0 / 004014b0): its
-    // strings are database memory, nothing of the engine state changes.
- const home0 = team === m.u32(match + 0x88);
+    // A stack TACTICS is built here (008beab0) and dropped at the end
+    // (004014b0): only its three name STRINGs touch memory (the pools).
+    const dropTactics = tacticsNames(m);
+    const home0 = team === m.u32(match + 0x88);
     m.w32(team + 0x62c, match);
     const away = team !== m.u32(match + 0x88);
     m.w8(team + 0x27, away ? 1 : 0);
@@ -795,6 +856,7 @@
     if (home0) checkpoint('home-positions');
     if (m.u8(mt + 8) === 0) kickoffPositions(m, team);
     for (let o = 0x5e4; o <= 0x618; o += 4) m.w32(team + o, 0);
+    if (dropTactics) dropTactics();
   }
 
   // team+0x61c vf6 (1, 1): empty the relationship list.
@@ -913,6 +975,7 @@
     m.w8(match + 0xec, 0);
     m.w32(match + 0x423fc, 0); m.w32(match + 0x42400, 0); m.w32(match + 0x42404, 0);
     m.w32(match + 0x427a4, 0x1388);
+    debugNote(m, 0x00c42e7c);                            // 008e095d
     if (m.u8(match + 8) === 0) {
       stadiumSetup(m, st, match);
       BALL.initForMatch(m, m.u32(match + 0x68), match);
@@ -940,22 +1003,29 @@
     else if (wf2 === 2 || wf2 === 0x40) m.w32(match + 0x60, m.i32(match + 0x60) + 3);
     m.w8(m.u32(match + 0x8c) + 0x4ac, 0);
     m.w8(m.u32(match + 0x88) + 0x4ac, 0);
+    debugNote(m, 0x00c42e70);                            // 008e0ae4
     if (at('persons')) return;
     let o = m.u32(match + 0x78);
-    P.initForMatch(m, o, match); m.w8(o + 0x10, 1);
+    P.initForMatch(m, o, match);
+    debugNote(m, 0x00c42e60);                            // 008e0b25
+    m.w8(o + 0x10, 1);
     if (m.u8(match + 8) === 0) {
       o = m.u32(match + 0x70); P.initForMatch(m, o, match); m.w8(o + 0x10, 2);
       o = m.u32(match + 0x74); P.initForMatch(m, o, match); m.w8(o + 0x10, 2);
     }
+    debugNote(m, 0x00c42e50);                            // 008e0b86
     if (at('home')) return;
     teamSetup(m, m.u32(match + 0x88), match, input);
+    debugNote(m, 0x00c42e40);                            // 008e0bc2
     if (at('away')) return;
     teamSetup(m, m.u32(match + 0x8c), match, input);
+    debugNote(m, 0x00c42e30);                            // 008e0bfe
     if (at('officials')) return;
     if (m.u8(match + 8) === 0) {
       officialSetup(m, m.u32(match + 0x80), match, -0x28, (m.i32(m.u32(match + 0x7c) + 8) - 0x28) | 0);
       officialSetup(m, m.u32(match + 0x84), match, -0x28, m.i32(m.u32(match + 0x7c) + 8));
     }
+    debugNote(m, 0x00c42e18);                            // 008e0c60
     if (at('referee')) return;
     if (m.u8(match + 8) === 0) {
       const st2 = m.u32(match + 0x7c);
@@ -981,6 +1051,7 @@
     m.w16(match + 0x5c, draw(m, match, 0x168));
     m.w16(match + 0x5e, draw(m, match, 0x168));
     m.w8(s + 0xe0, m.u8(match + 8) === 0 ? 1 : 0);
+    debugNote(m, 0x00c42e08);                            // 008e0eb1
   }
 
   // Input step, not a function of the original: MATCH_TEAM +0x27 (is the

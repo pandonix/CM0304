@@ -48,55 +48,6 @@
     };
   }
 
-  // MATCH::start touches the STRING pools (world memory, not the match's)
-  // in two ways that start.js leaves out (its worlds may have no pools):
-  //   * eight debug STRINGs built on its stack from texts in the image and
-  //     destroyed at once (0097cd70, the empty hook 009c58d0, 0097acb0, at
-  //     008e095d, 008e0ae4, 008e0b25, 008e0b86, 008e0bc2, 008e0bfe,
-  //     008e0c60, 008e0eb1), with +8 set or not;
-  //   * per team, 009640e0's stack TACTICS (008beab0 / 004014b0): three name
-  //     STRINGs on the empty text, set by 00977690 (its 0097d920 trims
-  //     spaces; the fixed text has none, so it ends as 0097cbb0 does, the
-  //     port's setText), 0097cef0 and 0097cef0 again, destroyed last first.
-  // The quick path replays them in the original's order (probed in Unicorn:
-  // four notes, home TACTICS, note, away TACTICS, three notes) right after
-  // start; nothing between touches a STRING, so the pools end as the
-  // original's.
-  const NOTES = [0x00c42e7c, 0x00c42e70, 0x00c42e60, 0x00c42e50, 0x00c42e40, 0x00c42e30, 0x00c42e18, 0x00c42e08];
-  const EMPTY = 0x00eedc64;
-  const FRAME = 0xfffff000, FSIZE = 0x40;      // a STRING and a TACTICS' three names on the stack
-  function debugNote(m) {
-    if (m.u32(EMPTY) === 0) return;
-    const SA = req('../core/string-alloc.js'), SP = req('../core/string-pool.js');
-    const b = new DataView(new ArrayBuffer(FSIZE));
-    const at = a => { const o = ((a >>> 0) - FRAME) >>> 0; return o < FSIZE ? o : -1; };
-    const f = Object.create(m);
-    f.u8 = a => { const o = at(a); return o < 0 ? m.u8(a) : b.getUint8(o); };
-    f.u16 = a => { const o = at(a); return o < 0 ? m.u16(a) : b.getUint16(o, true); };
-    f.u32 = a => { const o = at(a); return o < 0 ? m.u32(a) : b.getUint32(o, true); };
-    f.i32 = a => { const o = at(a); return o < 0 ? m.i32(a) : b.getInt32(o, true); };
-    f.w8 = (a, v) => { const o = at(a); if (o < 0) m.w8(a, v); else b.setUint8(o, v & 0xff); };
-    f.w16 = (a, v) => { const o = at(a); if (o < 0) m.w16(a, v); else b.setUint16(o, v & 0xffff, true); };
-    f.w32 = (a, v) => { const o = at(a); if (o < 0) m.w32(a, v); else b.setUint32(o, v >>> 0, true); };
-    const note = text => { SA.construct(f, FRAME, text); SP.destroy(f, FRAME); };
-    // the stack TACTICS of 009640e0 (008beab0 / 004014b0): three name
-    // STRINGs on the empty text, set from the texts at 00c41aa4, 00c41aa0
-    // and 00ab6849 (the last empty), destroyed
-    // last first
-    const T = FRAME + 0x10;
-    const tactics = () => {
-      for (const o of [6, 0x12, 0x1e]) { SA.initEmpty(f, T + o + 4); f.w32(T + o, 0x00c45cd4); f.w32(T + o + 8, 0); }
-      SA.setText(f, T + 6, 0x00c41aa4);
-      SA.setText(f, T + 0x12, 0x00c41aa0);
-      SA.setText(f, T + 0x1e, 0x00ab6849);
-      for (const o of [0x1e, 0x12, 6]) SP.destroy(f, T + o);
-    };
-    note(NOTES[0]); note(NOTES[1]); note(NOTES[2]); note(NOTES[3]);
-    tactics(); note(NOTES[4]);
-    tactics(); note(NOTES[5]);
-    note(NOTES[6]); note(NOTES[7]);
-  }
-
   function readResult(m, mt) {
     const st = m.u32(mt + 0x90), home = m.u32(mt + 0x88), away = m.u32(mt + 0x8c);
     return {
@@ -118,7 +69,6 @@
     m.eventTable = opts.eventTable || EV.replayEventTable();
     m.w8(mt + 8, 1);
     St.start(m, mt, 0, 1, { kitColour: kitColourOf(m, opts.kits) });
-    debugNote(m);
     if (opts.afterStart) opts.afterStart(m, mt);
     withLog(m, mt, () => QR.quickDriver(m, mt));
     return readResult(m, mt);
@@ -200,7 +150,118 @@
     return out;
   }
 
-  const api = { quickResult, readResult, compareQuick };
+  // ---- node: per-function cases (tools/match-oracle/groups_p7q.py) ----------
+  //
+  // caseDoc: { group, cases: [{ base, stage, writes, fn, ecx, args, ret,
+  // changes: { brk, heap, image, standin } }] }. A base is a copy/quick/<key>
+  // kick world; stage "start" is the state after the port's MATCH::start(0,
+  // 1), "end" after its quick driver too (both equal to the original's on
+  // every whole run). Each case goes back to its stage, writes the case's
+  // writes, calls ports[fn](m, ecx, args) and must leave the heap (to its
+  // end), the globals and the stand-in area as the original did, returning
+  // the same value. Returns { cases, bad: [messages] }; opts.stopFirst stops
+  // at the first bad case, opts.ports the entry points (src/test/ports-p7q.js),
+  // opts.dir the kick worlds (copy/quick).
+  const baseCache = new Map();
+  function baseWorld(dir, key, stage) {
+    const id = `${key}\n${stage}`;
+    if (baseCache.has(id)) return baseCache.get(id);
+    const MW = require('./match-world.js');
+    const path = require('path');
+    const QR = req('../core/quick-result.js');
+    const St = req('../core/start.js');
+    const EV = req('../core/events.js');
+    const kick = MW.readDoc(path.join(dir, key, 'kick.json.gz'));
+    const { m, match } = MW.loadWorld(kick);
+    const mt = match >>> 0;
+    m.eventTable = EV.replayEventTable();
+    m.w8(mt + 8, 1);
+    St.start(m, mt, 0, 1, { kitColour: kitColourOf(m, kick.kits) });
+    if (stage === 'end') withLog(m, mt, () => QR.quickDriver(m, mt));
+    const HEAP = m.heap.base >>> 0;
+    const snap = {
+      heap: m.bytes.slice(0, m.brk - HEAP), brk: m.brk >>> 0, sizes: new Map(m.sizes),
+      image: m.image.bytes.slice(), standin: m.standin.bytes.slice(0, m.standinLen), standinLen: m.standinLen,
+    };
+    const b = { m, mt, HEAP, snap, dirtyTo: m.brk >>> 0 };
+    if (baseCache.size > 24) baseCache.delete(baseCache.keys().next().value);
+    baseCache.set(id, b);
+    return b;
+  }
+  function restoreBase(b) {
+    const { m, snap, HEAP } = b;
+    m.bytes.set(snap.heap);
+    const top = Math.max(b.dirtyTo, m.brk >>> 0);
+    if (top > snap.brk) m.bytes.fill(0, snap.brk - HEAP, top - HEAP);
+    m.brk = snap.brk; m.sizes = new Map(snap.sizes);
+    m.image.bytes.set(snap.image);
+    const sl = m.standin.bytes.length;
+    m.standin.bytes.set(snap.standin);
+    m.standin.bytes.fill(0, snap.standin.length, Math.min(sl, Math.max(m.standinLen, snap.standin.length) + 0x40000));
+    m.standinLen = snap.standinLen;
+    b.dirtyTo = snap.brk;
+  }
+
+  function compareCases(caseDoc, opts) {
+    opts = opts || {};
+    const path = require('path');
+    const dir = opts.dir || path.join(__dirname, '..', '..', 'copy', 'quick');
+    const ports = opts.ports;
+    const bad = [];
+    let n = 0;
+    for (let ci = 0; ci < caseDoc.cases.length; ci++) {
+      const c = caseDoc.cases[ci];
+      const b = baseWorld(dir, c.base, c.stage);
+      const { m, mt, HEAP } = b;
+      restoreBase(b);
+      for (const [a, hx] of c.writes) {
+        const bs = Buffer.from(hx, 'hex');
+        for (let k = 0; k < bs.length; k++) m.w8((a + k) >>> 0, bs[k]);
+      }
+      const before = { heap: m.bytes.slice(0, Math.max(m.brk, c.changes.brk) - HEAP), image: m.image.bytes.slice(),
+        standin: m.standin.bytes.slice(0, m.standinLen) };
+      const port = ports[c.fn];
+      if (!port) throw new Error(`no port for ${c.fn}`);
+      let got, err = null;
+      try { got = withLog(m, mt, () => port(m, c.ecx >>> 0, c.args)); } catch (e) { err = e; }
+      b.dirtyTo = Math.max(b.dirtyTo, m.brk >>> 0);
+      n++;
+      const tag = `${caseDoc.group} case ${ci} (${c.base} ${c.stage} ${c.fn})`;
+      if (err) { bad.push(`${tag}: threw ${String(err && err.message || err).slice(0, 160)}`); if (opts.stopFirst) break; continue; }
+      const errs = [];
+      if (c.ret !== null && c.ret !== undefined) {
+        const norm = c.ret < 0 ? (got | 0) : (got >>> 0);
+        if (norm !== c.ret) errs.push(`returned ${got}, original ${c.ret}`);
+      }
+      if ((m.brk >>> 0) !== (c.changes.brk >>> 0)) errs.push(`brk ${(m.brk >>> 0).toString(16)} != ${(c.changes.brk >>> 0).toString(16)}`);
+      const expHeap = before.heap;
+      for (const [a, hx] of c.changes.heap) expHeap.set(Buffer.from(hx, 'hex'), a - HEAP);
+      const gotHeap = m.bytes.subarray(0, expHeap.length);
+      const expImg = before.image;
+      const ib = m.image.base >>> 0;
+      for (const [a, hx] of c.changes.image) expImg.set(Buffer.from(hx, 'hex'), a - ib);
+      const sbase = m.standin.base >>> 0;
+      let sl = before.standin.length;
+      for (const [a, hx] of c.changes.standin) sl = Math.max(sl, a - sbase + hx.length / 2);
+      sl = Math.max(sl, m.standinLen);
+      const expSt = new Uint8Array(sl);
+      expSt.set(before.standin);
+      for (const [a, hx] of c.changes.standin) expSt.set(Buffer.from(hx, 'hex'), a - sbase);
+      const first = (x, y, base, name) => {
+        if (Buffer.compare(Buffer.from(x.buffer, x.byteOffset, x.length), Buffer.from(y.buffer, y.byteOffset, y.length)) === 0) return;
+        let i = 0;
+        while (i < x.length && x[i] === y[i]) i++;
+        errs.push(`${name} ${(base + i).toString(16)}: port ${x[i]} original ${y[i]}`);
+      };
+      first(gotHeap, expHeap, HEAP, 'heap');
+      first(m.image.bytes, expImg, ib, 'image');
+      first(m.standin.bytes.subarray(0, sl), expSt, sbase, 'standin');
+      if (errs.length) { bad.push(`${tag}: ${errs.join('; ')}`); if (opts.stopFirst) break; }
+    }
+    return { cases: n, bad };
+  }
+
+  const api = { quickResult, readResult, compareQuick, compareCases, _internal: { baseWorld, restoreBase, withLog } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMQuickRun = api;
 })(this);

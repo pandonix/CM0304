@@ -8,9 +8,11 @@
 // runs the whole-run cases of copy/quick (src/io/quick-run.js compareQuick:
 // the whole state after start and after the driver), cup and shoot-out
 // cases first, and stops at the first case that differs. One line per
-// mutant: "N line op killed <key>", "alive" or "error <message>" (a mutant
-// that throws while loading is killed by the first case). --only N runs one
-// mutant (to re-run a kill in a fresh process). --list prints the mutants.
+// mutant: "N line op killed <case>", "alive" or "error <message>" (a mutant
+// that throws while loading is killed by the first case). A case is
+// <group>#<index> of copy/quick-fx (per-function, P7-Q2) or a whole-run key.
+// --only N[,N...] runs those mutants (to re-run kills in a fresh process).
+// --list prints the mutants.
 //
 // Mutants: per source line inside the functions (after the module header),
 // each comparison flipped (< <=, > >=, === !==), && <-> ||, and every hex or
@@ -43,9 +45,15 @@ const OPS = [
 ];
 function mutants() {
   const out = [];
+  // the functions from 0095cfb0 on (P7-Q's numbering, 0 .. 2329), then the
+  // helpers above them (drawM, drawT, the flag tests: P7-Q2, appended)
   const start = lines.findIndex(l => l.includes('function oneKeeperLine'));
   const end = lines.findIndex(l => l.includes('const api = {'));
-  for (let i = start; i < end; i++) {
+  const head = lines.findIndex(l => l.includes('function f64(m, a)'));
+  const order = [];
+  for (let i = start; i < end; i++) order.push(i);
+  for (let i = head; i < start; i++) order.push(i);
+  for (const i of order) {
     const l = lines[i];
     const code = l.replace(/\/\/.*$/, '');
     if (!code.trim() || /^\s*(\/\/|\*)/.test(l)) continue;
@@ -72,25 +80,79 @@ function mutants() {
 }
 
 // ---- cases --------------------------------------------------------------------
+// Per-function cases first (copy/quick-fx, tools/match-oracle/groups_p7q.py),
+// the groups of the mutated function before the others, then the whole runs
+// of copy/quick (shoot-outs, extra time / two legs, the rest). The base
+// worlds of the per-function cases are built once, by the unmutated port
+// (QBASE), and every case goes back to them; only the called functions are
+// the mutant's.
+const FX = path.join(ROOT, 'copy/quick-fx');
+const QBASE = require(path.join(ROOT, 'src/io/quick-run.js'));
+const FN_GROUPS = {
+  oneKeeperLine: ['q7-keeper-line', 'q7-pick'], minuteEffort: ['q7-effort'], recordByte15: ['q7-byte15'],
+  recordByte13: ['q7-byte13', 'q7-byte13-deep', 'q7-edges2'], minuteTicks: ['q7-ticks', 'q7-shoot'], teamStrength: ['q7-strength', 'q7-strength-margin', 'q7-strength-rep'],
+  playerShare: ['q7-strength', 'q7-strength-margin'], pickPlayer: ['q7-pick', 'q7-pick-edges'], ratePasses: ['q7-passes'], rateTackles: ['q7-tackles'],
+  rateShots: ['q7-shots', 'q7-shots-edge'], rateCrosses: ['q7-crosses'], rateFouls: ['q7-fouls'], rateOffsides: ['q7-offsides'],
+  rateChances: ['q7-chances', 'q7-rate-edges'], rateTeam: ['q7-rate-team'], bonusCount: ['q7-passes', 'q7-tackles', 'q7-crosses'],
+  shootout: ['q7-shoot'], chance: ['q7-driver', 'q7-driver-odd', 'q7-neg-team'], quickDriver: ['q7-driver', 'q7-shoot', 'q7-driver-odd'],
+};
+const DRIVER_GROUPS = ['q7-driver', 'q7-shoot', 'q7-driver-odd', 'q7-edges2'];
+const QUICKPASS = process.argv.includes('--fx-quick');
+function fnOfLine(n) {
+  for (let i = n - 1; i >= 0; i--) {
+    const m = /^\s*(?:function (\w+)|const (\w+) = )/.exec(lines[i]);
+    if (m && /^ {2}\S/.test(lines[i])) return m[1] || m[2];
+  }
+  return null;
+}
+function fxDocs() {
+  const MW = require(path.join(ROOT, 'src/io/match-world.js'));
+  if (!fs.existsSync(FX)) return [];
+  return fs.readdirSync(FX).filter(f => f.endsWith('.json.gz')).sort()
+    .map(f => ({ g: f.replace(/\.json\.gz$/, ''), doc: MW.readDoc(path.join(FX, f)) }));
+}
 function cases() {
   const MW = require(path.join(ROOT, 'src/io/match-world.js'));
   const keys = fs.readdirSync(DIR).filter(k => fs.existsSync(path.join(DIR, k, 'orig.json.gz')));
-  const docs = keys.map(k => ({ k, kick: MW.readDoc(path.join(DIR, k, 'kick.json.gz')), orig: MW.readDoc(path.join(DIR, k, 'orig.json.gz')) }));
+  // read when used, not kept: 313 runs held at once with the case worlds
+  // ran the heap out (P7-Q2)
+  const docs = keys.map(k => {
+    const orig = MW.readDoc(path.join(DIR, k, 'orig.json.gz'));
+    return { k, rank: orig.result.pens[0] >= 0 ? 0 : (orig.info.rules & 0x20) ? 1 : 2,
+      get kick() { return MW.readDoc(path.join(DIR, k, 'kick.json.gz')); },
+      get orig() { return MW.readDoc(path.join(DIR, k, 'orig.json.gz')); } };
+  });
   // shoot-outs, then extra time / two legs, then the rest
-  const rank = d => (d.orig.result.pens[0] >= 0 ? 0 : (d.orig.info.rules & 0x20) ? 1 : 2);
-  docs.sort((a, b) => rank(a) - rank(b) || (a.k < b.k ? -1 : 1));
+  docs.sort((a, b) => a.rank - b.rank || (a.k < b.k ? -1 : 1));
   return docs;
 }
 
 function fresh() {
   for (const k of Object.keys(require.cache)) if (k.includes(`${path.sep}src${path.sep}`)) delete require.cache[k];
-  return require(path.join(ROOT, 'src/io/quick-run.js'));
+  return { Q: require(path.join(ROOT, 'src/io/quick-run.js')), ports: require(path.join(ROOT, 'src/test/ports-p7q.js')).PORTS };
 }
 
-function runOne(mu, docs) {
+function runOne(mu, docs, fx) {
   override = lines.map((l, i) => (i + 1 === mu.line ? mu.text : l)).join('\n');
-  let Q;
-  try { Q = fresh(); } catch (e) { return `error load ${String(e.message).slice(0, 60)}`; }
+  let Q, ports;
+  try { ({ Q, ports } = fresh()); } catch (e) { return `error load ${String(e.message).slice(0, 60)}`; }
+  const want = FN_GROUPS[fnOfLine(mu.line)] || [];
+  // --fx-quick (P7-Q2 first pass): the mutated function's groups and the
+  // driver's (the driver calls every one of the 17), no whole runs; the
+  // mutants left alive go to a second pass on everything (--only)
+  const order = (QUICKPASS ? fx.filter(x => want.includes(x.g) || DRIVER_GROUPS.includes(x.g)) : fx).slice().sort((a, b) => (want.includes(a.g) ? want.indexOf(a.g) : 99) - (want.includes(b.g) ? want.indexOf(b.g) : 99));
+  // first pass: a mutant sees 80 cases of
+  // each driver group, 300 of its own groups (all of them in the second pass)
+  const own = ['quickDriver', 'chance', 'shootout'].includes(fnOfLine(mu.line));
+  for (const { g, doc } of order) {
+    const lim = !QUICKPASS ? doc.cases.length : Math.min(own || want.includes(g) ? 300 : 80, doc.cases.length);
+    for (let ci = 0; ci < lim; ci++) {
+      let r;
+      try { r = QBASE.compareCases({ group: g, cases: [doc.cases[ci]] }, { ports, stopFirst: true }); } catch (e) { return `killed ${g}#${ci} (threw)`; }
+      if (r.bad.length) return `killed ${g}#${ci}`;
+    }
+  }
+  if (QUICKPASS) return 'alive-fx';
   for (const d of docs) {
     let r;
     try { r = Q.compareQuick(d.kick, d.orig, { cap: 1 }); } catch (e) { return `killed ${d.k} (threw)`; }
@@ -104,18 +166,29 @@ if (argv.includes('--list')) {
   all.forEach((mu, n) => console.log(`${n}\t${mu.line}\t${mu.op}`));
   process.exit(0);
 }
+const T0 = Date.now();
+const note = t => process.stderr.write(`# ${((Date.now() - T0) / 1000).toFixed(0)}s ${t}\n`);
 const docs = cases();
+note(`${docs.length} whole runs loaded`);
+const fx = fxDocs();
+note(`${fx.length} case groups loaded`);
 // sanity: the unmutated source passes every case
 override = null;
-{
-  const Q = fresh();
-  const bad = docs.filter(d => !Q.compareQuick(d.kick, d.orig, { cap: 1 }).ok).map(d => d.k);
+if (!argv.includes('--no-sanity')) {
+  const { Q, ports } = fresh();
+  for (const { g, doc } of fx) {
+    const r = QBASE.compareCases(doc, { ports });
+    if (r.bad.length) { console.log(`unmutated source differs on ${g}: ${r.bad.slice(0, 3)}`); process.exit(1); }
+    note(`sane ${g}`);
+  }
+  const bad = QUICKPASS ? [] : docs.filter(d => !Q.compareQuick(d.kick, d.orig, { cap: 1 }).ok).map(d => d.k);
   if (bad.length) { console.log(`unmutated source differs on ${bad.length}: ${bad.slice(0, 5)}`); process.exit(1); }
+  note('sane whole runs');
 }
-const pick = only !== null ? [Number(only)] : all.map((_, n) => n).filter(n => n >= from && n <= to && (n - from) % step === 0);
+const pick = only !== null ? only.split(',').map(Number) : all.map((_, n) => n).filter(n => n >= from && n <= to && (n - from) % step === 0);
 for (const n of pick) {
   const mu = all[n];
   const t0 = Date.now();
-  console.log(`${n}\t${mu.line}\t${mu.op}\t${runOne(mu, docs)}\t${Date.now() - t0}ms`);
+  console.log(`${n}\t${mu.line}\t${mu.op}\t${runOne(mu, docs, fx)}\t${Date.now() - t0}ms`);
 }
-console.log(`# ${pick.length} mutants of ${all.length}, ${docs.length} cases`);
+console.log(`# ${pick.length} mutants of ${all.length}, ${fx.reduce((k, x) => k + x.doc.cases.length, 0)} function cases, ${docs.length} whole runs`);

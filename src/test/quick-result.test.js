@@ -38,3 +38,19 @@ test('quick result: whole state equals the original', { skip: keys().length === 
   }
   assert.deepStrictEqual(bad, [], `${bad.length} of ${n} differ`);
 });
+
+// P7-Q2: the per-function cases of tools/match-oracle/groups_p7q.py
+// (copy/quick-fx/<group>.json.gz): each case goes back to the port's state
+// after start (or after the driver) of its kick world, writes its inputs,
+// calls one function and must change memory and return as the original did.
+const FX = path.join(__dirname, '..', '..', 'copy', 'quick-fx');
+const fxFiles = fs.existsSync(FX) ? fs.readdirSync(FX).filter(f => f.endsWith('.json.gz')).sort() : [];
+const { PORTS: P7Q } = require('./ports-p7q.js');
+for (const f of fxFiles) {
+  test(`quick result cases: ${f}`, () => {
+    const doc = MW.readDoc(path.join(FX, f));
+    const r = QRun.compareCases(doc, { ports: P7Q, dir: DIR });
+    assert.ok(r.cases > 0);
+    assert.deepStrictEqual(r.bad.slice(0, 5), [], `${r.bad.length} of ${r.cases} differ`);
+  });
+}

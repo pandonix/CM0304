@@ -88,7 +88,9 @@
   // keeper-line flags (0x40 with any of 0x700); 1 when so, 0 when two do.
   function oneKeeperLine(m, t) {
     let seen = false;
-    for (const p of list(m, t)) {
+    // slot by slot: the original stops at the second one, reading no further slots
+    for (let k = 0; k < m.u8(t + 0x528); k++) {
+      const p = m.u32(t + 0x4cc + 4 * k);
       if (m.u8(p + 0x8a6) === 1 && isKeeperLine(m, p)) {
         if (seen) return 0;
         seen = true;
@@ -223,19 +225,20 @@
     else { q = div(s, 0x28); w = div(s, 0x14); }
     for (const o of [0xc88, 0xc8c, 0xc90, 0xc94, 0xc98]) add32(m, p + o, q);
     for (const o of [0xca0, 0xca4, 0xca8, 0xcac, 0xcb0, 0xcb4, 0xcb8]) add32(m, p + o, w);
-    const x = Math.imul(v(0xbe8), v(0xbb0));
-    const ab = Math.imul(v(0xba8), v(0xbbc));
-    const cd = Math.imul(v(0x350), v(0x348));
-    const ee = Math.imul(v(0xbb8), v(0xbb8));
+    // the products each block uses, read when it uses them (as the original)
+    const X = () => Math.imul(v(0xbe8), v(0xbb0));
+    const AB = () => Math.imul(v(0xba8), v(0xbbc));
+    const CD = () => Math.imul(v(0x350), v(0x348));
+    const EE = () => Math.imul(v(0xbb8), v(0xbb8));
     const put = (o, d) => add32(m, p + o, d);
     if (f & 1) {
       const k = (m.i32(p + 0xc9c) + ftol(m.i16(p + 0x8a4) * f64(m, D_HALF) + f64(m, D_10))) | 0;
       m.w32(p + 0xc9c, k);
       add32(m, t + 0x5f8, k);
-      put(0xc94, div(v(0xbb8), 2)); put(0xc90, div(cd, 12)); put(0xc88, div(x, 12));
+      put(0xc94, div(v(0xbb8), 2)); put(0xc90, div(CD(), 12)); put(0xc88, div(X(), 12));
     } else if ((f & 0x40) && (f & 0x700)) {
-      put(0xca0, div(x, 12)); put(0xca4, div(ab, 0x1e)); put(0xca8, div(cd, 12)); put(0xcac, div(ee, 12));
-      put(0xcb0, div(Math.imul(v(0xbec), v(0x348)), 12)); put(0xcb8, div(x, 12));
+      put(0xca0, div(X(), 12)); put(0xca4, div(AB(), 0x1e)); put(0xca8, div(CD(), 12)); put(0xcac, div(EE(), 12));
+      put(0xcb0, div(Math.imul(v(0xbec), v(0x348)), 12)); put(0xcb8, div(X(), 12));
       put(0xcb4, div(Math.imul(v(0xbc4), v(0xbc4)), 12));
     } else {
       let blk;
@@ -250,32 +253,32 @@
       else if (f60 !== 0 || (m.u8(p + 0x884) & 0x60) !== 0) blk = 'F';
       else blk = (OL.flagsWideForward(m, p) & 0xffff) ? 'G' : null;
       if (blk === 'A') {
-        put(0xc8c, div(v(0xba4), 6)); put(0xc90, div(cd, 0x28)); put(0xc94, div(ee, 0x28)); put(0xc98, div(v(0xbdc), 4));
-        put(0xca0, div(x, 0x14)); put(0xca4, div(ab, 0x14)); put(0xca8, div(cd, 0x1e)); put(0xcac, div(ee, 0x1e));
-        put(0xcb0, div(Math.imul(v(0xbec), v(0x348)), 0x14)); put(0xcb4, div(v(0xbc4), 2)); put(0xcb8, div(x, 0x19));
+        put(0xc8c, div(v(0xba4), 6)); put(0xc90, div(CD(), 0x28)); put(0xc94, div(EE(), 0x28)); put(0xc98, div(v(0xbdc), 4));
+        put(0xca0, div(X(), 0x14)); put(0xca4, div(AB(), 0x14)); put(0xca8, div(CD(), 0x1e)); put(0xcac, div(EE(), 0x1e));
+        put(0xcb0, div(Math.imul(v(0xbec), v(0x348)), 0x14)); put(0xcb4, div(v(0xbc4), 2)); put(0xcb8, div(X(), 0x19));
       } else if (blk === 'B') {
-        put(0xc88, div(x, 0x28)); put(0xc8c, div(v(0xba4), 2)); put(0xc90, div(cd, 0x1e)); put(0xc94, div(ee, 0x1e));
-        put(0xc98, div(v(0xbdc), 2)); put(0xca0, div(x, 0x28)); put(0xca4, div(ab, 0x28)); put(0xca8, div(v(0x348), 3));
-        put(0xcac, div(ee, 0x28)); put(0xcb0, div(v(0xbec), 3)); put(0xcb4, div(v(0xbc4), 3)); put(0xcb8, div(x, 0x23));
+        put(0xc88, div(X(), 0x28)); put(0xc8c, div(v(0xba4), 2)); put(0xc90, div(CD(), 0x1e)); put(0xc94, div(EE(), 0x1e));
+        put(0xc98, div(v(0xbdc), 2)); put(0xca0, div(X(), 0x28)); put(0xca4, div(AB(), 0x28)); put(0xca8, div(v(0x348), 3));
+        put(0xcac, div(EE(), 0x28)); put(0xcb0, div(v(0xbec), 3)); put(0xcb4, div(v(0xbc4), 3)); put(0xcb8, div(X(), 0x23));
       } else if (blk === 'C') {
-        put(0xc88, div(x, 0x28)); put(0xc8c, div(v(0xba4), 2)); put(0xc90, div(cd, 0x1e)); put(0xc94, div(v(0xbb8), 3));
-        put(0xc98, div(v(0xbdc), 2)); put(0xca0, div(x, 0x32)); put(0xca4, div(ab, 0x3c)); put(0xca8, div(cd, 0x3c));
-        put(0xcac, div(ee, 100)); put(0xcb0, div(v(0xbec), 2)); put(0xcb4, div(v(0xbc4), 4)); put(0xcb8, div(x, 0x32));
+        put(0xc88, div(X(), 0x28)); put(0xc8c, div(v(0xba4), 2)); put(0xc90, div(CD(), 0x1e)); put(0xc94, div(v(0xbb8), 3));
+        put(0xc98, div(v(0xbdc), 2)); put(0xca0, div(X(), 0x32)); put(0xca4, div(AB(), 0x3c)); put(0xca8, div(CD(), 0x3c));
+        put(0xcac, div(EE(), 100)); put(0xcb0, div(v(0xbec), 2)); put(0xcb4, div(v(0xbc4), 4)); put(0xcb8, div(X(), 0x32));
       } else if (blk === 'D') {
-        put(0xc88, div(x, 8)); put(0xc8c, Math.imul(v(0xba4), 2)); put(0xc90, div(cd, 12)); put(0xc94, div(ee, 12));
-        put(0xc98, v(0xbdc)); put(0xca0, div(x, 100)); put(0xca4, div(ab, 100)); put(0xcb4, div(v(0xbc4), 8));
-        put(0xcb8, div(x, 0x32));
+        put(0xc88, div(X(), 8)); put(0xc8c, Math.imul(v(0xba4), 2)); put(0xc90, div(CD(), 12)); put(0xc94, div(EE(), 12));
+        put(0xc98, v(0xbdc)); put(0xca0, div(X(), 100)); put(0xca4, div(AB(), 100)); put(0xcb4, div(v(0xbc4), 8));
+        put(0xcb8, div(X(), 0x32));
       } else if (blk === 'E') {
-        put(0xc88, div(x, 0x12)); put(0xc8c, v(0xba4)); put(0xc94, v(0xbb8)); put(0xc90, v(0x348)); put(0xc98, v(0xbdc));
-        put(0xca0, div(x, 100)); put(0xca4, div(ab, 100)); put(0xca8, div(v(0x348), 10)); put(0xcb4, div(v(0xbc4), 8));
-        put(0xcb8, div(x, 0x50));
+        put(0xc88, div(X(), 0x12)); put(0xc8c, v(0xba4)); put(0xc94, v(0xbb8)); put(0xc90, v(0x348)); put(0xc98, v(0xbdc));
+        put(0xca0, div(X(), 100)); put(0xca4, div(AB(), 100)); put(0xca8, div(v(0x348), 10)); put(0xcb4, div(v(0xbc4), 8));
+        put(0xcb8, div(X(), 0x50));
       } else if (blk === 'F') {
-        put(0xca0, div(x, 0x14)); put(0xca4, div(ab, 0x1e)); put(0xca8, div(cd, 0x14)); put(0xcac, div(ee, 0x1e));
-        put(0xcb0, v(0xbec)); put(0xcb4, div(v(0xbc4), 2)); put(0xcb8, div(x, 0x19));
+        put(0xca0, div(X(), 0x14)); put(0xca4, div(AB(), 0x1e)); put(0xca8, div(CD(), 0x14)); put(0xcac, div(EE(), 0x1e));
+        put(0xcb0, v(0xbec)); put(0xcb4, div(v(0xbc4), 2)); put(0xcb8, div(X(), 0x19));
       } else if (blk === 'G') {
-        put(0xc88, div(x, 0x32)); put(0xc8c, div(v(0xba4), 10)); put(0xc90, div(v(0x348), 4)); put(0xc94, div(v(0xbb8), 10));
-        put(0xc98, div(v(0xbdc), 10)); put(0xca0, div(x, 0x32)); put(0xca4, div(ab, 0x1e)); put(0xca8, div(cd, 12));
-        put(0xcb0, v(0xbec)); put(0xcac, div(v(0xbb8), 2)); put(0xcb4, div(v(0xbc4), 4)); put(0xcb8, div(x, 0x28));
+        put(0xc88, div(X(), 0x32)); put(0xc8c, div(v(0xba4), 10)); put(0xc90, div(v(0x348), 4)); put(0xc94, div(v(0xbb8), 10));
+        put(0xc98, div(v(0xbdc), 10)); put(0xca0, div(X(), 0x32)); put(0xca4, div(AB(), 0x1e)); put(0xca8, div(CD(), 12));
+        put(0xcb0, v(0xbec)); put(0xcac, div(v(0xbb8), 2)); put(0xcb4, div(v(0xbc4), 4)); put(0xcb8, div(X(), 0x28));
       }
     }
     // the tail every player goes through (0095f5a8)
@@ -294,9 +297,9 @@
       scale(m, p + 0xcbc, D_095); scale(m, p + 0xc88, D_095); scale(m, p + 0xc8c, D_09); scale(m, p + 0xc90, D_0975);
       scale(m, p + 0xc94, D_0975); scale(m, p + 0xc98, D_095);
     }
-    const s860 = m.i16(p + 0x860), c40 = v(0xc40), c44 = v(0xc44);
-    if (s860 < 0 && s860 < ((0x19 - c40 - c44) | 0)) {
-      if (c40 < 6 || c44 < 6) {
+    const s860 = m.i16(p + 0x860);
+    if (s860 < 0 && s860 < ((0x19 - v(0xc40) - v(0xc44)) | 0)) {
+      if (v(0xc40) < 6 || v(0xc44) < 6) {
         scale(m, p + 0xc88, D_08); scale(m, p + 0xc8c, D_075); scale(m, p + 0xc90, D_0825);
         scale(m, p + 0xc94, D_0825); scale(m, p + 0xc98, D_08);
       } else {
@@ -479,11 +482,11 @@
           } else if (a(0xbf4) > 0xf) v = (v + (-1 - teamDraw(m, t, (a(0xbf4) - 0xe) | 0))) | 0;
         } else if (a(0xbf4) > 0x10) v = (v + (-1 - teamDraw(m, t, (a(0xbf4) - 0xf) | 0))) | 0;
         const fit = (a(0xb4) - a(0xb8)) | 0;
-        const kl = isKeeperLine(m, p), sum40 = ((a(0x350) + a(0x348)) | 0) === 0x28;
+        const kl = () => isKeeperLine(m, p), sum40 = () => ((a(0x350) + a(0x348)) | 0) === 0x28;
         let low = false;
         if (fit < 0x2423) low = true;
-        else if (!kl && sum40) v++;
-        else if (sum40 && kl) v = (v + 3) | 0;
+        else if (!kl() && sum40()) v++;
+        else if (sum40() && kl()) v = (v + 3) | 0;
         else low = true;
         if (low) {
           if (fit < 8000) v = (v - 5) | 0;
@@ -495,24 +498,24 @@
         } else if (m.i16(p + 0x80c) > ((teamDraw(m, t, 500) + 1) | 0)) v = (v + 2) | 0;
         else if (m.i16(p + 0x80c) > ((teamDraw(m, t, 200) + 1) | 0)) v++;
         g = m.u16(p + 0x882);
-        const x850 = a(0x850), x854 = a(0x854);
+        const x850 = a(0x850), x854 = () => a(0x854);   // +0x854 read where compared
         if (!((g & 0x40) && (g & 0x700))) {
           if ((g & 0x60) === 0 && (m.u8(p + 0x884) & 0x60) === 0) {
-            if (x854 < Math.imul(x850, 2)) v = (v - 10) | 0;
-            else if (x854 < Math.imul(x850, 3)) v = (v - 8) | 0;
-            else if (x854 < Math.imul(x850, 4)) v = (v - 5) | 0;
-          } else if (x854 < x850) v = (v - 0xf) | 0;
-          else if (Math.imul(x854, 4) < Math.imul(x850, 5)) v = (v - 0xc) | 0;
-          else if (Math.imul(x854, 3) < Math.imul(x850, 4)) v = (v - 8) | 0;
-          else if (x854 < Math.imul(x850, 2)) v = (v - 5) | 0;
-          else if (x854 < Math.imul(x850, 3)) v = (v - 3) | 0;
-          else if (x854 < Math.imul(x850, 4)) v = (v - 1) | 0;
+            if (x854() < Math.imul(x850, 2)) v = (v - 10) | 0;
+            else if (x854() < Math.imul(x850, 3)) v = (v - 8) | 0;
+            else if (x854() < Math.imul(x850, 4)) v = (v - 5) | 0;
+          } else if (x854() < x850) v = (v - 0xf) | 0;
+          else if (Math.imul(x854(), 4) < Math.imul(x850, 5)) v = (v - 0xc) | 0;
+          else if (Math.imul(x854(), 3) < Math.imul(x850, 4)) v = (v - 8) | 0;
+          else if (x854() < Math.imul(x850, 2)) v = (v - 5) | 0;
+          else if (x854() < Math.imul(x850, 3)) v = (v - 3) | 0;
+          else if (x854() < Math.imul(x850, 4)) v = (v - 1) | 0;
         } else if (x850 > 4) {
-          if (x854 < x850) v = (v - 0xc) | 0;
-          else if (Math.imul(x854, 4) < Math.imul(x850, 5)) v = (v - 8) | 0;
-          else if (Math.imul(x854, 3) < Math.imul(x850, 4)) v = (v - 5) | 0;
-          else if (x854 < Math.imul(x850, 2)) v = (v - 3) | 0;
-          else if (Math.imul(x850, 4) < x854) v++;
+          if (x854() < x850) v = (v - 0xc) | 0;
+          else if (Math.imul(x854(), 4) < Math.imul(x850, 5)) v = (v - 8) | 0;
+          else if (Math.imul(x854(), 3) < Math.imul(x850, 4)) v = (v - 5) | 0;
+          else if (x854() < Math.imul(x850, 2)) v = (v - 3) | 0;
+          else if (Math.imul(x850, 4) < x854()) v++;
         }
         v = drawT(m, t, v);
         const u = m.u8(m.u32(p + 0xc60) + 0xe);
@@ -567,8 +570,9 @@
   const s16 = v => i16(v);
   // played at all: on the pitch now (+0x8a6 == 1) or a minute in the record
   const played = (m, p) => {
+    if (m.u8(p + 0x8a6) === 1) return true;
     const r = m.u32(p + 0xc60);
-    return m.u8(p + 0x8a6) === 1 || m.u8(r + 0x20) !== 0 || m.u8(r + 0x21) !== 0 || m.u8(r + 0x1d) !== 0;
+    return m.u8(r + 0x20) !== 0 || m.u8(r + 0x21) !== 0 || m.u8(r + 0x1d) !== 0;
   };
   // the minutes figure the counts are scaled by (record +0x20, +0x21,
   // +0x1f as 90 or 120 less it, +0x1d), or null when none is set
@@ -588,7 +592,9 @@
     m.i16(m.u32(p + 0x70) + 0x24) < ((m.i16(m.u32(p + 0x6c) + 0x24) + 0x2ee) | 0) &&
     rl(m, p, m.i32(p + 0xc3c)) < ((m.i8(m.u32(p + 0x70) + 0x4ac) + 10) | 0);
   // two draws below 11 and the third case of the 008fe8e0 family: 0 under
-  // `lo`, else 1 one time in three
+  // `lo`, else 1 one time in three. n is a byte sum taken unsigned
+  // (movzx at 008fed19, 008ff1c8, 008ffa24): an attribute byte below 0
+  // draws below 0x80 .. 0xff, not below a negative bound.
   function bonusCount(m, p, n, lo, k1) {
     if (rl(m, p, n) < 0xb) {
       if (rl(m, p, n) < lo) return 0;
@@ -653,7 +659,7 @@
     const l28 = s16(s9 - s4 + rl(m, p, 5));
     const c3 = (f & 1) ? 0 : ((f & 6) ? ((f & 0x700) ? 1 : 2) : ((f & 0x38) ? 3 : 1));
     const b8 = (c3 + m.u8(m.u32(p + 0xc60) + 0x14)) & 0xff;
-    let l2a = bonusCount(m, p, i8(m.u8(p + 0xba0) + b8), 6, b8 + 1);
+    let l2a = bonusCount(m, p, u8(m.u8(p + 0xba0) + b8), 6, b8 + 1);
     const s = minutesOf(m, p);
     if (s !== null && s !== -1 && s < 0x5a) {
       b7 = scaleByte(b7, s);
@@ -739,7 +745,7 @@
         }
       }
     }
-    let l2a = bonusCount(m, p, i8(m.u8(p + 0xbdc) + k), 5, i8(k + 1));
+    let l2a = bonusCount(m, p, u8(m.u8(p + 0xbdc) + k), 5, i8(k + 1));
     const s = minutesOf(m, p);
     if (s !== null && s !== -1 && s < 0x5a) {
       b8 = scaleByte(b8, s);
@@ -877,7 +883,7 @@
         if (f & 0x700) { k = 3; const b = byGoals(5, 4); if (b !== null) k = b; }
       }
     } else { k = 2; const b = byGoals(4, 3); if (b !== null) k = b; }
-    let l2e2 = bonusCount(m, p, i8(m.u8(p + 0xbe8) + k), 5, i8(k + 1));
+    let l2e2 = bonusCount(m, p, u8(m.u8(p + 0xbe8) + k), 5, i8(k + 1));
     const s = minutesOf(m, p);
     if (s !== null && s !== -1 && s < 0x5a) {
       b11 = scaleByte(b11, s);
