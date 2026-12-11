@@ -174,10 +174,21 @@
   }
   // An open highlight (end -1: play has not stopped yet) runs on.
   const endOf = inc => (inc.end < 0 ? Infinity : inc.end);
-  // The highlight of `list` for tick t: the first not ended at t (may start
-  // later), or null.
+  // The highlight of `list` for tick t (005ad010 with 2, as 005ae9c0 calls
+  // it): the first not ended at t (may start later), or null; but when the
+  // one after it has already started (start <= t) and starts before the
+  // first ends, that one. 005ad010's argument is a set of two bits: 2 is
+  // this step on to an overlapping later highlight; 1 (step back to the
+  // previous one while the found one has not started) is passed by no
+  // caller (005ae9c0, 005ae160, 005b1040, 005b11e0 pass 2, 005ae240 0).
   function current(list, t) {
-    for (const inc of list) if (endOf(inc) > t) return inc;
+    for (let i = 0; i < list.length; i++) {
+      const inc = list[i];
+      if (endOf(inc) <= t) continue;
+      const next = list[i + 1];
+      if (next && next.start < endOf(inc) && next.start <= t) return next;
+      return inc;
+    }
     return null;
   }
   // 005ae9c0: the view at tick t and until when (+0x2c94); inc as current().
@@ -227,7 +238,9 @@
   //               previous positions).
   function create(opts) {
     opts = opts || {};
-    const st = { speed: opts.speed || 1, pitchSpeed: LIVE_PITCH_SPEED, due: null, view: VIEW.PITCH,
+    // the view before the first update: the controller's constructor sets
+    // +0x2cc8 to 2 (0059e310), fast-forward, until the session answers
+    const st = { speed: opts.speed || 1, pitchSpeed: LIVE_PITCH_SPEED, due: null, view: VIEW.FAST,
       holds: 0, heldMs: 0, lastHold: null, period: 0, heldUpdates: 0, pitchUpdates: 0, quietTicks: 0, lastUpdateTicks: 0, perUpdate: [] };
     // Run the match up to real time `now` (ms); returns the ticks stepped.
     // One pass of the loop is one update of the controller (0059d9f0): the

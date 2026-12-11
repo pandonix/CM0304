@@ -722,7 +722,11 @@
       if (!F.length) return PC.VIEW.PITCH;
       // a decision at this frame waits for the lists to be final there
       ensureSettled(cur + 1);
-      if (settledTo() < cur) return stretch ? stretch.view : PC.VIEW.PITCH;
+      // until the session has answered, the controller keeps the view it
+      // has: at first the one its constructor sets (0059e310: +0x2cc8 = 2,
+      // fast-forward, with +0x2c94 = 0 so it does not step), i.e. the
+      // pacer's initial view; after a seek the one before it
+      if (settledTo() < cur) return stretch ? stretch.view : pacer.view;
       syncStretch(stretch);
       if (!stretch || stretchDone(now)) {
         askSession(F[cur][0]);
