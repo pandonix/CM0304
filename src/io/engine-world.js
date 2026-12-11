@@ -225,7 +225,13 @@ function liveMatch(doc, bytes, opts) {
     m.eventTable = table;
     if (hl.afterTick()) rec.doc.highlights = hlRows(hl.lists);
   }
-  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats };
+  // P3-UI6: the last tick whose session decisions are final (highlights.js
+  // settled; every tick once the match has ended or without the builder).
+  function settled() {
+    if (out.ended || !hl || cost.highlightsError) return Infinity;
+    return hl.settled();
+  }
+  const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats, settled };
 
   // P3-UI3: checkpoints for going back (opts.checkpointEvery loop heads
   // apart; 0 or absent: none). Each is the engine memory
@@ -290,7 +296,7 @@ function liveMatch(doc, bytes, opts) {
     checkpoint();
     const t0 = now();
     rec.loopHead();
-    while (rec.doc.quiet.length < rec.doc.frames.length) rec.doc.quiet.push(HL.quietTick(m, match));
+    while (rec.doc.quiet.length < rec.doc.frames.length) rec.doc.quiet.push(HL.frameFlags(m, match, hl));
     let v;
     try { v = playTick(m, match, table); } catch (e) { cost.error = String(e && e.message || e); v = 0; }
     // a fault in the highlight builder stops the lists, not the match

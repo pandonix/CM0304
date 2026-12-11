@@ -173,7 +173,7 @@ test('a whole match paced: every watch mode reaches full time; quiet ticks pass 
         views.add(d.pacing.view);
         // one PITCH update of more than one tick passed only quiet frames
         const one = v0 === P.VIEW.PITCH && d.pacing.view === P.VIEW.PITCH && d.pacing.stats.pitchUpdates === u + 1;
-        if (one && b - a > 1) for (let i = a + 1; i < b; i++) if (Q[i] !== 1 && !bad) bad = { a, b, i };
+        if (one && b - a > 1) for (let i = a + 1; i < b; i++) if ((Q[i] & 1) !== 1 && !bad) bad = { a, b, i };
         if (mode === 0 && one && b === a + 1 && mids < 2000) {
           // halfway to the next update the ball is drawn halfway
           const due = d.pacing.stats.due, f0 = d.frame(), sm = d.smoothFrame(due - 62.5);
@@ -235,7 +235,7 @@ test('the page: 8 updates a second with quiet ticks passed in one; smooth drawin
       let at = -1;
       for (let i = d.cursor() + 40; i < R.frames.length - 200; i++) {
         let n = 0;
-        while (R.quiet[i + n] === 1) n++;
+        while ((R.quiet[i + n] & 1) === 1) n++;
         if (n >= 12) { at = i; break; }
       }
       if (at < 0) return { error: 'no quiet run' };
@@ -252,7 +252,7 @@ test('the page: 8 updates a second with quiet ticks passed in one; smooth drawin
       const ups = [];
       for (let i = 1; i < samples.length; i++) if (samples[i][4] !== samples[i - 1][4]) ups.push([samples[i - 1][4], samples[i][4]]);
       const multi = ups.filter(([a, b]) => b - a > 1);
-      const multiQuiet = multi.every(([a, b]) => { for (let i = a + 1; i < b; i++) if (R.quiet[i] !== 1) return false; return true; });
+      const multiQuiet = multi.every(([a, b]) => { for (let i = a + 1; i < b; i++) if ((R.quiet[i] & 1) !== 1) return false; return true; });
       // the drawn ball between updates: distinct positions per tick shown
       let distinct = 0, ticks = 0, prevKey = null, last = null;
       for (const s of samples) {
@@ -301,15 +301,16 @@ test('the page: 8 updates a second with quiet ticks passed in one; smooth drawin
       const R = d.recording;
       await d.seek(R.frames[R.frames.findIndex(f => f[0] >= inc.start - 400)][1] * 60 / 320);
       const views = [], shown = [];
-      const orig = d.pacing.lineShown;
-      d.pacing.lineShown = (ms, key, now) => { shown.push({ tick: d.frame().tick, ms, key }); return orig(ms, key, now); };
+      // the controller's bar (P3-UI6, the 'bar' event)
+      let on = true;
+      d.on('bar', b => { if (on && b.type === 'line') shown.push({ tick: b.tick, ms: b.d, key: b.key, fast: b.fast }); });
       const probe = setInterval(() => views.push([d.frame().tick, d.pacing.view]), 4);
       d.play();
       const t0 = performance.now();
       while (performance.now() - t0 < 30000 && d.frame().tick < inc.end + 4) await new Promise(ok => setTimeout(ok, 10));
       d.pause();
       clearInterval(probe);
-      d.pacing.lineShown = orig;
+      on = false;
       const afterKey = views.filter(v => v[0] > inc.keyTick + 2 && v[0] < inc.end - 2).map(v => v[1]);
       return { inc, lines: shown, keyLine: shown.some(l => l.key), fastAfterKey: afterKey.length > 0 && afterKey.includes(P.VIEW.FAST),
         viewsInside: [...new Set(views.filter(v => v[0] >= inc.start && v[0] < inc.end).map(v => v[1]))] };

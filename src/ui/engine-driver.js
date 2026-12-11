@@ -167,9 +167,21 @@
       return wantClock >= 0 && (F.length < 2 || F[F.length - 2][1] < wantClock);
     }
     let stopped = false;
+    // P3-UI6: frames the screen may take decisions at, by the highlights'
+    // settled tick (settledFrames below); the worker plays on until they
+    // are half its lead ahead of the screen as well
+    let settledAt = 0;
+    function settledFrames() {
+      const F = live.doc.frames, S = live.settled();
+      if (S === Infinity) return F.length;
+      if (settledAt > F.length) settledAt = 0;
+      while (settledAt < F.length && F[settledAt][0] + 1 <= S) settledAt++;
+      while (settledAt > 0 && F[settledAt - 1][0] + 1 > S) settledAt--;
+      return settledAt;
+    }
     function need() {
       if (!live || live.ended || stopped) return false;
-      return live.doc.frames.length < want + lead || seekPending();
+      return live.doc.frames.length < want + lead || seekPending() || settledFrames() < want + (lead >> 1);
     }
     // Yield between slices through a MessageChannel: nested timers are
     // clamped to 4 ms, a quarter of the engine's time at 12 ms slices.
@@ -195,7 +207,7 @@
         while (need() && clockNow() - t0 < budget) live.playOne();
         replay.scan(live.doc.frames);
       } catch (e) { err = String(e && e.stack || e); }
-      const msg = { type: 'delta', rows: track(), stats: stats() };
+      const msg = { type: 'delta', rows: track(), stats: stats(), settled: live.settled() };
       if (live.ended) {
         msg.ended = true;
         msg.fields = headOf(live.doc);
@@ -239,7 +251,7 @@
         want = msg.frames; wantClock = msg.clock;
         const fields = headOf(live.doc);
         for (const k of ROW_KEYS) delete fields[k];
-        self.postMessage({ type: 'delta', rows: track(), stats: stats(), fields,
+        self.postMessage({ type: 'delta', rows: track(), stats: stats(), fields, settled: live.settled(),
           rewound: { id: msg.id, frames: back, ms: clockNow() - t0 } });
         schedule();
       }
@@ -283,7 +295,23 @@
       if (frames > asked) asked = frames;
       post({ type: 'want', frames, clock });
     }
+    // P3-UI6: the last frame whose decisions the session's lists settle
+    // (the worker's settled tick; every frame once the match has ended):
+    // the original builds its lists over the whole match before it is
+    // watched, so the screen never steps past what is final.
+    let settled = -1, settledAt = 0;
+    function settledLimit() {
+      const F = doc.frames;
+      if (ended || settled === Infinity) return F.length - 1;
+      if (settledAt > F.length) settledAt = 0;
+      while (settledAt < F.length && F[settledAt][0] + 1 <= settled) settledAt++;
+      while (settledAt > 0 && F[settledAt - 1][0] + 1 > settled) settledAt--;
+      return settledAt - 1;
+    }
     const limit = () => (!doc || !doc.frames.length ? 0 : ended ? doc.frames.length - 1 : Math.max(0, doc.frames.length - 2));
+    // paced play steps no further (seek and catch-up, which take no
+    // decisions, go by limit alone)
+    const settledTo = () => Math.min(limit(), settledLimit());
     // the screen's demand: keep the worker LEAD frames ahead (asked in halves)
     const ensure = n => { if (!ended && n + lead / 2 > asked) ask(n + lead / 2); };
 
@@ -350,6 +378,7 @@
         const t0 = now();
         applyDelta(doc, msg.rows);
         wstats = msg.stats;
+        if (msg.settled != null) settled = msg.settled;
         if (msg.rewound) {
           // the worker went back (rows past its checkpoint were dropped
           // above) and plays on from there; without checkpoints it stayed
@@ -369,7 +398,7 @@
         page.deltas++;
         if (dt > page.maxApplyMs) page.maxApplyMs = dt;
         if (!fd && (doc.frames.length >= 2 || ended)) {
-          fd = FD().create(doc, Object.assign({}, opts, { ensure, limit }));
+          fd = FD().create(doc, Object.assign({}, opts, { ensure, limit, settled: settledTo }));
           wrap(fd);
           if (onFirst) { onFirst.resolve(fd); onFirst = null; }
         }
@@ -439,12 +468,29 @@
     const live = EW.liveMatch(world, s => bytes.get(s), { now, eventBytes: opts.eventBytes || null,
       checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
       source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
-    // At least n frames, or the end of the match.
-    function ensure(n) {
-      while (!live.ended && live.doc.frames.length < n) live.playOne();
+    // At least n frames, or the end of the match; for paced play the
+    // highlights settled up to frame n - 1 as well (P3-UI6, see
+    // startWorker's settledLimit).
+    const F = live.doc.frames;
+    let settledAt = 0;
+    function settledLimit() {
+      const S = live.settled();
+      if (S === Infinity) return F.length - 1;
+      if (settledAt > F.length) settledAt = 0;
+      while (settledAt < F.length && F[settledAt][0] + 1 <= S) settledAt++;
+      while (settledAt > 0 && F[settledAt - 1][0] + 1 > S) settledAt--;
+      return settledAt - 1;
     }
+    function ensure(n) {
+      while (!live.ended && F.length < n) live.playOne();
+    }
+    // paced play only: the lists settled up to frame n - 1 as well
+    function ensureSettled(n) {
+      while (!live.ended && settledLimit() < n - 1) live.playOne();
+    }
+    const settled = () => (!F.length ? 0 : Math.max(0, Math.min(F.length - 1, settledLimit())));
     ensure(2);
-    const driver = FD().create(live.doc, Object.assign({}, opts, { ensure }));
+    const driver = FD().create(live.doc, Object.assign({}, opts, { ensure, ensureSettled, settled }));
     // An earlier time (P3-UI3): the engine goes back to its latest
     // checkpoint before the first frame reaching it, then the frame driver
     // starts again from the first frame and steps there (making the frames

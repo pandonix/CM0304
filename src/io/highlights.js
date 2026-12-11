@@ -56,6 +56,7 @@ function create(m, mt, opts) {
     lastIdx: [-1, -1, -1, -1, -1],   // per list, the last record used (local_104)
     lists: [[], [], [], [], []],
     version: 0,               // bumped on every change (the worker resends)
+    stopped: 0,               // 008d6a00 after the last tick (frameFlags)
   };
   const rec = i => (mt + HANDLER + REC * i) >>> 0;
   const tickNow = () => m.i32(mt + 0xb0);
@@ -252,7 +253,8 @@ function create(m, mt, opts) {
       }
       st.next = count;
     }
-    if (I.stoppageKind(m, mt)) changed = close() || changed;
+    st.stopped = I.stoppageKind(m, mt) | 0;
+    if (st.stopped) changed = close() || changed;
     if (changed) st.version++;
     return changed;
   }
@@ -306,16 +308,66 @@ function create(m, mt, opts) {
     return changed;
   }
 
+  // P3-UI6: the last tick whose highlights can no longer change. The
+  // original's session builds the lists over the whole match before it is
+  // watched; here they grow with the engine, so the screen must not take a
+  // decision for a tick a later record or stoppage could still change.
+  // From the rules above, for a record made at tick T or later:
+  //   * a commentary-style stretch starts at T - 80 or at the latest record
+  //     before that (the walk back in startOf); the referee codes at the
+  //     referee's whistle ticks;
+  //   * a play stretch at T - max(160, 80 / s) at the earliest, moved back
+  //     by adjustStart at most 240 / s, then len + 16 / s (len up to 360 / s);
+  //   * it joins earlier stretches whose end is within 240 ticks (the widest
+  //     gap), one after the other from the list's end;
+  //   * close() sets only open ends; a level-7 stretch at the end of list
+  //     1 or 2 has its end moved by a later record of another level while
+  //     the clock stands (lists 0 and 4 take goals only).
+  // So the stretches a later change can reach are the trailing ones that
+  // are open, end within 240 ticks of the earliest start, or are such a
+  // level-7 stretch; everything before the first of them is final. Lists
+  // 0..3 (the watch modes). Returns -1 before anything is known.
+  function settled() {
+    const T = tickNow() - 2;
+    const inv = 1 / s();
+    let from = Math.min(T - Math.max(160, 80 * inv) - (240 + 360 + 16) * inv, T - 80);
+    // the walk back: the latest record before T - 80
+    const count = m.i16(mt + COUNT);
+    let k = count - 1;
+    while (k >= 0 && m.i32(rec(k) + 4) >= T - 80) k--;
+    if (k >= 0) from = Math.min(from, m.i32(rec(k) + 4));
+    else from = Math.min(from, 0);
+    // the referee codes start at the referee's whistle ticks: +0xa0 once
+    // +0xf8 is past +0x9c, else +0x9c (both only move on, to the tick then)
+    const ref = m.u32(mt + 0x78), r9c = m.i32(ref + 0x9c), ra0 = m.i32(ref + 0xa0);
+    const whistle = m.i32(mt + 0xf8) > r9c ? Math.min(ra0, T) : Math.min(r9c, ra0, T);
+    from = Math.min(from, whistle - 80 * inv);
+    from = Math.floor(from) - 1;
+    const B = from - 240;
+    let lo = B;
+    for (let L = 0; L < 4; L++) {
+      const list = st.lists[L];
+      for (let j = list.length - 1; j >= 0; j--) {
+        const inc = list[j];
+        const reach = inc.end === -1 || inc.end >= B || (j === list.length - 1 && inc.level === 7 && (L === 1 || L === 2));
+        if (!reach) break;
+        if (inc.start < lo) lo = inc.start;
+      }
+    }
+    return Math.max(-1, lo - 1);
+  }
+
   // State for the engine's checkpoints (stretches are replaced, never
   // changed in place, so a shallow copy of each list is enough).
   function mark() {
-    return { next: st.next, lastTick: st.lastTick, lastIdx: st.lastIdx.slice(), lists: st.lists.map(l => l.slice()), version: st.version };
+    return { next: st.next, lastTick: st.lastTick, lastIdx: st.lastIdx.slice(), lists: st.lists.map(l => l.slice()), version: st.version,
+      stopped: st.stopped };
   }
   function rewind(k) {
     st.next = k.next; st.lastTick = k.lastTick; st.lastIdx = k.lastIdx.slice();
-    st.lists = k.lists.map(l => l.slice()); st.version = k.version + 1;
+    st.lists = k.lists.map(l => l.slice()); st.version = k.version + 1; st.stopped = k.stopped | 0;
   }
-  return { afterTick, mark, rewind, get lists() { return st.lists; }, get version() { return st.version; }, state: st };
+  return { afterTick, mark, rewind, settled, get lists() { return st.lists; }, get version() { return st.version; }, state: st };
 }
 
 // The engine's half of the quiet-tick rule of the 2D view (0059ceb0, view
@@ -339,6 +391,24 @@ function quietTick(m, mt) {
   const ball = m.u32(mt + 0x68);
   if (m.u8(ball + 0x3f06) && t < ((m.i32(ball + 0x10) + 0x10) | 0)) return 0;
   return 1;
+}
+
+// P3-UI6: the frame's flags for the screen's controller (the `quiet` row of
+// each frame): bit 0 quietTick; bit 1 MATCH +0x6cc (a goal in the tick
+// just played: the bar goes back to the kick-off record, 0059a880); bit 2
+// a restart pending (008d68c0 with 1); bit 3 that and no kick under way
+// (not 008d1df0, not 008d1ce0, +0x42414 clear), when a 2D-view line holds
+// for its own time (0059a880); bit 4 play stopped (008d6a00, as the
+// builder found it after the tick before: 00596160).
+function frameFlags(m, mt, hl) {
+  let f = quietTick(m, mt);
+  if (hl && hl.state.stopped) f |= 16;
+  if (m.u8(mt + 0x6cc)) f |= 2;
+  if (A.restartPending(m, mt, 1) & 0xff) {
+    f |= 4;
+    if (!(Q.queryDF0(m, mt) & 0xff) && !(Q.queryCE0(m, mt) & 0xff) && m.u32(mt + 0x42414) === 0) f |= 8;
+  }
+  return f;
 }
 
 // The lists as recording rows: [list, start, startIdx, endIdx, firstId,
@@ -366,4 +436,4 @@ function rowMaker() {
     return out;
   };
 }
-module.exports = { create, rowMaker, quietTick, ROW_FIELDS, MIN_LEVEL };
+module.exports = { create, rowMaker, quietTick, frameFlags, ROW_FIELDS, MIN_LEVEL };

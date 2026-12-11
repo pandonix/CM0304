@@ -24,6 +24,15 @@
 (function (root) {
   'use strict';
   const PC = typeof module !== 'undefined' && module.exports ? require('./pacing.js') : root.CMPacing;
+  // The engine's incident rules (008eadd0's levels for the bar, P3-UI6):
+  // under node the module, in a page the engine bundle's when it is loaded.
+  function incidentRules() {
+    try {
+      if (typeof module !== 'undefined' && module.exports) return require('../core/incidents.js');
+      if (root.CMEngineModules) return root.CMEngineModules.require('core/incidents.js');
+    } catch (e) { /* recordings without the engine */ }
+    return null;
+  }
 
   const CLOCK_PER_MINUTE = 320;
   // advanceTicks' unit: the commentary view's rate between holds (pacing.js)
@@ -316,10 +325,17 @@
     // goes on, so the end of the recording is not taken for full time).
     const ensure = opts.ensure || (() => {});
     const limit = opts.limit || (() => F.length - 1);
+    // P3-UI6: a live source also gives the last frame the session's lists
+    // are final for (opts.settled; opts.ensureSettled(n) makes it reach n -
+    // 1 where the source can wait): paced play with the lists takes its
+    // decisions (views, stretches, quiet ticks) no further.
+    const ensureSettled = opts.ensureSettled || (() => {});
+    const settledTo = opts.settled || limit;
     function goTo(i) {
       ensure(i + 2);
       i = Math.max(0, Math.min(limit(), i));
       start();
+      if (cur < i) { barJump = true; stretch = null; }
       while (cur < i) step(++cur);
     }
     // While frames are still on their way, time does not run ahead of them.
@@ -350,6 +366,7 @@
       const t0 = nowMs();
       start();
       i = Math.max(0, Math.min(limit(), i));
+      if (cur < i) { barJump = true; stretch = null; }
       quiet = !!quietly;
       try {
         while (cur < i) {
@@ -386,6 +403,7 @@
       cur = 0; pos = 0; started = false;
       incAt = 0; pacer.restart();
       lifts.fill(null);
+      bar.reset(); barJump = true; keyDone = null; stretch = null;
       Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50],
         stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [] });
       st.report.length = 0;
@@ -488,7 +506,10 @@
     // out (the bar skips it, 0059a880 mode 2), only kept for the report.
     function stepOne() {
       ensure(cur + 2);
-      if (cur >= limit() || st.finished) return false;
+      const gate = hasLists();
+      if (gate) ensureSettled(cur + 2);
+      if (cur >= (gate ? Math.min(limit(), settledTo()) : limit()) || st.finished) return false;
+      if (stretch && stretchOn() && F[cur][0] >= syncStretch(stretch).until) return false;   // 0059ceb0: not past the stretch
       start();
       const fast = pacer.view === PC.VIEW.FAST;
       if (fast) quiet = true;
@@ -496,25 +517,193 @@
       pos = cur;
       return true;
     }
-    // 0059ceb0's loop: after a PITCH step, step on through a quiet tick.
+    // Per-frame flags from the engine worker (`quiet` rows, P3-UI5/UI6):
+    // bit 0 the engine's half of the quiet-tick rule, bit 1 MATCH +0x6cc
+    // (a goal was scored in the tick just played), bit 2 a restart pending
+    // (008d68c0 with 1), bit 3 the 2D line-timer test (pending, no kick
+    // under way: not 008d1df0, 008d1ce0 or +0x42414). Recordings without
+    // the rows: all clear.
     const QT = () => doc.quiet || [];
+    const flagsAt = i => QT()[i] | 0;
+
+    // ----------------------------------------- the commentary bar ---
+    // P3-UI6: with the screen's texts (pacing.setBar) the bar is the
+    // controller's (pacing.js createBar): it runs at each update after the
+    // step, takes lines and records by its own index and timers, sets the
+    // hold in the commentary view, and ends a commentary highlight after its
+    // key record (FAST). The screen draws what it takes ('bar' events).
+    // Without them (tests, the mock) the screen's own queue and lineShown().
+    const bar = PC.createBar();
+    let barIo = null, barJump = false, decisionLog = null;
+    const IR = incidentRules();
+    // 008eadd0 with no previous record and no earlier highlight: level 6 or
+    // more depends on the code alone (goals; outcomes 6..9)
+    const level6 = code => (IR ? IR.goalEvent(code) === 1 || [6, 7, 8, 9].includes(IR.outcome(code)) : false);
+    const barActive = () => !!barIo && hasEngine && !opts.rate;
+    function barCtx(view) {
+      const row = F[cur], t = row[0];
+      let inc = null;
+      if (stretch && stretchOn()) inc = stretch.inc;
+      else if (hasLists()) {
+        const v = sessionAt(t);
+        if (v.inc && t >= v.inc.start) inc = v.inc;
+      }
+      const fl = flagsAt(cur);
+      const keyRec = inc && EV[inc.endIdx] && EV[inc.endIdx][0] === inc.keyId ? EV[inc.endIdx] : null;
+      return {
+        view, tick: t, mode: st.mode | 0, records: EV,
+        inc: inc && { startIdx: inc.startIdx, endIdx: inc.endIdx, keyTick: inc.keyTick, first: EV[inc.startIdx] || null, key: keyRec },
+        outOfPlay: ((row[2] >>> 0) & 0x200) === 0, goalJump: (fl & 2) !== 0, restartPending: (fl & 4) !== 0, restartLine: (fl & 8) !== 0,
+        speed: st.speed, silent: barIo.silent, format: barIo.format, level6,
+      };
+    }
+    // The record at index i as the screen formats it (engineEvent).
+    const eventAt = i => (EV[i] ? engineEvent(EV[i], i) : null);
+    // 0059a880 at the end of an update
+    function barUpdate(view, now) {
+      if (!barActive() || !F.length) return false;
+      if (barJump) {
+        barJump = false;
+        if (bar.jump(barCtx(view))) emit('bar', { type: 'clear' });
+      }
+      const c = barCtx(view);
+      const a = bar.update(now, c);
+      if (a.clear) emit('bar', { type: 'clear' });
+      if (a.line) {
+        if (decisionLog) decisionLog.push(['b', c.tick, c.view, a.line.index, a.line.line, a.line.lineMs, a.line.clearMs, a.line.key ? 1 : 0, a.fast ? 1 : 0]);
+        emit('bar', Object.assign({ type: 'line', ev: eventAt(a.line.index), tick: c.tick, fast: a.fast, flag3: bar.state.flag3, at: now }, a.line));
+      }
+      if (a.step != null) pacer.hold(now, a.step);
+      if (a.fast) {
+        // 00596cb0 with 2: the rest of the stretch fast-forward
+        if (stretch && stretchOn()) { stretch.view = PC.VIEW.FAST; stretch.until = maxOf(stretch); }
+        else keyDone = sessionAt(c.tick).inc;
+      }
+      return a.busy;
+    }
+    // ------------------------------------- the controller's stretches ---
+    // P3-UI6 (with the bar and the session's lists): the controller plays
+    // a stretch at a time (pacing.js stretchMax / extendStretch). It asks
+    // the session (005ae9c0, sessionView) for a view, the tick it lasts to
+    // and the highlight (the current one or the next, +0x2d1c); it steps
+    // no further than that tick (0059ceb0); there, outside Full Match and
+    // below the most (005acfb0), the stretch is drawn out by 8 or 16 ticks
+    // or the rest up to the most is fast-forward (0059b290 with 00596160);
+    // a commentary stretch waits for the bar to take what it still has, a
+    // fast-forward one for the bar to clear; then it asks again. The key
+    // record's last line in the commentary view also turns the rest of the
+    // stretch, up to the most, to fast-forward (0059a880).
+    let stretch = null;
+    const stretchOn = () => barActive() && hasLists();
+    function findInc(list, inc) {
+      if (!inc) return null;
+      for (const x of list) if (sameInc(x, inc)) return x;
+      return null;
+    }
+    // 005acfb0 with the lists as they are now (a later highlight only
+    // starts past the ticks the screen may take decisions at)
+    function maxOf(sx) {
+      const list = sessionLists()[sx.mode] || [];
+      return PC.stretchMax(sx.mode, list, sx.inside ? findInc(list, sx.inc) : null, sx.until0);
+    }
+    function askSession(t) {
+      const mode = st.mode | 0;
+      const list = sessionLists()[mode] || [];
+      const inc = PC.current(list, t);
+      const v = PC.sessionView(mode, inc, t);
+      const inside = !!inc && t >= inc.start;
+      stretch = { view: v.view, until: v.until, until0: v.until, inc: inc || null, inside, mode, from: t,
+        span: inside ? 0 : mode ? 480 : 240 };
+      if (decisionLog) decisionLog.push(['a', t, mode, v.view, v.until, maxOf(stretch), inc ? inc.startIdx : -1, inc ? inc.endIdx : -1]);
+    }
+    // Outside a highlight the stretch lasts to the next one's start or
+    // `span` ticks, and its highlight is that next one: both from the
+    // lists as they are now, since the next highlight may not be known
+    // when the stretch is asked for (it only starts past the ticks the
+    // screen may take decisions at, so this changes nothing the screen
+    // has done).
+    function syncStretch(sx) {
+      if (!sx || sx.inside) return sx;
+      const next = PC.current(sessionLists()[sx.mode] || [], sx.from);
+      sx.inc = next || null;
+      sx.until = sx.until0 = Math.min(next ? next.start : Infinity, sx.from + sx.span);
+      return sx;
+    }
+    function extCtx(sx, t) {
+      const b = bar.state, inc = sx.inc, row = F[cur];
+      return { view: sx.view, mode: sx.mode, tick: t, inc: inc && { start: inc.start, end: inc.end, startIdx: inc.startIdx, keyTick: inc.keyTick },
+        shown: b.shown, line: b.line, lines: b.lines, keyDone: b.keyDone, first: b.first,
+        outOfPlay: ((row[2] >>> 0) & 0x200) === 0, state: row[2] >>> 0, stopped: (flagsAt(cur) & 16) !== 0 };
+    }
+    // 0059b290: true once the stretch is done
+    function stretchDone(now) {
+      const sx = stretch, t = F[cur][0];
+      const max = maxOf(sx);
+      if (sx.view !== PC.VIEW.FAST && sx.mode && t === sx.until && sx.until < max) {
+        const ext = PC.extendStretch(extCtx(sx, t));
+        if (decisionLog) decisionLog.push(['x', t, sx.view, ext, max, sx.mode, sx.until0, sx.inc ? sx.inc.startIdx : -1, sx.inc ? sx.inc.endIdx : -1]);
+        if (ext) sx.until = Math.min(sx.until + ext, max);
+        else { sx.view = PC.VIEW.FAST; sx.until = max; }
+      }
+      if (t < sx.until) return false;
+      if (decisionLog && !sx.inside && !sx.logged) { sx.logged = true; decisionLog.push(['o', sx.from, sx.mode, sx.until, sx.inc ? sx.inc.startIdx : -1, sx.inc ? sx.inc.endIdx : -1]); }
+      if (sx.view === PC.VIEW.FAST && bar.state.shown && !bar.clearDue(now)) return false;
+      if (sx.view === PC.VIEW.COMMENTARY && bar.more(barCtx(sx.view)) && barUpdate(sx.view, now)) return false;
+      return true;
+    }
+    // The view of the update beginning now (the pacer's io.stretch).
+    function stretchView(now) {
+      if (!F.length) return PC.VIEW.PITCH;
+      // a decision at this frame waits for the lists to be final there
+      ensureSettled(cur + 1);
+      if (settledTo() < cur) return stretch ? stretch.view : PC.VIEW.PITCH;
+      syncStretch(stretch);
+      if (!stretch || stretchDone(now)) {
+        askSession(F[cur][0]);
+        // 0059c1d0: the bar at once, and the update right away
+        barUpdate(stretch.view, now);
+      }
+      return stretch.view;
+    }
+    const stretchWaiting = () => !!stretch && stretchOn() && F.length > 0 && F[cur][0] >= stretch.until;
+
+    // 0059ceb0's loop: after a PITCH step, step on through a quiet tick.
     function quietNow() {
       if (!hasLists() || cur + 1 >= F.length) return false;
       const t = F[cur][0];
-      const v = sessionAt(t);
+      const v = stretch && stretchOn() ? { view: stretch.view, until: stretch.until, inc: stretch.inc } : sessionAt(t);
       if (v.view !== PC.VIEW.PITCH) return false;
-      return PC.quietOk({ quiet: QT()[cur] === 1, t, until: v.until, inc: v.inc, mode: st.mode | 0,
-        barSettled: barSettled ? !!barSettled(t) : true });
+      const settledBar = barActive() ? bar.settled(barCtx(PC.VIEW.PITCH)) : barSettled ? !!barSettled(t) : true;
+      const o = { quiet: (flagsAt(cur) & 1) === 1, t, until: v.until, inc: v.inc, mode: st.mode | 0, barSettled: settledBar };
+      const r = PC.quietOk(o);
+      if (decisionLog) decisionLog.push(['q', t, o.mode, o.quiet ? 1 : 0, settledBar ? 1 : 0, r ? 1 : 0, o.until,
+        o.inc ? o.inc.startIdx : -1, o.inc ? o.inc.endIdx : -1, o.inc ? o.inc.start : -1, o.inc ? o.inc.end : -1]);
+      return r;
     }
     // Drawing between PITCH updates (0059d9f0): the frame shown before the
-    // update (prev) and the one reached (cur).
+    // update (prev) and the one reached (cur), and the people's lift at
+    // the frame before (the controller smooths x, y and z of every icon).
     let drawFrom = null, drawTo = null;
-    function updateBegins(view) { drawFrom = view === PC.VIEW.PITCH ? cur : null; }
-    const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt, busy: () => !!(busy && busy()), quiet: quietNow,
-      update: updateBegins };
+    const liftFrom = new Array(25).fill(null);
+    function updateBegins(view) {
+      drawFrom = view === PC.VIEW.PITCH ? cur : null;
+      if (drawFrom != null && F.length) for (let k = 0; k < 25; k++) liftFrom[k] = liftOf(F[cur][nf + k * np + 3], lifts[k]);
+    }
+    function loggedView(t) {
+      const v = viewAt(t);
+      if (decisionLog) decisionLog.push(['v', t, st.mode | 0, v, keyDone ? keyDone.endIdx : -1]);
+      return v;
+    }
+    const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt: loggedView, busy: () => !!(busy && busy()), quiet: quietNow,
+      update: updateBegins, held: null, bar: null, stretch: null, waiting: null };
     function paced(now) {
       if (st.finished) return;
       start();
+      const on = barActive();
+      io.held = on ? () => stretchWaiting() || bar.held(barCtx(PC.VIEW.COMMENTARY)) : null;
+      io.bar = on ? barUpdate : null;
+      io.stretch = on && hasLists() ? stretchView : null;
+      io.waiting = stretchWaiting;
       const n = pacer.run(now, io);
       drawTo = cur;
       st.view = pacer.view;
@@ -549,7 +738,7 @@
       pause() { st.running = false; emit('state', st); },
       toggle() { st.running ? api.pause() : api.play(); },
       setSpeed(x) { st.speed = x; pacer.setSpeed(x); emit('state', st); },
-      setMode(m) { st.mode = m; keyDone = null; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
+      setMode(m) { st.mode = m; keyDone = null; stretch = null; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
       // Pacing (pacing.js): the screen gives the commentary level of an
       // event (highlights), whether the bar is busy (the hold), and tells
       // when it shows a line (the line's hold). run(now) steps as the
@@ -566,6 +755,19 @@
         // the key event's last line is done: the rest of the highlight
         // runs on FAST (+0x2cc9)
         keyDone(inc) { keyDone = inc; },
+        // P3-UI6: the controller's bar (pacing.js createBar) with the
+        // screen's texts: io { silent(i), format(i) -> { lines, d, flag3 }
+        // or null } for record index i; null: the screen's own queue
+        setBar(io) { barIo = io || null; bar.reset(); barJump = true; },
+        barActive,
+        bar: () => bar.state,
+        // decisions as taken (tests): ['v', t, mode, view, keyDone endIdx]
+        // (per tick, without stretches), ['a', t, mode, view, until, most,
+        // startIdx, endIdx] (a stretch asked), ['x', t, view, ext, most,
+        // mode, until asked, startIdx, endIdx] (its end), ['q', t, mode,
+        // quiet, barSettled, result, until, startIdx, endIdx, start, end],
+        // ['b', tick, view, index, line, lineMs, clearMs, key, fast]
+        setLog(a) { decisionLog = a || null; },
         // the ball in play at the frame shown (state bit 0x200)
         inPlay() { return F.length ? ((F[cur][2] >>> 0) & 0x200) !== 0 : null; },
         setPitchSpeed(id) { pacer.setPitchSpeed(id); },
@@ -584,6 +786,7 @@
       active: side => active[side],
       advance, advanceTicks, seek, catchUp, reset,
       cursor: () => cur,
+      eventAt,
       // The frame as drawn at real time `now` (ms, the pacer's clock):
       // between two PITCH updates the people and the ball are drawn on the
       // way from the frame before the update to the one reached (0059d9f0,
@@ -599,6 +802,8 @@
           const o = nf + j * np;
           if (a[o + 3] === 0xfe || b[o + 3] === 0xfe) return;   // not on the pitch at one end
           p.x = PC.lerp(a[o], b[o], k); p.y = PC.lerp(a[o + 1], b[o + 1], k);
+          // z: the lift (0059ceb0's double from the person's byte)
+          if (liftFrom[j] != null && p.lift != null) p.lift = PC.lerp(liftFrom[j], p.lift, k);
         };
         f.players.forEach(at);
         f.officials.forEach((p, j) => at(p, 22 + j));

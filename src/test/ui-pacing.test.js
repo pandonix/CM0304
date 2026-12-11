@@ -249,19 +249,22 @@ test('the page: Full Match 8 ticks a second at every speed; the clock holds whil
         const idx = F.findIndex(f => f[0] >= inc.start - 40);
         d.seek(F[idx][1] * 60 / 320);
         const lines = [], samples = [];
-        const orig = d.pacing.lineShown;
-        d.pacing.lineShown = (ms, key, now) => {
-          const h = orig(ms, key, now);
-          if (h) lines.push({ at: now, tick: d.frame().tick, ms, key, hold: h, want: P.holdMs(ms, d.state.speed, key) });
-          return h;
-        };
+        // with the engine's events the controller's bar shows the lines
+        // (P3-UI6, the 'bar' event); its hold in the commentary view
+        let on = true;
+        if (!d.pacing.barActive()) return { error: 'the bar is not active' };
+        d.on('bar', b => {
+          if (!on || b.type !== 'line' || b.view !== P.VIEW.COMMENTARY) return;
+          const key = b.key || b.flag3;
+          lines.push({ at: b.at, tick: d.frame().tick, ms: b.d, key, hold: b.lineMs, want: P.holdMs(b.d, d.state.speed, key) });
+        });
         const probe = setInterval(() => samples.push([performance.now(), d.frame().tick, d.pacing.view]), 4);
         d.play();
         const t0 = performance.now();
         while (performance.now() - t0 < 8000 && d.frame().tick <= inc.end + 40) await new Promise(ok => setTimeout(ok, 20));
         d.pause();
         clearInterval(probe);
-        d.pacing.lineShown = orig;
+        on = false;
         // each line: how long the tick it was shown at stayed on screen
         // (until the next line's own hold, or the next tick)
         for (const l of lines) {
@@ -280,8 +283,18 @@ test('the page: Full Match 8 ticks a second at every speed; the clock holds whil
           if (!m || l.nextLineAt == null || l.nextLineAt - l.hold < 50) return;
           fk += m.tick - l.tick; ft += l.nextLineAt - l.hold;
         });
+        // the commentary view's own rate where it runs: the most ticks
+        // gained in any 250 ms of it (P3-UI6: after a hold the bar's line
+        // timer, periodic, can keep the match waiting for the next record)
+        let peak = 0;
+        for (let i = 0, j = 0; i < samples.length; i++) {
+          while (j < samples.length && samples[j][0] - samples[i][0] < 250) j++;
+          if (j >= samples.length) break;
+          if (samples.slice(i, j + 1).every(x => x[2] === P.VIEW.COMMENTARY)) peak = Math.max(peak, samples[j][1] - samples[i][1]);
+        }
         return { inc, lines: lines.map(l => ({ tick: l.tick, ms: l.ms, key: l.key, hold: l.hold, want: l.want, stood: l.stood, nextLineAt: l.nextLineAt, sampledFor: l.sampledFor })),
-          freeTicksPerSecond: ft ? fk / (ft / 1000) : null, freeMs: Math.round(ft), views: [...new Set(samples.map(x => x[2]))] };
+          freeTicksPerSecond: ft ? fk / (ft / 1000) : null, freeMs: Math.round(ft), peakTicksPerSecond: peak * 4,
+          views: [...new Set(samples.map(x => x[2]))] };
       }, { s, n: 2 });
       if (s === 1) await page.screenshot({ path: path.join(shots, 'ui4-02-commentary-hold.png') });
     }
@@ -340,7 +353,8 @@ test('the page: Full Match 8 ticks a second at every speed; the clock holds whil
         if (l.sampledFor < l.hold + 60) continue;      // sampling ended first
         assert.ok(l.stood != null && l.stood >= l.hold - 8 && l.stood <= l.hold + 60, `speed ${s}: ${JSON.stringify(l)}`);
       }
-      if (c.freeMs > 400) assert.ok(Math.abs(c.freeTicksPerSecond - 64) < 10, `speed ${s}: between holds ${c.freeTicksPerSecond}`);
+      // between holds the commentary view runs at 64 ticks a second, never faster
+      if (c.freeMs > 400) assert.ok(c.freeTicksPerSecond < 74 && Math.abs(c.peakTicksPerSecond - 64) < 12, `speed ${s}: between holds ${JSON.stringify(c)}`);
     }
     const k = report.key;
     assert.ok(k.fastTicksPerSecond > 600 && k.fastTicksPerSecond < 900, `fast-forward ${k.fastTicksPerSecond}`);

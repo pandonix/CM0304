@@ -834,7 +834,7 @@
       if (!v || !v.inc || ev.index == null) return null;
       const inc = v.inc;
       const def = commentaryDb.events && CM.byId(commentaryDb, inc.keyId);
-      const unscaled = !!(def && def.bytes && def.bytes[3]);
+      const unscaled = !!(def && def.fields && def.fields[3]);
       return { inc, view: v.view, key: ev.index === inc.endIdx && ev.code === inc.keyId, unscaled };
     }
     // A line is on the bar: in the commentary view the match waits for it.
@@ -942,6 +942,9 @@
     // speed); the last one stays until the next event or three durations.
     function stepCommentary(now) {
       const c = ui.commentary;
+      // the driver's bar (P3-UI6) takes the lines itself, except while a
+      // replay has the bar
+      if (barOn() && !(ui.replay && ui.replay.playing)) return;
       if (!c.lines.length) { if (!(ui.replay && ui.replay.playing)) takeCommentary(); return; }
       if (c.next) {
         // paced: the next line or event after `next`; the last line goes
@@ -1128,12 +1131,46 @@
         return def && !CM.silent(def) ? def.importance | 0 : 0;
       });
     }
+    // P3-UI6: the controller's bar (pacing.js createBar, run by the
+    // driver at each update): the screen gives each record's lines, d (the
+    // variant's ms) and its events.cfg byte +3, and draws the line the bar
+    // takes; the bar's own index, timers and holds decide when.
+    if (paced() && driver.pacing.setBar && driver.eventAt && Array.isArray(driver.recording && driver.recording.events)) {
+      const defOf = id => commentaryDb.events && CM.byId(commentaryDb, id);
+      driver.pacing.setBar({
+        silent(i) { const r = driver.recording.events[i]; const def = r && defOf(r[0]); return !!def && CM.silent(def); },
+        format(i) {
+          const ev = driver.eventAt(i);
+          const f = ev && formatCommentary(ev);
+          if (!f || !f.lines.length) return null;
+          const def = defOf(ev.code);
+          return { lines: f.lines.length, d: f.duration, flag3: !!(def && def.fields && def.fields[3]) };
+        },
+      });
+    }
+    function barOn() { return paced() && !!driver.pacing.barActive && driver.pacing.barActive(); }
+    driver.on('bar', b => {
+      if (ui.replay && ui.replay.playing) return;   // the bar belongs to the replay while one plays
+      const c = ui.commentary;
+      if (b.type === 'clear') {
+        if (!driver.state.finished) { c.lines = []; c.next = null; paintCommentary(); }
+        return;
+      }
+      const f = b.ev && formatCommentary(b.ev);
+      if (!f) return;
+      c.lines = f.lines; c.idx = Math.min(b.line, f.lines.length - 1); c.duration = f.duration;
+      c.times = null; c.next = null; c.key = !!b.key; c.ev = b.ev; c.keyOf = null; c.view = b.view;
+      c.placeholder = f.placeholder; c.shownAt = nowMs();
+      c.bar = b;
+      paintCommentary();
+    });
     driver.on('commentary', ev => {
       const step = currentStep();
       if (step != null) ui.commentaryLog.push({ step, ev });
       if (ui.replay && ui.replay.playing) return;   // the bar belongs to the replay while one plays
       const f = formatCommentary(ev);
       if (!f) return;
+      if (barOn()) { if (f.importance > 0) markMoment(ev, f.importance); return; }
       ui.commentaryQueue.push(ev);
       if (!ui.commentary.lines.length) takeCommentary();
       if (f.importance > 0) markMoment(ev, f.importance);

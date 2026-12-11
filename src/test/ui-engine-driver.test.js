@@ -214,10 +214,11 @@ test('the page: picker, live play in a worker, a responsive seek, the whole matc
       report.loadSeconds = (Date.now() - tLoad) / 1000;
       const live = await page.evaluate(async seconds => {
         const d = window.cmMatch.driver;
-        const t0 = performance.now(), k0 = d.frame().tick, c0 = d.state.time;
+        const t0 = performance.now(), k0 = d.frame().tick, c0 = d.state.time, u0 = d.pacing.stats.pitchUpdates;
         await new Promise(ok => setTimeout(ok, seconds * 1000));
         const t1 = performance.now(), k1 = d.frame().tick, s1 = d.engine.stats();
         return { seconds: (t1 - t0) / 1000, ticksShown: k1 - k0, ticksPerSecond: (k1 - k0) / ((t1 - t0) / 1000),
+          updatesPerSecond: (d.pacing.stats.pitchUpdates - u0) / ((t1 - t0) / 1000),
           clockSeconds: [c0, d.state.time], running: d.state.running, worker: s1.worker,
           engineMsPerTick: s1.msPerTick, engineMaxMs: s1.maxMs, framesMade: s1.framesMade, page: s1.page };
       }, 20);
@@ -283,8 +284,10 @@ test('the page: picker, live play in a worker, a responsive seek, the whole matc
       assert.ok(fits.scrolls || listed.length < 25, 'the list scrolls inside its box');
       assert.ok(live.worker);
       assert.ok(live.clockSeconds[1] > live.clockSeconds[0], 'clock advances');
-      // Full Match: the 2D pitch at 8 ticks a second (pacing.js, P3-UI4)
-      assert.ok(Math.abs(live.ticksPerSecond - 8) < 1, `ticks per second ${live.ticksPerSecond}`);
+      // Full Match: the 2D pitch at 8 updates a second (pacing.js, P3-UI4),
+      // quiet ticks passed within one (P3-UI5/UI6)
+      assert.ok(Math.abs(live.updatesPerSecond - 8) < 1, `updates per second ${live.updatesPerSecond}`);
+      assert.ok(live.ticksPerSecond >= live.updatesPerSecond - 0.5, JSON.stringify(live));
       assert.ok(seek.clock >= 80 * 320 && Math.abs(seek.time - 4800) < 1, JSON.stringify(seek));
       assert.deepStrictEqual(seek.longTasks, [], 'no main-thread task of 50 ms or more during the seek');
       assert.ok(seek.driverSeek.maxTaskMs < 50 && seek.maxApplyMs < 50, JSON.stringify(seek.driverSeek));
