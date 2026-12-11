@@ -244,7 +244,7 @@
         const built = C ? decode(C.base).then(bb => ({ world: req('io/new-match.js').buildDoc(C, s => bb.get(s)).doc, get: s => s }))
           : decode(msg.world).then(bytes => ({ world: msg.world, get: s => bytes.get(s) }));
         built.then(({ world, get }) => {
-          live = EW.liveMatch(world, get, { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null,
+          live = EW.liveMatch(world, get, { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null, eventConfig: msg.eventConfig || null,
             checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
           self.postMessage({ type: 'ready', doc: headOf(live.doc), humans: live.humans });
@@ -454,6 +454,7 @@
         if (ended && finishWaiters.length) finishWaiters.splice(0).forEach(f => f());
       };
       post({ type: 'init', world, want: 2 + lead, lead, slice: opts.slice || SLICE_MS, eventBytes: opts.eventBytes || null,
+        eventConfig: opts.eventConfig || null,
         checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
         source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
       asked = 2 + lead;
@@ -539,7 +540,7 @@
   function create(world, bytes, opts) {
     opts = opts || {};
     const EW = mod('io/engine-world.js');
-    const live = EW.liveMatch(world, s => bytes.get(s), { now, eventBytes: opts.eventBytes || null,
+    const live = EW.liveMatch(world, s => bytes.get(s), { now, eventBytes: opts.eventBytes || null, eventConfig: opts.eventConfig || null,
       checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
       source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
     // At least n frames, or the end of the match; for paced play the

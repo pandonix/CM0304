@@ -313,7 +313,8 @@
       return {
         code: id, variant, team: side1 === 0 ? 0 : 1, side1, side2, tick, byte, index, people: [r[4], r[5], r[6], r[7]],
         time: st.time,
-        args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value },
+        args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value,
+          ...(r.length > 12 ? { fm: r[12] } : {}) },          // P7-T2 ?text=js: the <fm> text (frames.js)
       };
     }
     function emitEvents(tick) {

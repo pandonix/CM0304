@@ -42,7 +42,9 @@ UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js',
 # modules in one script (engine_bundle). Our own code only; the world it
 # plays is loaded from copy/engine-worlds/.
 ENGINE_IO = ['io/frames.js', 'io/engine-world.js', 'io/stats-world.js', 'io/record-uid.js', 'io/checkpoints.js',
-             'io/highlights.js', 'io/match-commands.js', 'io/compose.js', 'io/kickoff-build.js', 'io/new-match.js']
+             'io/highlights.js', 'io/match-commands.js', 'io/compose.js', 'io/kickoff-build.js', 'io/new-match.js',
+             'io/event-config.js',   # P7-T2: the loader's table behind ?text=js
+             'ui/text-builder.js']   # P7-T2: names and <fm> behind ?text=js
 # The bundle is one function, CMEngineBundle(root) -> CMEngineModules, so the
 # page can also start it in a Web Worker from its own source text
 # (src/ui/engine-driver.js workerSource: Function.prototype.toString).

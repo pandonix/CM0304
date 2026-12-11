@@ -29,7 +29,30 @@ function oracleFiles() {
   if (!fs.existsSync(ORACLE_DIR)) return [];
   return fs.readdirSync(ORACLE_DIR).filter(f => /^events-oracle.*\.json$/.test(f)).map(f => path.join(ORACLE_DIR, f));
 }
-const LANG_NAMES = { 0xf4242: 'CHINESE_SIMPLIFIED', [-1]: 'ENGLISH' };
+const LANG_NAMES = { 0xf4242: 'CHINESE_SIMPLIFIED' };
+
+// What the JS loader is given for an oracle file: the text it loaded (none
+// when the open failed or the language was already loaded: the game keeps
+// what it has; the caller does not call the port) and the language name.
+function inputOf(o) {
+  const lang = o.lang === null ? null : o.lang;
+  // already loaded for this language (-1 when there is no language object):
+  // the game returns at once and keeps its list (the caller of the port
+  // loads once per language)
+  if (o.loaded === (lang === null ? -1 : lang)) return { keep: true };
+  if (o.open_fails) return { text: '', lang: EC.langName(lang) };
+  const file = o.then || o.source;
+  if (!file) return null;
+  const raw = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const text = o.raw && !o.then ? raw : raw.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
+  // a second load (--then): the first load's table is the previous one
+  let prev = null;
+  if (o.then) {
+    const r0 = fs.readFileSync(path.join(ROOT, o.source), 'utf8');
+    prev = EC.loadConfig(o.raw ? r0 : r0.replace(/\r\n/g, '\n').replace(/\n/g, '\r\n'), EC.langName(lang));
+  }
+  return { text, lang: EC.langName(o.then ? o.then_lang : lang), prev };
+}
 
 test('load_config: the game file, every record and variant as the original builds it', { skip: !fs.existsSync(CFG) || !fs.existsSync(path.join(ORACLE_DIR, 'events-oracle.json')) }, () => {
   const o = JSON.parse(fs.readFileSync(path.join(ORACLE_DIR, 'events-oracle.json'), 'utf8'));
@@ -46,14 +69,28 @@ test('load_config: the game file, every record and variant as the original build
 for (const f of oracleFiles()) {
   if (path.basename(f) === 'events-oracle.json') continue;
   const o = JSON.parse(fs.readFileSync(f, 'utf8'));
-  if (!o.source || !fs.existsSync(path.join(ROOT, o.source))) continue;
+  const inp = inputOf(o);
+  if (!inp) continue;
   test(`load_config: ${path.basename(f)}`, () => {
-    const text = fs.readFileSync(path.join(ROOT, o.source), 'utf8').replace(/\r\n/g, '\n').replace(/\n/g, '\r\n');
-    const cfg = EC.loadConfig(text, LANG_NAMES[o.lang] || o.lang_name);
+    if (inp.keep) {
+      assert.strictEqual(o.units_read, 0);
+      assert.strictEqual(o.opened, 0);
+      assert.ok(o.records.every(r => r === null), 'list untouched');
+      return;
+    }
+    const cfg = EC.loadConfig(inp.text, inp.lang, inp.prev);
     for (let i = 0; i < EC.COUNT; i++) assert.deepStrictEqual(shape(cfg.records[i]), oracleShape(o.records[i]), `record ${i}`);
-    if (o.errors) assert.deepStrictEqual(cfg.errors.map(e => e.line), o.errors.map(e => e.line), 'error lines');
+    // the lines on which the original showed a message (00981390), in order
+    assert.deepStrictEqual(cfg.errors.map(e => e.line), (o.errors || []).map(e => e.line), 'error lines');
   });
 }
+
+test('008ef950 language names', () => {
+  assert.strictEqual(EC.langName(0xf4242), 'CHINESE_SIMPLIFIED');
+  assert.strictEqual(EC.langName(null), 'ENGLISH');
+  assert.strictEqual(EC.langName(0xf4243), 'ENGLISH');
+  assert.strictEqual(EC.langName(8), 'ENGLISH');
+});
 
 test('load_config: the model events.js reads (followA/B are the sound-name lengths)', { skip: !fs.existsSync(CFG) }, () => {
   const cfg = EC.loadConfig(cfgText(), 'CHINESE_SIMPLIFIED');
@@ -66,6 +103,11 @@ test('load_config: the model events.js reads (followA/B are the sound-name lengt
     assert.strictEqual(g.followB, r.sounds[1].length);
     for (let k = 0; k < r.variants.length; k++) assert.strictEqual(g.weight(k), r.variants[k].weight);
   }
+});
+
+test('0097a0f0 numbers against the original run alone (copy/p7t/number-oracle.json)', { skip: !fs.existsSync(path.join(ROOT, 'copy/p7t/number-oracle.json')) }, () => {
+  const o = JSON.parse(fs.readFileSync(path.join(ROOT, 'copy/p7t/number-oracle.json'), 'utf8'));
+  for (const [u, want] of o.cases) assert.strictEqual(EC.number(u) >>> 0, want, JSON.stringify(u));
 });
 
 test('0097a0f0 numbers: digits, blanks, one minus; other text packs its first characters', () => {

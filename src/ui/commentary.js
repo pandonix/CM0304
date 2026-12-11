@@ -241,7 +241,38 @@
     return out;
   }
 
-  const api = { lineTimes, byId, silent, eventByte, parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
+  // P7-T2 (?text=js): the commentary as the game's loader builds it.
+  // table: gen-data.js commentary.table, one row per '=' id: [bytes, total,
+  // [sound A, sound B], [[weight, ms, INGAME, REPORT, REPLAY], ...]].
+  // tableConfig gives the loader's records (src/io/event-config.js shape)
+  // for the engine's event table (eventTable: the sound names count);
+  // fromTable a db for format() whose variant list for a code is the
+  // game's own list for that id (008ecb60 reads the list of record
+  // code - 8000), so 603, 604 and the last event 727 read as the game reads
+  // them. Names come from the parsed events where the id matches.
+  function tableConfig(table) {
+    return { records: table.map(([bytes, total, sounds, vs]) => ({ bytes, total, sounds,
+      variants: vs.map(v => ({ weight: v[0], ms: v[1], text: [v[2], v[3], v[4]] })) })) };
+  }
+  function fromTable(commentary) {
+    const names = {};
+    for (const k in commentary.events || {}) {
+      const e = commentary.events[k];
+      if (e.id >= 0 && !(e.id in names)) names[e.id] = k;
+    }
+    const events = {}, ids = {};
+    commentary.table.forEach(([bytes, , , vs], id) => {
+      if (!vs.length) return;
+      const name = names[id] && commentary.events[names[id]].id === id ? names[id] : 'EVENT_' + id;
+      const def = { name, id, importance: bytes[0], bytes, langs: {
+        CHINESE_SIMPLIFIED: vs.map(v => Object.assign({ duration: v[1], ingame: v[2], report: v[3] }, v[4] ? { replay: v[4] } : {})) } };
+      ids[id] = def;
+      if (!(name in events)) events[name] = def;
+    });
+    return { source: commentary.source, events, byId: ids, table: commentary.table, fromTable: true };
+  }
+
+  const api = { tableConfig, fromTable, lineTimes, byId, silent, eventByte, parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMCommentary = api;
 })(this);

@@ -12,7 +12,12 @@ const path = require('path');
 const L = require('./layout.js');
 const C = require('./commentary.js');
 const TX = require('./text-zh.js');
+const EC = require('../io/event-config.js');
 module.exports = { readPcx: buf => readPcx(buf) };
+
+function tableOf(text) {
+  return EC.loadConfig(text, 'CHINESE_SIMPLIFIED').records.map(r => [r.bytes, r.total, r.sounds, r.variants.map(v => [v.weight, v.ms, ...v.text])]);
+}
 
 function readText(p) {
   const buf = fs.readFileSync(p);
@@ -101,7 +106,12 @@ function main() {
     skin,
     settings: Object.assign({}, settings, skinSettings),
     trees,
-    commentary: { source: 'data/match events/events.cfg', events: slim },
+    // P7-T2: the table as the game's loader builds it (008ef950, src/io/
+    // event-config.js, Chinese): per '=' id the eight bytes, the total, the
+    // two sound names and the variants [weight, ms, INGAME, REPORT, REPLAY].
+    // The page uses it behind ?text=js (engine table with the sound names;
+    // commentary variant lists by id, commentary.js fromTable).
+    commentary: { source: 'data/match events/events.cfg', events: slim, table: tableOf(readText(need('match events/events.cfg'))) },
     lang,
     // Border shade pictures of the box styles (box painter 0098dc00).
     borders: { thin: readPcx(fs.readFileSync(need('graphics/borders/thin_border_normal.pcx'))) },

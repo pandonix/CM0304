@@ -43,6 +43,63 @@ function fullDiff(got, want) {
   return out;
 }
 
+// P7-T2: the original's 008ecb60 output (text.records: per record
+// [returned, lines, [text...], ...]) against src/ui/text-builder.js on the
+// same records and the port's memory m (the same state: full time for
+// orig.text, the first loop head for text-kick.json.gz).
+function compareText(m, mt, events, text, cfg, nameOpts) {
+  const TB = require(path.join(ROOT, 'src/ui/text-builder.js'));
+  const names = TB.memoryNames(m, nameOpts || {});
+  const t = { records: 0, original_lines: 0, lines_equal: 0, records_equal: 0, returned_differs: 0, errors: 0, examples: [] };
+  text.records.forEach((o, k) => {
+    if (!Array.isArray(o)) { t.errors++; return; }
+    t.records++;
+    const b = Buffer.from(events[k], 'hex');
+    const got = TB.build(m, mt, b, cfg, text.flags || 1, names);
+    const want = o[0] ? o[2].slice(0, o[1]) : null;
+    const have = got ? got.lines : null;
+    if ((want === null) !== (have === null)) { t.returned_differs++; if (t.examples.length < 12) t.examples.push({ k, want, have }); return; }
+    if (want === null) { t.records_equal++; return; }
+    t.original_lines += want.length;
+    let eq = want.length === have.length;
+    for (let j = 0; j < want.length; j++) { if (have[j] === want[j]) t.lines_equal++; else eq = false; }
+    if (eq) t.records_equal++;
+    else if (t.examples.length < 12) t.examples.push({ k, code: b.readInt16LE(0) - 8000, want, have });
+  });
+  return t;
+}
+
+// The text check alone at the first loop head (text_whole.py --text-only).
+function kick(dir, opts = {}) {
+  const snap = W.readDoc(path.join(dir, 'snap.json.gz'));
+  const orig = W.readDoc(path.join(dir, 'orig.json.gz'));
+  const tk = W.readDoc(path.join(dir, 'text-kick.json.gz'));
+  const { m, match: mt } = W.loadWorld(snap);
+  const rep = { dir: path.basename(dir), text: compareText(m, mt, orig.events, tk.text, readCfg(), opts.names) };
+  if (tk.formation) rep.formation = compareFormation(m, mt, tk.formation);
+  return rep;
+}
+
+// 00969b70 run alone (text_whole.py formation_runs): both tactics objects,
+// each code, the flags byte as it is and with bit 0 set.
+function compareFormation(m, mt, runs) {
+  const TB = require(path.join(ROOT, 'src/ui/text-builder.js'));
+  const f = { runs: 0, equal: 0, errors: 0, counted: 0, examples: [] };
+  for (const [side, fl, code, want] of runs) {
+    if (typeof want !== 'string') { f.errors++; continue; }
+    f.runs++;
+    const tac = m.u32(m.u32(mt + 0x88 + 4 * side) + 0x444);
+    const keep = m.u8(tac + 0x878);
+    m.w8(tac + 0x878, fl);
+    const have = TB.formation(m, tac, code);
+    m.w8(tac + 0x878, keep);
+    if (have === want) f.equal++;
+    else if (f.examples.length < 8) f.examples.push({ side, fl, code, want, have });
+    if (/^\d-/.test(want) && (fl & 3)) f.counted++;
+  }
+  return f;
+}
+
 function run(dir, opts = {}) {
   const snap = W.readDoc(path.join(dir, 'snap.json.gz'));
   const orig = W.readDoc(path.join(dir, 'orig.json.gz'));
@@ -132,18 +189,27 @@ function run(dir, opts = {}) {
   rep.events = { original: orig.events.length, port: n, equal: same, first_difference: firstDiff,
     shown: lines, silent, with_choice: multi, variant_not_first: chosen };
   rep.commentary_random = rnd === orig.commentary_random ? 'equal' : 'differs';
+  // P7-T2: the text: the original's 008ecb60 on every record at full time
+  // (orig.text, flags 1) against src/ui/text-builder.js on the same record
+  // and the port's own memory at full time
+  if (orig.text && orig.text.records) rep.text = compareText(m, mt, orig.events, orig.text, cfg, opts.names);
   rep.result = W.result(m, mt);
   rep.original_result = orig.result;
   rep.seconds = (Date.now() - t0) / 1000;
   rep.ok = !rep.first_divergence && rep.full_mismatches === 0 && !rep.gap && ended &&
     rep.end_row === 'equal' && rep.end_full.length === 0 && same === n && n === orig.events.length &&
-    rep.commentary_random === 'equal';
+    rep.commentary_random === 'equal' && (!rep.text || (rep.text.records_equal === rep.text.records && !rep.text.errors));
   return rep;
 }
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
   const dir = argv.find(a => !a.startsWith('--') && !/^\d+$/.test(a));
+  if (argv.includes('--kick')) {
+    const r = kick(dir);
+    console.log(JSON.stringify(r));
+    process.exit(r.text.records_equal === r.text.records && !r.text.errors ? 0 : 1);
+  }
   const k = argv.indexOf('--flip-variant');
   const rep = run(dir, { flipVariant: k >= 0 ? Number(argv[k + 1]) : null, stopEarly: argv.includes('--stop-early'), pageTable: argv.includes('--page-table') });
   if (argv.includes('--json')) console.log(JSON.stringify(rep));
@@ -156,4 +222,4 @@ if (require.main === module) {
   }
   process.exitCode = rep.ok ? 0 : 1;
 }
-module.exports = { run, readCfg };
+module.exports = { run, readCfg, kick, compareText };

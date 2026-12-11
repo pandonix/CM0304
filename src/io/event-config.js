@@ -104,16 +104,20 @@
   }
   const str = u => String.fromCharCode(...u);
 
-  function newRecord() {
-    return { bytes: [0, 0, 0, 0, 0, 0, 0, 0], variants: [], total: 0, sounds: ['', ''] };
+  // prevSounds: a reload (008ef780 on a list that has records) clears the
+  // bytes, the variants and the total but keeps both sound names, which an
+  // '=' line only replaces when its field is not empty.
+  function newRecord(prevSounds) {
+    return { bytes: [0, 0, 0, 0, 0, 0, 0, 0], variants: [], total: 0, sounds: prevSounds ? prevSounds.slice() : ['', ''] };
   }
 
   // text: the file's characters (no byte-order mark); lang: the game
   // language's name as the loader spells it (CHINESE_SIMPLIFIED for 4.1.5's
-  // Chinese id 0xf4242, ENGLISH by default).
-  function loadConfig(text, lang) {
+  // Chinese id 0xf4242, ENGLISH by default; langName). prev: the table a
+  // previous load built (a load for another language), or none.
+  function loadConfig(text, lang, prev) {
     const records = [];
-    for (let i = 0; i < COUNT; i++) records.push(newRecord());
+    for (let i = 0; i < COUNT; i++) records.push(newRecord(prev ? prev.records[i].sounds : null));
     const errors = [];
     let cur = -1, lineNo = 0;
     const err = what => errors.push({ line: lineNo, what });
@@ -223,7 +227,17 @@
     return { get: i => recs[i], bytes: i => (cfg.records[i] ? cfg.records[i].bytes : null), config: cfg };
   }
 
-  const api = { COUNT, loadConfig, eventTable, number, lines };
+  // 008ef950's language name for the game language id (the language
+  // object at 0x00d54f6c, vtable +8; -1 when there is none): the names the
+  // INGAME / REPORT / REPLAY lines carry. 4.1.5 Chinese is 0xf4242.
+  const LANG_BY_ID = new Map([[6, 'CZECH'], [7, 'DUTCH'], [10, 'FRENCH'], [11, 'GERMAN'], [15, 'ITALIAN'],
+    [16, 'JAPANESE'], [17, 'KOREAN'], [18, 'POLISH'], [19, 'PORTUGUESE'], [22, 'NORWEGIAN'], [24, 'SPANISH'],
+    [25, 'TURKISH'], [30, 'SWEDISH'], [32, 'DANISH'], [0xf4242, 'CHINESE_SIMPLIFIED']]);
+  function langName(id) {
+    return LANG_BY_ID.get(id == null ? -1 : id | 0) || 'ENGLISH';
+  }
+
+  const api = { COUNT, loadConfig, eventTable, number, lines, langName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMEventConfig = api;
 })(this);

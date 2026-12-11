@@ -32,12 +32,18 @@
   }
 
   function run(app, env) {
-    const data = env.data, play = env.play, params = env.params || new URLSearchParams('');
+    const params = env.params || new URLSearchParams('');
+    // P7-T2 ?text=js: the commentary's variant lists by '=' id from the
+    // game loader's table (commentary.js fromTable), and the engine table
+    // with it (engineOpts). Without the flag nothing changes.
+    const textJs = params.get('text') === 'js' && !!(env.data.commentary && env.data.commentary.table);
+    const data = textJs ? Object.assign({}, env.data, { commentary: root.CMCommentary.fromTable(env.data.commentary) }) : env.data;
+    const play = env.play;
     const allowMock = params.has('mock') || play.pool.kind !== 'worlds';
     let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null, nm = null;
     const page = [null, null];      // per side: the lineup and tactics as the page has them
     const api = { get screen() { return screen; }, get driver() { return driver; }, get tactics() { return tac; },
-      get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [] };
+      get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [], textJs };
 
     const start = root.CMPlayStart.create(app, { data, pool: play.pool, allowMock, onStart: begin });
     api.start = start;
@@ -79,6 +85,9 @@
       const evs = data.commentary && data.commentary.events;
       if (evs) { opts.eventBytes = {}; Object.keys(evs).forEach(k => { if (evs[k].bytes && evs[k].id >= 0) opts.eventBytes[evs[k].id] = evs[k].bytes; }); }
       if (params.get('worker') === '0') opts.worker = false;
+      // P7-T2 ?text=js: the engine's event table as the game's loader builds
+      // it (sound names included; src/io/event-config.js)
+      if (textJs) opts.eventConfig = root.CMCommentary.tableConfig(data.commentary.table);
       return opts;
     }
     // the new match's driver: compose, build the kick-off, play (worker)

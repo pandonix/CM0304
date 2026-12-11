@@ -208,8 +208,14 @@ function liveMatch(doc, bytes, opts) {
   opts = opts || {};
   const F = require('./frames.js');
   const { m, match } = fromDoc(doc, bytes);
-  const table = eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null);
-  const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive,
+  // P7-T2: opts.eventConfig (the page's ?text=js) is the table as the
+  // game's loader builds it (src/io/event-config.js records): with the
+  // sound names, so the replaced-record queue at MATCH+0x41dac matches the
+  // original's too (docs/commentary-text.md §4). Default: the weights only.
+  const table = opts.eventConfig ? require('./event-config.js').eventTable(opts.eventConfig)
+    : eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null);
+  const fmIds = opts.eventConfig ? opts.eventConfig.records.map((r, i) => (r.variants.some(v => v.text.some(t => t.includes('<fm>'))) ? i : -1)).filter(i => i >= 0) : null;
+  const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive, textJs: !!opts.eventConfig, fmIds,
     source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
   const now = opts.now || (() => Date.now());
   const cost = { ticks: 0, ms: 0, max: 0, over: 0, error: null };

@@ -110,6 +110,11 @@ function recorder(m, mt, opts) {
   opts = opts || {};
   const meta = opts.meta || {};
   const names = meta.names || {}, clubNames = meta.clubs || {};
+  const TB = opts.textJs ? require('../ui/text-builder.js') : null;
+  // P7-T2: event ids whose texts carry <fm> (from the loader's table): their
+  // rows get the formation text (00969b70 on the side +0xd team's tactics
+  // object at MATCH_TEAM +0x444, code = value +0x10) as field [12]
+  const fmIds = opts.textJs && opts.fmIds ? new Set(opts.fmIds) : null;
   const home = m.u32(mt + 0x88), away = m.u32(mt + 0x8c);
   const teamsPtr = [home, away];
   const st = m.u32(mt + 0x7c);
@@ -125,7 +130,11 @@ function recorder(m, mt, opts) {
       const p = m.u32(t + 0x44c + 4 * k);
       if (!p || (k >= Math.max(size, 0) && size > 0)) continue;
       const uid = m.i32(p + 0xc);
-      const nm = names[String(uid)] || {};
+      let nm = names[String(uid)] || {};
+      // P7-T2 ?text=js: the names the text builder's formatter writes (the
+      // name object +0x788; a common name stands for both forms)
+      const tn = opts.textJs ? TB.personNames(m, p) : null;
+      if (tn) nm = tn;
       const idx = persons.length;
       indexOf.set(p, idx);
       persons.push(p);
@@ -266,6 +275,7 @@ function recorder(m, mt, opts) {
       const s1 = m.i8(r + 0xc), d1 = m.i8(r + 0xd), s2 = m.i8(r + 0xe), d2 = m.i8(r + 0xf);
       const row = [m.u16(r) - 8000, m.i16(r + 2), m.i32(r + 4), m.i32(r + 8), s1, d1, s2, d2, m.i32(r + 0x10), m.u8(r + 0x14),
         personAt(d1, s1), personAt(d2, s2)];
+      if (fmIds && fmIds.has(row[0])) row.push(d1 === 0 || d1 === 1 ? TB.formation(m, m.u32(teamsPtr[d1] + 0x444), m.i32(r + 0x10)) : '');
       if (k < events.length) {
         if (!sameList(events[k].slice(0, 10), row.slice(0, 10))) events[k] = row;
       } else events.push(row);
