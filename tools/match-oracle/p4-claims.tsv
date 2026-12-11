@@ -69,3 +69,4 @@ notes (UI/commentary rows)	tools/match-oracle/deferred-m5.tsv	P7-T	per-function 
 rows (008ddcf0 and the 16 quick-result functions)	tools/match-oracle/port-ledger.tsv	P7-Q	ledger rows of the quick-result path
 quick-result rows (98-113)	tools/match-oracle/deferred-m5.tsv	P7-Q	"reproduced by" column of the quick-result class
 quick_oracle kits (kick doc)	tools/match-oracle/quick_oracle.py	P7-Q	P7-Q own file
+P7-W pack	tools/match-oracle/port-ledger.tsv	P7-W	ledger rows of the 11 archive-write functions (008dabe0 MATCH::pack class); deferred-m5.tsv "reproduced by" column for those rows
