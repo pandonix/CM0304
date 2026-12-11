@@ -4,7 +4,7 @@ Function-level comparison between the JS port in `src/core/` and the
 original `cm0304.exe`. The target is the 4.1.5 Chinese edition
 (`copy/CM0304-MC/cm0304.exe`, the build the saves come from); the 4.1.0
 unpacked CD build stays available as a reference with `--exe 4.1.0`. See the plan,
-`plan/CM0304 比赛模块 exe 还原开发与测试计划.md`, section 5.2.
+`plan/比赛模块/CM0304 比赛模块 exe 还原开发与测试计划.md`, section 5.2.
 
 The oracle runs single functions of the original in the Unicorn x86
 emulator on the Mac. It never runs the game: imports are trapped and fail
