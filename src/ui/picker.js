@@ -75,10 +75,13 @@
     const describe = m => clubName(m.home) + ' ' + t('versus') + ' ' + clubName(m.away);
 
     function build() {
-      const W = Math.max(800, host.clientWidth || 1024);
-      const H = Math.max(600, host.clientHeight || 768);
+      // the match screen's web scaling (CMLayout.screenScale)
+      const fit = root.CMLayout.screenScale(host.clientWidth || 1024, host.clientHeight || 768);
+      const W = fit.w, H = fit.h;
       stage.textContent = '';
       stage.style.width = W + 'px'; stage.style.height = H + 'px';
+      stage.style.transform = fit.scale === 1 ? '' : 'scale(' + fit.scale + ')';
+      stage.style.transformOrigin = fit.scale === 1 ? '' : '0 0';
       const bg = at(el('div', 'cm-bg', stage), { x: 0, y: 0, w: W, h: H });
       const pic = SK.asset('bg/default');
       if (pic) bg.style.backgroundImage = 'url("' + pic.url + '")';

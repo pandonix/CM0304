@@ -146,16 +146,59 @@
     const listeners = {};
     const emit = (type, payload) => (listeners[type] || []).forEach(fn => fn(payload));
     const fx = doc.turf || {};
+    // The overview's fixture box (005a4ff0) as data; panels.js words it.
+    // A recording with the MATCH_STATS fields (doc.fixture, frames.js
+    // fixtureOf) gives the date, weather, stadium and competition records
+    // and the attendance; names of the competition and stadium records are
+    // not in the world (open: the save database's tables), so they come
+    // from doc.meta when a tool put them there. Older recordings keep the
+    // crowd from MATCH_STADIUM and no rules.
+    const DF = doc.fixture || null;
+    function fixtureOf() {
+      const names = (doc.meta && doc.meta.fixtureNames) || {};
+      const out = {
+        competition: names.competition || '', competitionShort: names.competitionShort || names.competition || '',
+        siDate: DF ? DF.date : doc.siDate, referee: doc.referee || '', venue: names.stadium || '', city: names.city || '',
+        attendance: DF ? null : doc.crowd, condition: fx.condition, covered: fx.covered, capacity: fx.capacity, temperature: fx.temperature,
+      };
+      if (DF) {
+        Object.assign(out, {
+          crowd: DF.attendance, weatherRaw: DF.weather, hasStadium: DF.stadium != null, hasReferee: DF.referee,
+          competitionId: DF.competition, stadiumId: DF.stadium,
+          // the bottom bar's buttons (00599540 / 0059b920, from the session's
+          // message 0xf, 00594f10): latest scores only when the session plays
+          // other matches (MATCH_SERVER_GAME vf19 0042a160), the league
+          // table only for a league or group stage (vf18 0042ba60: stage
+          // +0x4c >= 0 and the stage a league, or a group stage with group
+          // +0x4d in range). One match is played here, and the stage kinds
+          // are database records the world lacks: a stage with group -1 and
+          // a round (+0x4e) is read as a league stage.
+          otherMatches: false,
+          leagueStage: DF.stage >= 0 && DF.group === -1 && DF.round >= 0,
+        });
+      }
+      return out;
+    }
+    // Attendance (005a4ff0): written when MATCH_STATS +0x58 is not 0, except
+    // while MATCH +0x6c8 has both 0x40 (first half) and 0x10 set, so it shows
+    // from the second half on; until then the cell keeps its "-".
+    function showAttendance(state) {
+      if (!DF) return;
+      if (DF.attendance && (state & 0x50) !== 0x50) st.fixture.attendance = DF.attendance;
+    }
+    // The commentary bar's possession (0059a470 / 0059a880): 100 -
+    // trunc(MATCH +0x427a4 / 100) for the home side while the match runs;
+    // at full time (0059c550 / 00598b10 state 5) the whole match's share
+    // from each team's +0x2c (home * 100 / (home + away), 50 when both are
+    // 0) under the label "Possession".
+    const PO = doc.possession || [], CP = doc.captains || [];
     const blank = () => ({ shots: 0, on_target: 0, corners: 0, free_kicks: 0, throw_ins: 0, fouls: 0, offsides: 0, yellow: 0, red: 0,
       possession: 50, passes: [0, 0], crosses: [0, 0], tackles: [0, 0], headers: [0, 0] });
     const st = {
       time: 0, half: 0, running: false, speed: 1, mode: 0, view: 1, finished: false,
-      score: [0, 0], incidents: [], report: [], last5: [50, 50],
+      score: [0, 0], incidents: [], report: [], last5: [50, 50], last5Label: null,
       stats: [blank(), blank()],
-      fixture: {
-        competition: '', competitionShort: '', siDate: doc.siDate, referee: doc.referee || '', venue: '',
-        attendance: doc.crowd, condition: fx.condition, covered: fx.covered, capacity: fx.capacity, temperature: fx.temperature,
-      },
+      fixture: fixtureOf(),
       halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [], table: [], tableZones: {},
       recorded: { source: doc.source, frames: F.length, check: doc.check, saveCheck: doc.saveCheck || null, events: hasEngine ? doc.events.length : 0 },
     };
@@ -252,7 +295,15 @@
 
     // ---------------------------------------------- engine statistics ---
     const TS = doc.teamStats || [], PS = doc.playerStats || [], IN = doc.incidents || [], ZN = doc.zones || [];
-    const at = { ts: 0, ps: 0, inc: 0, zn: 0 };
+    const at = { ts: 0, ps: 0, inc: 0, zn: 0, po: 0, cp: 0 };
+    function lastFive(v) {
+      const h = 100 - Math.trunc(v / 100);
+      return [h, 100 - h];
+    }
+    // "(c)" goes with the player whose record slot is the team's +0x88 (005b4570)
+    function setCaptain(side, slot) {
+      teams[side].squad.forEach(p => { p.captain = p.statsSlot >= 0 && p.statsSlot === slot; });
+    }
     const statsRow = [{}, {}];
     const nameOfSlot = (side, slot) => { const p = bySlot[side] && bySlot[side][slot]; return p ? p.name : ''; };
     function applyStats(tick) {
@@ -278,6 +329,18 @@
       }
       while (at.zn < ZN.length && ZN[at.zn][0] <= tick) at.zn++;
       if (at.zn) st.zones = zonesOf(ZN[at.zn - 1], st.half >= 3 ? 3 : st.half === 2 ? 2 : 1);
+      let po = null;
+      while (at.po < PO.length && PO[at.po][0] <= tick) po = PO[at.po++][1];
+      if (po !== null) st.last5 = lastFive(po);
+      while (at.cp < CP.length && CP[at.cp][0] <= tick) { const [, side, slot] = CP[at.cp++]; setCaptain(side, slot); }
+    }
+    // Full time: the whole match's possession (+0x2c of each team's stats).
+    function finalPossession() {
+      if (!ZN.length) return;
+      const tz = ZN[ZN.length - 1][2], h = tz[0][0], a = tz[1][0];
+      const v = h + a === 0 ? 50 : Math.trunc(h * 100 / (h + a));
+      st.last5 = [v, 100 - v];
+      st.last5Label = 'Possession';
     }
 
     let cur = 0;                       // frame index shown
@@ -290,6 +353,7 @@
       applyLineup(i === 0 ? 0 : row[0]);
       if (hasEngine) { applyStats(row[0]); emitEvents(row[0]); }
       else if (i === 0) say('EVENT_KICK_OFF', 0, { t: teams[0].name });
+      showAttendance(state);
       const half = state & S_SECOND_HALF ? 2 : state & S_FIRST_HALF ? 1 : st.half;
       if (half === 2 && st.half === 1) { st.halfTimeScore = st.score.slice(); if (!hasEngine) say('EVENT_HALF_TIME_WHISTLE', 0, {}); }
       st.half = half;
@@ -311,6 +375,7 @@
           // Player of the match (MATCH_STATS +0xd0, a person uid) is known at full time.
           teams.forEach(t => t.squad.forEach(p => { p.mom = doc.playerOfMatch != null && p.uid === doc.playerOfMatch; }));
           if (at.zn) st.zones = zonesOf(ZN[ZN.length - 1], 4);
+          finalPossession();
         } else say('EVENT_FINAL_WHISTLE', 0, {});
         emit('state', st);
       }
@@ -398,14 +463,15 @@
       sidelineAt = -1; goneAt = -1;
       quiet = false; quietLast = null;
       evAt = 0;
-      at.ts = 0; at.ps = 0; at.inc = 0; at.zn = 0;
+      at.ts = 0; at.ps = 0; at.inc = 0; at.zn = 0; at.po = 0; at.cp = 0;
       statsRow[0] = {}; statsRow[1] = {};
       cur = 0; pos = 0; started = false;
       incAt = 0; pacer.restart();
       lifts.fill(null);
       bar.reset(); barJump = true; keyDone = null; stretch = null;
-      Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50],
+      Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50], last5Label: null,
         stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [] });
+      if (DF) st.fixture.attendance = null;
       st.report.length = 0;
       emit('rewind', info || {});
       // the first frame again, its commentary held back as in a quiet

@@ -191,7 +191,10 @@
     t.style.fontSize = fh + 'px';
     t.setAttribute('role', 'heading');
     // The top line stops at the title's box (text width + 8, 009a2700).
-    const tw = Math.ceil(t.getBoundingClientRect ? t.getBoundingClientRect().width : title.length * fh);
+    // Client rects include the screen's scale (match-screen.js build): divide
+    // by the box's own rendered / layout width to get layout pixels.
+    const k = box.getBoundingClientRect && rect.w > 0 ? (box.getBoundingClientRect().width / rect.w) || 1 : 1;
+    const tw = Math.ceil(t.getBoundingClientRect ? t.getBoundingClientRect().width / k - 1e-6 : title.length * fh);
     const seg = at(el(doc, 'div', 'cm-tbox-top', box), { x: tx + tw, y: lineY, w: Math.max(0, rect.w - FRAME_INSET - tx - tw), h: 1 });
     seg.setAttribute('aria-hidden', 'true');
     at(el(doc, 'div', 'cm-tbox-top', box), { x: FRAME_INSET, y: lineY, w: tx - FRAME_INSET, h: 1 }).setAttribute('aria-hidden', 'true');
@@ -430,8 +433,50 @@
     }
     return out;
   }
+  // Fixture box values (005a4ff0). Date: SI_DATE "-long" (SI_SHORT_DATE
+  // 00976400, default branch): "<day name> <nth day> <month> <year>" through
+  // the language file, the day of the year from 0; the Chinese ordinal is the
+  // bare number (its .ltf writes "第 <%number#1-nth> 名"). Weather
+  // (006ded50): wind 1..4 Breezy / Gusty / Strong Wind / Gale; rain 0..9 Dry,
+  // Wet, Drizzle, Shower, (4 invalid), Downpour, Sleet, Hail, Light Snow,
+  // Heavy Snow ("Dry" not said when it is windy); then the temperature and
+  // the degree-C sign (the metric option, +0x16a = 0): "wind, rain t", "wind t" or
+  // "rain t". Venue: "<%stadium#1>, <%city#1>" when the stadium has a city,
+  // "Unknown Stadium" when the fixture has none.
+  const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
+    'October', 'November', 'December'];
+  const WIND_WORDS = [null, 'Breezy', 'Gusty', 'Strong Wind', 'Gale'];
+  const RAIN_WORDS = ['Dry', 'Wet', 'Drizzle', 'Shower', 'Invalid Precipitation', 'Downpour', 'Sleet', 'Hail',
+    'Light Snow', 'Heavy Snow'];
+  const LONG_DATE = '<%string#1 day of month> <%number#1-nth day of month> <%string#2 month> <%number#2 year>';
+  function longDate(t, d) {
+    if (!d || !(d.year > 0) || d.day == null || d.day < 0) return '';
+    const dt = new Date(Date.UTC(d.year, 0, 1 + d.day));
+    return t(LONG_DATE, { s1: t(DAY_NAMES[dt.getUTCDay()]), n1: dt.getUTCDate(), s2: t(MONTH_NAMES[dt.getUTCMonth()]), n2: d.year });
+  }
+  function weatherText(t, w) {
+    if (!w) return '';
+    const temp = w.temperature + t('\u00b0C');
+    const wind = w.wind ? t(WIND_WORDS[w.wind] || 'Invalid Wind') : '';
+    const rain = w.rain === 0 && wind ? '' : t(RAIN_WORDS[w.rain] || 'Invalid Precipitation');
+    if (wind) return rain ? wind + ', ' + rain + ' ' + temp : wind + ' ' + temp;
+    return rain + ' ' + temp;
+  }
+  function fixtureValues(t, fx) {
+    let venue = fx.venue || '';
+    if (fx.hasStadium === false || (fx.hasStadium == null && !venue)) venue = t('Unknown Stadium');
+    else if (venue && fx.city) venue = t('<%stadium#1>, <%city#1>', { stadium: venue, city: fx.city });
+    return {
+      competition: fx.competition || '',
+      date: fx.siDate && fx.weatherRaw ? longDate(t, fx.siDate) : fx.date || '',
+      referee: fx.referee || t('Unknown<COMMENT referee>'),
+      weather: fx.weatherRaw ? weatherText(t, fx.weatherRaw) : fx.weather || '',
+      venue, attendance: fx.attendance,
+    };
+  }
   function overview(ctx, b) {
-    const t = ctx.t, fx = ctx.state.fixture || {};
+    const t = ctx.t, fx = fixtureValues(ctx.t, ctx.state.fixture || {});
     // Fixture box 106 high with 23 px rows centred in its client area:
     // measured on the 4.1.5 recording (video 02, 0:08); not read from code.
     const fxRows = 3, rowh = 23;
@@ -469,8 +514,8 @@
     table(ctx.doc, fix.box.lastChild, { x: 4, y: 0, w: fix.client.w - 8, h: fix.client.h }, {
       layo: '120, -1, 30, 120, -1', rowh, rwsp: 0, fontSize: 13, vcentre: true, label: t('Fixture'), rows: [
         [white('Competition'), val(fx.competition), {}, white('Date'), val(fx.date)],
-        [white('Referee'), val(fx.referee || t('Unknown<COMMENT referee>')), {}, white('Weather'), val(fx.weather)],
-        [white('Venue'), val(fx.venue || t('Unknown Stadium')), {}, white('Attendance'), val(fx.attendance)],
+        [white('Referee'), val(fx.referee), {}, white('Weather'), val(fx.weather)],
+        [white('Venue'), val(fx.venue), {}, white('Attendance'), val(fx.attendance)],
       ] }, ctx.skin);
   }
 
@@ -664,7 +709,7 @@
     mltp: leagueTable, mtrp: report, hfms: (c, b) => teamStats(c, b, 0), afms: (c, b) => teamStats(c, b, 1),
   };
 
-  const api = { STAT_ROWS, statValue, statsRows, resolveColumns, arrangeColumns, headingCells, HEAD_INSET, leagueRows, leagueZone, incidentSide, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
+  const api = { longDate, weatherText, fixtureValues, STAT_ROWS, statValue, statsRows, resolveColumns, arrangeColumns, headingCells, HEAD_INSET, leagueRows, leagueZone, incidentSide, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPanels = api;
 })(this);

@@ -526,8 +526,25 @@
   // Deep copy of a tree (layout writes rects into the nodes).
   function clone(node) { return JSON.parse(JSON.stringify(node)); }
 
+  // Web scaling (P4-W1, docs/ui-notes.md §10). The screen is laid out
+  // at a logical size that is at least 1024 x 768 and equal to it on one
+  // axis, then the whole screen is scaled uniformly by `scale` to the
+  // window. Both 800 x 600 references of the original (the emulator run and
+  // the 4.1.4 magazine shot 07) are the 1024 x 768 layout shrunk by 0.78125,
+  // so windows below 1024 x 768 shrink the same way. The logical size is
+  // rounded up; the part past the window (under one window pixel) is
+  // clipped. `minScale` keeps tiny windows from shrinking without bound.
+  const BASE_W = 1024, BASE_H = 768;
+  function screenScale(winW, winH, opts) {
+    const minScale = opts && opts.minScale != null ? opts.minScale : 0.5;
+    if (!(winW > 0) || !(winH > 0)) return { scale: 1, w: BASE_W, h: BASE_H };
+    const scale = Math.max(minScale, Math.min(winW / BASE_W, winH / BASE_H));
+    const up = (v, min) => Math.max(min, Math.ceil(v / scale - 1e-6));
+    return { scale, w: up(winW, BASE_W), h: up(winH, BASE_H) };
+  }
+
   const api = {
-    parseXml, parse, parseSettings, layout, clone, find, findAll, isHidden, fillSpace,
+    parseXml, parse, parseSettings, layout, clone, find, findAll, isHidden, fillSpace, screenScale, BASE_W, BASE_H,
     flagBits, FLAG_BITS, bool, num,
     _internal: { stickToSides, stickToObject, centreInParent, arrange, fitChildren, ordered },
   };

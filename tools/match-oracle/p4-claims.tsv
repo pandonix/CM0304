@@ -1,1 +1,20 @@
 function	file	stream	note
+build	src/ui/match-screen.js	P4-W1	screen scale: logical size, stage transform
+mountPitch	src/ui/match-screen.js	P4-W1	canvas pixel ratio = scale x dpr
+drawPlaceholderPitch	src/ui/match-screen.js	P4-W1	pixel ratio
+showHighlightsBar	src/ui/match-screen.js	P4-W1	canvas pixel ratio only
+mountZonesPitch	src/ui/match-screen.js	P4-W1	canvas pixel ratio
+openOptions	src/ui/match-screen.js	P4-W1	popup position divided by scale (2 lines)
+create: resize listener	src/ui/match-screen.js	P4-W1	window resize / dpr change
+titledBox	src/ui/panels.js	P4-W1	title width measured in unscaled px (1 line)
+screenScale	src/ui/layout.js	P4-W1	new: scale rule
+build	src/ui/picker.js	P4-W1	same screen scale as the match screen
+update: poss + panel buttons	src/ui/match-screen.js	P4-W2	ls5m value/label from st.last5 and st.last5Label; data binding only
+buildPanels: bottom filter	src/ui/match-screen.js	P4-W2	mlsp/mltp shown per st.fixture.otherMatches / leagueStage (one line)
+overview: fixture rows	src/ui/panels.js	P4-W2	fixture values (competition, date, weather, venue, attendance)
+create/applyStats/step/reset	src/ui/frame-driver.js	P4-W2	fixture, last5, captain from engine rows
+recorder: fixture, possession, captains rows	src/io/frames.js	P4-W2	new doc fields (session-only)
+ROW_KEYS	src/ui/engine-driver.js	P4-W2	add possession, captains
+SESSION_ONLY	tools/match-oracle/js_frames.js	P4-W2	add fixture, possession, captains
+t()	src/ui/text-zh.js	P4-W2	<%string#n> for n > 1; fixture keys
+buildPossession: refs	src/ui/match-screen.js	P4-W2	keep the label element in ui.refs (poss:label) for the full-time "Possession" text

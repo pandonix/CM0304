@@ -163,9 +163,16 @@
 
     // ------------------------------------------------------------ render ---
 
+    // Web scaling (docs/ui-notes.md §10): lay out at the logical size
+    // from CMLayout.screenScale, then scale the stage uniformly with a CSS
+    // transform. Canvases draw at logical size x pixelRatio() so text and
+    // dots stay sharp. At 1024 x 768 the scale is 1 and no transform is set.
+    ui.scale = 1;
+    const pixelRatio = () => ui.scale * (root.devicePixelRatio || 1);
     function build() {
-      const W = Math.max(800, host.clientWidth || 1024);
-      const H = Math.max(600, host.clientHeight || 768);
+      const fit = L.screenScale(host.clientWidth || 1024, host.clientHeight || 768);
+      const W = fit.w, H = fit.h;
+      ui.scale = fit.scale;
       const L0 = computeLayout(W, H);
       ui.layout = L0;
       stage.textContent = '';
@@ -173,6 +180,8 @@
       if (ui.renderer && ui.renderer.destroy) ui.renderer.destroy();
       ui.renderer = null;
       stage.style.width = W + 'px'; stage.style.height = H + 'px';
+      stage.style.transform = ui.scale === 1 ? '' : 'scale(' + ui.scale + ')';
+      stage.style.transformOrigin = ui.scale === 1 ? '' : '0 0';
       const base = { x: 0, y: 0 };
       // Background picture, darkened by the skin's bgcl at bgop.
       const bg = el('div', 'cm-bg', stage);
@@ -357,7 +366,15 @@
       const bottomOffs = L.num((node.props.bprp || {}).offs, 5);
       const all = node.children;
       const top = all.slice(0, Math.min(tabsTop, bottomOffs)).filter(p => !L.isHidden(p));
-      const bottom = all.slice(bottomOffs).filter(p => !L.isHidden(p) && p.id !== 'mltp' || (p.id === 'mltp' && opts.leagueMatch !== false));
+      // Latest scores and the league table are hidden unless the session
+      // says otherwise (00599540 'ithd' mlsp / mltp, flags from message 0xf:
+      // 00594f10, rules MATCH_SERVER_GAME vf19 0042a160 / vf18 0042ba60):
+      // a driver whose fixture carries the rule decides; otherwise (mock)
+      // both show, the league table unless opts.leagueMatch is false.
+      const fxr = (driver.state && driver.state.fixture) || {};
+      const shows = id => (id === 'mlsp' ? fxr.otherMatches !== false
+        : id === 'mltp' ? fxr.leagueStage !== false && opts.leagueMatch !== false : true);
+      const bottom = all.slice(bottomOffs).filter(p => !L.isHidden(p) && shows(p.id));
       const TAB_H = KIND_SIZE.tab3.h;
       const W = node.abs.w, H = node.abs.h;
       const body = el('div', 'cm-panel-body', e);
@@ -450,7 +467,7 @@
       if (!p || p.canvas) return;
       const c = el('canvas', 'cm-pitch', p.el);
       c.setAttribute('aria-label', '2D 球场');
-      const dpr = root.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       // The pitch widget keeps the default stks inset of 4 (009a8fa0): at
       // 1024 x 768 the 921 x 542 body gives a 913 x 534 widget at x 99.
       // (Before the screen's FILL_SPACE rule was read, the body was 920 at
@@ -467,7 +484,7 @@
           ui.renderer = R.create(c, Object.assign({
             assetBase: data.renderAssetBase, sources: data.renderSources || null,
             teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: true,
-            letters: iconLetters(), sideline: { upSide: 0 },
+            letters: iconLetters(), sideline: { upSide: 0 }, devicePixelRatio: dpr,
           }, turfOptions(), opts.renderOptions || {}));
           if (ui.renderer.ready && ui.renderer.ready.catch) ui.renderer.ready.catch(err => console.error(err));
         } catch (err) { console.error('CMRender.create failed', err); ui.renderer = null; }
@@ -546,7 +563,7 @@
       g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2;
       g.strokeRect(w * 0.06, h * 0.08, w * 0.88, h * 0.84);
       g.beginPath(); g.moveTo(w / 2, h * 0.08); g.lineTo(w / 2, h * 0.92); g.stroke();
-      g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(14 * (root.devicePixelRatio || 1)) + 'px sans-serif';
+      g.fillStyle = '#fff'; g.font = 'bold ' + Math.round(14 * pixelRatio()) + 'px sans-serif';
       g.textAlign = 'center'; g.fillText(t('pitch_waiting'), w / 2, h / 2);
     }
     // Viewing (src/ui/replay.js): every live frame is recorded; incidents and
@@ -662,7 +679,7 @@
       showExitButton(on);
       // The bar takes its height (+4) from the bottom of the pitch widget.
       if (p.canvas) {
-        const dpr = root.devicePixelRatio || 1;
+        const dpr = pixelRatio();
         const h = ui.bodySize.h - 2 * PITCH_INSET - (on ? HL_BAR_H + 4 : 0);
         p.canvas.style.height = h + 'px';
         p.canvas.height = Math.round(h * dpr);
@@ -690,12 +707,12 @@
     function mountZonesPitch(c, w, h) {
       const R = opts.renderer || root.CMRender;
       if (!R || typeof R.create !== 'function') return null;
-      const dpr = root.devicePixelRatio || 1;
+      const dpr = pixelRatio();
       c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
       try {
         const v = R.create(c, Object.assign({
           assetBase: data.renderAssetBase, sources: data.renderSources || null,
-          teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: false,
+          teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: false, devicePixelRatio: dpr,
         }, turfOptions(), opts.renderOptions || {}));
         const paint = () => { try { v.draw(null); } catch (err) { console.error(err); } };
         paint();
@@ -765,7 +782,8 @@
         SK.slice3Recoloured(home, 'possession/home', teams[0].bg, POSS_THRESHOLD[0]);
         SK.slice3Recoloured(away, 'possession/away', teams[1].bg, POSS_THRESHOLD[1]);
       }
-      Object.assign(ui.refs, { 'poss:home': home, 'poss:away': away, 'poss:fill': fill, 'poss:centre': centre });
+      Object.assign(ui.refs, { 'poss:home': home, 'poss:away': away, 'poss:fill': fill, 'poss:centre': centre,
+        'poss:label': lab, 'poss:text': lab.textContent });
       well.setAttribute('role', 'meter');
       well.setAttribute('aria-label', t('Last 5 Mins') + ' ' + t('possession'));
       ui.refs['poss:well'] = well;
@@ -986,6 +1004,10 @@
         b.setAttribute('aria-pressed', st.running ? 'false' : 'true');
       }
       if (r['poss:home']) {
+        // at full time the bar shows the whole match's share as
+        // "Possession" (0059c550; driver state last5Label)
+        const pl = st.last5Label ? t(st.last5Label) : r['poss:text'];
+        if (r['poss:label'] && r['poss:label'].textContent !== pl) r['poss:label'].textContent = pl;
         const h = Math.round(st.last5[0]);
         setPossession(h);
         r['poss:well'].setAttribute('aria-valuenow', h);
@@ -1023,8 +1045,8 @@
       group('Speed', speed.props.itms, driver.state.speed, v => driver.setSpeed(v), r => Number(r.sped), '+/-');
       group('Highlights', hl.props.itms, driver.state.mode, v => { driver.setMode(v); if (ui.renderer && ui.renderer.setMode) ui.renderer.setMode(v); }, r => Number(r.inf1), 'V');
       const a = anchor.getBoundingClientRect(), s = stage.getBoundingClientRect();
-      menu.style.left = (a.left - s.left) + 'px';
-      menu.style.bottom = (s.bottom - a.top + 2) + 'px';
+      menu.style.left = (a.left - s.left) / ui.scale + 'px';     // client rects are scaled
+      menu.style.bottom = ((s.bottom - a.top) / ui.scale + 2) + 'px';
       anchor.setAttribute('aria-expanded', 'true');
       menu.addEventListener('keydown', ev => {
         const k = items.indexOf(document.activeElement);
@@ -1213,17 +1235,26 @@
     build();
     raf = root.requestAnimationFrame(frame);
     let rsz = null;
-    root.addEventListener('resize', () => {
+    function relayout() {
       clearTimeout(rsz);
       rsz = setTimeout(() => {
         const keep = ui.panel;
         build(); selectPanel(keep, false);
         if (ui.renderer && ui.renderer.resize) ui.renderer.resize();
       }, 100);
-    });
+    }
+    root.addEventListener('resize', relayout);
+    // A window moved to a screen with another pixel ratio need not resize:
+    // watch the current ratio and lay out again when it changes.
+    (function watchRatio() {
+      if (!root.matchMedia) return;
+      const q = root.matchMedia('(resolution: ' + (root.devicePixelRatio || 1) + 'dppx)');
+      const on = () => { q.removeEventListener('change', on); relayout(); watchRatio(); };
+      if (q.addEventListener) q.addEventListener('change', on);
+    })();
 
     return {
-      selectPanel, showCommentary, update, layout: () => ui.layout,
+      selectPanel, showCommentary, update, layout: () => ui.layout, scale: () => ui.scale,
       destroy() { root.cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); host.textContent = ''; },
     };
   }

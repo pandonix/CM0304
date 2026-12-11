@@ -92,7 +92,14 @@
     // BOTH_MATCH_INCIDENTS_PANELS (005a2d00, 005a4ff0, 005a4710)
     'Match Incidents', 'Fixture', 'Competition', 'Date', 'Referee', 'Venue', 'Weather', 'Attendance',
     'Unknown Stadium', 'Unknown<COMMENT referee>', 'Score at half time: <%number#1>-<%number#2>',
-    'pen <%number#1>', '<%string#1 player name> injured', '<%string#1 player name> own goal',
+    'pen <%number#1>', '<%string#1 player name> injured',
+    // fixture box values (005a4ff0): long date (00976400), weather (006ded50), venue
+    '<%string#1 day of month> <%number#1-nth day of month> <%string#2 month> <%number#2 year>',
+    'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+    'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
+    'November', 'December', 'Breezy', 'Gusty', 'Strong Wind', 'Gale', 'Dry', 'Wet', 'Drizzle', 'Shower',
+    'Downpour', 'Sleet', 'Hail', 'Light Snow', 'Heavy Snow', '\u00b0C', '<%stadium#1>, <%city#1>',
+    '<%string#1 player name> own goal',
     '<%string#1 player name> missed penalty', '<%string#1 player name> sent off',
     '<%string#1 player name> scored', '<%string#1 player name> missed',
     // highlights bar (MATCH_HIGHLIGHTS_PANEL) and viewing
@@ -129,7 +136,9 @@
       s = s.replace(/<%team#1[^>]*>/g, vars.team != null ? vars.team : '');
       s = s.replace(/<%person#1[^>]*>/g, vars.person != null ? vars.person : '');
       s = s.replace(/<%number#(\d)[^>]*>/g, (m, n) => (vars['n' + n] != null ? vars['n' + n] : m));
-      s = s.replace(/<%string#1[^>]*>/g, vars.s1 != null ? vars.s1 : '');
+      s = s.replace(/<%string#(\d)[^>]*>/g, (m, n) => (vars['s' + n] != null ? vars['s' + n] : ''));
+      s = s.replace(/<%stadium#1[^>]*>/g, vars.stadium != null ? vars.stadium : '');
+      s = s.replace(/<%city#1[^>]*>/g, vars.city != null ? vars.city : '');
     }
     return strip(s);
   }

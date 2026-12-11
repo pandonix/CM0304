@@ -142,6 +142,11 @@ function recorder(m, mt, opts) {
   const lastTeam = [null, null];
   const lastPlayers = [new Array(23).fill(null), new Array(23).fill(null)];
   let lastInc = null, lastGone = null, evSeen = 0, lastTick = null, sideKey = null;
+  // P4-W2: the commentary bar's possession value and each side's captain
+  // (rows on change; not in record_frames.py's recordings).
+  const possRows = [], captainRows = [];
+  let lastPoss = null;
+  const lastCaptain = [null, null];
   const owners = new Array(22).fill(null);
 
   const doc = {
@@ -162,9 +167,33 @@ function recorder(m, mt, opts) {
     eventFields: EVENT_FIELDS, events, commentaryColours: commentaryColours(),
     teamStats: teamRows, playerStats: playerRows, playerStatsBase: 0x0c, statsSlots: statsSlots(),
     incidents: incidentRows, zones: zoneRows, gone, playerOfMatch: null,
+    fixture: fixtureOf(), possession: possRows, captains: captainRows,
     saveCheck: null,
     seconds: 0,
   };
+
+  // P4-W2: what the overview's fixture box (BOTH_MATCH_INCIDENTS_PANELS
+  // update 005a4ff0) reads from MATCH_STATS: +8 the competition (the
+  // fixture name, 005a45c0 / 007b17a0 with +0x40..+0x48 the round), +0xc the
+  // stadium (its +0xc name, +0x20 the city; none: "Unknown Stadium"), +0x24
+  // the referee, +0x28 the SI_DATE (+4 day of the year from 0, +6 year, +8
+  // kick-off slot), +0x58 the attendance, +0x12b0 the weather (006ded50:
+  // wind, precipitation, temperature in degrees C). +0x4c / +0x4d are the
+  // competition stage and group the league table button asks about
+  // (MATCH_SERVER_GAME vf18 0042ba60), +0x4e the round in a league stage.
+  // A database reference is a handle in the port's world (match-world.js
+  // buildFromPkm): its +8 is the record's index in the database list.
+  function fixtureOf() {
+    const ref = o => { const p = m.u32(stats + o); return p ? m.i32(p + 8) : null; };
+    return {
+      competition: ref(0x08), stadium: ref(0x0c), referee: m.u32(stats + 0x24) !== 0,
+      date: { day: m.i16(stats + 0x2c), year: m.i16(stats + 0x2e), flag: m.i8(stats + 0x30) },
+      attendance: m.i32(stats + 0x58),
+      weather: { wind: m.u8(stats + 0x12b0), rain: m.u8(stats + 0x12b1), temperature: m.i8(stats + 0x12b2) },
+      stage: m.i8(stats + 0x4c), group: m.i8(stats + 0x4d), round: m.i8(stats + 0x4e),
+      roundRefs: [m.u32(stats + 0x40), m.u32(stats + 0x44), m.u32(stats + 0x48)].map(p => (p ? m.i32(p + 8) : null)),
+    };
+  }
 
   // The person a commentary record's (slot, side) names, as 008ecb60 finds
   // it: MATCH_TEAM +0x4cc[slot] (a slot below 1 read as 0); -1 off a team.
@@ -198,6 +227,10 @@ function recorder(m, mt, opts) {
       for (let k = 0x08; k < 0x1a; k++) counts.push(m.u8(ts + k));
       for (let k = 0; k < 8; k++) counts.push(m.i16(ts + 0x1a + 2 * k));
       if (!sameList(counts, lastTeam[side])) { lastTeam[side] = counts; teamRows.push([tick, side, counts]); }
+      // the captain's player-record slot (MATCH_TEAM_STATS +0x88): the
+      // ratings rows put "(c)" after the player whose slot it is (005b4570)
+      const cap = m.i8(ts + 0x88);
+      if (cap !== lastCaptain[side]) { lastCaptain[side] = cap; captainRows.push([tick, side, cap]); }
       for (let slot = 0; slot < 23; slot++) {
         const o = ts + PLAYER_STATS + PLAYER_STATS_SIZE * slot;
         const pr = [];
@@ -284,6 +317,11 @@ function recorder(m, mt, opts) {
       row.push(p && i < 22 ? label(m, p, tick) : 0);
     }
     frames.push(row);
+    // MATCH +0x427a4: the engine's running possession share (start 5000);
+    // the commentary bar shows 100 - trunc(v / 100) for the home side
+    // (0059a470, 0059a880, 00598b10)
+    const poss = m.i32(mt + 0x427a4);
+    if (poss !== lastPoss) { lastPoss = poss; possRows.push([tick, poss]); }
     syncEvents();
     syncStats(tick);
     syncGone(tick, at, ptrs);
@@ -354,7 +392,7 @@ function recorder(m, mt, opts) {
   // only ever appended, except commentary rows, which syncEvents replaces;
   // so a mark keeps the row counts, the commentary list itself (shallow),
   // the last rows compared against and the fields finish() sets.
-  const APPEND = { frames, lineup, sideline, teamRows, playerRows, incidentRows, zoneRows, gone };
+  const APPEND = { frames, lineup, sideline, teamRows, playerRows, incidentRows, zoneRows, gone, possRows, captainRows };
   const HEAD = ['result', 'check', 'statsSlots', 'commentaryColours', 'playerOfMatch', 'saveCheck', 'seconds'];
   function mark() {
     const lens = {};
@@ -362,7 +400,7 @@ function recorder(m, mt, opts) {
     const head = {};
     for (const k of HEAD) head[k] = doc[k];
     return { lens, events: events.slice(), lastTeam: lastTeam.slice(), lastPlayers: lastPlayers.map(a => a.slice()),
-      lastInc, lastGone, evSeen, lastTick, sideKey, owners: owners.slice(), head,
+      lastInc, lastGone, evSeen, lastTick, sideKey, owners: owners.slice(), head, lastPoss, lastCaptain: lastCaptain.slice(),
       slots: teams.map(t => t.squad.map(q => q.statsSlot)) };
   }
   function rewind(mk) {
@@ -371,6 +409,7 @@ function recorder(m, mt, opts) {
     for (const r of mk.events) events.push(r);
     for (let s = 0; s < 2; s++) { lastTeam[s] = mk.lastTeam[s]; lastPlayers[s] = mk.lastPlayers[s].slice(); }
     lastInc = mk.lastInc; lastGone = mk.lastGone; evSeen = mk.evSeen; lastTick = mk.lastTick; sideKey = mk.sideKey;
+    lastPoss = mk.lastPoss; lastCaptain[0] = mk.lastCaptain[0]; lastCaptain[1] = mk.lastCaptain[1];
     for (let i = 0; i < owners.length; i++) owners[i] = mk.owners[i];
     for (const k of HEAD) doc[k] = mk.head[k];
     teams.forEach((t, s) => t.squad.forEach((q, j) => { q.statsSlot = mk.slots[s][j]; }));

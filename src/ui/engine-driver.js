@@ -42,7 +42,7 @@
   // Recording fields that grow row by row while the match is played; every
   // other field is set when the recorder starts or at full time.
   const ROW_KEYS = ['frames', 'lineup', 'sideline', 'events', 'teamStats', 'playerStats', 'incidents', 'zones', 'gone',
-    'highlights', 'quiet'];
+    'highlights', 'quiet', 'possession', 'captains'];
   const LEAD = 640;          // frames the worker plays ahead of the screen (10 s)
   // Engine checkpoints (src/io/checkpoints.js) every this many frames, for
   // the backward seek. 1024 frames is 16 s of play: going back replays at

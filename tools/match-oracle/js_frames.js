@@ -174,7 +174,7 @@ function readRecording(file) {
 
 // Field-by-field comparison of two recordings. Arrays of per-tick rows are
 // compared row by row; the first differing row of each field is reported.
-const SESSION_ONLY = new Set(['highlights', 'highlightFields', 'quiet']);
+const SESSION_ONLY = new Set(['highlights', 'highlightFields', 'quiet', 'fixture', 'possession', 'captains']);
 function compareRecordings(got, want, opts = {}) {
   const skip = new Set(['source', 'seconds'].concat(opts.skip || []));
   const out = {};
