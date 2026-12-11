@@ -52,3 +52,7 @@ workerMain	src/ui/engine-driver.js	P6-O1	messages hold / commit / release (human
 startWorker	src/ui/engine-driver.js	P6-O1	driver.commands (src/ui/commands.js API); ROW_KEYS gains stops
 create	src/ui/engine-driver.js	P6-O1	driver.commands on the calling thread too
 ENGINE_IO, UI_SCRIPTS	src/build.py	P6-O1	add io/match-commands.js to the engine bundle and ui/commands.js to the page scripts
+main (split into load_page_data / inline_page, output unchanged)	src/build.py	P6-H1	standalone pages reuse the build (src/build_pages.py)
+loadScripts	src/index.html	P6-H1	one-line hook: scripts inlined by src/build_pages.py (CMInline) run instead of being fetched
+create (new-match columns)	src/ui/picker.js	P6-H1	an index of new matches (newMatch rows): competition, weather, note columns, no score
+decode, decodeSync	src/ui/engine-driver.js	P6-H1	a segment may carry patch [offset, byte, ...] applied after unzipping (standalone pages share one image)

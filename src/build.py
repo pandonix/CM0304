@@ -246,6 +246,63 @@ def render_sources(data_dir):
     return out
 
 
+def load_page_data(data_dir, skin, version=None):
+    """The match screen's data from the original files: (data, assets,
+    renders). data is CM_MATCH_DATA without its asset table; assets maps
+    key -> original file; renders lists the renderer's scripts. Runs
+    src/ui/gen-data.js (Node); fails when the original files are missing."""
+    if not os.path.isdir(data_dir):
+        fail('original game data not found at %s\n  (copy the 4.1.5 Chinese edition into copy/CM0304-MC, see the cm0304-data skill, '
+             'or pass --data / set CM0304_DATA)' % data_dir)
+    os.makedirs(BUILD_DIR, exist_ok=True)
+    json_path = os.path.join(BUILD_DIR, 'match-data.json')
+    try:
+        subprocess.run(['node', os.path.join(HERE, 'ui', 'gen-data.js'), data_dir, skin, json_path], check=True)
+    except FileNotFoundError:
+        fail('node is required for the build (it runs src/ui/gen-data.js)')
+    except subprocess.CalledProcessError as e:
+        fail('gen-data.js failed (exit %d)' % e.returncode)
+    with open(json_path, encoding='utf-8') as f:
+        data = json.load(f)
+    data['version'] = version or (
+        '4.1.5' if os.path.exists(os.path.join(data_dir, 'language_fonts.cfg')) else '4.1.0')
+    font_path, font_slot = text_font(data_dir)
+    # Slot 0 is Chianti BT *Bold*; the other faces are regular and the skin asks
+    # for bold, so the browser emboldens them (see docs/ui-notes.md).
+    data['textFont'] = {'file': os.path.basename(font_path), 'slot': font_slot,
+                        'weight': 'bold' if font_slot == 0 else 'normal'}
+    return data, collect_assets(data_dir, skin), render_scripts()
+
+
+def full_page_data(data, assets, data_dir):
+    """CM_MATCH_DATA for a single file: every image and the font as data URIs."""
+    full = dict(data)
+    full['assets'] = {k: asset_entry(p, data_uri(p)) for k, p in assets.items()}
+    full['renderSources'] = {k: data_uri(p) for k, p in render_sources(data_dir).items()}
+    return full
+
+
+def inline_script(path):
+    src = open(os.path.join(HERE, path), encoding='utf-8').read()
+    return '<script>/* %s */\n%s\n</script>' % (path, src.replace('</script', '<\\/script'))
+
+
+def inline_page(html, full, renders, engine):
+    """A page of src/ (index.html, or one written the same way) as one file:
+    its stylesheets, the data tag (data-build="data"), its ui/ scripts, the
+    renderer at <!-- build:render and the engine bundle at <!-- build:engine -->."""
+    html = re.sub(r'<link rel="stylesheet" href="([^"]+)">',
+                  lambda m: '<style>\n%s\n</style>' % open(os.path.join(HERE, m.group(1)), encoding='utf-8').read(), html)
+    payload = json.dumps(full, ensure_ascii=False).replace('</', '<\\/')
+    html = re.sub(r'<script src="[^"]*" data-build="data"></script>',
+                  lambda m: '<script>window.CM_MATCH_DATA = %s;\nwindow.CM_RENDER_SCRIPTS = [];</script>' % payload, html)
+    html = re.sub(r'<script src="(ui/[^"]+)"></script>', lambda m: inline_script(m.group(1)), html)
+    html = html.replace('<!-- build:render', '\n'.join(inline_script(r) for r in renders) + '\n<!-- build:render', 1)
+    html = html.replace('<!-- build:engine -->', '<script>/* engine bundle (src/core, src/io) */\n%s\n</script>'
+                        % engine.replace('</script', '<\\/script'), 1)
+    return html
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('CM0304_DATA', DEFAULT_DATA))
@@ -256,29 +313,7 @@ def main():
     ap.add_argument('--out', default=os.path.join(ROOT, 'dist', 'cm0304-match.html'))
     args = ap.parse_args()
 
-    if not os.path.isdir(args.data):
-        fail('original game data not found at %s\n  (copy the 4.1.5 Chinese edition into copy/CM0304-MC, see the cm0304-data skill, '
-             'or pass --data / set CM0304_DATA)' % args.data)
-    os.makedirs(BUILD_DIR, exist_ok=True)
-    json_path = os.path.join(BUILD_DIR, 'match-data.json')
-    try:
-        subprocess.run(['node', os.path.join(HERE, 'ui', 'gen-data.js'), args.data, args.skin, json_path], check=True)
-    except FileNotFoundError:
-        fail('node is required for the build (it runs src/ui/gen-data.js)')
-    except subprocess.CalledProcessError as e:
-        fail('gen-data.js failed (exit %d)' % e.returncode)
-    with open(json_path, encoding='utf-8') as f:
-        data = json.load(f)
-    data['version'] = args.version or (
-        '4.1.5' if os.path.exists(os.path.join(args.data, 'language_fonts.cfg')) else '4.1.0')
-    font_path, font_slot = text_font(args.data)
-    # Slot 0 is Chianti BT *Bold*; the other faces are regular and the skin asks
-    # for bold, so the browser emboldens them (see docs/ui-notes.md).
-    data['textFont'] = {'file': os.path.basename(font_path), 'slot': font_slot,
-                        'weight': 'bold' if font_slot == 0 else 'normal'}
-
-    assets = collect_assets(args.data, args.skin)
-    renders = render_scripts()
+    data, assets, renders = load_page_data(args.data, args.skin, args.version)
 
     # Dev data: URLs relative to src/index.html.
     dev = dict(data)
@@ -293,24 +328,8 @@ def main():
         f.write(engine)
 
     # Single file: everything inlined.
-    full = dict(data)
-    full['assets'] = {k: asset_entry(p, data_uri(p)) for k, p in assets.items()}
-    full['renderSources'] = {k: data_uri(p) for k, p in render_sources(args.data).items()}
-    html = open(os.path.join(HERE, 'index.html'), encoding='utf-8').read()
-
-    def inline_script(path):
-        src = open(os.path.join(HERE, path), encoding='utf-8').read()
-        return '<script>/* %s */\n%s\n</script>' % (path, src.replace('</script', '<\\/script'))
-
-    html = re.sub(r'<link rel="stylesheet" href="([^"]+)">',
-                  lambda m: '<style>\n%s\n</style>' % open(os.path.join(HERE, m.group(1)), encoding='utf-8').read(), html)
-    payload = json.dumps(full, ensure_ascii=False).replace('</', '<\\/')
-    html = re.sub(r'<script src="[^"]*" data-build="data"></script>',
-                  lambda m: '<script>window.CM_MATCH_DATA = %s;\nwindow.CM_RENDER_SCRIPTS = [];</script>' % payload, html)
-    html = re.sub(r'<script src="(ui/[^"]+)"></script>', lambda m: inline_script(m.group(1)), html)
-    html = html.replace('<!-- build:render', '\n'.join(inline_script(r) for r in renders) + '\n<!-- build:render', 1)
-    html = html.replace('<!-- build:engine -->', '<script>/* engine bundle (src/core, src/io) */\n%s\n</script>'
-                        % engine.replace('</script', '<\\/script'), 1)
+    full = full_page_data(data, assets, args.data)
+    html = inline_page(open(os.path.join(HERE, 'index.html'), encoding='utf-8').read(), full, renders, engine)
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, 'w', encoding='utf-8') as f:
         f.write(html)

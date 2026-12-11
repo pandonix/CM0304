@@ -33,6 +33,14 @@
   const ROWH = 20, PAD = 8, TITLE_H = 64, FOOT_H = 40, SCROLLBAR = 14;
   // # | save | date | home | score | away | half time | checked
   const LAYO = '34, 150, 90, -1, 64, -1, 64, 60';
+  // P6-H1: an index of new matches (P6-N1, every row has newMatch) lists
+  // what to expect instead of the outcome: # | competition | date | home |
+  // away | weather | note. The score stays hidden until the match is played.
+  // newMatch.competitionName and .title are the build's Chinese words
+  // (src/build_pages.py); the description is the fallback.
+  const NEW_LAYO = '34, 150, 90, -1, -1, 120, 210';
+  const NEW_TEXT = { title: '新比赛', count: '用原版存档里的球队组成的新对阵 · JS 引擎实时比赛 · 共 {n} 场',
+    box: '新比赛', comp: '赛事', weather: '天气', note: '看点', from: '球队来自' };
 
   function create(host, opts) {
     const data = opts.data;
@@ -44,12 +52,14 @@
     SK.setAssets(data.assets || {});
     if (TX.setOriginal) TX.setOriginal(data.lang || null);
     let chosen = Math.max(0, list.findIndex(m => m.name === opts.selected));
+    const fresh = list.length > 0 && list.every(m => m.newMatch);
+    const tt = (k, v) => (fresh && NEW_TEXT[k] ? NEW_TEXT[k].replace(/\{(\w+)\}/g, (_, n) => v[n]) : t('pick_' + k, v));
     let rows = [];
 
     host.classList.add('cm-host');
     const stage = el('div', 'cm-stage cm-picker', host);
     stage.setAttribute('role', 'application');
-    stage.setAttribute('aria-label', t('pick_title'));
+    stage.setAttribute('aria-label', tt('title', {}));
 
     function skinButton(parent, text, onClick, label) {
       const b = el('button', 'cm-btn', parent);
@@ -73,6 +83,17 @@
     // a team the save's records do not name (js_worlds.js teamNames)
     const clubName = c => (c && (c.name || c.short)) || t('pick_unknown');
     const describe = m => clubName(m.home) + ' ' + t('versus') + ' ' + clubName(m.away);
+    // new matches: the competition, the weather words of the fixture box
+    // (panels.js weatherText; newMatch.weather is MATCH_STATS +0x12b0: wind,
+    // rain, temperature as a signed byte) and the note
+    const nm = m => m.newMatch || {};
+    const compOf = m => nm(m).competitionName || '';
+    const weatherOf = m => {
+      const w = nm(m).weather;
+      if (!w || !P.weatherText) return '';
+      return P.weatherText(t, { wind: w[0], rain: w[1], temperature: w[2] > 127 ? w[2] - 256 : w[2] });
+    };
+    const noteOf = m => nm(m).title || nm(m).description || '';
 
     function build() {
       // the match screen's web scaling (CMLayout.screenScale)
@@ -90,26 +111,35 @@
       // title bar
       const bar = at(el('div', 'w cm-pick-title', stage), { x: PAD, y: PAD, w: W - 2 * PAD, h: TITLE_H });
       if (SK.asset('panels/titlebar_left')) SK.slice3Tinted(bar, 'panels/titlebar', hilc);
-      const h1 = el('h1', 'lbl title', bar, t('pick_title'));
+      const h1 = el('h1', 'lbl title', bar, tt('title', {}));
       h1.style.fontSize = pt(S.tlss || 22) + 'px';
       h1.style.color = SK.rgbCss(S.tlcl || txcl);
-      const sub = el('span', 'lbl cm-pick-sub', bar, t('pick_count', { n: list.length }));
+      const sub = el('span', 'lbl cm-pick-sub', bar, tt('count', { n: list.length }));
       sub.style.fontSize = pt(S.cnsn || 9) + 'px';
 
       // the list
       const top = PAD + TITLE_H + PAD;
       const boxRect = { x: PAD, y: top, w: W - 2 * PAD, h: H - top - FOOT_H - PAD };
-      const { box, body, client } = P.titledBox(document, stage, boxRect, t('pick_box'));
+      const { box, body, client } = P.titledBox(document, stage, boxRect, tt('box', {}));
       box.classList.add('w');
       const wTable = client.w - SCROLLBAR;
+      const header = fresh ? ['#', NEW_TEXT.comp, t('pick_date'), t('pick_home'), t('pick_away'), NEW_TEXT.weather, NEW_TEXT.note]
+        : ['#', t('pick_save'), t('pick_date'), t('pick_home'), t('pick_score'), t('pick_away'), t('pick_half'), t('pick_check')];
       P.table(document, body, { x: 0, y: 0, w: wTable, h: 17 }, {
-        layo: LAYO, rowh: ROWH, header: ['#', t('pick_save'), t('pick_date'), t('pick_home'), t('pick_score'), t('pick_away'),
-          t('pick_half'), t('pick_check')].map(text => ({ text })), headerHeight: 17, rows: [], fontSize: 13,
+        layo: fresh ? NEW_LAYO : LAYO, rowh: ROWH, header: header.map(text => ({ text })), headerHeight: 17, rows: [], fontSize: 13,
       }, SK);
       const scroll = at(el('div', 'cm-scroll cm-pick-scroll', body), { x: 0, y: 19, w: client.w, h: client.h - 19 });
       const tb = P.table(document, scroll, { x: 0, y: 0, w: wTable, h: list.length * (ROWH + 1) }, {
-        layo: LAYO, rowh: ROWH, stripes: true, fontSize: 13, cellPad: 4,
-        rows: list.map((m, i) => [
+        layo: fresh ? NEW_LAYO : LAYO, rowh: ROWH, stripes: true, fontSize: 13, cellPad: 4,
+        rows: list.map((m, i) => fresh ? [
+          { text: String(i + 1), align: 'right', colour: dscl },
+          { text: compOf(m) },
+          { text: m.date || '-', align: 'centre' },
+          { text: clubName(m.home), align: 'right' },
+          { text: clubName(m.away) },
+          { text: weatherOf(m), align: 'centre', colour: dscl },
+          { text: noteOf(m), colour: dscl, hint: nm(m).description || '' },
+        ] : [
           { text: String(i + 1), align: 'right', colour: dscl },
           { text: m.save + (m.restore && m.restore !== 'auto' ? ' (' + m.restore + ')' : '') },
           { text: m.date || '-', align: 'centre' },
@@ -122,7 +152,7 @@
         ]),
       }, SK);
       tb.setAttribute('role', 'listbox');
-      tb.setAttribute('aria-label', t('pick_box'));
+      tb.setAttribute('aria-label', tt('box', {}));
       tb.tabIndex = 0;
       rows = [...tb.querySelectorAll('.cm-row')];
       rows.forEach((r, i) => {
@@ -173,7 +203,10 @@
       });
       ui.list.setAttribute('aria-activedescendant', 'cm-pick-' + i);
       const m = list[i];
-      ui.info.textContent = [describe(m) + '  ' + score(m) + ' ' + half(m), m.date || '',
+      const src = nm(m).sources;
+      if (fresh) ui.info.textContent = [describe(m), compOf(m), m.date || '', weatherOf(m),
+        src ? NEW_TEXT.from + ' ' + m.save + ' (' + [src.home, src.away].map(x => x && x.archive).join(', ') + ')' : ''].filter(Boolean).join(' · ');
+      else ui.info.textContent = [describe(m) + '  ' + score(m) + ' ' + half(m), m.date || '',
         t('pick_save') + ' ' + m.save + (m.restore && m.restore !== 'auto' ? ' (' + m.restore + ')' : ''),
         t('pick_archive') + ' ' + m.archive].filter(Boolean).join(' · ');
       if (scrollTo) {

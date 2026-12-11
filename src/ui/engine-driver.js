@@ -55,11 +55,17 @@
 
   // base64 gzip -> bytes for every segment of a world. Node: zlib, at once.
   // Page and worker: DecompressionStream (async). Runs in the worker too
-  // (workerSource), so it uses nothing but globals.
+  // (workerSource), so it uses nothing but globals. P6-H1: a segment may
+  // carry patch = [offset, byte, offset, byte, ...] written over its bytes
+  // (src/build_pages.py: the worlds of a standalone page share one image).
   function decodeSync(world) {
     const zlib = require('node:zlib');
     const out = new Map();
-    for (const s of world.segments) out.set(s.data, new Uint8Array(zlib.gunzipSync(Buffer.from(s.data, 'base64'))));
+    for (const s of world.segments) {
+      const b = new Uint8Array(zlib.gunzipSync(Buffer.from(s.data, 'base64')));
+      for (let i = 0; s.patch && i < s.patch.length; i += 2) b[s.patch[i]] = s.patch[i + 1];
+      out.set(s.data, b);
+    }
     return out;
   }
   async function decode(world) {
@@ -69,7 +75,9 @@
       const gz = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
       const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
-      out.set(s.data, new Uint8Array(await new Response(stream).arrayBuffer()));
+      const b = new Uint8Array(await new Response(stream).arrayBuffer());
+      for (let i = 0; s.patch && i < s.patch.length; i += 2) b[s.patch[i]] = s.patch[i + 1];
+      out.set(s.data, b);
     }
     return out;
   }

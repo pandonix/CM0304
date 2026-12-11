@@ -44,6 +44,8 @@
 
   function loadScripts(list, done) {
     if (!list.length) return done();
+    // a standalone page carries these scripts (src/ui/inline.js, build_pages.py)
+    if (window.CMInline && CMInline.run(list[0])) return loadScripts(list.slice(1), done);
     var s = document.createElement('script');
     s.src = list[0];
     s.onload = s.onerror = function () { loadScripts(list.slice(1), done); };
