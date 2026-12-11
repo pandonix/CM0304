@@ -918,6 +918,60 @@ def g_shoot(rec, r):
     return call
 
 
+def g_strength_k(rec, r):
+    """0095e6c0 (P7-Q3) with the condition +0x800 on the steps of the factor
+    (0x2328 and one above, below 1000 where the floor of 5000 applies) and
+    +0x80c large, so the shares (div(s, 0x14), +0xcbc from div(s - 0x78, 5))
+    are big enough for k = 9000 against 9001, or 5000 against 5001, to
+    change div(v * k, 10000)."""
+    i = r.randrange(2)
+    t = rec.teams[i]
+    for p in rec.lists[i]:
+        if not p:
+            continue
+        rec.i16(p + 0x800, r.choice([0x2329, 0x2329, 0x2328, 0x232a, r.randint(0, 999), 999, 1000, 0]))
+        if P_(r, 0.85):
+            rec.i16(p + 0x80c, r.choice([r.randint(10000, 32767), r.randint(25000, 32767), r.randint(-32768, -10000)]))
+    call = (FN['strength'][0], t, [])
+    draws(rec, r, call, 0.5)
+    return call
+
+
+def g_pick_k1(rec, r):
+    """00960480 kind 1 (P7-Q3): mode 0 with two or more players on the
+    keeper line (so the keeper-line test applies) and +0x344, +0xbb8,
+    +0xb94 on 20 and 10, one either side; mode 2 (the blame pick, its first
+    draw put on 0) reading +0xc88."""
+    i = r.randrange(2)
+    t = rec.teams[i]
+    mode = r.choice([0, 0, 0, 2])
+    if mode == 0:
+        keeper_lines(rec, r, t, r.choice([2, 2, 3]))
+    for p in rec.lists[i]:
+        if not p:
+            continue
+        rec.i32(p + 0x344, r.choice([0x13, 0x14, 0x15, 0x14]))
+        rec.i32(p + 0xbb8, r.choice([0x13, 0x14, 0x15, 9, 10, 11]))
+        rec.i32(p + 0xb94, r.choice([9, 10, 10, 11, r.randint(1, 20)]))
+        if mode == 2:
+            rec.i32(p + 0xc88, r.choice([r.randint(1, 200), r.randint(256, 5000), r.randint(-50, 0)]))
+            rec.i8(p + 0x8a6, 1)
+        if P_(r, 0.15):
+            fuzz_player(rec, r, p, 0.2, keep_on=True)
+    call = (FN['pick'][0], t, [1, mode, 0])
+    if mode == 2:
+        ds = probe(rec, call)
+        if ds:
+            place(rec, ds[0][1], 0, ds[0][2])
+            if P_(r, 0.5):
+                for ret, cell, n in ds[1:]:
+                    if n > 1 and P_(r, 0.3):
+                        place(rec, cell, r.choice([0, n - 1, r.randrange(n)]), n, top=P_(r, 0.5))
+    else:
+        draws(rec, r, call, 0.85)
+    return call
+
+
 # gen_fixtures.py imports every groups_*.py and runs its GROUPS: these run here only
 GROUPS, RETURNS = {}, {}
 QUICK_GROUPS = {   # name: (generator, stages, weight)
@@ -948,6 +1002,8 @@ QUICK_GROUPS = {   # name: (generator, stages, weight)
     'q7-shots-edge': (g_shots_edge, ('end', 'start'), 0.3),
     'q7-strength-rep': (g_strength_rep, ('start', 'end'), 0.3),
     'q7-byte13-deep': (g_byte13_deep, ('start', 'end'), 0.3),
+    'q7-strength-k': (g_strength_k, ('start', 'end'), 0.5),
+    'q7-pick-k1': (g_pick_k1, ('start', 'end'), 0.6),
 }
 RET = {a: k for a, k in FN.values()}
 

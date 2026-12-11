@@ -59,12 +59,43 @@
     };
   }
 
+  // The rate functions' tables are decoded from the code (quick-result.js
+  // stackTable), so the code range 008fe8e0 .. 00900270 is mapped into the
+  // Mem as one more segment, read-only by use. In node it is read from the
+  // exe in copy/ (not in git); elsewhere the caller passes opts.code, a
+  // Uint8Array of that range. Every Mem shares the one copy.
+  const CODE_LO = 0x008fe8e0, CODE_HI = 0x00900270;
+  let codeBytes = null;
+  function exeCode() {
+    if (codeBytes) return codeBytes;
+    const fs = require('fs');
+    const path = require('path');
+    const d = fs.readFileSync(path.join(__dirname, '..', '..', 'copy', 'CM0304-MC', 'cm0304.exe'));
+    const pe = d.readUInt32LE(0x3c);
+    if (d.readUInt32LE(pe) !== 0x4550) throw new Error('cm0304.exe: not a PE file');
+    const nsec = d.readUInt16LE(pe + 6), opt = pe + 24, optSize = d.readUInt16LE(pe + 20);
+    const imageBase = d.readUInt32LE(opt + 28);
+    for (let i = 0, s = opt + optSize; i < nsec; i++, s += 40) {
+      const va = imageBase + d.readUInt32LE(s + 12), rsize = d.readUInt32LE(s + 16), rptr = d.readUInt32LE(s + 20);
+      if (CODE_LO >= va && CODE_HI <= va + rsize) {
+        codeBytes = new Uint8Array(d.subarray(rptr + CODE_LO - va, rptr + CODE_HI - va));
+        return codeBytes;
+      }
+    }
+    throw new Error('cm0304.exe: code range not in a section');
+  }
+  function mapCode(m, code) {
+    if (m.segments.some(s => s.base === CODE_LO)) return;
+    m.addSegment(CODE_LO, code || exeCode());
+  }
+
   function quickResult(world, opts) {
     opts = opts || {};
     const St = req('../core/start.js');
     const QR = req('../core/quick-result.js');
     const EV = req('../core/events.js');
     const { m } = world;
+    mapCode(m, opts.code);
     const mt = world.match >>> 0;
     m.eventTable = opts.eventTable || EV.replayEventTable();
     m.w8(mt + 8, 1);
@@ -174,6 +205,7 @@
     const kick = MW.readDoc(path.join(dir, key, 'kick.json.gz'));
     const { m, match } = MW.loadWorld(kick);
     const mt = match >>> 0;
+    mapCode(m);
     m.eventTable = EV.replayEventTable();
     m.w8(mt + 8, 1);
     St.start(m, mt, 0, 1, { kitColour: kitColourOf(m, kick.kits) });
@@ -261,7 +293,7 @@
     return { cases: n, bad };
   }
 
-  const api = { quickResult, readResult, compareQuick, compareCases, _internal: { baseWorld, restoreBase, withLog } };
+  const api = { quickResult, readResult, compareQuick, compareCases, _internal: { baseWorld, restoreBase, withLog, mapCode } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMQuickRun = api;
 })(this);

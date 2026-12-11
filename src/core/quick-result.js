@@ -52,6 +52,53 @@
   const D_SHOTS = 0x00adc678, D_CH_K = 0x00ab6d30, D_CH_C = 0x00bfdcf0, TO_MIN = 0x00c42878;
   const LAST_DRAW = 0x00dbf11c;      // the global the driver and 008fe8e0 leave draws in
 
+  // ---- the rating tables, read from the code ---------------------------------
+  // The seven rate functions (008fe8e0 .. 00900010) each index a 35-byte
+  // table that the original builds on its stack with byte stores in the
+  // function's prologue; the values exist only as immediates in the code.
+  // The port does not copy them: it decodes the prologue from the code bytes,
+  // which the caller maps into the Mem (src/io/quick-run.js mapCode), and
+  // keeps the bytes stored at esp offsets as the original's frame. Only the
+  // instruction forms these prologues use are known; any other one throws.
+  // The prologue ends at its first conditional jump. `base` is the table's
+  // offset from esp at entry (the indexing instruction is noted at each use).
+  const TABLE_LEN = 0x23;
+  const tableCache = new Map();
+  function stackTable(m, entry, base) {
+    const hit = tableCache.get(entry);
+    if (hit) return hit;
+    const frame = new Map();
+    const reg = [null, null, null, null];     // al, cl, dl, bl
+    let esp = 0, a = entry;
+    for (;;) {
+      const op = m.u8(a);
+      if ((op >= 0x70 && op <= 0x7f) || (op === 0x0f && (m.u8(a + 1) & 0xf0) === 0x80)) break;
+      if (op === 0x83 && m.u8(a + 1) === 0xec) { esp -= m.u8(a + 2); a += 3; }            // sub esp, ib
+      else if (op >= 0x50 && op <= 0x57) { esp -= 4; a += 1; }                             // push r32
+      else if (op >= 0xb0 && op <= 0xb3) { reg[op - 0xb0] = m.u8(a + 1); a += 2; }        // mov r8, ib
+      else if (op >= 0xb8 && op <= 0xbb) { reg[op - 0xb8] = m.u8(a + 1); a += 5; }        // mov r32, id
+      else if (op === 0x88 && (m.u8(a + 1) & 0xc7) === 0x44 && m.u8(a + 2) === 0x24) {    // mov [esp+d8], r8
+        const r = (m.u8(a + 1) >> 3) & 7;
+        if (r > 3 || reg[r] === null) throw new Error(`stackTable ${a.toString(16)}: unknown register`);
+        frame.set(esp + m.u8(a + 3), reg[r]); a += 4;
+      } else if (op === 0xc6 && m.u8(a + 1) === 0x44 && m.u8(a + 2) === 0x24) {          // mov byte [esp+d8], ib
+        frame.set(esp + m.u8(a + 3), m.u8(a + 4)); a += 5;
+      } else if (op === 0x8b && m.u8(a + 1) === 0xf1) a += 2;                             // mov esi, ecx
+      else if (op === 0x38 && (m.u8(a + 1) & 0xc7) === 0x86) a += 6;                       // cmp [esi+d32], r8
+      else if (op === 0x80 && m.u8(a + 1) === 0xbe) a += 7;                                // cmp byte [esi+d32], ib
+      else if (op === 0x8a && m.u8(a + 1) === 0x86) { reg[0] = null; a += 6; }            // mov al, [esi+d32]
+      else throw new Error(`stackTable ${a.toString(16)}: instruction not known`);
+    }
+    const t = [];
+    for (let i = 0; i < TABLE_LEN; i++) {
+      const v = frame.get(base + i);
+      if (v === undefined) throw new Error(`stackTable ${entry.toString(16)}: byte ${i} not stored`);
+      t.push(v);
+    }
+    tableCache.set(entry, t);
+    return t;
+  }
+
   // ---- draws --------------------------------------------------------------
 
   // random_below on the MATCH's RANDOM, reported to its logger (+0x427a8).
@@ -603,7 +650,8 @@
     return rl(m, p, k1) & 0xff;
   }
 
-  const TAB_PASS = [7, 8, 8, 8, 9, 9, 10, 10, 11, 11, 12, 13, 14, 15, 17, 19, 21, 23, 25, 27, 29, 32, 35, 38, 41, 44, 47, 50, 54, 58, 62, 66, 70, 74, 78];
+  // the table at esp-0x24 on entry, indexed at 008feb67 [esp+edi+0x18]
+  const tabPass = m => stackTable(m, 0x008fe8e0, -0x24);
   // 008fe8e0: passes (record +0x32 tried, +0x33 completed, +0x34 key ones)
   function ratePasses(m, p) {
     if (!played(m, p)) return;
@@ -639,7 +687,7 @@
       else v--;
     }
     if (v < 0) v = 0; else if (v > 0x22) v = 0x22;
-    let b7 = TAB_PASS[v];
+    let b7 = tabPass(m)[v];
     b7 = (b7 + rl(m, p, b7 >> 2)) & 0xff;
     f = m.u16(p + 0x882);
     s9 = (f & 1) ? 0x37 : ((f & 6) ? 0x5a : ((f & 0x38) ? 0x4b : 0x46));
@@ -689,7 +737,8 @@
     m.w32(p + 0xa8c, (s16(m.u8(r + 0x33) * 0x19) + k + a8c) | 0);
   }
 
-  const TAB_TACKLE = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 10];
+  // the table at esp-0x24 on entry, indexed at 008ff0a6 [esp+eax+0x10]
+  const tabTackle = m => stackTable(m, 0x008fef20, -0x24);
   // 008fef20: tackles (record +0x35 tried, +0x36 won, +0x37 key ones)
   function rateTackles(m, p) {
     if (!played(m, p)) return;
@@ -714,7 +763,7 @@
     if (a(0xbac) > 0x14) c = (c + 1) & 0xff;
     let ci = i8(c);
     if (ci < 0) ci = 0; else if (ci > 0x22) ci = 0x22;
-    let b8 = TAB_TACKLE[ci];
+    let b8 = tabTackle(m)[ci];
     b8 = (b8 + rl(m, p, b8 >> 2)) & 0xff;
     f = m.u16(p + 0x882);
     let c5 = (f & 1) ? 0x5a : ((f & 6) ? 0x4b : ((f & 0x38) ? 0x41 : 0x23));
@@ -768,7 +817,8 @@
     m.w32(p + 0xa8c, (s16(m.u8(r + 0x36) * y) + a8c) | 0);
   }
 
-  const TAB_SHOT = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8];
+  // the table at esp-0x24 on entry, indexed at 008ff579 [esp+edx+0x14]
+  const tabShot = m => stackTable(m, 0x008ff3f0, -0x24);
   // 008ff3f0: shots (record +0x30 taken, +0x31 on target); outfield only.
   // The set-piece taker (008ff... through MATCH_TEAM::pick_restart_taker
   // with MATCH +0x5ec4 set to 1 around the call) gets one more.
@@ -792,7 +842,7 @@
     if (isTaker) c = (c + 4) & 0xff;
     let ci = i8(c);
     if (ci < 0) ci = 0; else if (ci > 0x22) ci = 0x22;
-    let b4 = rl(m, p, TAB_SHOT[ci] + (isTaker ? 1 : 0)) & 0xff;
+    let b4 = rl(m, p, tabShot(m)[ci] + (isTaker ? 1 : 0)) & 0xff;
     const l25 = m.i32(p + 0xba4) > 0xf ? (m.u8(p + 0xba4) + 0x19) & 0xff : 0x28;
     const bc0 = m.u8(p + 0xbc0);
     const s5 = rl(m, p, 10);
@@ -811,7 +861,8 @@
     m.w32(p + 0xa8c, (s16(m.u8(r + 0x31) * 0x4b) + a8c) | 0);
   }
 
-  const TAB_CROSS = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 10];
+  // the table at esp-0x24 on entry, indexed at 008ff8f7 [esp+eax+0x14]
+  const tabCross = m => stackTable(m, 0x008ff6e0, -0x24);
   // 008ff6e0: crosses (record +0x38 tried, +0x39 completed, +0x3a key ones)
   function rateCrosses(m, p) {
     if (!played(m, p)) return;
@@ -855,7 +906,7 @@
     } else if (m.u8(oppRec() + 0x11) > 10) c = (c + 1) & 0xff;
     let ci = i8(c);
     if (ci < 0) ci = 0; else if (ci > 0x22) ci = 0x22;
-    let b11 = TAB_CROSS[ci];
+    let b11 = tabCross(m)[ci];
     const add = rl(m, p, b11 >> 2);
     f = m.u16(p + 0x882);
     b11 = (b11 + add) & 0xff;
@@ -906,7 +957,8 @@
     m.w32(p + 0xa8c, (s16(m.u8(r + 0x39) * y) + a8c) | 0);
   }
 
-  const TAB_FOUL = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8];
+  // the table at esp-0x24 on entry, indexed at 008ffd92 [esp+eax+8]
+  const tabFoul = m => stackTable(m, 0x008ffc50, -0x24);
   // 008ffc50: fouls (record +0x16 = a draw plus the cards +0x19), counted
   // for his team (record +0x16) and against the opponent (+0x14)
   function rateFouls(m, p) {
@@ -926,14 +978,15 @@
     let ci = i8(c);
     if (ci < 0) ci = 0; else if (ci > 0x22) ci = 0x22;
     const r = m.u32(p + 0xc60);
-    const v = (rl(m, p, TAB_FOUL[ci] + 1) + m.u8(r + 0x19)) & 0xff;
+    const v = (rl(m, p, tabFoul(m)[ci] + 1) + m.u8(r + 0x19)) & 0xff;
     m.w8(r + 0x16, v);
     add8(m, m.u32(m.u32(p + 0x6c) + 0x628) + 0x16, v);
     add8(m, m.u32(m.u32(p + 0x70) + 0x628) + 0x14, v);
     add32(m, p + 0xa8c, s16(m.u8(r + 0x16) * -0x23));
   }
 
-  const TAB_OFFSIDE = [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8];
+  // the table at esp-0x24 on entry, indexed at 008fff70 [esp+edx+8]
+  const tabOffside = m => stackTable(m, 0x008ffdf0, -0x24);
   // 008ffdf0: offsides (record +0x18; team record +0x17); outfield only
   function rateOffsides(m, p) {
     if (!played(m, p)) return;
@@ -957,7 +1010,7 @@
     if (fit !== null && fit < 8000) c = (c + 1) & 0xff;
     let ci = i8(c);
     if (ci < 0) ci = 0; else if (ci > 0x22) ci = 0x22;
-    let v = TAB_OFFSIDE[ci];
+    let v = tabOffside(m)[ci];
     let dec;
     const g = m.u16(p + 0x882);
     if ((g & 0x78) === 0 && (m.u8(p + 0x884) & 0x60) === 0) {
@@ -981,7 +1034,8 @@
     add32(m, p + 0xa8c, s16(m.u8(r + 0x18) * -0x2d));
   }
 
-  const TAB_CHANCE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 6];
+  // the table at esp-0x24 on entry, indexed at 009001a0 [esp+edx+0xc]
+  const tabChance = m => stackTable(m, 0x00900010, -0x24);
   // 00900010: chances made (record +0x15); outfield only
   function rateChances(m, p) {
     if (!played(m, p)) return;
@@ -1010,14 +1064,14 @@
     let v;
     let dec;
     if ((m.u8(p + 0x882) & 0x60) === 0 && (m.u8(p + 0x884) & 0x60) === 0) {
-      v = rl(m, p, TAB_CHANCE[ci]) & 0xff;
+      v = rl(m, p, tabChance(m)[ci]) & 0xff;
       if (v === 0) dec = false;
       else {
         if (m.i32(p + 0x348) < 0xf) v = (v - 1) & 0xff;
         dec = v !== 0 && m.i32(p + 0xbac) < 0xf;
       }
     } else {
-      v = rl(m, p, TAB_CHANCE[ci]) & 0xff;
+      v = rl(m, p, tabChance(m)[ci]) & 0xff;
       dec = v !== 0 && (m.i32(p + 0x348) <= 9 || m.i32(p + 0xbac) < 10);
     }
     if (dec) v = (v - 1) & 0xff;
@@ -1449,7 +1503,7 @@
   const api = {
     drawM, drawT, teamDraw, oneKeeperLine, minuteEffort, recordByte15, recordByte13, minuteTicks,
     teamStrength, playerShare, pickPlayer, ratePasses, rateTackles, rateShots, rateCrosses, rateFouls,
-    rateOffsides, rateChances, rateTeam, chance, shootout, quickDriver,
+    rateOffsides, rateChances, rateTeam, chance, shootout, quickDriver, stackTable,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMQuickResult = api;

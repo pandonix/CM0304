@@ -90,11 +90,15 @@ const FX = path.join(ROOT, 'copy/quick-fx');
 const QBASE = require(path.join(ROOT, 'src/io/quick-run.js'));
 const FN_GROUPS = {
   oneKeeperLine: ['q7-keeper-line', 'q7-pick'], minuteEffort: ['q7-effort'], recordByte15: ['q7-byte15'],
-  recordByte13: ['q7-byte13', 'q7-byte13-deep', 'q7-edges2'], minuteTicks: ['q7-ticks', 'q7-shoot'], teamStrength: ['q7-strength', 'q7-strength-margin', 'q7-strength-rep'],
-  playerShare: ['q7-strength', 'q7-strength-margin'], pickPlayer: ['q7-pick', 'q7-pick-edges'], ratePasses: ['q7-passes'], rateTackles: ['q7-tackles'],
+  recordByte13: ['q7-byte13', 'q7-byte13-deep', 'q7-edges2'], minuteTicks: ['q7-ticks', 'q7-shoot'], teamStrength: ['q7-strength', 'q7-strength-margin', 'q7-strength-rep', 'q7-strength-k'],
+  playerShare: ['q7-strength', 'q7-strength-margin', 'q7-strength-k'], pickPlayer: ['q7-pick', 'q7-pick-edges', 'q7-pick-k1'], ratePasses: ['q7-passes'], rateTackles: ['q7-tackles'],
   rateShots: ['q7-shots', 'q7-shots-edge'], rateCrosses: ['q7-crosses'], rateFouls: ['q7-fouls'], rateOffsides: ['q7-offsides'],
   rateChances: ['q7-chances', 'q7-rate-edges'], rateTeam: ['q7-rate-team'], bonusCount: ['q7-passes', 'q7-tackles', 'q7-crosses'],
-  shootout: ['q7-shoot'], chance: ['q7-driver', 'q7-driver-odd', 'q7-neg-team'], quickDriver: ['q7-driver', 'q7-shoot', 'q7-driver-odd'],
+  shootout: ['q7-shoot'],
+  // P7-Q3: the tables decoded from the code (stackTable) and their users
+  stackTable: ['q7-fouls', 'q7-passes', 'q7-tackles', 'q7-shots', 'q7-crosses', 'q7-offsides', 'q7-chances'],
+  tabPass: ['q7-passes'], tabTackle: ['q7-tackles'], tabShot: ['q7-shots'], tabCross: ['q7-crosses'],
+  tabFoul: ['q7-fouls'], tabOffside: ['q7-offsides'], tabChance: ['q7-chances'], chance: ['q7-driver', 'q7-driver-odd', 'q7-neg-team'], quickDriver: ['q7-driver', 'q7-shoot', 'q7-driver-odd'],
 };
 const DRIVER_GROUPS = ['q7-driver', 'q7-shoot', 'q7-driver-odd', 'q7-edges2'];
 const QUICKPASS = process.argv.includes('--fx-quick');

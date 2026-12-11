@@ -82,3 +82,5 @@ fromTable (new)	src/ui/commentary.js	P7-T2	a commentary db built from event-conf
 commentary.table (new field)	src/ui/gen-data.js	P7-T2	the loader's table (event-config.js loadConfig, Chinese) in the build's data
 recorder: textJs names / fm row field	src/io/frames.js	P7-T2	opts.textJs: squad names from the name object +0x788 (common name rule, text-builder.js); events row [12] the <fm> text (00969b70) for records whose texts carry <fm>
 engineEvent args.fm	src/ui/frame-driver.js	P7-T2	row [12] -> args.fm (the <fm> tag); nothing else
+P7-Q3 quick-result tables from code, boundary groups, mutation	src/core/quick-result.js, src/io/quick-run.js (mapCode), tools/match-oracle/groups_p7q.py, tools/match-oracle/quick_mutate.js, docs/quick-result.md	P7-Q3	rate tables decoded from the code bytes (no copied literals); q7-strength-k, q7-pick-k1; whole-file mutation
+copy/engine-worlds regeneration (new-2..6, 9, 10, real-match worlds)	copy/engine-worlds (not in git)	P7-Q3	STRING-pool bytes after the start.js fix; backups in the P7-Q3 scratchpad
