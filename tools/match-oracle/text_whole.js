@@ -48,14 +48,24 @@ function fullDiff(got, want) {
 // same records and the port's memory m (the same state: full time for
 // orig.text, the first loop head for text-kick.json.gz).
 function compareText(m, mt, events, text, cfg, nameOpts) {
-  const TB = require(path.join(ROOT, 'src/ui/text-builder.js'));
-  const names = TB.memoryNames(m, nameOpts || {});
+  const TB = (nameOpts && nameOpts.TB) || require(path.join(ROOT, 'src/ui/text-builder.js'));
+  // P7-T3: the teams' and the competition's names as the original's
+  // formatter wrote them (text_whole.py builder_names)
+  const nm = text.names || {};
+  const teams = new Map([[m.u32(mt + 0x88), nm.team0], [m.u32(mt + 0x8c), nm.team1]]);
+  const comp = m.u32(mt + 0x18);
+  const names = TB.memoryNames(m, Object.assign({
+    teamName: t => (typeof teams.get(t) === 'string' ? teams.get(t) : null),
+    compName: c => (c === comp && typeof nm.comp === 'string' ? nm.comp : null),
+  }, nameOpts || {}));
   const t = { records: 0, original_lines: 0, lines_equal: 0, records_equal: 0, returned_differs: 0, errors: 0, examples: [] };
   text.records.forEach((o, k) => {
     if (!Array.isArray(o)) { t.errors++; return; }
     t.records++;
     const b = Buffer.from(events[k], 'hex');
-    const got = TB.build(m, mt, b, cfg, text.flags || 1, names);
+    const state = {};
+    const got = TB.build(m, mt, b, cfg, text.flags || 1, names, { state });
+    if (state.unclosed) { t.unclosed = (t.unclosed || 0) + 1; t.records--; return; }   // not compared: see text_cases.js
     const want = o[0] ? o[2].slice(0, o[1]) : null;
     const have = got ? got.lines : null;
     if ((want === null) !== (have === null)) { t.returned_differs++; if (t.examples.length < 12) t.examples.push({ k, want, have }); return; }
@@ -75,15 +85,15 @@ function kick(dir, opts = {}) {
   const orig = W.readDoc(path.join(dir, 'orig.json.gz'));
   const tk = W.readDoc(path.join(dir, 'text-kick.json.gz'));
   const { m, match: mt } = W.loadWorld(snap);
-  const rep = { dir: path.basename(dir), text: compareText(m, mt, orig.events, tk.text, readCfg(), opts.names) };
-  if (tk.formation) rep.formation = compareFormation(m, mt, tk.formation);
+  const rep = { dir: path.basename(dir), text: compareText(m, mt, orig.events, tk.text, readCfg(), Object.assign({}, opts.names, opts.TB ? { TB: opts.TB } : {})) };
+  if (tk.formation) rep.formation = compareFormation(m, mt, tk.formation, opts.TB);
   return rep;
 }
 
 // 00969b70 run alone (text_whole.py formation_runs): both tactics objects,
 // each code, the flags byte as it is and with bit 0 set.
-function compareFormation(m, mt, runs) {
-  const TB = require(path.join(ROOT, 'src/ui/text-builder.js'));
+function compareFormation(m, mt, runs, TBo) {
+  const TB = TBo || require(path.join(ROOT, 'src/ui/text-builder.js'));
   const f = { runs: 0, equal: 0, errors: 0, counted: 0, examples: [] };
   for (const [side, fl, code, want] of runs) {
     if (typeof want !== 'string') { f.errors++; continue; }

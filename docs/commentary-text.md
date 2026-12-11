@@ -82,10 +82,15 @@ Everything else in a record (code, people, value, tick) comes from the match.
   event 727 (the last; never ended by the loader) keeps an empty second
   variant in the game, which its raw weights never draw.
   Tags, names, colours and upper-casing follow `008ecb60` as read in V7.
-- `008ecb60` itself (8 KB) has not been ported or compared with the original:
-  it builds the line through the game's text formatter (`<%person#1-surname>`
-  and similar, expanded by `00979650` from the person's name object at
-  +0x788), which needs the game's name and translation tables. Open item.
+- `008ecb60` is ported (`src/ui/text-builder.js` build, P7-T2/T3), with the
+  STRING steps it runs on each line: the markup pass `0097c730` (spaces kept
+  at both ends, other trailing white space dropped, `<...>` and `[...]` cut
+  unless doubled or followed by `%`, a never-closed one cuts the line one
+  character before it) and the formatter's `{...}` groups (`00978b90`: taken
+  out by the first bind of a line, except after a literal `>` or `]`; lines
+  with nothing bound keep them). Names come from the person's name object
+  at +0x788 (a missing second part: the first stands for the surname); team
+  and competition names from the save's database (§7).
 
 ## 5. Verification (P7-T)
 
@@ -119,8 +124,8 @@ Everything else in a record (code, people, value, tick) comes from the match.
 | `008ef780` | clears the list (728 records) before a load | in loadConfig (new records) |
 | `008ef6d0` | record constructor | in loadConfig |
 | `008ea0c0` | variant constructor (three STRINGs; weight and duration left unset, always set by the `>` line) | in loadConfig |
-| `008ecb60` | stage 4 text builder | not ported (§4) |
-| `00969b70` | a team's formation as text ("4-4-2"; from player roles when the tactic code is unknown); for the `<fm>` tag of `008ecb60` | not ported; only reached from `008ecb60` |
+| `008ecb60` | stage 4 text builder | ported (§4, §7) |
+| `00969b70` | a team's formation as text ("4-4-2"; from player roles when the tactic code is unknown); for the `<fm>` tag of `008ecb60` | ported (§7); only reached from `008ecb60` |
 | `008d24b0` | match clock in seconds (+0xac x +0xa0f48 x a constant, truncated); the `mm'ss` prefix of `008ecb60` with flag 2 (report text) | not ported; not called while playing |
 | `005b0ac0`, `005adf60`, `005ac750`, `005ae540` | the session's driver: rebuild the MATCH from the archive, play it, compare final random indexes, error messages when two runs differ | the JS drivers play the match once (engine-world, match-run); the cross-check and its messages have no JS counterpart and change nothing when the runs agree |
 | `005a5fd0`, `005a6130`, `005a5ec0`, `008ea130`, `008ea1f0` | write and read of key incidents and their records (session save) | not in a match; with the archive-write class (P7-W) if a session is ever saved |
@@ -129,3 +134,50 @@ Everything else in a record (code, people, value, tick) comes from the match.
 | `008c3660`, `009827a0` | destructors (MATCH_STATS, DATA_STREAM_CLIENT) | nothing to port |
 | `008c3ab0` | appends a pointer to a growable array (outside the engine) | nothing to port |
 | `005aec90`, `008eadd0`, `008d6a00`, `008ea8f0`, `008ea810` | highlights | done in P3-UI5 |
+
+## 7. P7-T3: the builder against the original, case by case (2026-12-11)
+
+- **Team and competition names.** The replay machine's clubs had no name
+  object, so every record naming a team faulted in the original (`00979525`).
+  `tools/match-oracle/text_clubs.py` reads the two clubs' and the
+  competition's own records from the save's `game_db.dat` with the game's
+  table readers (`00742e10` clubs, `00744a20` nations, `00743620`
+  competitions; record spans found by running each reader over its whole
+  table), checks each uid against `comp_values.json`, and runs the database
+  link pass on them (vtable +0x10 with the database; a COMP's +0x48 needs a
+  stand-in table at DB+0x1c). No name is made up: the names are the
+  database's, through the game's own code.
+- **Oracle cases.** `tools/match-oracle/text_cases.py` (cases in
+  `groups_text.py`, texts of our own) plays a real match to the first loop
+  head, then calls `008ecb60` on: 599 hand-made cases (every tag, case and
+  position; person indexes, +0x784, +0x788, clubs and competition missing;
+  numbers and ordinals; bars; "1 minutes"; upper-casing; time prefixes;
+  report / replay choice by code; variants out of range; kit colours; the
+  markup pass and `{...}` groups); the match's 2481 records with each flag
+  1, 2, 4, 8; every variant of every event (3073) with each flag (extra time
+  and shoot-out texts included); and `00969b70` alone under 43 patch sets
+  (288 runs). `text_cases.js` runs the port on the same: AC Milan-2214
+  23096 of 23096 equal (599 cases, 288 `00969b70` runs). Not compared: 4 cases whose line starts with a
+  never-closed `<` (the original sets the length to 0xffff and the text is
+  whatever memory follows; no shipped text does this: the two shipped
+  never-closed tags, events 283 and 284 variant 3 report, have text before
+  them and are compared), and 3 cases with three team tags in one line (the
+  original faults at `00974440`; the shipped table has at most two team
+  tags per line).
+- **Ordinals** from the oracle: 1st, 2nd, 3rd, 11th, 12th, 13th, 21st,
+  22nd, 111th, -1th, -11th (C remainders).
+- **Branches** (`text_cover.py`): of 182 conditional jumps (364 directions)
+  and the four jump tables of both functions, 332 directions and every table
+  target are seen; the 32 others are argued from the disassembly in the
+  tool (17 constructor results of stack STRINGs, 9 C++ clean-up flags set on
+  every path to their test, 4 pointer or length facts, and 2 in `00969b70`
+  where 00969eb7 can only be reached with `ah & 7 == 0`).
+- **Reads** (`text_cases.py --reads`, `text_readcheck.js`): every hand-made
+  case, every `00969b70` run and every tenth record run: the port reads no
+  byte of the match memory the original does not (3112 builds). Reverse
+  control: one extra read in a copy of the builder is reported.
+- **Extra time and penalties.** No archived match plays extra time in the
+  engine: the save's own stats record of matches whose fixture went to extra
+  time equals the oracle's 90-minute record byte for byte, so the extra time
+  and the shoot-out were decided outside the archived run. Their texts are
+  covered by the every-event pass above.

@@ -57,104 +57,288 @@
   // ------------------------------------------------------------------
   // 008ecb60: one commentary record -> its lines.
   //
-  // rec: the record's 24 bytes (code +0, variant +2, tick +4, people
-  // indexes +0xc / +0xe with their sides +0xd / +0xf, value +0x10, ...);
+  // m: the match memory; mt: the MATCH; rec: the record's 24 bytes (code
+  // +0, variant +2, tick +4, time +8, people indexes +0xc / +0xe with their
+  // sides +0xd / +0xf, value +0x10), changed in place as the original
+  // changes its record (+2 set to 0 when the variant is out of range);
   // cfg: src/io/event-config.js loadConfig output (the game's table);
-  // flags: 1 the live bar (INGAME), 4 the REPORT text, 8 a replay.
-  // Returns null when the original returns 0 (silent event, no text), else
-  // { lines, flag } (flag: the event's byte +3, which the caller gets).
+  // flags: 2 a "mm'ss " prefix on every line, 4 the REPORT text, 8 the
+  // replay text (else the INGAME text); names: the formatter's part
+  // (memoryNames below); opts.kits: the address of the caller's kit
+  // source (+0x61c/+0x624 home, +0xca4/+0xcac away; 0 none); opts.colA /
+  // opts.colB: the caller's two arrays of ten colours, written as the
+  // original writes them (also when it returns 0); opts.state: an object
+  // that gets unclosed = true when a line had a '<' or '[' never closed
+  // (see clean).
+  // Returns null when the original returns 0, else { lines, flag } (flag:
+  // the event's byte +3 != 0, which the original stores for its caller).
   //
-  // The line is built as the original builds its format: game tags become
-  // the formatter's own tags, which the formatter then fills from the
-  // bound people and teams (names from the person's name object at +0x788,
-  // teams from the club's at +0x4a8): names() below does that part.
-  const PERSON_TAGS = [['<p1>', 4, 0, false], ['<P1>', 4, 0, false], ['<P>', 3, 0, false], ['<p>', 3, 0, false]];
-  const startsAt = (s, pos, tag) => s.startsWith(tag, pos);
-  const startsAtNoCase = (s, pos, tag) => s.substr(pos, tag.length).toUpperCase() === tag.toUpperCase();
+  // A line is built as the original builds it: game tags become the
+  // formatter's tags (<%person#k[-surname]>, <%team#k-short-notype>,
+  // <%comp#1-short>), bound at the end of the line ('|' or the end of the
+  // text) by names.bind, the way 00979650 binds them.
+  const towupper = c => (c >= 0x61 && c <= 0x7a ? c - 0x20 : c);   // the C runtime's, "C" locale
+  // 0097c380(tag, pos, exact): the tag starts at pos (exact 0: both upper-cased first)
+  function at(text, pos, tag, exact) {
+    if (pos + tag.length > text.length) return false;
+    for (let k = 0; k < tag.length; k++) {
+      const a = text.charCodeAt(pos + k), b = tag.charCodeAt(k);
+      if (exact ? a !== b : towupper(a) !== towupper(b)) return false;
+    }
+    return true;
+  }
+  const i16 = (r, o) => ((r[o] | (r[o + 1] << 8)) << 16) >> 16;
+  const i32 = (r, o) => r[o] | (r[o + 1] << 8) | (r[o + 2] << 16) | (r[o + 3] << 24);
+  const s8 = (r, o) => (r[o] << 24) >> 24;
+  // the codes whose replay text, when empty, is 0 (none) or the INGAME
+  // text (else the REPORT text): the two switches at 008ecd01
+  function replayFallback(code) {
+    if (code > 0x21f4) return (code >= 0x21f9 && code <= 0x21fe) || (code >= 0x2200 && code <= 0x2208) ? 'none' : 'report';
+    if (code >= 0x21f1) return 'none';
+    if (code === 0x1f5b) return 'none';
+    if (code === 0x1fd2 || code === 0x1fd3 || code === 0x200a) return 'ingame';
+    return 'report';
+  }
+  // _ftol: truncation; out of range gives the integer indefinite
+  function ftol(x) {
+    const t = Math.trunc(x);
+    return t >= -2147483648 && t <= 2147483647 ? t | 0 : -2147483648;
+  }
+  function f64(m, a) {
+    const dv = new DataView(new ArrayBuffer(8));
+    dv.setUint32(0, m.u32(a), true);
+    dv.setUint32(4, m.u32(a + 4), true);
+    return dv.getFloat64(0, true);
+  }
+  // 009776b0(0) -> 0097c730: the STRING's markup pass, run on each line
+  // before its tags are bound. Leading and trailing spaces are kept (taken
+  // off and put back); other trailing white space (tab, CR, LF) goes; the
+  // line goes through the game's translation (0097c320 -> 0097b7f0:
+  // names.translate, the line itself when the table has no entry); then
+  // from each '<' or '[': a doubled one stays single, "<%" is kept (a
+  // formatter tag), anything else is cut up to and with its '>' or ']'.
+  // A '<' or '[' that is never closed: the original cuts with the line's
+  // length as the last index (one past its end), see below.
+  const WS = [0x20, 0x09, 0x0a, 0x0d];
+  function clean(line, names, state) {
+    let lead = 0;
+    while (lead < line.length && line.charCodeAt(lead) === 0x20) lead++;
+    let trail = 0;
+    for (let k = line.length - 1; k >= 0 && line.charCodeAt(k) === 0x20; k--) trail++;
+    line = line.slice(lead);
+    let end = line.length;
+    while (end > 0 && WS.includes(line.charCodeAt(end - 1))) end--;
+    line = names.translate(line.slice(0, end));
+    const next = from => { for (let k = from; k < line.length; k++) { const c = line.charCodeAt(k); if (c === 0x3c || c === 0x5b) return k; } return line.length; };
+    let i = next(0);
+    while (i < line.length) {
+      const c = line.charCodeAt(i), d = i + 1 < line.length ? line.charCodeAt(i + 1) : 0;
+      if (d === c) { line = line.slice(0, i) + line.slice(i + 1); i = next(i + 1); continue; }
+      if (d === 0x25) { i = next(i + 1); continue; }
+      const close = c === 0x3c ? 0x3e : 0x5d;
+      let j = i + 1;
+      while (j < line.length && line.charCodeAt(j) !== close) j++;
+      if (j >= line.length) {
+        // 00481400(i, length): the part kept is i - 1 long (the character
+        // before the '<' goes too); with i 0 the length becomes 0xffff and
+        // the text is whatever memory follows (not modelled: state.unclosed)
+        if (i === 0) { if (state) state.unclosed = true; line = ''; } else line = line.slice(0, i - 1);
+        break;
+      }
+      line = line.slice(0, i) + line.slice(j + 1);
+      i = next(i);
+    }
+    return ' '.repeat(lead) + line + ' '.repeat(trail);
+  }
 
-  function build(m, mt, rec, cfg, flags, names) {
-    const code = (rec[0] | (rec[1] << 8)) << 16 >> 16;
+  // 00978b90 (the formatter, through each 00979650 bind): the first bind
+  // of a line takes out every "{...}" group (a '{' at the start, or not
+  // after '>' or ']', or right after a tag bound on the line, closed by a
+  // '}' later in the line); the character after the '}' is then taken as it
+  // is, even a '{'. A line no slot is bound to keeps them. The group's
+  // effect on the tag (the shipped texts have "{upper}" only, in lines a
+  // 'c' tag upper-cases) is not modelled: the oracle cases show none on
+  // names.
+  function braces(line, binds) {
+    const boundEnd = i => {
+      const s = line.lastIndexOf('<%', i);
+      if (s < 0) return false;
+      const mt = /^<%([a-z]+)#(\d+)(?:-[a-z_]+)*>$/.exec(line.slice(s, i));
+      return !!mt && binds.some(([kind, k]) => kind === mt[1] && String(k) === mt[2]);
+    };
+    let out = '', i = 0;
+    while (i < line.length) {
+      const c = line[i];
+      if (c === '{' && (i === 0 || (line[i - 1] !== '>' && line[i - 1] !== ']') || boundEnd(i))) {
+        const j = line.indexOf('}', i + 1);
+        if (j >= 0) {
+          if (j + 1 < line.length) out += line[j + 1];
+          i = j + 2;
+          continue;
+        }
+      }
+      out += c;
+      i++;
+    }
+    return out;
+  }
+
+  // the exe's data the builder reads (constants in the image)
+  const MIN_SCALE = 0x00be8b00, SEC_SCALE = 0x00be8f98;
+  const YELLOW_A = 0x00d454f8, YELLOW_B = 0x00d45528, RED_B = 0x00d45514;
+  const NO_REPLAY = 'NO_REPLAY_TEXT';            // the marker in events.cfg (a keyword of the file)
+
+  function build(m, mt, rec, cfg, flags, names, opts) {
+    opts = opts || {};
+    const kits = opts.kits >>> 0;
+    const colA = opts.colA || [], colB = opts.colB || [];
+    const code = i16(rec, 0);
     const r = cfg.records[(code - 8000) | 0];
-    if (!r || r.bytes[1]) return null;                 // silent (byte +1)
-    let vi = (rec[2] | (rec[3] << 8)) << 16 >> 16;
-    if (vi < 0 || r.variants.length - 1 < vi) vi = 0;
+    if (r.bytes[1]) return null;                                   // silent
+    if (kits) {
+      for (let k = 0; k < 10; k++) {
+        const home = rec[0xd] === 0;
+        colA[k] = m.u32(kits + (home ? 0x61c : 0xca4));
+        colB[k] = m.u32(kits + (home ? 0x624 : 0xcac));
+      }
+    }
+    const count = r.variants.length;
+    let vi = i16(rec, 2);
+    if (vi < 0 || count - 1 < vi) { rec[2] = 0; rec[3] = 0; vi = 0; }
     const v = r.variants[vi];
     let text;
-    if (flags & 4) text = v ? v.text[1] : '';
+    if (flags & 4) text = v.text[1];
     else if (flags & 8) {
-      if (v && v.text[2] !== '') {
-        if (v.text[2] === 'NO_REPLAY_TEXT') return null;
+      if (v.text[2] !== '') {
+        if (v.text[2] === NO_REPLAY) return null;
         text = v.text[2];
-      } else if ((code >= 0x21f1 && code <= 0x21fe && code !== 0x21f5 && code !== 0x21f6 && code !== 0x21f7 && code !== 0x21f8) ||
-                 (code >= 0x2200 && code <= 0x2208) || code === 0x1f5b) return null;
-      else if (code === 0x1fd2 || code === 0x1fd3 || code === 0x200a) text = v ? v.text[0] : '';
-      else text = v ? v.text[1] : '';
-    } else text = v ? v.text[0] : '';
-    if (!text) return null;
-    const i32 = o => rec[o] | (rec[o + 1] << 8) | (rec[o + 2] << 16) | (rec[o + 3] << 24);
-    const s8 = o => (rec[o] << 24) >> 24;
-    const tick = i32(4), value = i32(0x10);
+      } else {
+        const f = replayFallback(code);
+        if (f === 'none') return null;
+        text = f === 'ingame' ? v.text[0] : v.text[1];
+      }
+    } else text = v.text[0];
+    if (text.length === 0) return null;
+    const flag = r.bytes[3] !== 0 ? 1 : 0;
+    const prefix = flags & 2;
+    const time = i32(rec, 8), tick = i32(rec, 4), value = i32(rec, 0x10);
     const lines = [];
-    let line = '', persons = [], teams = [], comp = 0, upper = false;
+    let line;
+    // slots as the original keeps them (esp+0x38..): [0] [1] teams, [2] the
+    // competition, [3] [4] people; a third person or team writes on
+    const slot = [0, 0, 0, 0, 0, 0, 0, 0];
+    let nP = 0, nT = 0, upper = false;
+    if (prefix) {
+      const t = time * f64(m, mt + 0xa0f48);
+      line = names.prefix(ftol(t * f64(m, MIN_SCALE)), ftol(t * f64(m, SEC_SCALE)) % 60);
+    } else line = '';
     const team = side => m.u32((mt + 0x88 + 4 * side) >>> 0);
     const person = (idxAt, sideAt) => {
-      const k = s8(idxAt) < 1 ? 0 : s8(idxAt);
-      return m.u32((team(s8(sideAt)) + 0x4cc + 4 * k) >>> 0);
+      const k = s8(rec, idxAt) < 1 ? 0 : s8(rec, idxAt);
+      return m.u32((team(s8(rec, sideAt)) + 0x4cc + 4 * k) >>> 0);
     };
-    const finish = () => {
-      let out = names.fill(line, persons, teams, comp);
-      if (upper) out = names.upper(out);
-      lines.push(out);
-      line = ''; persons = []; teams = []; comp = 0; upper = false;
+    const bind = last => {
+      const b = [];
+      if (nP > 0 && m.u32(slot[3] + 0x788)) b.push(['person', 1, slot[3]]);
+      if (nP > 1 && m.u32(slot[4] + 0x788)) b.push(['person', 2, slot[4]]);
+      if (nT > 0 && m.u32(slot[0] + 0x4a8)) b.push(['team', 1, slot[0]]);
+      // at a '|' the second team is bound as team 1 again (008ee9c3)
+      if (nT > 1 && m.u32(slot[1] + 0x4a8)) b.push(['team', last ? 2 : 1, slot[1]]);
+      if (slot[2]) b.push(['comp', 1, slot[2]]);
+      line = clean(line, names, opts.state);
+      if (b.length) line = braces(line, b);
+      line = names.bind(line, b);
+      if (upper) line = names.upper(line);
+      lines.push(line);
     };
     const personTag = (p, up) => {
-      persons.push(p);
+      nP++;
+      if (nP + 2 < 8) slot[nP + 2] = p;
       const sur = m.u8(p + 0x784) === 0 && ((m.i32(p + 8) - tick) % 5) !== 0;
-      line += '<%person#' + persons.length + (sur ? '-surname>' : '>');
+      line += '<%person#' + names.number(nP) + (sur ? '-surname>' : '>');
       if (up) upper = true;
     };
-    const teamTag = side => { teams.push(team(side)); line += '<%team#' + teams.length + '-short-notype>'; };
+    const teamTag = (side, up) => {
+      if (nT < 8) slot[nT] = team(side);
+      nT++;
+      line += '<%team#' + names.number(nT) + '-short-notype>';
+      if (up) upper = true;
+    };
+    const colour = (a, b) => { const n = lines.length; colA[n] = a; colB[n] = b; };
     let i = 0;
     while (i < text.length) {
-      const ch = text[i];
-      if (ch === '|') { finish(); i++; continue; }
-      if (ch !== '<') { line += ch; i++; continue; }
-      if (startsAt(text, i, '<p1>') || startsAt(text, i, '<P1>')) { personTag(person(0xc, 0xd), false); i += 4; }
-      else if (startsAt(text, i, '<P>') || startsAt(text, i, '<p>')) { personTag(person(0xc, 0xd), false); i += 3; }
-      else if (startsAtNoCase(text, i, '<p1c>') || startsAtNoCase(text, i, '<pc>')) { personTag(person(0xc, 0xd), true); i += 5; }
-      else if (startsAt(text, i, '<p2>') || startsAt(text, i, '<P2>')) { personTag(person(0xe, 0xf), false); i += 4; }
-      else if (startsAtNoCase(text, i, '<p2c>')) { personTag(person(0xe, 0xf), true); i += 5; }
-      else if (startsAt(text, i, '<t>') || startsAt(text, i, '<T>')) { teamTag(s8(0xd)); i += 3; }
-      else if (startsAt(text, i, '<t1>') || startsAt(text, i, '<T1>')) { teamTag(s8(0xd)); i += 4; }
-      else if (startsAt(text, i, '<TC>') || startsAt(text, i, '<tc>')) { teamTag(s8(0xd)); upper = true; i += 4; }
-      else if (startsAt(text, i, '<t2>') || startsAt(text, i, '<T2>')) { teamTag(s8(0xf)); i += 4; }
-      else if (startsAt(text, i, '<d>') || startsAt(text, i, '<D>')) { line += names.number(value); i += 3; }
-      else if (startsAt(text, i, '<d1>') || startsAt(text, i, '<D1>')) { line += names.number(value + 1); i += 4; }
-      else if (startsAt(text, i, '<n>')) { line += names.nth(value); i += 3; }
-      else if (startsAt(text, i, '<N>')) { line += names.number(value); i += 3; }
-      else if (startsAt(text, i, '<o>') || startsAt(text, i, '<O>')) { i += 3; }
-      else if (startsAt(text, i, '<y>') || startsAt(text, i, '<Y>')) { i += 3; }
-      else if (startsAt(text, i, '<r>') || startsAt(text, i, '<R>')) { i += 3; }
-      else if (startsAt(text, i, '<fm>')) { line += formation(m, m.u32(team(s8(0xd)) + 0x444), value); i += 4; }
-      else if (startsAt(text, i, '<Rf>')) { line += names.text('The referee'); i += 4; }
-      else if (startsAt(text, i, '<rf>')) { line += names.text('the referee'); i += 4; }
-      else if (startsAt(text, i, '<c>') || startsAt(text, i, '<C>')) { comp = m.u32(mt + 0x18); line += '<%comp#1-short>'; i += 3; }
+      const ch = text.charCodeAt(i);
+      if (ch === 0x7c) {                                             // '|'
+        bind(false);
+        nT = 0; nP = 0; upper = false; slot[2] = 0;
+        if (prefix) line = names.prefix((time / 0x1e0) | 0, ((time / 8) | 0) % 60);
+        else line = '';
+        i++;
+        continue;
+      }
+      if (ch !== 0x3c) { line += text[i]; i++; continue; }           // not '<'
+      if (at(text, i, '<p1>', 1) || at(text, i, '<P1>', 1)) { personTag(person(0xc, 0xd), false); i += 4; }
+      else if (at(text, i, '<P>', 1) || at(text, i, '<p>', 1)) { personTag(person(0xc, 0xd), false); i += 3; }
+      else if (at(text, i, '<p1c>', 0) || at(text, i, '<pc>', 0)) { personTag(person(0xc, 0xd), true); i += 5; }
+      else if (at(text, i, '<p2>', 1) || at(text, i, '<P2>', 1)) { personTag(person(0xe, 0xf), false); i += 4; }
+      else if (at(text, i, '<p2c>', 0)) { personTag(person(0xe, 0xf), true); i += 5; }
+      else if (at(text, i, '<t>', 1)) { teamTag(s8(rec, 0xd), false); i += 3; }
+      else if (at(text, i, '<T>', 1)) { teamTag(s8(rec, 0xd), false); i += 3; }
+      else if (at(text, i, '<t1>', 1)) { teamTag(s8(rec, 0xd), false); i += 4; }
+      else if (at(text, i, '<T1>', 1)) { teamTag(s8(rec, 0xd), false); i += 4; }
+      else if (at(text, i, '<TC>', 1) || at(text, i, '<tc>', 1)) { teamTag(s8(rec, 0xd), true); i += 4; }
+      else if (at(text, i, '<t2>', 1)) { teamTag(s8(rec, 0xf), false); i += 4; }
+      else if (at(text, i, '<T2>', 1)) { teamTag(s8(rec, 0xf), false); i += 4; }
+      else if (at(text, i, '<d>', 1)) { line += names.number(value); i += 3; }
+      else if (at(text, i, '<D>', 1)) { line += names.number(value); i += 3; }
+      else if (at(text, i, '<d1>', 1)) { line += names.number((value + 1) | 0); i += 4; }
+      else if (at(text, i, '<D1>', 1)) { line += names.number((value + 1) | 0); i += 4; }
+      else if (at(text, i, '<n>', 1)) { line += names.nth(value); i += 3; }
+      else if (at(text, i, '<N>', 1)) { line += names.number(value); i += 3; }
+      else if (at(text, i, '<o>', 1) || at(text, i, '<O>', 1)) {
+        if (kits) {
+          if (rec[0xd] === 1) colour(m.u32(kits + 0x61c), m.u32(kits + 0x624));
+          else colour(m.u32(kits + 0xca4), m.u32(kits + 0xcac));
+        }
+        i += 3;
+      }
+      else if (at(text, i, '<y>', 1) || at(text, i, '<Y>', 1)) { colour(m.u32(YELLOW_A), m.u32(YELLOW_B)); i += 3; }
+      else if (at(text, i, '<r>', 1) || at(text, i, '<R>', 1)) { colour(m.u32(YELLOW_A), m.u32(RED_B)); i += 3; }
+      else if (at(text, i, '<fm>', 1)) { line += formation(m, m.u32(team(s8(rec, 0xd)) + 0x444), value); i += 4; }
+      else if (at(text, i, '<Rf>', 1)) { line += names.text('The referee'); i += 4; }
+      else if (at(text, i, '<rf>', 1)) { line += names.text('the referee'); i += 4; }
+      else if (at(text, i, '<c>', 1) || at(text, i, '<C>', 1)) { slot[2] = m.u32(mt + 0x18); line += '<%comp#1-short>'; i += 3; }
       else { line += '<'; i++; }
     }
     // the last line only: a line holding "1 minutes" is replaced whole
-    // (names.oneMinute gives the replacement, from the game's text)
-    if (line.indexOf('1 minutes') >= 0 && names.oneMinute) line = names.oneMinute();
-    finish();
-    return { lines, flag: r.bytes[3] !== 0 ? 1 : 0 };
+    // (names.oneMinute: the original's own replacement line, 008ecff1)
+    if (line.indexOf('1 minutes') >= 0) line = names.oneMinute();
+    bind(true);
+    return { lines, flag };
   }
 
-  // The formatter's part for a match in memory (what 00979650 / 00979510
-  // bind and the text formatter writes): people by the name object at
-  // +0x788 (+0x14 first name, +0x18 second name: each an entry whose +0x10
-  // is the name's STRING buffer: +4 length, +8 characters), teams by the
-  // club's name object at MATCH_TEAM +0x4a8. text(s): the game's
-  // translation of an English UI string (the caller's table, e.g. the
-  // .ltf; s itself when it has none).
+  // The formatter's part (what 00979650 / 00979560 bind and the text
+  // formatter writes), for a match in memory:
+  //   bind(line, binds): binds = [[kind, k, object]] in the original's
+  //     order; each replaces every <%kind#k...> tag of the line: people by
+  //     the name object at +0x788 (personNames), teams by opts.teamName
+  //     (the MATCH_TEAM; the original asks the club's database record),
+  //     the competition by opts.compName. A tag nobody binds stays as it is
+  //     (as in the original: a third person, a second team at a '|', a
+  //     person without a name object).
+  //   upper: 0097c030 on the whole line (00979850 per character: a-z and
+  //     0xe0..0xfd but 0xf7 up by 0x20, the rest as the C runtime's
+  //     towupper in the "C" locale: unchanged).
+  //   number: 0097ef40 (decimal); nth: "<%number#1-nth>" (English suffix,
+  //     the remainders taken as C takes them: -1 gives "-1th");
+  //   prefix(min, sec): "<%number#1>'<%number#2> " with both bound;
+  //   text(s): the UI string as the builder gets it (977690 with the
+  //     English text; s itself unless opts.text);
+  //   translate(line): the game's translation of a whole line (0097b7f0;
+  //     the oracle machine has no translation table, so the line itself);
+  //   oneMinute(): the line that replaces one holding "1 minutes" (the
+  //     exe's own string at 00c431b4, read from the image in m, or
+  //     opts.oneMinute()).
   function wstr(m, buf) {
     if (!buf) return '';
     const n = m.u16(buf + 4), p = m.u32(buf + 8);
@@ -163,35 +347,48 @@
     return s;
   }
   function ordinal(n) {
-    const a = Math.abs(n) % 100, b = a % 10;
+    const a = n % 100, b = n % 10;
     return n + (a >= 11 && a <= 13 ? 'th' : b === 1 ? 'st' : b === 2 ? 'nd' : b === 3 ? 'rd' : 'th');
+  }
+  function upperChar(c) {
+    if ((c >= 0xe0 && c <= 0xf6) || (c >= 0xf8 && c <= 0xfd)) return c - 0x20;
+    return c >= 0x61 && c <= 0x7a ? c - 0x20 : c;
+  }
+  const ONE_MINUTE = 0x00c431b4;
+  function cstr(m, a) {
+    let s = '';
+    for (let i = 0; i < 256; i++) { const c = m.u8(a + i); if (!c) break; s += String.fromCharCode(c); }
+    return s;
   }
 
   function memoryNames(m, opts) {
     opts = opts || {};
-    const personName = (p, surnameOnly) => {
-      const n = personNames(m, p);
-      return n === null ? null : surnameOnly ? n.surname : n.name;
+    const nameOf = (kind, obj, opt) => {
+      if (kind === 'person') {
+        if (opt !== '-surname' && opt !== '') return null;
+        const n = personNames(m, obj, opt === '-surname' ? 'surname' : 'name');
+        return n === null ? null : opt === '-surname' ? n.surname : n.name;
+      }
+      if (kind === 'team') return opt === '-short-notype' && opts.teamName ? opts.teamName(obj) : null;
+      return opt === '-short' && opts.compName ? opts.compName(obj) : null;
     };
-    const teamName = t => (opts.teamName ? opts.teamName(t) : null);
     return {
-      fill(line, persons, teams, comp) {
-        return line.replace(/<%person#(\d)(-surname)?>/g, (all, k, sur) => {
-          const p = persons[k - 1];
-          const n = p ? personName(p, !!sur) : null;
-          return n === null ? all : n;
-        }).replace(/<%team#(\d)-short-notype>/g, (all, k) => {
-          const n = teams[k - 1] ? teamName(teams[k - 1]) : null;
-          return n === null ? all : n;
-        });
+      bind(line, binds) {
+        for (const [kind, k, obj] of binds) {
+          line = line.replace(new RegExp('<%' + kind + '#' + k + '((?:-[a-z_]+)*)>', 'g'), (all, opt) => {
+            const n = nameOf(kind, obj, opt);
+            return n === null || n === undefined ? all : n;
+          });
+        }
+        return line;
       },
-      upper: s => s.replace(/[a-z]/g, c => c.toUpperCase()),
+      upper: s => String.fromCharCode(...Array.from(s, c => upperChar(c.charCodeAt(0)))),
       number: v => String(v | 0),
-      // "<%number#1-nth>": the formatter's English ordinal suffix, kept in
-      // the Chinese edition (seen in the oracle: 1 -> 1st)
       nth: v => (opts.nth ? opts.nth(v) : ordinal(v | 0)),
+      prefix: (min, sec) => String(min | 0) + "'" + String(sec | 0) + ' ',
       text: s => (opts.text ? opts.text(s) : s),
-      oneMinute: opts.oneMinute || null,
+      translate: s => (opts.translate ? opts.translate(s) : s),
+      oneMinute: () => (opts.oneMinute ? opts.oneMinute() : cstr(m, ONE_MINUTE)),
     };
   }
 
@@ -206,7 +403,10 @@
   // then read: in Unicorn kick-offs they equal the name object's forms for
   // every person that has one (7 real matches, Korean common names
   // included, and new-8 against the original's records).
-  function personNames(m, p) {
+  // want: 'name' or 'surname' to read only the parts that form needs (the
+  // original reads the three part slots, then only the strings it uses:
+  // read check, text_readcheck.js); both forms when not given.
+  function personNames(m, p, want) {
     const nm = m.u32(p + 0x788);
     if (!nm) return null;
     const h = m.handles;
@@ -216,14 +416,18 @@
       const z = a => { const node = m.u32(a + 4), t = node ? m.u32(node + 8) : 0; let o = ''; for (let i = 0; t; i++) { const c = m.u16(t + 2 * i); if (!c) break; o += String.fromCharCode(c); } return o; };
       return { name: z(p + 0x78c), surname: z(p + 0x798) };
     }
-    const part = off => { const e = m.u32(nm + off); return e ? wstr(m, m.u32(e + 0x10)) : ''; };
-    const common = part(0x1c);
+    const e14 = m.u32(nm + 0x14), e18 = m.u32(nm + 0x18), e1c = m.u32(nm + 0x1c);
+    const part = e => (e ? wstr(m, m.u32(e + 0x10)) : '');
+    const common = part(e1c);
     if (common) return { name: common, surname: common };
-    const first = part(0x14), second = part(0x18);
-    return { name: first && second ? first + ' ' + second : first || second, surname: second };
+    // a missing second part: the first stands for the surname too
+    const second = part(e18);
+    if (want === 'surname' && second) return { name: undefined, surname: second };
+    const first = part(e14);
+    return { name: first && second ? first + ' ' + second : first || second, surname: second || first };
   }
 
-  const api = { formation, NAMED, build, memoryNames, personNames };
+  const api = { formation, NAMED, build, memoryNames, personNames, ordinal, upperChar, clean, braces };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTextBuilder = api;
 })(this);

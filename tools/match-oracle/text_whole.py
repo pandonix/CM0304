@@ -83,7 +83,9 @@ class TextRecorder(whole_js.Recorder):
         # P7-T2: the original's text builder on every record, at full time
         # (names and teams do not change during a match; <fm> may)
         try:
+            self.clubs = attach_clubs(self, m)
             text = text_lines(mc, m, h, n)
+            text['names'] = builder_names(mc, m)
         except Exception as e:                       # never lose the run for it
             text = {'error': f'{type(e).__name__}: {e}'[:300]}
         doc = {'format': 'wholejs-text-orig-1', 'save': a.save, 'id': a.id, 'restore': a.restore, 'match': m,
@@ -316,8 +318,10 @@ def _text_only(self, mc, m):
     scratch = mc.alloc(0x18 * max(1, len(orig['events'])))
     for k, hx in enumerate(orig['events']):
         mc.write(scratch + 0x18 * k, bytes.fromhex(hx))
+    clubs = attach_clubs(self, m)
     text = text_lines(mc, m, scratch, len(orig['events']))
-    doc = {'format': 'wholejs-text-kick-1', 'tick': mc.i32(m + 0xb0), 'text': text,
+    text['names'] = builder_names(mc, m)
+    doc = {'format': 'wholejs-text-kick-1', 'tick': mc.i32(m + 0xb0), 'text': text, 'clubs': clubs,
            'formation': formation_runs(mc, m),
            'seconds': round(time.time() - self.t_start, 1)}
     whole_js.dump_json(os.path.join(self.out, 'text-kick.json.gz'), doc)
@@ -325,6 +329,42 @@ def _text_only(self, mc, m):
 
 
 TextRecorder.text_only = _text_only
+
+
+def attach_clubs(rec, m):
+    """P7-T3: the two clubs' database records (+0x4a8 -> +0x1c) read from the
+    save's game_db.dat by the original table reader (text_clubs.py), so
+    008ecb60 can name the teams. After play only. [] when the archive has
+    no save database beside it (e.g. P6-N1 new matches)."""
+    import text_clubs
+    save_dir = os.path.dirname(os.path.abspath(rec.members))
+    if not os.path.exists(os.path.join(rec.members, 'game_db.dat')) or \
+            not os.path.exists(os.path.join(save_dir, 'comp_values.json')):
+        return []
+    out = [list(x) for x in text_clubs.attach(rec.rp, m, save_dir)]
+    out.append(['competition', text_clubs.attach_competition(rec.rp, m, save_dir)])
+    return out
+
+
+def builder_names(mc, m):
+    """P7-T3: what the original's formatter writes for <t> on each side and
+    for <c> (008ecb60 on a record of ours whose event text is the tag alone;
+    the event's text is put back after). The JS side takes these as the
+    names of the teams and the competition."""
+    import text_cases as TC
+    M = TC.Machine(mc, m)
+    counts = [mc.i16(M.event(i) + 0x10) if M.event(i) else 0 for i in range(0x2d8)]
+    eid, r = TC.pick_event(M, counts)
+    v = M.variant(r, 0)
+    keep = bytes(mc.read(v + 4, 0xc))
+    out = {}
+    import groups_text as G
+    for key, tag, side in (('team0', '<t>', 0), ('team1', '<t>', 1), ('comp', '<c>', 0)):
+        mc.write(v + 4, mc.read(TC.wtext(mc, tag), 0xc))
+        res = M.build(G.record(eid, {'s1': side, 'variant': 0}), 1)
+        out[key] = res[2][0] if isinstance(res, list) and res[0] else res
+    mc.write(v + 4, keep)
+    return out
 
 
 def whole_js_load(path):

@@ -1,10 +1,13 @@
 'use strict';
-// P7-T2: the text builder (008ecb60) and the formation text (00969b70)
-// against the original run in Unicorn at kick-off memory on every recorded
-// event of real matches (tools/match-oracle/text_whole.py --text-only; the
-// oracle output and the game's text stay under copy/). Records whose text
-// binds a team name are not compared: the oracle's club stand-ins carry no
-// name object, so the original faults there (counted as errors).
+// P7-T2 / P7-T3: the text builder (008ecb60, with the STRING markup pass
+// 0097c730 it runs on each line) and the formation text (00969b70) against
+// the original run in Unicorn, the oracle output and the game's text kept
+// under copy/:
+//  - at kick-off memory on every recorded event of real matches
+//    (tools/match-oracle/text_whole.py --text-only);
+//  - on the hand-made cases, the match's records with each report flag,
+//    and every variant of every event (tools/match-oracle/text_cases.py,
+//    our texts in groups_text.py; team names from the save's database).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -27,7 +30,21 @@ for (const d of runs) {
   });
 }
 
-test('text-builder: no oracle runs under copy/ (skipped)', { skip: runs.length > 0 }, () => {});
+const TC_DIR = path.join(ROOT, 'copy/p7t3/cases');
+const caseRuns = fs.existsSync(TC_DIR) ? fs.readdirSync(TC_DIR).filter(f => f.endsWith('.json.gz')) : [];
+let tcSpecs = null;
+for (const f of caseRuns) {
+  test(`008ecb60 / 00969b70 cases: ${f}`, () => {
+    const TC = require(path.join(ROOT, 'tools/match-oracle/text_cases.js'));
+    const W = require(path.join(ROOT, 'src/io/match-world.js'));
+    tcSpecs = tcSpecs || TC.specs();
+    const r = TC.check(W.readDoc(path.join(TC_DIR, f)), tcSpecs);
+    assert.ok(r.runs > 0, 'nothing compared');
+    assert.strictEqual(r.equal, r.runs, JSON.stringify(r.first).slice(0, 600));
+  });
+}
+
+test('text-builder: no oracle runs under copy/ (skipped)', { skip: runs.length + caseRuns.length > 0 }, () => {});
 
 // A page world (new-match.js buildDoc: two archives composed, unpack.js
 // handles at +0x788) names every person as the original's own kick-off of
