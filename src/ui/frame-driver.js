@@ -39,6 +39,23 @@
   const TICKS_PER_SECOND = 64;
   const S_FIRST_HALF = 0x40, S_SECOND_HALF = 0x80, S_FINISHED = 0x8000000;
 
+  // P4-W4: the period of play from MATCH +0x6c8 (008d2340): 0 Kick Off, 1
+  // Half Time, 2 First Half, 3 Second Half, 4..7 the same four in extra time,
+  // 8 Penalties, 9 Abandoned, 10 Full Time. 0x10 normal time and 0x20 extra
+  // time, each split by 0x1 (stopped: kick-off or half time) and 0x40 (first
+  // half); neither of them: 0x20000 clear is the shoot-out, else 0x4 set is
+  // abandoned, else full time. The header's period text (008d2390).
+  const GOAL_TYPES = new Set(['goal', 'penalty', 'own_goal']);
+  const incidentSide = x => (x.type === 'own_goal' ? 1 - x.team : x.team);
+  function periodCode(state) {
+    const f = state >>> 0;
+    const firstBit = (~(f >>> 6)) & 1;        // 1 when 0x40 is clear
+    if (f & 0x10) return f & 1 ? firstBit : firstBit | 2;
+    if (f & 0x20) return f & 1 ? firstBit | 4 : firstBit | 6;
+    if (!(f & 0x20000)) return 8;
+    return f & 4 ? 9 : 10;
+  }
+
   // Display height of a person from the byte the pitch controller reads
   // (0059ceb0): 1 -> 1.0, 0xfe -> 0, 0 or 0xff -> 0.5; other values keep the
   // last one (the controller leaves its double unchanged).
@@ -117,6 +134,11 @@
         const p = { id: 'p' + q.index, index: q.index, num: q.shirt, name: q.name || q.surname || String(q.shirt),
           surname: q.surname || q.name, pos: q.keeper ? 'GK' : '', rating: null, shots: 0, goals: 0, played: q.squad < 11, captain: false,
           uid: q.uid, fullName: !!q.fullName, nameSeed: q.nameSeed | 0, statsSlot: q.statsSlot == null ? -1 : q.statsSlot };
+        // P4-W5: the icon's name (surname, or the reversed initial when
+        // +0x784 is set: 00595770) and keeper colours, when recorded
+        const pn = doc.pitchNames && doc.pitchNames[q.index];
+        if (pn) p.pitchName = (p.fullName ? pn[1] : pn[0]) || null;
+        if (doc.iconKits) p.iconKeeper = !!doc.iconKits[q.index];
         people[q.index] = p;
         return p;
       });
@@ -200,6 +222,7 @@
       stats: [blank(), blank()],
       fixture: fixtureOf(),
       halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [], table: [], tableZones: {},
+      period: 0, etScore: null, pens: null,
       recorded: { source: doc.source, frames: F.length, check: doc.check, saveCheck: doc.saveCheck || null, events: hasEngine ? doc.events.length : 0 },
     };
 
@@ -240,6 +263,15 @@
     function sidelineFor(tick) {
       while (sidelineAt + 1 < sideline.length && sideline[sidelineAt + 1][0] <= tick) sidelineAt++;
       return sidelineAt >= 0 ? sideline[sidelineAt][1] : [];
+    }
+    // P4-W5: the referee's last call as of a tick ([call tick, kind], from
+    // doc.refCalls rows [tick, call tick, kind]); the pitch raises the
+    // offside flag from it (0059d9f0, renderer.js).
+    const RC = doc.refCalls || [];
+    function refCallAt(tick) {
+      let lo = 0, hi = RC.length - 1, at = -1;
+      while (lo <= hi) { const mid = (lo + hi) >> 1; if (RC[mid][0] <= tick) { at = mid; lo = mid + 1; } else hi = mid - 1; }
+      return at >= 0 ? [RC[at][1], RC[at][2]] : null;
     }
     // Squad members who have left the pitch (substituted, sent off): the
     // icon list holds the whole squad (00595770), so they stay drawn where
@@ -355,8 +387,22 @@
       else if (i === 0) say('EVENT_KICK_OFF', 0, { t: teams[0].name });
       showAttendance(state);
       const half = state & S_SECOND_HALF ? 2 : state & S_FIRST_HALF ? 1 : st.half;
-      if (half === 2 && st.half === 1) { st.halfTimeScore = st.score.slice(); if (!hasEngine) say('EVENT_HALF_TIME_WHISTLE', 0, {}); }
+      if (half === 2 && st.half === 1 && !st.halfTimeScore) { st.halfTimeScore = st.score.slice(); if (!hasEngine) say('EVENT_HALF_TIME_WHISTLE', 0, {}); }
       st.half = half;
+      // P4-W4: the period (008d2340). From the extra-time kick-off on,
+      // MATCH_STATS +0x6e / +0x74 hold the running score with the extra-time
+      // goals (set to the score at 90 at the ET kick-off; +0x6c / +0x72, the
+      // frame's score, stay at the 90-minute score): counted here from the
+      // goal records (goal, penalty, own goal for the other side). From the
+      // shoot-out on, +0x6f / +0x75: the shoot-out goals of each side (0 when
+      // it starts). Both seen in the engine's MATCH_STATS over whole matches
+      // (222-450 extra time, Arsenal-2826 extra time and a shoot-out).
+      const period = periodCode(state);
+      if (period >= 4 && period <= 7 && !st.etScore) st.etScore = [0, 0];
+      if (st.etScore) st.etScore = [0, 1].map(s => st.incidents.filter(x => incidentSide(x) === s && GOAL_TYPES.has(x.type)).length);
+      if (period === 8 && !st.pens) st.pens = [0, 0];
+      if (st.pens) st.pens = [0, 1].map(s => st.incidents.filter(x => x.type === 'shootout_scored' && x.team === s).length);
+      st.period = period;
       for (let s = 0; s < 2; s++) {
         const g = row[3 + s];
         while (st.score[s] < g) {
@@ -369,6 +415,15 @@
           }
         }
       }
+      // P4-W4: the score box (0059a880 'hgls' / 'agls') reads MATCH_TEAM
+      // +0x4ac, which is the frame's +0x6c / +0x72 in normal time but goes
+      // back down when a goal is ruled out (Juventus-20221230-2212, ticks
+      // 26150 -> 26174) and counts the extra-time goals (+0x6e / +0x74)
+      // from the extra-time kick-off on. score90: +0x6c / +0x72 itself (the
+      // half-time line's "FT").
+      st.score90 = [row[3], row[4]];
+      if (st.etScore) st.score = st.etScore.slice();
+      else for (let s = 0; s < 2; s++) if (st.score[s] > row[3 + s]) st.score[s] = row[3 + s];
       if ((state & S_FINISHED || i === F.length - 1) && !st.finished) {
         st.finished = true; st.running = false;
         if (hasEngine) {
@@ -469,8 +524,10 @@
       incAt = 0; pacer.restart();
       lifts.fill(null);
       bar.reset(); barJump = true; keyDone = null; stretch = null;
+      rpl = null; viewer = null; replayedTo = null;
       Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50], last5Label: null,
-        stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [] });
+        stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [],
+        period: 0, etScore: null, pens: null });
       if (DF) st.fixture.attendance = null;
       st.report.length = 0;
       emit('rewind', info || {});
@@ -729,6 +786,8 @@
       if (settledTo() < cur) return stretch ? stretch.view : pacer.view;
       syncStretch(stretch);
       if (!stretch || stretchDone(now)) {
+        // 0059dce0: at a stretch's end a goal may be replayed first
+        if (stretch && goalReplay(now)) return PC.VIEW.PITCH;
         askSession(F[cur][0]);
         // 0059c1d0: the bar at once, and the update right away
         barUpdate(stretch.view, now);
@@ -767,7 +826,7 @@
     const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt: loggedView, busy: () => !!(busy && busy()), quiet: quietNow,
       update: updateBegins, held: null, bar: null, stretch: null, waiting: null };
     function paced(now) {
-      if (st.finished) return;
+      if (st.finished || rpl) return;     // a replay holds the live match (P4-W6)
       start();
       const on = barActive();
       io.held = on ? () => stretchWaiting() || bar.held(barCtx(PC.VIEW.COMMENTARY)) : null;
@@ -778,6 +837,108 @@
       drawTo = cur;
       st.view = pacer.view;
       if (n) emit('tick', st);
+    }
+
+    // ------------------------------------------------------ replays ---
+    // P4-W6 (docs/render-notes.md §14). The original replays by
+    // re-simulating a copy of the match from a saved state (0059a610); the
+    // page has every frame the engine played, so a replay shows those
+    // frames again. One replay at a time: rpl = { kind 'goal' (in-match,
+    // 005963d0) or 'viewer', from, to, slow, i (frame index shown),
+    // speedId (+0x2e10), due (timer) }. While it plays the live match does
+    // not step (the controller's shown match +0x30 is the replay's).
+    const RPL = () => (typeof module !== 'undefined' && module.exports ? require('./replay.js') : root.CMReplay);
+    // Replays are off until the screen sets its Options choice (setReplays;
+    // the original's default is Yes, replay.js DEFAULTS), so a driver run
+    // on its own (tests) plays the match through.
+    let rpl = null, viewer = null, replayedTo = null, replaysOn = false, barSpeedId = 3;
+    // first frame index with tick >= t (frames are in tick order)
+    function indexOfTick(t) {
+      let a = 0, b = F.length;
+      while (a < b) { const m = (a + b) >> 1; if (F[m][0] < t) a = m + 1; else b = m; }
+      return Math.min(a, F.length - 1);
+    }
+    function startReplay(w, kind) {
+      if (!F.length || w.from < 0) return false;
+      const i = indexOfTick(w.from);
+      const to = w.to < 0 ? F[Math.min(cur, F.length - 1)][0] : w.to;
+      rpl = { kind, from: w.from, to, slow: kind === 'goal' ? w.slow : -1, i, speedId: barSpeedId, due: null };
+      replayedTo = F[i][0];
+      emit('replay', { on: true, kind, from: w.from, to, index: viewer ? viewer.index : -1, list: viewer ? viewer.list : -1 });
+      return true;
+    }
+    // 0059dce0 -> 00596370 -> 0059a610 with the highlight's replay window
+    function goalReplay(now) {
+      const inc = stretch && stretch.inc;
+      const R = RPL();
+      if (!R || !R.replayWanted(inc, { tick: F[cur][0], replays: replaysOn, replayedTo })) return false;
+      if (decisionLog) decisionLog.push(['r', F[cur][0], inc.replay[0], inc.replay[1], inc.replay[2]]);
+      return startReplay(R.goalWindow(inc), 'goal');
+    }
+    // 0059b3b0 (an in-match replay is over or exited): back to the live
+    // match, the bar speed to 3; the session is asked again at the next
+    // update. 0059be70 (the viewer exited or its run is over).
+    function endReplay(exit) {
+      if (!rpl) return;
+      const kind = rpl.kind;
+      rpl = null;
+      if (kind === 'goal') { barSpeedId = 3; pacer.setPitchSpeed(barSpeedId); stretch = null; pacer.restart(); }
+      else if (exit || !viewer || viewer.next === -1) viewer = null;
+      else { viewerPlay(viewer.next, viewer.list, true); return; }
+      emit('replay', { on: false, kind, exit: !!exit });
+    }
+    // One update of the replay at real time now (the screen's animation
+    // frame): the 2D view, one tick per T x 0.125 ms (0059a610 sets view
+    // 1; 00595d50 T by +0x2e10). An in-match replay only runs while the
+    // match does (paused, it waits) and slows at its slow tick (0059dce0).
+    function runReplay(now) {
+      if (!rpl) return false;
+      if (rpl.kind === 'goal' && !st.running) { rpl.due = null; return false; }
+      const R = RPL();
+      const period = () => PC.pitchTickMs(rpl.speedId);
+      if (rpl.due == null) { rpl.due = now + period(); return true; }
+      if (now - rpl.due > 250) rpl.due = now;     // a late frame does not burst
+      while (rpl && now >= rpl.due) {
+        const t = F[rpl.i][0];
+        if (t >= rpl.to || rpl.i + 1 > Math.min(cur, F.length - 1)) { endReplay(false); return true; }
+        rpl.i++;
+        const nt = F[rpl.i][0];
+        replayedTo = nt;
+        if (rpl.kind === 'goal') rpl.speedId = R.replaySpeedAt(nt, rpl.slow, rpl.speedId);
+        rpl.due += period();
+      }
+      return true;
+    }
+    // 0059bc90 (index, list, 0, run) for the viewer; index -1 with run:
+    // the first of the list. The run's next is found when a highlight starts.
+    function viewerPlay(index, list, run) {
+      const R = RPL(), L = (hasLists() ? sessionLists()[list] : null) || [];
+      let next = -1;
+      if (run) {
+        if (index === -1) index = R.viewerIndex(L, list, 0, true);
+        if (index === -1) return false;
+        next = R.viewerIndex(L, list, index + 1, true);
+      }
+      if (index < 0 || index >= L.length) return false;
+      viewer = { list, index, next };
+      rpl = null;
+      return startReplay(R.viewerWindow(L[index], false), 'viewer');
+    }
+    // The highlights bar's buttons (005a2700): Replay plays the current
+    // one again (an in-match replay: 0059bc70, the same window); Next and
+    // Previous the next top play highlight either way (00597aa0); nothing
+    // when there is none.
+    function viewerStep(dir) {
+      if (!viewer) return false;
+      const R = RPL(), L = sessionLists()[viewer.list] || [];
+      if (dir === 0) return viewerPlay(viewer.index, viewer.list, viewer.next !== -1);
+      const i = R.viewerIndex(L, viewer.list, viewer.index + dir, dir > 0);
+      return i === -1 ? false : viewerPlay(i, viewer.list, viewer.next !== -1);
+    }
+    function viewerHas(dir) {
+      if (!viewer) return false;
+      const L = sessionLists()[viewer.list] || [];
+      return RPL().viewerIndex(L, viewer.list, viewer.index + dir, dir > 0) !== -1;
     }
 
     // opts.rate (match seconds per real second) keeps a fixed rate for QA.
@@ -808,6 +969,29 @@
       pause() { st.running = false; emit('state', st); },
       toggle() { st.running ? api.pause() : api.play(); },
       setSpeed(x) { st.speed = x; pacer.setSpeed(x); emit('state', st); },
+      // P4-W6: Options > Replays (+0x2d85), the replays and the viewer
+      setReplays(on) { replaysOn = !!on; },
+      replay: {
+        run(now) { return runReplay(now == null ? nowMs() : now); },
+        get active() { return rpl ? rpl.kind : null; },
+        get state() { return rpl ? Object.assign({}, rpl, { tick: F[rpl.i][0] }) : null; },
+        get viewer() { return viewer ? Object.assign({}, viewer) : null; },
+        // the in-match replay again (0059bc70) or the viewer's current one
+        again() {
+          if (viewer) return viewerStep(0);
+          if (rpl && rpl.kind === 'goal') { const w = { from: rpl.from, to: rpl.to, slow: rpl.slow }; rpl = null; return startReplay(w, 'goal'); }
+          return false;
+        },
+        next: () => viewerStep(1), previous: () => viewerStep(-1),
+        hasNext: () => viewerHas(1), hasPrevious: () => viewerHas(-1),
+        // the report's View Highlights (005a9b40 'vwah'): list 4 goals, 2 key, 1 extended
+        view: list => viewerPlay(-1, list, true),
+        exit() { if (rpl || viewer) { if (!rpl) { viewer = null; emit('replay', { on: false, kind: 'viewer', exit: true }); } else endReplay(true); } },
+        // the bar's speed popup (+0x2e10, 'speh'); also the live 2D speed
+        setSpeed(id) { barSpeedId = id | 0 || 3; if (rpl) rpl.speedId = barSpeedId; pacer.setPitchSpeed(barSpeedId); },
+        get speed() { return rpl ? rpl.speedId : barSpeedId; },
+        get replayedTo() { return replayedTo; },
+      },
       setMode(m) { st.mode = m; keyDone = null; stretch = null; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
       // Pacing (pacing.js): the screen gives the commentary level of an
       // event (highlights), whether the bar is busy (the hold), and tells
@@ -864,7 +1048,7 @@
       // (another view, a seek, no pacing) is frame().
       smoothFrame(now) {
         const f = api.frame();
-        if (!f || drawFrom == null || drawTo !== cur || drawFrom === cur || drawFrom >= F.length || pacer.view !== PC.VIEW.PITCH) return f;
+        if (!f || rpl || drawFrom == null || drawTo !== cur || drawFrom === cur || drawFrom >= F.length || pacer.view !== PC.VIEW.PITCH) return f;
         const k = PC.lerp(0, 1, pacer.between(now == null ? nowMs() : now));
         const a = F[drawFrom], b = F[cur];
         const at = (p, j) => {
@@ -884,7 +1068,24 @@
       frame() {
         if (!F.length) return null;
         start();
-        const i = cur;
+        // P4-W6: while a replay plays the screen shows the replay's frame
+        if (rpl) return Object.assign(frameOf(rpl.i), { event: 'replay', replay: rpl.kind });
+        return frameOf(cur);
+      },
+    };
+    // P4-W6: the score box for a replayed frame, by P4-W4's rule in step
+    // (MATCH_TEAM +0x4ac): the frame's +0x6c / +0x72 in normal time (it
+    // goes down when a goal is ruled out); from the extra-time kick-off on,
+    // the goal incidents up to the frame's tick.
+    function boxScore(row) {
+      const pc = periodCode(row[2] >>> 0);
+      if ((pc >= 4 && pc <= 9) || (pc === 10 && st.etScore)) {
+        return [0, 1].map(s => st.incidents.filter(x => incidentSide(x) === s && GOAL_TYPES.has(x.type) && (x.step == null || x.step <= row[0])).length);
+      }
+      return [row[3], row[4]];
+    }
+    // The frame at index i (the people on the pitch as of the frame shown).
+    function frameOf(i) {
         const row = F[i];
         const players = [];
         for (let k = 0; k < 22; k++) players.push(owners[k] >= 0 ? person(i, k) : null);
@@ -901,13 +1102,16 @@
           const s = teams[0].squad.includes(p) ? 0 : 1;
           side.push({ kind: 'sub', side: s, slot: teams[s].squad.indexOf(p), x, y, heading: h, lift: liftOf(b), gone: true });
         }
+        const state = row[2] >>> 0;
         return {
           t: Math.trunc(frameAt(i, 1) * 3 / 2), tick: row[0], players,
           ball: { x: row[7], y: row[8], z: row[9] }, holder: row[6],
-          officials, sideline: side, upSide: row[5],
+          officials, sideline: side, upSide: row[5], refCall: refCallAt(row[0]),
+          // P4-W6: what the header shows of a replayed frame
+          score: boxScore(row), time: row[1] * 60 / CLOCK_PER_MINUTE,
+          half: state & S_SECOND_HALF ? 2 : state & S_FIRST_HALF ? 1 : 0,
         };
-      },
-    };
+    }
     return api;
   }
 
@@ -920,7 +1124,7 @@
     return o;
   }
 
-  const api = { create, renderOptions, liftOf, condition, cardFlags, teamStats, zonesOf, TICKS_PER_SECOND };
+  const api = { create, renderOptions, liftOf, condition, cardFlags, teamStats, zonesOf, periodCode, TICKS_PER_SECOND };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMFrameDriver = api;
 })(this);

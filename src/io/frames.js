@@ -68,6 +68,19 @@ function label(m, p, tick) {
   return 1;
 }
 
+// 00595770's keeper colours for one team's icon list (MATCH_TEAM +0x44c
+// order; null for an entry it skips): see recorder's iconKits.
+function keeperIcons(list) {
+  let keepers = 0;
+  return list.map((q, k) => {
+    if (!q) return false;
+    const on = q.status === 1;
+    const gk = !!((q.keeperFlag && (on || q.b68 !== 0)) || (k > 10 && !on && keepers < 2 && q.attr0 === 0x14));
+    if (gk) keepers = (keepers + 1) & 0xff;
+    return gk;
+  });
+}
+
 // MATCH_BALL::point_at(tick) as the pitch controller asks it: with a holder
 // his position (the ball at his feet unless +0x8ad is set), else the path.
 function ballAt(m, mt, tick) {
@@ -136,6 +149,45 @@ function recorder(m, mt, opts) {
   const doctors = [m.u32(mt + 0x80), m.u32(mt + 0x84)];
   const physios = teamsPtr.map(t => m.u32(t + 0x448));
 
+  // P4-W5, for the 2D pitch (session-only fields):
+  // pitchNames[person] = [surname, reversed initial]: the icon list
+  // (00595770) names a person by 008c5730 ("surname", the string at +0x798)
+  // when his +0x784 is clear and by 008c5800 ("reversed_initial", +0x7a4,
+  // e.g. "Surname, I") when it is set (a team-mate has the same surname).
+  // Both ask the name object at +0x788 when there is one; the save's copies
+  // at +0x798 / +0x7a4 are read here.
+  const wide = a => {
+    const node = m.u32(a + 4), s = node ? m.u32(node + 8) : 0;
+    let out = '';
+    for (let i = 0; s && i < 64; i++) { const c = m.u16(s + 2 * i); if (!c) break; out += String.fromCharCode(c); }
+    return out;
+  };
+  const pitchNames = persons.map(p => [wide(p + 0x798), wide(p + 0x7a4)]);
+  // iconKits[person] = 1 when his icon takes the keeper's colours, as
+  // 00595770 decides when it builds the icon list (when the 2D pitch is
+  // first attached, 00598950 -> 00597940; read here at kick-off). Per team,
+  // over MATCH_TEAM +0x44c (count +0x528), skipping +0xc == -1: keeper
+  // flag +0x882 bit 0 and on the pitch (+0x8a6 == 1) or +0xb68 set; or,
+  // from squad index 11 on and not on the pitch, while fewer than two of
+  // the team's icons have keeper colours, attribute 0 (effective_attribute
+  // 008f8800 with flags 0: indices below 12 are the raw byte +0x7bc) == 20.
+  const iconKits = persons.map(() => 0);
+  teamsPtr.forEach(t => {
+    const list = [];
+    for (let k = 0; k < m.u8(t + 0x528); k++) {
+      const p = m.u32(t + 0x44c + 4 * k);
+      if (!p || m.i32(p + 0xc) === -1) { list.push(null); continue; }
+      list.push({ p, keeperFlag: m.u8(p + 0x882) & 1, status: m.u8(p + 0x8a6), b68: m.u32(p + 0xb68), attr0: m.i8(p + 0x7bc) });
+    }
+    keeperIcons(list).forEach((gk, k) => { if (gk && indexOf.has(list[k].p)) iconKits[indexOf.get(list[k].p)] = 1; });
+  });
+  // refCalls: [tick, call tick, kind] whenever the referee's (MATCH +0x78)
+  // last call changes: +0x9c the tick it was noted (008c6d20), +0x90 its
+  // kind (0x200 offside). The controller raises the offside flag from them
+  // (0059d9f0).
+  const refCalls = [];
+  let lastCall = null;
+
   const frames = [], lineup = [], sideline = [];
   const events = [], teamRows = [], playerRows = [], incidentRows = [], zoneRows = [], gone = [];
   const handler = mt + HANDLER;
@@ -168,6 +220,7 @@ function recorder(m, mt, opts) {
     teamStats: teamRows, playerStats: playerRows, playerStatsBase: 0x0c, statsSlots: statsSlots(),
     incidents: incidentRows, zones: zoneRows, gone, playerOfMatch: null,
     fixture: fixtureOf(), possession: possRows, captains: captainRows,
+    pitchNames, iconKits, refCalls,
     saveCheck: null,
     seconds: 0,
   };
@@ -322,6 +375,11 @@ function recorder(m, mt, opts) {
     // (0059a470, 0059a880, 00598b10)
     const poss = m.i32(mt + 0x427a4);
     if (poss !== lastPoss) { lastPoss = poss; possRows.push([tick, poss]); }
+    const ref = officials[0];
+    if (ref) {
+      const call = [m.i32(ref + 0x9c), m.i32(ref + 0x90)];
+      if (!lastCall || call[0] !== lastCall[0] || call[1] !== lastCall[1]) { lastCall = call; refCalls.push([tick, call[0], call[1]]); }
+    }
     syncEvents();
     syncStats(tick);
     syncGone(tick, at, ptrs);
@@ -392,7 +450,7 @@ function recorder(m, mt, opts) {
   // only ever appended, except commentary rows, which syncEvents replaces;
   // so a mark keeps the row counts, the commentary list itself (shallow),
   // the last rows compared against and the fields finish() sets.
-  const APPEND = { frames, lineup, sideline, teamRows, playerRows, incidentRows, zoneRows, gone, possRows, captainRows };
+  const APPEND = { frames, lineup, sideline, teamRows, playerRows, incidentRows, zoneRows, gone, possRows, captainRows, refCalls };
   const HEAD = ['result', 'check', 'statsSlots', 'commentaryColours', 'playerOfMatch', 'saveCheck', 'seconds'];
   function mark() {
     const lens = {};
@@ -400,7 +458,7 @@ function recorder(m, mt, opts) {
     const head = {};
     for (const k of HEAD) head[k] = doc[k];
     return { lens, events: events.slice(), lastTeam: lastTeam.slice(), lastPlayers: lastPlayers.map(a => a.slice()),
-      lastInc, lastGone, evSeen, lastTick, sideKey, owners: owners.slice(), head, lastPoss, lastCaptain: lastCaptain.slice(),
+      lastInc, lastGone, evSeen, lastTick, sideKey, owners: owners.slice(), head, lastPoss, lastCaptain: lastCaptain.slice(), lastCall,
       slots: teams.map(t => t.squad.map(q => q.statsSlot)) };
   }
   function rewind(mk) {
@@ -409,7 +467,7 @@ function recorder(m, mt, opts) {
     for (const r of mk.events) events.push(r);
     for (let s = 0; s < 2; s++) { lastTeam[s] = mk.lastTeam[s]; lastPlayers[s] = mk.lastPlayers[s].slice(); }
     lastInc = mk.lastInc; lastGone = mk.lastGone; evSeen = mk.evSeen; lastTick = mk.lastTick; sideKey = mk.sideKey;
-    lastPoss = mk.lastPoss; lastCaptain[0] = mk.lastCaptain[0]; lastCaptain[1] = mk.lastCaptain[1];
+    lastPoss = mk.lastPoss; lastCaptain[0] = mk.lastCaptain[0]; lastCaptain[1] = mk.lastCaptain[1]; lastCall = mk.lastCall;
     for (let i = 0; i < owners.length; i++) owners[i] = mk.owners[i];
     for (const k of HEAD) doc[k] = mk.head[k];
     teams.forEach((t, s) => t.squad.forEach((q, j) => { q.statsSlot = mk.slots[s][j]; }));
@@ -493,5 +551,5 @@ function saveCheck(doc, packed, meta) {
     saveScore: rec.score.ft, playerOfMatch: rec.player_of_match };
 }
 
-module.exports = { recorder, result, checkAgainst, compareStats, saveCheck, position, label, ballAt,
+module.exports = { recorder, result, checkAgainst, compareStats, saveCheck, position, label, ballAt, keeperIcons,
   FRAME_FIELDS, PERSON_FIELDS, EVENT_FIELDS, EVENT_TABLE_LABEL };

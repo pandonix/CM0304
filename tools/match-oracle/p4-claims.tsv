@@ -18,3 +18,31 @@ ROW_KEYS	src/ui/engine-driver.js	P4-W2	add possession, captains
 SESSION_ONLY	tools/match-oracle/js_frames.js	P4-W2	add fixture, possession, captains
 t()	src/ui/text-zh.js	P4-W2	<%string#n> for n > 1; fixture keys
 buildPossession: refs	src/ui/match-screen.js	P4-W2	keep the label element in ui.refs (poss:label) for the full-time "Possession" text
+openOptions	src/ui/match-screen.js	P4-W6	Options menu built as 0059ef80: Replays / Speed / Highlights submenus, Save greyed
+onKey: +/- and V	src/ui/match-screen.js	P4-W6	speed keys step the five Options speeds
+create: settings (new)	src/ui/match-screen.js	P4-W6	watch mode, speed, replays from localStorage (session 005b1ce0 / registry)
+buildHighlightsBar/exitHighlights/showExitButton/showHighlightsBar	src/ui/match-screen.js	P4-W6	highlights bar, in-match replay, post-match viewer
+drawPitchFrame/markMoment/replayCommentary	src/ui/match-screen.js	P4-W6	in-match goal replay frames (event 'replay' -> R icon drawn by P4-W5's renderer)
+selectPanel: 2D tab grey between highlights	src/ui/match-screen.js	P4-W6	tab disabled state for hilg (view 2/3 outside Full Match)
+update: score box lines (hgls/agls)	src/ui/match-screen.js	P4-W6	score before the goal while a replay plays (2 lines only; header minute etc. stay P4-W4's)
+report panel: View Highlights button	src/ui/panels.js	P4-W6	button under the report list (005a95d0)
+api: replay hooks (new)	src/ui/frame-driver.js	P4-W6	replay window from the session list; hold live play during an in-match replay
+note to P4-W5	src/render/	P4-W6	R icon: frames carry event 'replay' during in-match and viewer replays (renderer.js already maps it to the 'replay' icon); W6 does not edit src/render
+update: header (mttm half/min)	src/ui/match-screen.js	P4-W4	period text by 008d2340/008d2390, minute trunc(+0xac x rate / 480) (the mttm block only)
+paintCommentary/paintOverviewBanner/stepCommentary + flashCommentary (new)	src/ui/match-screen.js	P4-W4	goal bar flash 005972a0 (fg/bg swap every 100 ms while the line's event has events.cfg byte +3)
+overview: incidents and half-time line	src/ui/panels.js	P4-W4	hfts label (005a2d00/005a4ff0): skin selc colour, under the rows, HT/FT/ET/pens text
+step/reset: period, scores at 90 and pens	src/ui/frame-driver.js	P4-W4	st.period (008d2340), st.etScore, st.pens (MATCH_STATS +0x6e/+0x74, +0x6f/+0x75); st.score follows MATCH_TEAM +0x4ac (down for a ruled-out goal, extra-time goals), st.score90; halfTimeScore set once
+ORIGINAL_KEYS / ALIAS	src/ui/text-zh.js	P4-W4	period keys of 008d2390, HT line keys of 005a4ff0
+recorder: refCalls, pitchNames, iconKits rows (new)	src/io/frames.js	P4-W5	referee call tick/kind (MATCH +0x78 +0x9c/+0x90), pitch name form (+0x784: +0x798 surname / +0x7a4), icon keeper kit (00595770); session-only
+SESSION_ONLY	tools/match-oracle/js_frames.js	P4-W5	add refCalls, pitchNames, iconKits (one line)
+frame(): refCall; people pitchName/iconKeeper	src/ui/frame-driver.js	P4-W5	frame carries the referee call as of the tick; people get the pitch name and icon kit from the new rows
+renderTeams: names and keeper kits	src/ui/match-screen.js	P4-W5	icon name surname / reversed initial (00595770 -> 008c5730/008c5800); keeper kit per person (00595770)
+lineShown: card icon cue (1 line)	src/ui/match-screen.js	P4-W5	renderer.cue on a line with <Y>/<R> (0059a880, 008ec820/008ec9c0)
+format: line.card	src/ui/commentary.js	P4-W5	each line records its <Y>/<R> tag (Y first) for the pitch icon; no colour change
+ORIGINAL_KEYS.push (new line after the array)	src/ui/text-zh.js	P4-W6	viewing keys appended in a separate statement; the array itself stays P4-W4's
+ROW_KEYS	src/ui/engine-driver.js	P4-W5	add refCalls
+create: returned api (renderer getter, 1 line)	src/ui/match-screen.js	P4-W5	renderer: () => ui.renderer, for the page tests
+silent + eventByte (new)	src/ui/commentary.js	P4-W4	read the '=' numbers from 'fields' or the page's 'bytes' (silent events, byte +3 were never seen in the page)
+keyOf / setBar format flag3	src/ui/match-screen.js	P4-W4	CM.eventByte(def, 3) instead of def.fields[3] (one line each)
+§3, §6, §8 lines; §12 (new)	docs/ui-notes.md	P4-W4	goal flash done, hfts colour = selc; overview/header/bar rules (§11 is P4-W6's)
+test: commentary colours (card field)	src/test/ui.test.js	P4-W5	expected line gains card: 'yellow'

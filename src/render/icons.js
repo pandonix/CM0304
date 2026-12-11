@@ -170,20 +170,36 @@
     return d;
   }
 
-  // Name under the dot (009cc0a0, 009cc990): size 9, top at dot box bottom
-  // + 2, centred. Flag 2 yellow, 4 red, otherwise white with a dark edge as in
-  // the reference screenshots.
+  // Name under the dot (PERSON_ICON draw 009db5c0, 4.1.5): shown with icon
+  // flag 1. The font is the skin's (flags 0x204, 009d2000) one size smaller;
+  // its colour is the skin's, yellow (00d45528) with flag 2, red (00d45514)
+  // with flag 4; the second colour is black (00d454f8). The text box is the
+  // text's width + 2 by its height + 2, left at x - trunc(w / 2) - 1 and top
+  // at the dot box's bottom + 2 (box / 2 + y + 2), the text left-aligned
+  // and centred in height (align flags 6). STRING draw 009780c0 paints a
+  // text with a second colour that differs from the first (00977810) nine
+  // times: the eight 1-pixel offsets around it in the second colour, then
+  // the text itself; so the name has a 1-pixel black edge all round.
+  const LABEL_SIZE = 9;
+  function labelBox(ctx, x, top, name) {
+    const w = Math.ceil(ctx.measureText(name).width);
+    return { x: x - idiv(w, 2) - 1, y: top, w: w + 2, h: LABEL_SIZE + 2 };
+  }
   function drawName(ctx, x, top, name, label, family) {
-    const colour = (label & 4) ? COLOURS.labelRed : (label & 2) ? COLOURS.labelYellow : COLOURS.white;
+    const colour = (label & 2) ? COLOURS.labelYellow : (label & 4) ? COLOURS.labelRed : COLOURS.white;
     ctx.save();
-    ctx.font = `bold 9px ${family}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.lineJoin = 'round'; ctx.lineWidth = 2.5;
-    ctx.strokeStyle = css(COLOURS.black);
-    ctx.strokeText(name, x, top);
+    ctx.font = `bold ${LABEL_SIZE}px ${family}`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    const b = labelBox(ctx, x, top, name);
+    const tx = b.x, ty = b.y + 1;
+    ctx.fillStyle = css(COLOURS.black);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) if (dx || dy) ctx.fillText(name, tx + dx, ty + dy);
+    }
     ctx.fillStyle = css(colour);
-    ctx.fillText(name, x, top);
+    ctx.fillText(name, tx, ty);
     ctx.restore();
+    return b;
   }
 
   // BALL_ICON::vf4 (009e82f0): shadow disc at the offset, then the ball.
@@ -202,9 +218,58 @@
     return { x: L.W - L.insetR - w - 17, y: L.H - L.insetB - h - 17 };
   }
 
+  // The event icon slot of PITCH_WITH_PLAYERS (4.1.5): one image at a time
+  // (+0xb74), a state (+0xb88), a 500 ms timer (+0xb78, set in the widget
+  // ctor 009d8200) and the alpha it is drawn with (+0xb94, 009d8900).
+  //   set (009d8670): a new image, the timer restarted, alpha 0, the state
+  //     given: 1 for a card or the offside flag (0059a880, 0059d9f0), 6 for
+  //     the replay "R" (the 'ispl' property on, 009d89b0);
+  //   the 'ispl' property off sets state 3 without touching the timer;
+  //   each update (009d7990), with f = (now - timer start) / 500:
+  //     1, 2, 6 fade in, alpha trunc(f * 255); past f = 1 the timer restarts
+  //       and 1 -> 5, 2 -> 4, 6 -> 7 (alpha 255);
+  //     3, 7 fade out, alpha trunc((1 - f) * 255); below 0 the timer
+  //       restarts and 3 -> 0 (gone), 7 -> 6 (alpha 0): the replay R blinks;
+  //     5 holds at 255 until f > 5 (2.5 s, constant 5.0 at 0xbecc58), then 3;
+  //     4 and anything else: 255.
+  // The draw (009d8900) paints the image with that alpha and drops it once
+  // the state is 0. Callers only start a card or the flag while the state is
+  // 0 (+0xb88 == 0), so neither replaces the other or the R.
+  const ICON_PERIOD = 500;
+  const ICON = Object.freeze({ NONE: 0, SHOW: 1, FADE_OUT: 3, HOLD: 5, BLINK_IN: 6, BLINK_OUT: 7 });
+  function iconSet(kind, state, now) { return { kind, state, start: now, alpha: 0 }; }
+  function iconStep(s, now) {
+    if (!s || !s.kind) return s;
+    const f = (now - s.start) / ICON_PERIOD;
+    switch (s.state) {
+      case 1: case 2: case 6:
+        if (f > 1) {
+          s.start = now;
+          s.state = s.state === 1 ? 5 : s.state === 2 ? 4 : 7;
+          s.alpha = 255;
+        } else s.alpha = trunc(f * 255);
+        break;
+      case 3: case 7:
+        if (1 - f < 0) {
+          s.start = now;
+          s.state = s.state === 3 ? 0 : 6;
+          s.alpha = 0;
+        } else s.alpha = trunc((1 - f) * 255);
+        break;
+      case 5:
+        s.alpha = 255;
+        if (f > 5) { s.state = 3; s.start = now; }
+        break;
+      default:
+        s.alpha = 255;
+    }
+    return s;
+  }
+
   const api = { COLOURS, KIT, DEFAULT_OFFICIALS, MEDICAL, LIFT_DEFAULT, sizeLevel, playerDot,
     playerShadowOffset, ballZ, ballLevel, ballShadowOffset, ballRadius, headingMarks,
-    drawPerson, drawName, drawBall, eventIconPos, squadKit, PALETTE, near };
+    drawPerson, drawName, labelBox, LABEL_SIZE, drawBall, eventIconPos, squadKit, PALETTE, near,
+    ICON_PERIOD, ICON, iconSet, iconStep };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMRenderIcons = api;
 })(this);

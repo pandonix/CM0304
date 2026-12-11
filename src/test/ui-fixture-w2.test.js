@@ -202,7 +202,9 @@ test('the page: fixture box, possession bar, captain, bottom buttons on 12 match
       });
       await page.screenshot({ path: path.join(shots, name + '-overview.png') });
       // the ratings panel, with the captain marked
-      await page.evaluate(() => window.cmMatch.screen.selectPanel('bmts'));
+      // P4-W6: the screen follows the controller's view (the 2D pitch comes
+      // up for a highlight, 00596cb0): pause so the ratings stay chosen
+      await page.evaluate(() => { window.cmMatch.driver.pause(); window.cmMatch.screen.selectPanel('bmts'); });
       await page.waitForTimeout(400);
       const ratings = await page.evaluate(() => document.body.innerText);
       await page.screenshot({ path: path.join(shots, name + '-ratings.png') });

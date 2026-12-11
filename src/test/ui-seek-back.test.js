@@ -294,7 +294,9 @@ test('the page: the original\'s controls, the dev time slider back and forth, th
       await page.click('[data-id="opts"] button');
       ctl.menu = await page.evaluate(() => [...document.querySelectorAll('.cm-menu .cm-menu-item')].map(b => b.textContent));
       await page.screenshot({ path: path.join(shots, 'ui3-01-options.png') });
-      await page.click('.cm-menu .cm-menu-item >> nth=0');            // Speed: Fast
+      // P4-W6: Options has submenus (0059ef80): Speed > Fast is 3.0
+      await page.hover('[data-item="speed"]');
+      await page.click('[data-item="speed:fast"]');
       ctl.speedFast = await page.evaluate(() => window.cmMatch.driver.state.speed);
       await page.keyboard.press('-');
       await page.keyboard.press('-');
@@ -302,7 +304,8 @@ test('the page: the original\'s controls, the dev time slider back and forth, th
       await page.keyboard.press('=');
       ctl.speedNormal = await page.evaluate(() => window.cmMatch.driver.state.speed);
       await page.click('[data-id="opts"] button');
-      await page.click('.cm-menu .cm-menu-item >> nth=5');            // Highlights: Key
+      await page.hover('[data-item="mode"]');
+      await page.click('[data-item="mode:m2"]');                    // Highlights: Key
       ctl.modeKey = await page.evaluate(() => window.cmMatch.driver.state.mode);
       await page.keyboard.press('v');
       await page.keyboard.press('v');
@@ -399,8 +402,8 @@ test('the page: the original\'s controls, the dev time slider back and forth, th
       assert.strictEqual(ctl.pausedRunning, false);
       assert.strictEqual(ctl.ticksWhilePaused, 0);
       assert.strictEqual(ctl.resumedRunning, true);
-      assert.strictEqual(ctl.menu.length, 7, JSON.stringify(ctl.menu));
-      assert.deepStrictEqual([ctl.speedFast, ctl.speedSlow, ctl.speedNormal], [2, 0.5, 1]);
+      assert.strictEqual(ctl.menu.length, 4, JSON.stringify(ctl.menu));      // Replays, Speed, Highlights, Save
+      assert.deepStrictEqual([ctl.speedFast, ctl.speedSlow, ctl.speedNormal], [3, 0.72, 1]);
       assert.deepStrictEqual([ctl.modeKey, ctl.modeFull], [2, 0]);
       assert.deepStrictEqual(strip.box, strip.ticker, 'the dev strip lies over the news ticker');
       for (const k of ['toSixty', 'backToFifteen', 'backFromEnd']) {

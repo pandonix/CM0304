@@ -184,7 +184,7 @@ test('commentary colours: acting team, <Y>, <R>, <O>; out-of-range variant uses 
   const teams = [{ name: 'Home FC', short: 'Home', fg: [255, 255, 255], bg: [200, 0, 0] }, { name: 'Away FC', short: 'Away', fg: [0, 0, 128], bg: [240, 240, 0] }];
   const a = C.format({ key: 'EVENT_ONE', variant: 1, team: 0, args: { p1: 'Smith', p2: 'Jones' } }, db, teams, { lang: 'ENGLISH' });
   assert.deepStrictEqual(a.lines, [
-    { text: 'Smith is booked', fg: [0, 0, 0], bg: [255, 240, 0] },
+    { text: 'Smith is booked', fg: [0, 0, 0], bg: [255, 240, 0], card: 'yellow' },   // the pitch's card icon (P4-W5)
     { text: 'Jones is next', fg: [255, 255, 255], bg: [200, 0, 0] },
   ]);
   const b = C.format({ key: 'EVENT_ONE', variant: 1, team: 1, args: { p1: 'Smith' } }, db, teams);

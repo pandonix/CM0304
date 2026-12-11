@@ -143,7 +143,15 @@
   }
   // Silent events: the '=' line's third number (table byte +1) set. The
   // bar skips them (00599010) and 008ecb60 builds no text.
-  function silent(def) { return !!(def && def.fields && def.fields[1]); }
+  // The numbers after the id on the '=' line: 'fields' from the parser,
+  // 'bytes' in the built page data (gen-data.js); [k] is the event
+  // record's byte +k (P4-W4: the page read 'fields' only, so silent events
+  // and byte +3 were never seen there).
+  function eventByte(def, k) {
+    const nums = def && (def.fields || def.bytes);
+    return nums ? nums[k] | 0 : 0;
+  }
+  function silent(def) { return !!eventByte(def, 1); }
 
   // Build the lines of one commentary event.
   //   ev     { key | code, variant, team, side1?, side2?, args }
@@ -206,7 +214,10 @@
         }
       }).replace(/\{s\}/g, lang === 'ENGLISH' ? "'s" : '').replace(/\s+/g, ' ').trim();
       if (upper) text = text.toUpperCase();
-      return { text, fg, bg };
+      // the pitch's card icon (0059a880): 008ec820 looks for <Y> / <y> in
+      // the line, then 008ec9c0 for <R> / <r>
+      const card = /<[Yy]>/.test(seg) ? 'yellow' : /<[Rr]>/.test(seg) ? 'red' : null;
+      return card ? { text, fg, bg, card } : { text, fg, bg };
     });
     return { key: def.name, importance: def.importance, duration: v.duration || 2000, lines, placeholder: !!def.placeholder };
   }
@@ -230,7 +241,7 @@
     return out;
   }
 
-  const api = { lineTimes, byId, silent, parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
+  const api = { lineTimes, byId, silent, eventByte, parseEventsCfg, placeholderDb, format, replayTemplate, PLACEHOLDER, COLOURS: { BLACK, WHITE, RED, YELLOW } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMCommentary = api;
 })(this);

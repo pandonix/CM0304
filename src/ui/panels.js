@@ -475,6 +475,17 @@
       venue, attendance: fx.attendance,
     };
   }
+  const rgbOf = c => 'rgb(' + c.join(',') + ')';
+  // The 'hfts' label's text (005a4ff0), or null before half time.
+  function halfTimeText(t, st) {
+    if (!st.halfTimeScore) return null;   // +0x6d stays set once half time came (extra time has 0x40 again)
+    const hs = st.halfTimeScore, et = st.etScore, pens = st.pens;
+    let s = !et && !pens ? t('Score at half time: <%number#1>-<%number#2>', { n1: hs[0], n2: hs[1] })
+      : t('HT <%number#1>-<%number#2>', { n1: hs[0], n2: hs[1] });
+    if (et) s += ' ' + t('/ FT <%number#1>-<%number#2> ET <%number#3>-<%number#4>', { n1: (st.score90 || st.score)[0], n2: (st.score90 || st.score)[1], n3: et[0], n4: et[1] });
+    if (pens) s += ' ' + t('Pens <%number#1>-<%number#2>', { n1: pens[0], n2: pens[1] });
+    return s;
+  }
   function overview(ctx, b) {
     const t = ctx.t, fx = fixtureValues(ctx.t, ctx.state.fixture || {});
     // Fixture box 106 high with 23 px rows centred in its client area:
@@ -491,19 +502,45 @@
     const lab = ctx.colours;
     // Rows sit 5 px inside the list on the left, top and right (measured on
     // video 02 0:08: first name ink at x 116, y 152; the minutes at 480).
-    const ROW_INSET = 5;
-    [0, 2].forEach((c, side) => {
-      const rows = incidentRows(ctx, st.incidents.filter(i => incidentSide(i) === side)).map(r => {
-        const col = lab[r.colour] || [255, 255, 255];
-        return [{ text: r.text, colour: col }, { text: r.minutes.join(', '), colour: col }];
-      });
-      table(ctx.doc, inc.box.lastChild, { x: cols[c].x + ROW_INSET, y: ROW_INSET, w: cols[c].w - 2 * ROW_INSET, h: inc.client.h - 24 - ROW_INSET },
-        { layo: '-1, 70', rowh: 20, rows, fontSize: 13, cellPad: 3, label: ctx.teams[side].name }, ctx.skin);
+    // One row every 20 px (REF1 240: three rows 19.85 px apart at 1024).
+    const ROW_INSET = 5, ROW_H = 20, CELL_PAD = 3;
+    const listRows = (side, shootout) => incidentRows(ctx, st.incidents.filter(i => incidentSide(i) === side), { shootout }).map(r => {
+      const col = lab[r.colour] || [255, 255, 255];
+      return [{ text: r.text, colour: col }, { text: r.minutes.join(', '), colour: col }];
     });
-    if (st.half >= 2 && st.halfTimeScore) {
-      const hl = at(el(ctx.doc, 'div', 'cm-hfts', inc.box.lastChild), { x: 0, y: inc.client.h - 24, w: inc.client.w, h: 24 });
-      hl.textContent = t('Score at half time: <%number#1>-<%number#2>', { n1: st.halfTimeScore[0], n2: st.halfTimeScore[1] });
-      hl.style.color = 'rgb(136,136,187)';
+    const putList = (x, w, y, rows, side) => table(ctx.doc, inc.box.lastChild, { x: x + ROW_INSET, y: y + ROW_INSET, w: w - 2 * ROW_INSET, h: Math.max(0, inc.client.h - y - ROW_INSET) },
+      { layo: '-1, 70', rowh: ROW_H, rwsp: 0, rows, fontSize: 13, cellPad: CELL_PAD, label: ctx.teams[side].name }, ctx.skin);
+    const lists = [0, 1].map(side => listRows(side, false));
+    [0, 2].forEach((c, side) => putList(cols[c].x, cols[c].w, 0, lists[side], side));
+    // The half-time score label 'hfts' (built at 005a2d00: 24 high, colour
+    // 0x00d45588, which the skin loader 009be720 fills from the skin's
+    // 'selc', yellow in ter; text set by 005a4ff0 once MATCH_STATS +0x6d is
+    // set, i.e. from half time). It follows the longer list: on REF1 070 and
+    // 240 its text centre is 32 px below the last row's (1024 scale), and
+    // it starts where the names start. Text (005a4ff0): "Score at half time:
+    // h-a" (+0x6d / +0x73); once extra time has started (+0x6e) or there is
+    // a shoot-out (+0x6f) "HT h-a", then " / FT <+0x6c>-<+0x72> ET
+    // <+0x6e>-<+0x74>" when +0x6e is set (+0x6c: the score at 90, +0x6e:
+    // the score with extra time), then " Pens <+0x6f>-<+0x75>".
+    const ht = halfTimeText(t, st);
+    let below = ROW_INSET + Math.max(lists[0].length, lists[1].length) * ROW_H + 10;
+    if (ht) {
+      const hl = at(el(ctx.doc, 'div', 'cm-hfts', inc.box.lastChild), { x: cols[0].x + ROW_INSET + CELL_PAD, y: below, w: inc.client.w - cols[0].x - ROW_INSET - CELL_PAD, h: 24 });
+      hl.textContent = ht;
+      hl.style.color = rgbOf(ctx.selc || [255, 255, 51]);
+      below += 24;
+    }
+    // Shoot-out (005a4ff0 'penl', shown when +0x6f is set): the label
+    // "Penalty Shoot-out" and two lists "-1, -1" of the shoot-out kinds 7 /
+    // 8 (005a5a60's second kind of list). Placement under the half-time
+    // label is ours (no reference has a shoot-out; L).
+    if (st.pens) {
+      const pl = at(el(ctx.doc, 'div', 'cm-penl', inc.box.lastChild), { x: cols[0].x + ROW_INSET + CELL_PAD, y: below, w: inc.client.w - cols[0].x - ROW_INSET - CELL_PAD, h: 24 });
+      pl.textContent = t('Penalty Shoot-out');
+      pl.style.color = rgbOf(ctx.selc || [255, 255, 51]);
+      below += 24;
+      const half = Math.trunc(inc.client.w / 2);
+      [0, 1].forEach(side => putList(side ? half : 0, side ? inc.client.w - half : half, below, listRows(side, true), side));
     }
     const fix = titledBox(ctx.doc, ctx.root, fixRect, t('Fixture'), { collapsable: true });
     const val = v => ({ text: v == null || v === '' ? '-' : String(v), colour: ctx.selc });
@@ -688,9 +725,20 @@
   // MATCH_REPORT_PANEL (005a9b40, 005aa8f0): 'Match Report', table
   // "100, -1": "<n> min" and the REPORT text of each event; before the end
   // "Waiting for match report...".
+  // P4-W6: at full time a row under the list holds the 'View Highlights'
+  // popup button (005a95d0, 'vwah'; right-aligned, reference 091/095),
+  // built by the screen (ctx.viewHighlights). Row height 26 (M).
+  const REPORT_BUTTON_ROW = 26;
   function report(ctx, b) {
     const t = ctx.t, st = ctx.state;
-    const { box, client } = titledBox(ctx.doc, ctx.root, fullRect(b), t('Match Report'));
+    const rect = fullRect(b);
+    if (st.finished && ctx.viewHighlights) {
+      rect.h -= REPORT_BUTTON_ROW;
+      const row = at(el(ctx.doc, 'div', 'cm-report-buttons', ctx.root), { x: rect.x, y: rect.y + rect.h, w: rect.w, h: REPORT_BUTTON_ROW });
+      row.style.position = 'absolute';
+      ctx.viewHighlights(row);
+    }
+    const { box, client } = titledBox(ctx.doc, ctx.root, rect, t('Match Report'));
     if (!st.finished) {
       el(ctx.doc, 'div', 'cm-note', box.lastChild, t('Waiting for match report...'));
       return;
@@ -709,7 +757,7 @@
     mltp: leagueTable, mtrp: report, hfms: (c, b) => teamStats(c, b, 0), afms: (c, b) => teamStats(c, b, 1),
   };
 
-  const api = { longDate, weatherText, fixtureValues, STAT_ROWS, statValue, statsRows, resolveColumns, arrangeColumns, headingCells, HEAD_INSET, leagueRows, leagueZone, incidentSide, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
+  const api = { halfTimeText, longDate, weatherText, fixtureValues, STAT_ROWS, statValue, statsRows, resolveColumns, arrangeColumns, headingCells, HEAD_INSET, leagueRows, leagueZone, incidentSide, teamColumns, playerStat, incidentRows, STAT_COLUMNS, BUILDERS, titledBox, table, TITLE_PX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPanels = api;
 })(this);

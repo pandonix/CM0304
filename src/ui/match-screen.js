@@ -435,11 +435,13 @@
     function selectPanel(id, focus) {
       if (!ui.panels[id]) id = Object.keys(ui.panels)[0];
       ui.panel = id;
+      if (id !== 'hilg') ui.lastPanel = id;     // 0059a0a0: +0x2ce0, the panel to come back to
       for (const k in ui.panels) ui.panels[k].el.hidden = k !== id;
       for (const bar of ui.tabBars || []) {
         for (const tab of bar.querySelectorAll('.cm-tab')) {
           const sel = tab.dataset.panel === id;
-          const dis = tab.dataset.panel === 'mtrp' && !driver.state.finished;
+          // the report until full time; the 2D pitch between highlights (P4-W6, watchView)
+          const dis = (tab.dataset.panel === 'mtrp' && !driver.state.finished) || (tab.dataset.panel === 'hilg' && !!ui.pitchTabOff);
           tab.setAttribute('aria-selected', sel ? 'true' : 'false');
           if (dis) tab.setAttribute('aria-disabled', 'true'); else tab.removeAttribute('aria-disabled');
           tab.tabIndex = sel || (!bar.querySelector('[aria-selected="true"]') && tab === bar.firstChild) ? 0 : -1;
@@ -537,13 +539,17 @@
           kit: tm.kit || (RI && RI.squadKit ? RI.squadKit({ foreground: argb(tm.fg), background: argb(tm.bg), trim: argb(tm.trim || tm.fg) })
             : { fill: argb(tm.bg), outline: argb(tm.fg), text: argb(tm.fg) }),
           gk: tm.gk || (side ? { fill: 0xfff0a000, outline: 0xff000000, text: 0xff000000 } : { fill: 0xff2a8c2a, outline: 0xff000000, text: 0xffffffff }),
-          // Icon names (00595770): the full name for a person whose +0x784
-          // is set, else the short form.
+          // Icon names (00595770): 008c5730 "surname" for a person whose
+          // +0x784 is clear, 008c5800 "reversed_initial" when it is set
+          // (driver pitchName); without them the full name or surname.
           numbers: list.map(p => (p ? p.num : null)),
-          names: list.map(p => (p ? (p.fullName ? p.name : p.surname || p.name.split(' ').slice(1).join(' ')) : null)), gkSlot: 0,
+          names: list.map(p => (p ? p.pitchName || (p.fullName ? p.name : p.surname || p.name.split(' ').slice(1).join(' ')) : null)), gkSlot: 0,
+          // Keeper colours per icon when the driver has 00595770's choice
+          // (iconKeeper); else the slot of role 0.
+          keepers: list.some(p => p && p.iconKeeper != null) ? list.map(p => !!(p && p.iconKeeper)) : null,
           // Everyone off the pitch keeps his squad slot: unused substitutes
           // (11 + bench order) and, with a recorded squad, those who left.
-          subs: tm.squad ? tm.squad.map((p, i) => (list.includes(p) ? null : { slot: i, num: p.num, keeper: p.pos === 'GK' && !p.subbedOff }))
+          subs: tm.squad ? tm.squad.map((p, i) => (list.includes(p) ? null : { slot: i, num: p.num, keeper: p.iconKeeper != null ? p.iconKeeper : p.pos === 'GK' && !p.subbedOff }))
             .filter(Boolean)
             : (tm.bench || []).map((p, i) => (list.includes(p) || p.used ? null : { slot: 11 + i, num: p.num, keeper: p.pos === 'GK' }))
               .filter(Boolean),
@@ -571,7 +577,29 @@
     // stays empty between moments and each qualifying moment is replayed from
     // the recorded frames with the highlights bar shown.
     const RP = root.CMReplay;
-    ui.replay = RP ? RP.create() : null;
+    // The stand-in replays above (mock driver) and the driver's own
+    // replays (P4-W6: the in-match goal replay and the highlights viewer,
+    // frame-driver.js replay): while either plays, it has the bar.
+    const rpBase = RP ? RP.create() : null;
+    const driverReplay = () => (driver.replay && driver.replay.active) || null;
+    ui.replay = rpBase && Object.create(rpBase, { playing: { get: () => rpBase.playing || !!driverReplay() } });
+
+    // P4-W6: the Options settings (replay.js DEFAULTS: Extended, Medium,
+    // Replays Yes as the session's constructor 005b1ce0 sets them), the
+    // stored choice first (the original keeps it in the registry, 009955c0;
+    // the page in localStorage) and saved on every change.
+    const storage = opts.storage !== undefined ? opts.storage : (() => { try { return root.localStorage; } catch (e) { return null; } })();
+    ui.settings = RP ? RP.loadSettings(storage) : { mode: driver.state.mode, speed: driver.state.speed, replays: true };
+    function setOption(k, v) {
+      ui.settings[k] = v;
+      if (k === 'mode') { driver.setMode(v); if (ui.renderer && ui.renderer.setMode) ui.renderer.setMode(v); }
+      if (k === 'speed') driver.setSpeed(v);
+      if (k === 'replays' && driver.setReplays) driver.setReplays(v);
+      if (RP) RP.saveSettings(storage, ui.settings);
+    }
+    if (driver.state.mode !== ui.settings.mode) driver.setMode(ui.settings.mode);
+    if (driver.state.speed !== ui.settings.speed) driver.setSpeed(ui.settings.speed);
+    if (driver.setReplays) driver.setReplays(ui.settings.replays);
     ui.pendingMoments = [];
     ui.commentaryLog = [];      // { step, ev } of every commentary event, for replays
     let lastDraw = 0, replayStep = null;
@@ -598,12 +626,25 @@
     function drawPitchFrame(now) {
       const dt = lastDraw ? Math.min(250, now - lastDraw) : 0;
       lastDraw = now;
+      // P4-W6: the driver's replay steps at the animation frame (it holds
+      // the live match while it plays); its frames carry event 'replay'
+      // (the big R, drawn by the renderer)
+      const dr = driverReplay();
+      if (dr) {
+        const before = driver.replay.state && driver.replay.state.tick;
+        driver.replay.run(root.performance ? root.performance.now() : Date.now());
+        const st2 = driver.replay.state;
+        if (st2 && st2.tick !== before) replayHeader();
+      }
       const live = driver.frame ? driver.frame() : null;
-      const rp = ui.replay;
-      if (rp && live) rp.record(live);
+      const rp = rpBase;
+      if (rp && live && !driverReplay()) rp.record(live);
       if (!ui.renderer || ui.panel !== 'hilg') return;
       let f = null;
-      if (rp) {
+      if (driverReplay()) {
+        f = live;
+        replayCommentary(f);
+      } else if (rp) {
         if (!rp.playing && ui.pendingMoments.length && rp.ready(ui.pendingMoments[0])) {
           if (rp.play(ui.pendingMoments.shift())) showHighlightsBar(true);
         }
@@ -629,7 +670,25 @@
     // Very Fast), arranged horizontally and centred. Screenshot 07 adds
     // '-' / '+' after the popup; the exit button lives in the info bar
     // (005a0660, see showExitButton).
+    // P4-W6: with the driver's replays (frame-driver.js replay) the bar
+    // belongs to the highlights viewer only; an in-match goal replay shows
+    // no bar (reference 022). The buttons are the viewer's (005a2700);
+    // Previous / Next are greyed when there is no highlight that way
+    // (reference 097, 099). The speed popup lists the five speeds with a
+    // check at the current one; '-' / '+' step through them.
     const HL_BAR_H = 22;
+    const viewerOn = () => !!(driver.replay && driver.replay.viewer);
+    function barSpeedIdx() {
+      const id = driver.replay ? driver.replay.speed : (rpBase ? RP.SPEEDS[rpBase.speedIdx].id : 3);
+      return Math.max(0, Math.min(RP.SPEEDS.length - 1, (id | 0) - 1));
+    }
+    function setBarSpeed(i) {
+      i = Math.max(0, Math.min(RP.SPEEDS.length - 1, i));
+      if (rpBase) rpBase.setSpeed(i);
+      if (driver.replay) driver.replay.setSpeed(RP.SPEEDS[i].id);
+      else if (paced()) driver.pacing.setPitchSpeed(RP.SPEEDS[i].id);
+      paintHighlightsBar();
+    }
     function buildHighlightsBar() {
       const p = ui.panels.hilg;
       if (!p || p.bar || !ui.replay) return;
@@ -644,36 +703,81 @@
         b.dataset.id = id;
         return b;
       };
-      const rp = ui.replay;
-      add('reph', t('Replay'), 100, () => rp.replay());
-      add('preh', t('<< Previous'), 100, () => rp.previous());
-      add('nexh', t('Next >'), 100, () => rp.next());
-      const sp = add('rpsd', t(RP.SPEEDS[rp.speedIdx].name) + ' ▼', 170, () => { rp.setSpeed((rp.speedIdx + 1) % RP.SPEEDS.length); paintSpeed(); });
-      // the bar's speed is also the live pitch's (controller +0x2e10, 00595d50)
-      const paintSpeed = () => {
-        sp.querySelector('.lbl').textContent = t(RP.SPEEDS[rp.speedIdx].name) + ' ▼';
-        if (paced()) driver.pacing.setPitchSpeed(RP.SPEEDS[rp.speedIdx].id);
-      };
-      add('spdn', '-', 22, () => { rp.setSpeed(rp.speedIdx - 1); paintSpeed(); });
-      add('spup', '+', 22, () => { rp.setSpeed(rp.speedIdx + 1); paintSpeed(); });
+      const rp = rpBase, dr = driver.replay;
+      add('reph', t('Replay'), 100, () => (dr && (viewerOn() || driverReplay()) ? dr.again() : rp.replay()));
+      add('preh', t('<< Previous'), 100, () => (dr && viewerOn() ? dr.previous() : rp.previous()));
+      add('nexh', t('Next >'), 100, () => (dr && viewerOn() ? dr.next() : rp.next()));
+      const sp = add('rpsd', t(RP.SPEEDS[barSpeedIdx()].name) + ' ▼', 170, () => openSpeedList(sp));
+      sp.setAttribute('aria-haspopup', 'menu');
+      add('spdn', '-', 22, () => setBarSpeed(barSpeedIdx() - 1));
+      add('spup', '+', 22, () => setBarSpeed(barSpeedIdx() + 1));
       p.bar = bar;
     }
-    function exitHighlights() {
-      if (ui.replay) ui.replay.stop();
-      ui.pendingMoments.length = 0;
-      showHighlightsBar(false);
+    // The bar's state: the speed shown, Previous / Next greyed at the ends.
+    function paintHighlightsBar() {
+      const p = ui.panels.hilg;
+      if (!p || !p.bar) return;
+      const btn = id => p.bar.querySelector('[data-id="' + id + '"]');
+      const sp = btn('rpsd');
+      if (sp) sp.querySelector('.lbl').textContent = t(RP.SPEEDS[barSpeedIdx()].name) + ' ▼';
+      if (viewerOn()) {
+        for (const [id, on] of [['preh', driver.replay.hasPrevious()], ['nexh', driver.replay.hasNext()]]) {
+          const b = btn(id);
+          if (!b) continue;
+          b.disabled = !on;
+          SK.slice3(b, 'button/button', on ? null : 'disabled');
+          b.querySelector('.lbl').style.color = rgb(on ? textColour : dscl);
+        }
+      }
     }
-    // Info bar while a highlight plays (005a0660).
+    // 005a1e70's speed popup: opens on a click (reference 098).
+    function openSpeedList(anchor) {
+      closePopup();
+      if (ui.popup && ui.popup.anchor === anchor) { closePopup(); return; }
+      const menu = el('div', 'cm-menu cm-speed-menu', stage);
+      menu.setAttribute('role', 'menu');
+      SK.slice9(menu, 'menu/box');
+      const items = RP.SPEEDS.map((v, i) => {
+        const it = el('button', 'cm-menu-item', menu, t(v.name));
+        it.type = 'button';
+        it.dataset.item = 'barspeed:' + v.id;
+        it.setAttribute('role', 'menuitemradio');
+        it.setAttribute('aria-checked', i === barSpeedIdx() ? 'true' : 'false');
+        it.addEventListener('click', () => { setBarSpeed(i); closePopup(); anchor.focus(); });
+        return it;
+      });
+      placePopup(menu, anchor);
+      menuKeys(menu, items, anchor);
+      ui.popup = { el: menu, anchor };
+      (items.find(i => i.getAttribute('aria-checked') === 'true') || items[0]).focus();
+    }
+    function exitHighlights() {
+      if (rpBase) rpBase.stop();
+      ui.pendingMoments.length = 0;
+      if (driver.replay && (driver.replay.active || driver.replay.viewer)) driver.replay.exit();
+      showHighlightsBar(false);
+      showExitButton(false);
+    }
+    // Info bar while a highlight plays (005a0660): Options and both Tactics
+    // hidden, one button: "Exit Replay" during an in-match replay
+    // (005963d0), else "Exit Highlights" during a run (+0x2e0c not -1) or
+    // "Exit Highlight".
     function showExitButton(on) {
       for (const id of ['opts', 'htac', 'atac']) if (ui.refs[id]) ui.refs[id].hidden = on;
       if (ui.refs.repl) ui.refs.repl.hidden = !on;
       const b = ui.refs['repl:btn'];
-      if (b && on) b.querySelector('.lbl').textContent = t(ui.pendingMoments.length ? 'Exit Highlights' : 'Exit Highlight');
+      if (!b || !on) return;
+      let key;
+      if (driverReplay() === 'goal') key = 'Exit Replay';
+      else if (viewerOn()) key = driver.replay.viewer.next !== -1 ? 'Exit Highlights' : 'Exit Highlight';
+      else key = ui.pendingMoments.length ? 'Exit Highlights' : 'Exit Highlight';
+      b.querySelector('.lbl').textContent = t(key);
     }
     function showHighlightsBar(on) {
       const p = ui.panels.hilg;
       if (!p) return;
       buildHighlightsBar();
+      if (on) paintHighlightsBar();
       if (!p.bar || p.bar.hidden === !on) return;
       p.bar.hidden = !on;
       showExitButton(on);
@@ -686,6 +790,118 @@
         if (ui.renderer && ui.renderer.resize) ui.renderer.resize();
       }
     }
+    // The header while a replay plays: the replayed frame's score (the
+    // shown match +0x30 is the replay's; reference 221: the score before
+    // the goal), and in the viewer its period and minute too (reference
+    // 097). After it, update() puts the live values back.
+    function replayHeader() {
+      const f = driverReplay() ? driver.frame() : null;
+      if (!f || !f.score) return;
+      const r = ui.refs;
+      if (r['hgls:text']) r['hgls:text'].textContent = f.score[0];
+      if (r['agls:text']) r['agls:text'].textContent = f.score[1];
+      if (driverReplay() === 'viewer' && r['mttm:min']) {
+        r['mttm:min'].textContent = Math.floor(f.time / 60);
+        if (r['mttm:half']) r['mttm:half'].textContent = f.half === 2 ? t('second_half') : t('first_half');
+      }
+    }
+    // The report's 'View Highlights' popup (005a95d0): Goals, Key,
+    // Extended (lists 4, 2, 1); a choice plays every top play highlight of
+    // the list in turn (005a9b40 'vwah' -> 0059bc90(-1, list, 0, 1)). The
+    // original's popup only stays open while the button is held; here a
+    // click opens it too.
+    function viewHighlightsButton(row) {
+      const text = t('View Highlights') + ' ▼';
+      const w = Math.ceil(measureText(text, fonts.control)) + 32;
+      const box = el('div', 'cm-hl-btn', row);
+      Object.assign(box.style, { position: 'absolute', right: '8px', top: '2px', width: w + 'px' });
+      const b = skinButton(box, 'button/button', text, textColour, () => openViewList(b));
+      b.dataset.id = 'vwah';
+      b.setAttribute('aria-haspopup', 'menu');
+      ui.refs['vwah:btn'] = b;
+    }
+    function openViewList(anchor) {
+      if (ui.popup && ui.popup.anchor === anchor) { closePopup(); return; }
+      closePopup();
+      const menu = el('div', 'cm-menu cm-view-menu', stage);
+      menu.setAttribute('role', 'menu');
+      SK.slice9(menu, 'menu/box');
+      let fired = false;
+      const items = RP.VIEW_LISTS.map(v => {
+        const it = el('button', 'cm-menu-item', menu, t(v.name));
+        it.type = 'button';
+        it.dataset.item = 'view:' + v.list;
+        it.setAttribute('role', 'menuitem');
+        const go = () => { if (fired) return; fired = true; closePopup(); driver.replay.view(v.list); };
+        it.addEventListener('click', go);
+        it.addEventListener('pointerup', go);    // press, move, release (reference §7)
+        return it;
+      });
+      placePopup(menu, anchor);
+      menuKeys(menu, items, anchor);
+      ui.popup = { el: menu, anchor };
+      items[0].focus();
+    }
+    // The driver's replay starts or ends (0059a610 / 0059b3b0 / 0059be70).
+    // Start: the 2D tab enabled and chosen ('iten', 'sltd' hilg), view 1.
+    // End of an in-match replay: view 3 set as it is (no tab change; the
+    // next view change does that, see watchView). Viewer exit: the 2D tab
+    // greyed ('itds') and back to the Overview (reference §7; 0059be70's
+    // 00595b80 would choose the last-chosen panel, +0x2ce0).
+    function onReplay(e) {
+      replayStep = null;
+      if (e.on) {
+        ui.ctlView = 1;
+        setPitchTab(true);
+        selectPanel('hilg', false);
+        showHighlightsBar(e.kind === 'viewer');
+        showExitButton(true);
+        replayHeader();
+      } else {
+        showHighlightsBar(false);
+        showExitButton(false);
+        if (e.kind === 'goal') ui.ctlView = 3;
+        else { setPitchTab(false); selectPanel('bmin', false); }
+        update();
+      }
+    }
+    if (driver.on) driver.on('replay', onReplay);
+
+    // The 2D tab between highlights (00596cb0, the controller's view
+    // change): to the 2D view (00595a40) the panel shown is remembered
+    // (+0x2ce0) unless it is the 2D pitch, and the 2D tab is enabled and
+    // chosen; from it, the remembered panel comes back (00595b80, the
+    // Overview when none) and the 2D tab is greyed ('itds'). A panel the
+    // user chooses (0059a0a0) is remembered unless it is the 2D pitch.
+    // The controller starts in view 2 (0059e310) with the Overview chosen.
+    ui.ctlView = 2;
+    ui.pitchTabOff = false;
+    function setPitchTab(on) {
+      ui.pitchTabOff = !on;
+      for (const bar of ui.tabBars || []) {
+        const tab = bar.querySelector('.cm-tab[data-panel="hilg"]');
+        if (!tab) continue;
+        if (on) tab.removeAttribute('aria-disabled'); else tab.setAttribute('aria-disabled', 'true');
+        tabState(tab, ui.panel === 'hilg', !on);
+      }
+    }
+    function watchView() {
+      if (!paced() || driverReplay()) return;
+      const v = driver.pacing.view;
+      if (v == null || v === ui.ctlView) return;
+      const was = ui.ctlView;
+      ui.ctlView = v;
+      if (v === PC.VIEW.PITCH) {
+        if (ui.panel !== 'hilg') ui.lastPanel = ui.panel;
+        setPitchTab(true);
+        if (ui.panel !== 'hilg') selectPanel('hilg', false);
+      } else if (was === PC.VIEW.PITCH) {
+        const back = ui.lastPanel || 'bmin';
+        if (ui.panel !== back) selectPanel(back, false);
+        setPitchTab(false);
+      }
+    }
+    if (driver.on) { driver.on('tick', watchView); driver.on('state', watchView); }
 
     // ---------------------------------------------------- other panels ---
 
@@ -700,6 +916,8 @@
         formatReport: ev => { const f = formatCommentary(ev, 'report'); return f ? f.lines.map(l => l.text).join(' ') : ''; },
         mountPitch: mountZonesPitch,
         leagueStage: data.trees.leagueStage ? data.trees.leagueStage.props : null,
+        // P4-W6: the report's View Highlights button (engine lists only)
+        viewHighlights: driver.replay && driver.pacing && driver.pacing.lists && driver.pacing.lists() ? viewHighlightsButton : null,
       };
     }
     // Action zones: an empty 2D pitch (grass and markings, no players or
@@ -852,7 +1070,7 @@
       if (!v || !v.inc || ev.index == null) return null;
       const inc = v.inc;
       const def = commentaryDb.events && CM.byId(commentaryDb, inc.keyId);
-      const unscaled = !!(def && def.fields && def.fields[3]);
+      const unscaled = !!CM.eventByte(def, 3);
       return { inc, view: v.view, key: ev.index === inc.endIdx && ev.code === inc.keyId, unscaled };
     }
     // A line is on the bar: in the commentary view the match waits for it.
@@ -860,6 +1078,8 @@
     // ends a commentary highlight: the rest runs on FAST (0059a880, +0x2cc9).
     function lineShown() {
       const c = ui.commentary;
+      // a line with a <Y> / <R> tag starts the pitch's card icon (0059a880)
+      if (ui.panel === 'hilg' && ui.renderer && ui.renderer.cue && c.lines[c.idx] && c.lines[c.idx].card) ui.renderer.cue(c.lines[c.idx].card);
       if (paced() && c.next && c.view === PC.VIEW.COMMENTARY) driver.pacing.lineShown(c.duration, c.key, c.shownAt);
       const k = c.keyOf;
       if (paced() && k && driver.pacing.keyDone && c.idx === c.lines.length - 1 && k.view === PC.VIEW.COMMENTARY) {
@@ -922,6 +1142,7 @@
       const box = ui.refs['cmpc:box'], txt = ui.refs['cmnt:text'];
       const c = ui.commentary;
       const line = c.lines[c.idx];
+      c.flashLine = null;   // painted in its own colours: the flash timer starts again
       if (!box || !txt) return;
       const onOverview = ui.panel === 'bmin';
       paintOverviewBanner(onOverview ? line : null);
@@ -931,6 +1152,34 @@
       thinBorder(box, line.bg);
       txt.style.color = rgb(line.fg);
       txt.textContent = line.text + (c.placeholder ? '  ' + t('commentary_placeholder') : '');
+    }
+    // The goal bar flashes (P4-W4). 0059a880 keeps the shown record's
+    // events.cfg byte +3 (the 4th number after the id; set only for
+    // EVENT_GOAL_SCORED, EVENT_ILLEGAL_GOAL_SCORED and EVENT_SHOOTOUT_SCORED)
+    // at +0x2cdc and, for each of its lines, sets the timer +0x2c70 (a
+    // restarting timer, kind 2) to 100 ms. Every frame (0059d9f0), while
+    // +0x2cdc is set and the timer has run out, 005972a0 swaps the text
+    // colour ('cmnt' colr) and the box colour ('cmpc' bcol) of the bar, and
+    // of the overview's own box when the overview is the panel shown. A new
+    // line is painted in its own colours again (00599ac0).
+    const FLASH_MS = 100;
+    function flashOf(ev) {
+      if (!ev) return false;
+      const def = ev.key ? commentaryDb.events && commentaryDb.events[ev.key] : ev.code != null && commentaryDb.events ? CM.byId(commentaryDb, ev.code) : null;
+      return !!CM.eventByte(def, 3);
+    }
+    function flashCommentary(now) {
+      const c = ui.commentary, line = c.lines[c.idx];
+      if (!line || !flashOf(c.ev)) { c.flashLine = null; return; }
+      if (c.flashLine !== line) { c.flashLine = line; c.flashAt = now; c.swapped = false; return; }
+      if (!(now > c.flashAt + FLASH_MS)) return;
+      c.flashAt = now;
+      c.swapped = !c.swapped;
+      const fg = c.swapped ? line.bg : line.fg, bg = c.swapped ? line.fg : line.bg;
+      const box = ui.refs['cmpc:box'], txt = ui.refs['cmnt:text'];
+      if (box && txt && !box.hidden) { thinBorder(box, bg); txt.style.color = rgb(fg); }
+      const p = ui.panels.bmin, b = p && ui.panel === 'bmin' ? p.el.querySelector('.cm-ovcm') : null;
+      if (b && !b.hidden) { thinBorder(b, bg); b.querySelector('.lbl').style.color = rgb(fg); }
     }
     // BOTH_MATCH_INCIDENTS_PANELS' commentary box (005a42f7): 'cmpc' style 4,
     // 65 high, 50 in from both sides (009b7a90 args), centred on the panel
@@ -960,6 +1209,7 @@
     // speed); the last one stays until the next event or three durations.
     function stepCommentary(now) {
       const c = ui.commentary;
+      flashCommentary(now);
       // the driver's bar (P3-UI6) takes the lines itself, except while a
       // replay has the bar
       if (barOn() && !(ui.replay && ui.replay.playing)) return;
@@ -986,14 +1236,25 @@
 
     // -------------------------------------------------- dynamic values ---
 
+    // 008d2390: the words for each period code (P4-W4).
+    const PERIOD_KEYS = ['Kick Off', 'Half Time', 'First Half', 'Second Half', 'ET Kick Off', 'ET Half Time',
+      'ET First Half', 'ET Second Half', 'Penalties', 'Abandoned', 'Full Time<COMMENT - end of match>'];
+    // The engine drivers give the code; the mock driver only its half.
+    function periodOf(st) {
+      if (st.period != null) return st.period;
+      return st.finished ? 10 : st.half === 0 ? 0 : st.half === 1 ? 2 : 3;
+    }
     function update() {
       const st = driver.state;
       const r = ui.refs;
       if (r['hgls:text']) r['hgls:text'].textContent = st.score[0];
       if (r['agls:text']) r['agls:text'].textContent = st.score[1];
       if (r['mttm:half']) {
-        const half = st.finished ? t('full_time') : st.half === 0 ? t('not_started') : st.half === 1 ? t('first_half') : t('second_half');
-        r['mttm:half'].textContent = half;
+        // MATCH_TIME_BOX (0058f730): 'half' from the period code (008d2340
+        // -> 008d2390, frame-driver periodCode) when it changes; 'mins' is
+        // trunc(MATCH +0xac x +0xa0f48 / 480), the clock minute, so stoppage
+        // time counts on (46, 47 ...) and full time keeps the last minute.
+        r['mttm:half'].textContent = t(PERIOD_KEYS[periodOf(st)]);
         r['mttm:min'].textContent = Math.floor(st.time / 60);
       }
       const b = r['mtpl:btn'];
@@ -1014,53 +1275,119 @@
         r['poss:well'].setAttribute('aria-valuetext', teams[0].short + ' ' + h + '% / ' + teams[1].short + ' ' + (100 - h) + '%');
       }
       if (ui.panel !== 'hilg') renderPanel(ui.panel);
+      replayHeader();     // P4-W6: a replay's own score (and in the viewer its time)
     }
 
     // ---------------------------------------------- popups and dialogs ---
 
-    // Options menu: the match controls.xml popups (speed, highlights).
-    function openOptions(anchor) {
-      closePopup();
-      const ctl = data.trees.controls;
-      const speed = L.findAll(ctl, n => n.id === 'sped')[0];
-      const hl = L.findAll(ctl, n => n.props.sele === 'sthl')[0];
-      const menu = el('div', 'cm-menu', stage);
-      menu.setAttribute('role', 'menu');
-      SK.slice9(menu, 'menu/box');
-      const items = [];
-      const group = (title, list, current, apply, valueOf, key) => {
-        el('div', 'cm-menu-head', menu, t(title) + (key ? '（' + key + '）' : ''));
-        list.forEach(rec => {
-          const v = valueOf(rec);
-          const it = el('button', 'cm-menu-item', menu, t(rec.name));
-          it.type = 'button';
-          it.setAttribute('role', 'menuitemradio');
-          const on = v === current;
-          it.setAttribute('aria-checked', on ? 'true' : 'false');
-          if (on) it.style.color = rgb(selc);
-          it.addEventListener('click', () => { apply(v); closePopup(); anchor.focus(); });
-          items.push(it);
-        });
-      };
-      group('Speed', speed.props.itms, driver.state.speed, v => driver.setSpeed(v), r => Number(r.sped), '+/-');
-      group('Highlights', hl.props.itms, driver.state.mode, v => { driver.setMode(v); if (ui.renderer && ui.renderer.setMode) ui.renderer.setMode(v); }, r => Number(r.inf1), 'V');
+    // Options menu (P4-W6): built in code by 0059ef80 (from 005a0660),
+    // not from match controls.xml: Replays > No / Yes, Speed > Very Slow ..
+    // Very Fast, Highlights > Full Match .. Only Commentary, each with a
+    // check at the current choice, then Save. The three submenus are only
+    // there outside the highlights viewer (+0x12f4 -1 or 1000000); Save is
+    // greyed while the match is played (reference 010, 094). The page has
+    // no game to save, so Save does nothing at full time either.
+    function placePopup(menu, anchor) {
       const a = anchor.getBoundingClientRect(), s = stage.getBoundingClientRect();
       menu.style.left = (a.left - s.left) / ui.scale + 'px';     // client rects are scaled
       menu.style.bottom = ((s.bottom - a.top) / ui.scale + 2) + 'px';
       anchor.setAttribute('aria-expanded', 'true');
+    }
+    function menuKeys(menu, items, anchor, o) {
+      o = o || {};
       menu.addEventListener('keydown', ev => {
-        const k = items.indexOf(document.activeElement);
-        if (ev.key === 'ArrowDown') { ev.preventDefault(); items[(k + 1) % items.length].focus(); }
-        else if (ev.key === 'ArrowUp') { ev.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
-        else if (ev.key === 'Escape') { ev.preventDefault(); closePopup(); anchor.focus(); }
+        const live = items.filter(i => !i.disabled);
+        const k = live.indexOf(document.activeElement);
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); live[(k + 1) % live.length].focus(); }
+        else if (ev.key === 'ArrowUp') { ev.preventDefault(); live[(k - 1 + live.length) % live.length].focus(); }
+        else if (ev.key === 'ArrowRight' && o.right) { ev.preventDefault(); o.right(document.activeElement); }
+        else if (ev.key === 'ArrowLeft' && o.left) { ev.preventDefault(); ev.stopPropagation(); o.left(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); if (o.left && o.isSub && o.isSub()) o.left(); else { closePopup(); anchor.focus(); } }
         else if (ev.key === 'Tab') { closePopup(); }
       });
-      ui.popup = { el: menu, anchor };
-      (items.find(i => i.getAttribute('aria-checked') === 'true') || items[0]).focus();
+    }
+    function openOptions(anchor) {
+      // a second click closes it (reference §7)
+      if (ui.popup && ui.popup.anchor === anchor) { closePopup(); return; }
+      closePopup();
+      const menu = el('div', 'cm-menu cm-options', stage);
+      menu.setAttribute('role', 'menu');
+      SK.slice9(menu, 'menu/box');
+      const st = driver.state;
+      const groups = [
+        { id: 'replays', title: 'Replays<COMMENT - match screen replays menu>',
+          items: [{ id: 'norp', name: 'No', v: false }, { id: 'glrp', name: 'Yes', v: true }], cur: ui.settings.replays },
+        { id: 'speed', title: 'Speed', items: RP.OPTION_SPEEDS.map(v => ({ id: v.id, name: v.name, v: v.x })), cur: st.speed },
+        { id: 'mode', title: 'Highlights', items: RP.WATCH_MODES.map((n, i) => ({ id: 'm' + i, name: n, v: i })), cur: st.mode },
+      ];
+      const viewing = !!driverReplay() && driverReplay() === 'viewer';
+      let sub = null;
+      const closeSub = () => { if (sub) { sub.el.remove(); sub.parent.setAttribute('aria-expanded', 'false'); const p = sub.parent; sub = null; p.focus(); } };
+      const top = [];
+      const openSub = (g, parent) => {
+        if (sub && sub.parent === parent) return;
+        if (sub) { sub.el.remove(); sub.parent.setAttribute('aria-expanded', 'false'); sub = null; }
+        const m = el('div', 'cm-menu cm-submenu', stage);
+        m.setAttribute('role', 'menu');
+        m.setAttribute('aria-label', t(g.title));
+        SK.slice9(m, 'menu/box');
+        const its = g.items.map(x => {
+          const it = el('button', 'cm-menu-item', m, t(x.name));
+          it.type = 'button';
+          it.dataset.item = g.id + ':' + x.id;
+          it.setAttribute('role', 'menuitemradio');
+          const on = x.v === g.cur;
+          it.setAttribute('aria-checked', on ? 'true' : 'false');
+          if (on) it.style.color = rgb(selc);
+          it.addEventListener('click', () => { setOption(g.id, x.v); closePopup(); anchor.focus(); });
+          return it;
+        });
+        // beside the parent item, on its right (reference 011-013)
+        // (on its left when the stage has no room; kept above the stage's bottom)
+        const pr = parent.getBoundingClientRect(), mr = menu.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+        const sw = sr.width / ui.scale, sh = sr.height / ui.scale, mw = m.offsetWidth, mh = m.offsetHeight;
+        let x = (mr.right - sr.left) / ui.scale;
+        if (x + mw > sw) x = (mr.left - sr.left) / ui.scale - mw;
+        m.style.left = Math.max(0, x) + 'px';
+        m.style.top = Math.max(0, Math.min((pr.top - sr.top) / ui.scale - 10, sh - mh - 2)) + 'px';
+        menuKeys(m, its, anchor, { left: closeSub, isSub: () => true });
+        parent.setAttribute('aria-expanded', 'true');
+        sub = { el: m, parent, items: its };
+        ui.popup.sub = m;
+      };
+      ui.popup = { el: menu, anchor, sub: null };
+      for (const g of groups) {
+        const it = el('button', 'cm-menu-item cm-menu-parent', menu, t(g.title) + '  ▸');
+        it.type = 'button';
+        it.dataset.item = g.id;
+        it.setAttribute('role', 'menuitem');
+        it.setAttribute('aria-haspopup', 'menu');
+        it.setAttribute('aria-expanded', 'false');
+        if (viewing) { it.disabled = true; it.style.color = rgb(dscl); }
+        const show = () => { if (!it.disabled) openSub(g, it); };
+        it.addEventListener('click', () => { show(); if (sub) (sub.items.find(x => x.getAttribute('aria-checked') === 'true') || sub.items[0]).focus(); });
+        it.addEventListener('pointerenter', show);
+        top.push(it);
+      }
+      const save = el('button', 'cm-menu-item', menu, t('Save'));
+      save.type = 'button';
+      save.dataset.item = 'save';
+      save.setAttribute('role', 'menuitem');
+      save.disabled = !st.finished;
+      if (save.disabled) save.style.color = rgb(dscl);
+      else save.title = t('not_available');
+      save.addEventListener('pointerenter', () => { if (sub) { sub.el.remove(); sub.parent.setAttribute('aria-expanded', 'false'); sub = null; } });
+      top.push(save);
+      placePopup(menu, anchor);
+      menuKeys(menu, top, anchor, {
+        right: item => { const g = groups.find(x => x.id === item.dataset.item); if (g && !item.disabled) { openSub(g, item); (sub.items.find(x => x.getAttribute('aria-checked') === 'true') || sub.items[0]).focus(); } },
+      });
+      (top.find(i => !i.disabled) || top[0]).focus();
     }
     function closePopup() {
       if (!ui.popup) return;
       ui.popup.anchor.setAttribute('aria-expanded', 'false');
+      if (ui.popup.sub) ui.popup.sub.remove();
       ui.popup.el.remove();
       ui.popup = null;
     }
@@ -1108,16 +1435,16 @@
 
     // ------------------------------------------------------- keyboard ---
 
-    const SPEEDS = [0.5, 1, 2];
     function onKey(ev) {
       if (ui.dialog || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const tag = (ev.target && ev.target.tagName) || '';
       const typing = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
       if (typing) return;
       if ((ev.key === ' ' && tag !== 'BUTTON') || ev.key === 'p' || ev.key === 'P') { ev.preventDefault(); driver.toggle(); }
-      else if (ev.key === '+' || ev.key === '=') { const i = SPEEDS.indexOf(driver.state.speed); driver.setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, i + 1)]); }
-      else if (ev.key === '-' || ev.key === '_') { const i = SPEEDS.indexOf(driver.state.speed); driver.setSpeed(SPEEDS[Math.max(0, i - 1)]); }
-      else if (ev.key === 'v' || ev.key === 'V') driver.setMode((driver.state.mode + 1) % 4);
+      // the five Options speeds (P4-W6), stored like a menu choice
+      else if (ev.key === '+' || ev.key === '=') setOption('speed', RP.stepSpeed(driver.state.speed, 1));
+      else if (ev.key === '-' || ev.key === '_') setOption('speed', RP.stepSpeed(driver.state.speed, -1));
+      else if (ev.key === 'v' || ev.key === 'V') setOption('mode', (driver.state.mode + 1) % 4);
       else if ((ev.key === 'o' || ev.key === 'O') && ui.refs['opts:btn']) openOptions(ui.refs['opts:btn']);
       else if (ev.key === 'Escape') closePopup();
       else if (/^[1-9]$/.test(ev.key) && !ui.popup) {
@@ -1128,7 +1455,8 @@
     }
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', ev => {
-      if (ui.popup && !ui.popup.el.contains(ev.target) && !ui.popup.anchor.contains(ev.target)) closePopup();
+      if (ui.popup && !ui.popup.el.contains(ev.target) && !ui.popup.anchor.contains(ev.target)
+        && !(ui.popup.sub && ui.popup.sub.contains(ev.target))) closePopup();
     });
 
     // ------------------------------------------------------ wiring ---
@@ -1166,7 +1494,7 @@
           const f = ev && formatCommentary(ev);
           if (!f || !f.lines.length) return null;
           const def = defOf(ev.code);
-          return { lines: f.lines.length, d: f.duration, flag3: !!(def && def.fields && def.fields[3]) };
+          return { lines: f.lines.length, d: f.duration, flag3: !!CM.eventByte(def, 3) };
         },
       });
     }
@@ -1255,6 +1583,7 @@
 
     return {
       selectPanel, showCommentary, update, layout: () => ui.layout, scale: () => ui.scale,
+      renderer: () => ui.renderer,
       destroy() { root.cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); host.textContent = ''; },
     };
   }

@@ -75,7 +75,7 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-head-bg { position: absolute; top: 0; }
 .cm-icon { width: 14px; height: 14px; object-fit: contain; }
 .cm-scroll { position: absolute; overflow-y: auto; overflow-x: hidden; }
-.cm-hfts { position: absolute; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+.cm-hfts, .cm-penl { position: absolute; display: flex; align-items: center; justify-content: flex-start; font-size: 13px; white-space: nowrap; }
 .cm-note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgb(160, 160, 160); font-size: 13px; }
 .cm-az-pitch { position: absolute; overflow: hidden; }
 .cm-az-pitch.plain { background: rgba(93, 116, 46, .35); }

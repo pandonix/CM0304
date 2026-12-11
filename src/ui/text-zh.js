@@ -89,6 +89,13 @@
     'Assists', 'Shots Attempted', 'Shots On Goal', 'Interceptions Made', 'Runs Past Opponent', 'Offside',
     'Fouls Made', 'Fouls Against', 'Condition', 'Rating',
     '<%person#1> (c)<COMMENT - marker to show captain of team>',
+    // match time box periods (008d2390, P4-W4)
+    'ET Kick Off', 'ET Half Time', 'ET First Half', 'ET Second Half', 'Penalties', 'Abandoned',
+    'Full Time<COMMENT - end of match>',
+    // the half-time score line with extra time and penalties (005a4ff0, P4-W4;
+    // the .ltf keys drop the exe's leading space)
+    'HT <%number#1>-<%number#2>', '/ FT <%number#1>-<%number#2> ET <%number#3>-<%number#4>',
+    'Pens <%number#1>-<%number#2>', 'Penalty Shoot-out',
     // BOTH_MATCH_INCIDENTS_PANELS (005a2d00, 005a4ff0, 005a4710)
     'Match Incidents', 'Fixture', 'Competition', 'Date', 'Referee', 'Venue', 'Weather', 'Attendance',
     'Unknown Stadium', 'Unknown<COMMENT referee>', 'Score at half time: <%number#1>-<%number#2>',
@@ -117,6 +124,11 @@
     // pitch icon letters (009f84d0, 009f8570)
     'R<COMMENT - referee pitch icon>', 'A<COMMENT - assistant referee pitch icon>', 'P<COMMENT - physio pitch icon>',
   ];
+
+  // P4-W6: the Options menu (0059ef80), the report's View Highlights popup
+  // (005a95d0) and the highlights bar speeds (005a1e70)
+  ORIGINAL_KEYS.push('Replays<COMMENT - match screen replays menu>', 'No', 'Yes', 'Medium', 'Save', 'View Highlights',
+    'Goals', 'Key', 'Extended', 'Very Slow', 'Very Fast', 'Real Time', 'Exit Replay', 'Exit Highlights', 'Exit Highlight');
 
   let ORIG = {};
   function setOriginal(map) { ORIG = map || {}; }

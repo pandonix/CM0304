@@ -57,8 +57,13 @@
 //     ball: { x, y, z },           // z = height, engine units
 //     holder: 7,                   // index into players or -1
 //     officials: [{ x, y, heading, kind: 'referee'|'assistant'|'physio'|'doctor' }], // optional
-//     event: 'yellow'|'red'|'offside'|'replay'|null,   // optional icon
+//     event: 'yellow'|'red'|'offside'|'replay'|null,   // optional: 'replay' while
+//         // a replay plays (blinking R); another value starts that icon once
+//     refCall: [callTick, kind],   // optional: the referee's last call (offside flag)
 //   }
+//   view.cue('yellow' | 'red')   // the bar took a line with a <Y> / <R> tag
+//   view.eventIcon               // { kind, state, alpha } of the icon slot
+//   teams[i].keepers: [11 booleans] (optional) keeper colours per icon
 //
 // draw() also takes the engine's own frame (plan 3.3 v1, CMState.frame()):
 //   { tick, clock, state, score, ball: [x, y, z], players: [22 x [x, y, heading] | null] }
@@ -193,7 +198,8 @@
       if (!f) continue;
       const side = i < 11 ? 0 : 1, slot = i % 11;
       const t = teams[side] || DEFAULT_TEAMS[side];
-      const keeper = slot === (t.gkSlot == null ? 0 : t.gkSlot);
+      // the icon list's keeper choice per icon (00595770) when given
+      const keeper = t.keepers ? !!t.keepers[slot] : slot === (t.gkSlot == null ? 0 : t.gkSlot);
       const p = Pitch.toScreen(L, f.x, f.y);
       let label = f.label | 0;
       if (o.holderLabel && frame.holder === i && !label) label = 1;
@@ -206,6 +212,67 @@
       out.push({ type: 'ball', x: p.x, y: p.y, z: frame.ball.z || 0, big: !!o.bigBall });
     }
     return out;
+  }
+
+  // The event icon slot's triggers (pure; create() draws what it says).
+  // (icons.js iconStep holds the slot's own states.)
+  //   - replay: the frames of a replay carry event 'replay'; the controller
+  //     sets the pitch property 'ispl' while one plays (0059d9f0), and the
+  //     widget starts the blinking R (state 6) when it turns on and fades
+  //     it out (state 3) when it turns off (009d89b0);
+  //   - offside: each update the controller compares the referee's call
+  //     tick (MATCH +0x78 person +0x9c) with the last one it saw
+  //     (controller +0x2d88); a newer call of kind 0x200 (+0x90) raises the
+  //     flag while the 2D pitch is shown and the slot is free (0059d9f0).
+  //     Frames carry the call as refCall [tick, kind]. The screen only
+  //     draws while the pitch is shown, so a call made while it was not
+  //     (the last draw more than CALL_GAP ms ago, or a jump back or of
+  //     more than CALL_TICKS ticks: a seek) is taken as seen without a
+  //     flag. One update may step many quiet ticks (0059ceb0), so the
+  //     tick limit is a minute of play;
+  //   - cards: cue('yellow' | 'red') when the commentary bar takes a line
+  //     with a <Y> / <R> tag (0059a880, 008ec820 / 008ec9c0), slot free.
+  //   - frames with another event ('yellow', 'red', 'offside') start that
+  //     icon once, as a cue would (test frames, the mock).
+  const CALL_GAP = 250, CALL_TICKS = 480;
+  function iconTracker() {
+    const empty = () => ({ kind: null, state: 0, start: 0, alpha: 0 });
+    let slot = empty();
+    let replayOn = false, callSeen = null, lastDrawAt = null, lastTick = null, lastEvent = null;
+    const set = (kind, state, t) => { slot = Icons.iconSet(kind, state, t); };
+    function cue(kind, t) {
+      if (slot.state !== Icons.ICON.NONE) return false;
+      set(kind, Icons.ICON.SHOW, t);
+      return true;
+    }
+    function track(f, t) {
+      const replay = !!(f && f.event === 'replay');
+      if (replay !== replayOn) {
+        replayOn = replay;
+        if (replay) set('replay', Icons.ICON.BLINK_IN, t);
+        else if (slot.kind) slot.state = Icons.ICON.FADE_OUT;
+      }
+      const ev = f && f.event && f.event !== 'replay' ? f.event : null;
+      if (ev && ev !== lastEvent) cue(ev, t);
+      lastEvent = ev;
+      const call = f && f.refCall;
+      if (call && !replay) {
+        const fresh = lastDrawAt != null && t - lastDrawAt <= CALL_GAP && lastTick != null && f.tick != null &&
+          f.tick >= lastTick && f.tick - lastTick <= CALL_TICKS;
+        if (callSeen == null || !fresh) callSeen = call[0];
+        else if (call[0] > callSeen) {
+          if (slot.state === Icons.ICON.NONE && call[1] === 0x200) set('offside', Icons.ICON.SHOW, t);
+          callSeen = call[0];
+        }
+      }
+      if (f && f.tick != null && !replay) lastTick = f.tick;
+      lastDrawAt = t;
+    }
+    // one update (009d7990): the slot to draw, or null when empty
+    function step(t) { if (!slot.kind) return null; Icons.iconStep(slot, t); return slot; }
+    // after the draw (009d8900): the image goes once the state is 0
+    function drop() { if (slot.state === Icons.ICON.NONE) slot = empty(); }
+    return { cue, track, step, drop, get state() { return { kind: slot.kind, state: slot.state, alpha: slot.alpha, callSeen, lastTick }; } };
   }
 
   // Clock text of the pitch widget: minutes and seconds of match time; the
@@ -286,12 +353,27 @@
           else Icons.drawPerson(ctx, L, Object.assign({ fontFamily: opts.fontFamily }, it));
         }
         if (opts.showClock && f.t != null) drawClock(f.t);
-        if (f.event && assets.icons[f.event]) {
-          const img = assets.icons[f.event];
-          const p = Icons.eventIconPos(L, img.naturalWidth, img.naturalHeight);
-          ctx.drawImage(img, p.x, p.y);
-        }
       }
+      drawEventIcon(f);
+    }
+
+    const now = () => (opts.now ? opts.now() : (typeof performance !== 'undefined' ? performance.now() : Date.now()));
+    const icon = iconTracker();
+    const cue = kind => icon.cue(kind, now());
+    function drawEventIcon(f) {
+      const t = now();
+      icon.track(f, t);
+      const slot = icon.step(t);
+      if (!slot) return;
+      const img = assets.icons[slot.kind];
+      if (img) {
+        const p = Icons.eventIconPos(L, img.naturalWidth, img.naturalHeight);
+        ctx.save();
+        ctx.globalAlpha = slot.alpha / 255;
+        ctx.drawImage(img, p.x, p.y);
+        ctx.restore();
+      }
+      icon.drop();
     }
 
     // The clock box sits 4 pixels inside the top-left corner of the pitch
@@ -324,7 +406,8 @@
     }
 
     const api = {
-      ready, draw, resize, setOptions,
+      ready, draw, resize, setOptions, cue,
+      get eventIcon() { return icon.state; },
       get layout() { return L; },
       toWorld: (px, py) => Pitch.toWorld(L, px, py),
       toScreen: (x, y) => Pitch.toScreen(L, x, y),
@@ -335,7 +418,7 @@
     return api;
   }
 
-  const api = { create, plan, clockText, fromEngine, sidelinePeople, DEFAULT_TEAMS };
+  const api = { create, plan, clockText, fromEngine, sidelinePeople, iconTracker, DEFAULT_TEAMS, CALL_GAP, CALL_TICKS };
   if (isNode) module.exports = api;
   else root.CMRender = api;
 })(this);
