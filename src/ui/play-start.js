@@ -34,7 +34,8 @@
     const out = [];
     for (const [save, list] of Object.entries((pool && pool.saves) || {})) {
       for (const c of list) out.push({ key: save + ':' + c.id, save, id: c.id, name: c.name || c.short || ('#' + c.id), short: c.short || c.name,
-        date: c.date || '', squad: c.squad || [], human: !!c.human, fromWorld: pool.kind === 'worlds' });
+        date: c.date || '', squad: c.squad || [], human: !!c.human, fromWorld: pool.kind === 'worlds',
+        group: c.group || null, opponents: c.opponents || null });
     }
     out.sort((a, b) => (a.save < b.save ? -1 : a.save > b.save ? 1 : 0) || a.name.localeCompare(b.name, 'zh'));
     return out;
@@ -44,6 +45,13 @@
   // save and club name; in the worlds-only pool the ids are the world's.
   const same = (c, w) => (c.fromWorld ? c.id === w.id : c.name === w.name);
   function worldFor(pool, home, away) {
+    // P6-I1: a pool of new matches (play-new.js startPool): the pair is
+    // built in the page from its two archives; only pairs compose() takes
+    // are listed
+    if (pool && pool.kind === 'compose') {
+      return home.group && home.group === away.group && (home.opponents || []).indexOf(away.id) >= 0
+        ? { name: 'compose', compose: { group: home.group, home: home.id, away: away.id } } : null;
+    }
     return ((pool && pool.worlds) || []).find(w => w.save === home.save && w.save === away.save && same(home, w.home) && same(away, w.away)) || null;
   }
 
@@ -85,7 +93,7 @@
       let list = clubs.filter(c => (!pick.save || c.save === pick.save) && (!q || c.name.toLowerCase().includes(q) || (c.short || '').toLowerCase().includes(q)));
       if (pick.home && !pick.away) {
         list = list.filter(c => c.save === pick.home.save && c.key !== pick.home.key);
-        if (pool.kind === 'worlds') list = list.filter(c => worldFor(pool, pick.home, c));
+        if (pool.kind === 'worlds' || pool.kind === 'compose') list = list.filter(c => worldFor(pool, pick.home, c));
       }
       return list;
     }
@@ -107,7 +115,9 @@
       const h1 = el('h1', 'lbl title', bar, t('play_title'));
       h1.style.fontSize = pt(S.tlss || 22) + 'px';
       h1.style.color = SK.rgbCss(S.tlcl || txcl);
-      const sub = el('span', 'lbl cm-pick-sub', bar, t('pool_count', { n: clubs.length, m: (pool.worlds || []).length }));
+      const sub = el('span', 'lbl cm-pick-sub', bar, pool.kind === 'compose'
+        ? t('pool_count_new', { n: clubs.length, m: clubs.reduce((k, c) => k + (c.opponents ? c.opponents.length : 0), 0) })
+        : t('pool_count', { n: clubs.length, m: (pool.worlds || []).length }));
       sub.style.fontSize = pt(S.cnsn || 9) + 'px';
 
       // filter row: save group and search
@@ -124,7 +134,7 @@
       inp.type = 'search'; inp.value = pick.query; inp.setAttribute('aria-label', t('Search:'));
       inp.addEventListener('input', () => { pick.query = inp.value; fill(); });
       ui.search = inp;
-      if (pool.kind !== 'pool') { const n = el('span', 'cm-play-note', frow, t('pool_temp')); n.style.color = SK.rgbCss(dscl); }
+      if (pool.kind !== 'pool' && pool.kind !== 'compose') { const n = el('span', 'cm-play-note', frow, t('pool_temp')); n.style.color = SK.rgbCss(dscl); }
 
       const top = fy + 26 + PAD;
       const boxRect = { x: PAD, y: top, w: W - 2 * PAD, h: H - top - FOOT_H - PAD };
@@ -206,7 +216,7 @@
       if (!h || !a) return;
       const w = worldFor(pool, h, a);
       if (!w && !opts.allowMock) return;
-      opts.onStart({ home: h, away: a, side: pick.side, world: w ? w.name : null });
+      opts.onStart({ home: h, away: a, side: pick.side, world: w ? w.name : null, compose: w && w.compose ? w.compose : null });
     }
 
     build();

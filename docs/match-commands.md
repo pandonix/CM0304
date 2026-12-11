@@ -99,3 +99,56 @@ Each check works the same way:
 3. `src/io/match-run.js --pkm` then compares the original's loop-head fingerprints and whole-memory checks with the port, built from the same `.pkm`, bit for bit.
 
 Results are in the plan's progress log (P6-O1 row).
+
+## 4. Before kick-off (P6-I1)
+
+The original does not send pre-match choices as change records. The human's
+choices are the club's own team selection and TACTICS, and the match is
+built from them:
+
+- `008e97c0` (the match build) calls `MATCH_TEAM::create_squad` (`00964720`)
+  for each side. The MATCH_MANAGER is set up from the club's manager
+  (`00972580`: `+0x878` from the human/AI test, the TACTICS at `+0x8f0`), the
+  squad is filled in selection order, and `MATCH::pack` writes the result
+  into the archive the session replays.
+- So a pre-match change is part of the archive. In the port the human
+  side's TACTICS team word (`+0x3ba`) is patched in that side's team block
+  (`compose.js` option `teamWord`), and the kick-off is built from the
+  archive again (`src/ui/play.js prematchRebuild`). The RNG order is the
+  archive's own: nothing extra is drawn.
+- The starting eleven and positions are not done yet. Squad index is the
+  tactic slot (`kickoff.js setupForKickoff`: `+0x830` = index, `+0x831` = the
+  role for index < 11). `create_squad` also averages the players' `+0x858` /
+  `+0x85c` into the team's `+0x42c` / `+0x430` (starters in full, the bench
+  halved, divided by `(n - 11) / 2 + 22`). The starting value comes from
+  `004290d0`: 150 when the team has no league row (`+0x43e` = 0), otherwise
+  a value derived from the competition's table that the archive does not
+  hold. Moving a man between the eleven and the bench changes the average,
+  and the archive alone does not fix it exactly (2–3 candidate starting
+  values), so the page keeps those changes on screen only.
+
+Checked in Unicorn: a new match with the human home side and four team
+instructions changed before kick-off (`tools/match-oracle/play_verify.js
+--team-word`, then `command_inject.py`). The original and the port were equal
+at every loop head (35,714) and in every whole-memory check. The same match
+without the change diverges from loop head 3 on.
+
+## 5. New matches in the page (P6-I1)
+
+- `tools/match-oracle/play_pool.js` writes `copy/ui-build/play-pool.js`:
+  - the pre-match world (the same for every save; the saves differ only in
+    kits);
+  - per save and competition, the clubs and every pair `compose()` accepts.
+    The groups are Champions League and FA Cup (no league table is
+    needed), plus league derbies;
+  - the source archives, each save's kits and competition records.
+- The start screen lists, for the home club, only the opponents it can meet.
+- The engine worker builds the match itself (`engine-driver.js workerMain`
+  with `world.compose`, `src/io/new-match.js buildDoc` = `compose.js` +
+  `kickoff-build.js`, the body `match-world.js buildFromPkm` also uses).
+  The player's side has a human manager.
+- Checked: the page's build equals the node path byte for byte
+  (`play_pool.js --check`, `src/test/new-match.test.js`, and in Chromium the
+  memory hash of two pairings). A new match with a substitution, Mentality
+  Attacking and Passing Long at a stop was equal to the original in Unicorn
+  at every loop head (35,223).

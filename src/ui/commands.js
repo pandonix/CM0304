@@ -34,6 +34,9 @@
 //                              made again (the deltas replace them). On an
 //                              error nothing went in and the hold stays.
 //   release()                  -> leave the screen with no change
+//   prefetch(frames)           the engine plays up to that many frames (no
+//                              promise): stop rows past what the screen has
+//                              asked for (P6-I1)
 //
 // TEAM STATE (match-commands.js teamState) for one side:
 //   { side, human, subsLeft, captainId,
@@ -92,7 +95,16 @@
     for (const [id, v] of Object.entries(instructions || {})) {
       if (v == null) continue;
       const group = PANEL[id] || id;
-      const value = CHECKBOX[id] && typeof v === 'boolean' ? CHECKBOX[id][v ? 1 : 0] : v;
+      let value = CHECKBOX[id] && typeof v === 'boolean' ? CHECKBOX[id][v ? 1 : 0] : v;
+      // P6-I1: the screen's drop-down lists give the item id of
+      // team_instructions.xml, which is the bit's index in the TACTICS word
+      // (Long 3 = 0x8, Attacking 24 = 0x1000000): the group's value of that bit
+      if (/^\d+$/.test(String(value))) {
+        const grp = MC().TEAM_INSTRUCTIONS.find(x => x.id === group);
+        const bit = 2 ** Number(value);
+        const name = grp && Object.keys(grp.values).find(k => grp.values[k] === bit);
+        if (name) value = name;
+      }
       out.push({ kind: 'instruction', group, value });
     }
     return out;
@@ -141,6 +153,8 @@
         return Promise.resolve(r);
       },
       release() { live.releaseHold(); api.held = null; api.pending = []; return Promise.resolve(); },
+      // P6-I1: play on (not past a hold) up to `frames`, for the stop rows
+      prefetch(frames) { while (!live.ended && !live.held && live.doc.frames.length < frames) live.playOne(); },
     };
     return api;
   }

@@ -26,6 +26,11 @@
     loading_match: '正在准备比赛…', load_failed: '比赛数据载入失败',
     sub_pending: '换人已提交，等待引擎执行（P6-O1）', engine_pending: '引擎尚未接入此类指令（等待 P6-O1）；改动只保留在界面上',
     subs_left: '剩余换人 {n}', no_subs_left: '换人名额已用完', mock_mode: '模拟驱动（界面测试）',
+    pool_count_new: '{n} 支球队 · {m} 种可踢的对阵（新比赛：从两队各自的开球档案组合，浏览器里生成）',
+    prematch_applied: '赛前战术已写入比赛（球队指令）', prematch_rebuild: '按赛前战术重新生成开球…',
+    prematch_lineup_pending: '赛前更换首发、位置暂不能进入比赛（原版在建队时按阵容重算球队强度，尚未解码完）；改动只保留在界面上',
+    change_applied: '改动已在停球时进入比赛', change_waiting: '等待下一次停球…',
+    positions_pending: '位置与个人指令的改动尚未接入引擎；改动只保留在界面上',
     formation: '阵型', versus: '对', not_available: '暂不可用', pool_date: '最近一场', drag_hint: '拖动号码按钮可交换位置或换人', go_to_match: '进入比赛',
   };
   const TX = () => (root.CMText || (typeof require === 'function' ? require('./text-zh.js') : null));

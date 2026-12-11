@@ -124,7 +124,7 @@
     for (const name of ['linesman1', 'linesman2', 'referee']) {
       const p = U.personCtor(m, m.malloc(0x7b0), 0);
       w.mark(name, () => U.personRead(m, s, p, input));
-      f[name] = { id: m.i32(p + 0xc), uid: m.i32(p + 8) };
+      f[name] = { id: m.i32(p + 0xc), uid: m.i32(p + 8), names: nameOf(m, p) };
     }
     const st = m.malloc(0x38);
     w.mark('stadium', () => U.stadiumRead(m, s, st, input));
@@ -173,6 +173,13 @@
       U.tacticsRead(m, s2, g2 + 0x8f0, input);
       U.rolesRead(m, s2, g2 + 0xcb8);
       at.mgr878 = [s2.pos, s2.pos + 4];
+      // P6-I1: the TACTICS team instruction word (+0x3ba of the TACTICS at
+      // manager +0x8f0): 008c0790 reads three strings, +0x2a (i32), +0x2e
+      // (u8), the eleven PLAYER_TACTICS (008bc2d0: 74 bytes each), then it
+      const s3 = new U.Stream(s.d, mgrAt);
+      s3.text(); s3.text(); s3.text();
+      const w = s3.pos + 5 + 11 * 74;
+      at.team32 = [w, w + 4];
     }
     const form = mk('x04', () => s.u8() << 24 >> 24);
     const x08 = mk('x08', () => s.i32());
@@ -205,7 +212,8 @@
     const x434 = mk('x434', () => [s.u8(), s.u8(), s.u8(), s.u8()]);  // +0x434, +0x43d, +0x43c, +0x43e
     return {
       at: [start, s.pos], fields: at, club, form, x08, names, reputation, ownGround, relationBase, squad,
-      teamId, raw: { x630, x634, x418, x41c, x43f, x638, x42c, x434 }, players, manager: { id: m.i32(g + 0xc), person: REFS.has(m.u32(g + 0x788)) ? REFS.get(m.u32(g + 0x788)) : -1,
+      teamId, raw: { x630, x634, x418, x41c, x43f, x638, x42c, x434 }, players,
+      teamWord: (s.d[at.team32[0]] | (s.d[at.team32[0] + 1] << 8) | (s.d[at.team32[0] + 2] << 16) | (s.d[at.team32[0] + 3] << 24)) >>> 0, manager: { id: m.i32(g + 0xc), person: REFS.has(m.u32(g + 0x788)) ? REFS.get(m.u32(g + 0x788)) : -1,
         uid: m.i32(g + 8), x874: m.i8(g + 0x874), x878: m.u32(g + 0x878), xd2c: m.i32(g + 0xd2c), x808: m.u32(g + 0x808),
         x884: m.i32(g + 0x884), names: nameOf(m, g) },
       physio: { id: m.i32(physio + 0xc), uid: m.i32(physio + 8) },
@@ -343,7 +351,15 @@
   // +0xd2c = 0; everything else the original does for a human follows from
   // +0x878 (docs/match-commands.md). Its tactics stay those its AI manager
   // chose for its last match until the human changes them.
-  function compose(vBytes, wBytes, bSide, ctx, seeds, human = null) {
+  //
+  // P6-I1, opts.teamWord ({ home, away }: a u32 or absent): the team
+  // instructions a human chose before kick-off. In the original the human's
+  // own TACTICS is the one the match build gives his MATCH_MANAGER (+0x8f0)
+  // and MATCH::pack writes into the archive (docs/match-commands.md §4), so
+  // a pre-match change is the TACTICS +0x3ba word of that side's block. Only
+  // a human side may carry one; the word must keep one bit in each run the
+  // reader normalises (unpack.js FIX_TEAM32), which compose checks.
+  function compose(vBytes, wBytes, bSide, ctx, seeds, human = null, opts = null) {
     const V = scan(vBytes), W = scan(wBytes);
     if (V.fileVersion !== W.fileVersion) throw new Error(`file versions differ: ${V.fileVersion} / ${W.fileVersion}`);
     if (V.head.version !== W.head.version) throw new Error('engine versions differ');
@@ -382,6 +398,16 @@
       i32put(out, at, 1);
       i32put(out, at + 4, 0);
     }
+    const tw = (opts && opts.teamWord) || {};
+    p.teamWord = {};
+    for (const side of ['home', 'away']) {
+      if (tw[side] == null) continue;
+      if (side !== human) throw new Error(`pre-match team instructions for the ${side} side, which no human manages`);
+      const v = tw[side] >>> 0;
+      if (!teamWordValid(v)) throw new Error(`pre-match team word ${v.toString(16)} does not keep one bit per run`);
+      i32put(out, side === 'home' ? homePos('team32') : awayPos('team32'), v);
+      p.teamWord[side] = v;
+    }
     // the result: rescan and check every patched value reads back
     const N = scan(out);
     const want = [[N.head.seeds.join(), seeds.join()], [N.head.fx1c, p.fx1c], [N.head.fx1d, p.fx1d], [N.head.x94, p.x94],
@@ -391,8 +417,26 @@
       [N.away.players.length, B.players.length],
       [N.home.manager.x878, human === 'home' ? 1 : A.manager.x878], [N.away.manager.x878, human === 'away' ? 1 : B.manager.x878],
       [N.home.manager.xd2c, human === 'home' ? 0 : A.manager.xd2c], [N.away.manager.xd2c, human === 'away' ? 0 : B.manager.xd2c]];
+    for (const side of Object.keys(p.teamWord)) want.push([N[side].teamWord, p.teamWord[side]]);
     for (const [got, exp] of want) if (got !== exp) throw new Error(`compose check: ${got} != ${exp}`);
     return { bytes: out, plan: p, V, W, N };
+  }
+
+  // The runs of the TACTICS 32-bit word that TACTICS::read keeps to one bit
+  // (unpack.js FIX_TEAM32, 008c0400): a word for the archive must have
+  // exactly one bit in each, and no bit outside them.
+  const TEAM_RUNS = [[0x1, 0x8], [0x200, 0x800], [0x1000, 0x4000], [0x8000, 0x10000], [0x20000, 0x40000],
+    [0x80000, 0x100000], [0x200000, 0x2000000], [0x10, 0x100], [0x4000000, 0x8000000]];
+  function teamWordValid(v) {
+    let all = 0;
+    for (const [a, b] of TEAM_RUNS) {
+      let mask = 0;
+      for (let x = a; x <= b; x *= 2) mask |= x;
+      all |= mask;
+      const bits = v & mask;
+      if (!bits || (bits & (bits - 1))) return false;
+    }
+    return (v & ~all) === 0;
   }
 
   // Person uids (MATCH_PERSON +8, drawn per person when a match is built)
@@ -403,7 +447,7 @@
     return side(sc.away).filter(u => a.has(u));
   }
 
-  const api = { scan, compose, plan, rivalry, uidClashes, PKM_HEADER };
+  const api = { scan, compose, plan, rivalry, uidClashes, teamWordValid, PKM_HEADER };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMCompose = api;
 })(this);

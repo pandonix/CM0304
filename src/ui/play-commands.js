@@ -13,8 +13,13 @@
 //
 // Routing: root.CMCommands (O1) when present and it takes the type; else the
 // driver's own applyChange (the mock driver plays substitutions); else the
-// change is kept on the page only and reported as pending (the engine
-// driver does not take player commands yet). Nothing is faked in the engine.
+// change is kept on the page only and reported as pending. Nothing is faked
+// in the engine. For a side with a human manager (new matches, P6-I1) the
+// page (src/ui/play.js commit) holds the engine at the next stop through
+// driver.commands, applies the changes there and commits on Confirm (Cancel
+// releases); positions, player instructions and set pieces still stay
+// pending in the match. Before kick-off the team instructions go into the
+// archive and the match is built again (play.js prematchRebuild).
 (function (root) {
   'use strict';
 

@@ -263,7 +263,7 @@ test('page 1024x768: engine driver, tactics and a substitution (pending until P6
     const errors = [];
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push(String(e)));
-    await page.goto('http://127.0.0.1:' + srv.address().port + '/src/play.html?rate=120');
+    await page.goto('http://127.0.0.1:' + srv.address().port + '/src/play.html?rate=120&worlds=1');
     await page.waitForFunction(() => window.cmPlay && cmPlay.start, null, { timeout: 30000 });
     const full = process.env.CM_PLAY_FULL === '1' ? 280000 : 0;
     const r = await flow(page, path.join(ROOT, 'copy', 'ui-qa', 't1') + '/', 'engine', full);

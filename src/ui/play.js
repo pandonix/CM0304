@@ -34,7 +34,7 @@
   function run(app, env) {
     const data = env.data, play = env.play, params = env.params || new URLSearchParams('');
     const allowMock = params.has('mock') || play.pool.kind !== 'worlds';
-    let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null;
+    let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null, nm = null;
     const page = [null, null];      // per side: the lineup and tactics as the page has them
     const api = { get screen() { return screen; }, get driver() { return driver; }, get tactics() { return tac; },
       get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [] };
@@ -53,10 +53,18 @@
       const useMock = !s.world || params.has('mock');
       const go = d => { msg.remove(); driver = d; openMatch(useMock); };
       if (useMock) return go(root.CMMockDriver.create({ teams: mockTeams(s), rate: Number(params.get('rate')) || 10, seed: 20031030 }));
+      // P6-I1: a new match built here from the two clubs' archives, the
+      // chosen side managed by a human (play-new.js)
+      if (s.compose && env.newMatch) {
+        const P = env.newMatch.pool;
+        const seeds = params.has('seeds') ? params.get('seeds').split(',').map(Number) : root.CMPlayNew.newSeeds();
+        nm = { key: s.compose.group, k: root.CMPlayNew.pairIndex(P, s.compose.group, s.compose.home, s.compose.away),
+          human: side ? 'away' : 'home', seeds, teamWord: null, spec: null, prematchDone: false };
+        api.newMatch = nm;
+        return buildNew().then(go, e => { msg.textContent = t('load_failed') + '：' + (e && e.message || e); console.error(e); });
+      }
       env.loadWorld(s.world).then(world => {
-        const opts = { rate: Number(params.get('rate')) || 0 };
-        const evs = data.commentary && data.commentary.events;
-        if (evs) { opts.eventBytes = {}; Object.keys(evs).forEach(k => { if (evs[k].bytes && evs[k].id >= 0) opts.eventBytes[evs[k].id] = evs[k].bytes; }); }
+        const opts = engineOpts();
         const useWorker = params.get('worker') !== '0' && typeof Worker === 'function';
         let started;
         try { started = useWorker ? root.CMEngineDriver.startWorker(world, opts) : root.CMEngineDriver.load(world, opts); }
@@ -64,6 +72,42 @@
         if (useWorker) started = started.catch(() => root.CMEngineDriver.load(world, opts));
         return started;
       }).then(go, e => { msg.textContent = t('load_failed') + '：' + (e && e.message || e); console.error(e); });
+    }
+
+    function engineOpts() {
+      const opts = { rate: Number(params.get('rate')) || 0 };
+      const evs = data.commentary && data.commentary.events;
+      if (evs) { opts.eventBytes = {}; Object.keys(evs).forEach(k => { if (evs[k].bytes && evs[k].id >= 0) opts.eventBytes[evs[k].id] = evs[k].bytes; }); }
+      if (params.get('worker') === '0') opts.worker = false;
+      return opts;
+    }
+    // the new match's driver: compose, build the kick-off, play (worker)
+    function buildNew() {
+      const P = env.newMatch.pool;
+      const tw = nm.teamWord === null ? null : { [nm.human]: nm.teamWord };
+      return root.CMPlayNew.spec(P, nm.key, nm.k, nm.human, nm.seeds, tw).then(sp => {
+        nm.spec = sp;
+        return root.CMPlayNew.start(sp, engineOpts());
+      });
+    }
+    // Before kick-off the original writes the human's choices into the
+    // archive the match is built from (his TACTICS is the manager's): a
+    // confirmed pre-match screen with new team instructions builds the
+    // kick-off again from the archive with them (compose teamWord). Nothing
+    // has been played yet, so the screen simply starts on the new build.
+    function prematchRebuild(word) {
+      nm.teamWord = word;
+      nm.prematchDone = true;
+      if (driver && driver.engine && driver.engine.terminate) driver.engine.terminate();
+      if (screen) screen.destroy();
+      screen = null;
+      app.textContent = '';
+      const msg = document.createElement('div');
+      msg.className = 'cm-play-loading';
+      msg.textContent = t('prematch_rebuild');
+      app.appendChild(msg);
+      return buildNew().then(d => { msg.remove(); driver = d; openMatch(false); note(t('prematch_applied')); },
+        e => { msg.textContent = t('load_failed') + '：' + (e && e.message || e); console.error(e); });
     }
 
     function openMatch(mock) {
@@ -81,7 +125,8 @@
       root.cmMatch = { screen, driver };
       if (mock) note(t('mock_mode'));
       // before kick-off: the team's tactics screen over the paused match
-      openTactics(side, false);
+      // (once: after a pre-match rebuild the match is ready to start)
+      if (!nm || !nm.prematchDone) openTactics(side, false);
     }
 
     const person = (s, id) => driver.teams[s].squad ? driver.teams[s].squad.find(p => p.id === id)
@@ -118,12 +163,17 @@
       // P6-O1's engine side (src/ui/commands.js): wait for the engine's next
       // stop after the click, halt the screen there and hold the engine
       // (only when the engine writes stop rows: an older engine bundle does not)
-      const O1 = !!(driver.commands && root.CMCommands && typeof driver.cursor === 'function' && driver.commands.stops().length);
+      const O1 = humanEngine(s);
       if (O1) waiting.from = driver.cursor();
       const o1Stop = () => {
         const cur = driver.cursor();
         const stop = root.CMCommands.nextStop(driver.commands.stops(), waiting.from);
-        return stop && cur >= stop[0] ? stop : null;
+        // P6-I1: halt the screen just before it reaches the stop (it moves
+        // several frames per animation frame): the engine is held at the
+        // stop, and frames after it are made again with the batch, so the
+        // screen must not have shown them
+        if (stop && cur > stop[0]) { waiting.from = cur; return null; }
+        return stop && cur >= stop[0] - 48 ? stop : null;
       };
       const poll = () => {
         if (!waiting) return;
@@ -145,6 +195,26 @@
         waiting.raf = root.requestAnimationFrame(poll);
       };
       waiting.raf = root.requestAnimationFrame(poll);
+    }
+    // the engine takes this side's commands (a human manager, P6-O1 API)
+    function humanEngine(s) {
+      return !!(driver && driver.commands && root.CMCommands && typeof driver.cursor === 'function' &&
+        driver.commands.humanSides()[s]);
+    }
+    // the engine's next stop from the frame shown (the worker plays ahead:
+    // wait for its rows); null at full time
+    function nextStopFrom(frame) {
+      let want = Math.max(frame, (driver.recording && driver.recording.frames ? driver.recording.frames.length : frame));
+      return new Promise(ok => {
+        const look = () => {
+          const st = root.CMCommands.nextStop(driver.commands.stops(), frame);
+          if (st) return ok(st);
+          if (driver.engine && driver.engine.ended) return ok(null);
+          if (typeof driver.commands.prefetch === 'function') driver.commands.prefetch((want += 256));
+          setTimeout(look, 20);
+        };
+        look();
+      });
     }
     function cancelWaiting() {
       if (!waiting) return;
@@ -177,6 +247,39 @@
 
     function commit(s, model, changes) {
       const pg = page[s], st = model.state;
+      // P6-I1: before kick-off on the human side of a new match the team
+      // instructions go into the archive (prematchRebuild); a new starting
+      // eleven or new positions cannot yet (the original rebuilds the team's
+      // strength from the eleven it is given: 00964720 / 004290d0, see
+      // docs/match-commands.md §4) and stay on the page
+      if (nm && !model.inMatch && s === side && !nm.prematchDone) {
+        let word = null;
+        const rest = changes.filter(ch => ch.type !== 'tactics');
+        for (const ch of changes) if (ch.type === 'tactics') word = root.CMPlayNew.teamWordWith(nm.spec, nm.human, ch.instructions);
+        for (const ch of rest) if (ch.type === 'lineup') { pg.onPitch = ch.starters.slice(); pg.bench = ch.bench.slice(); }
+        pg.slots = Object.assign({}, st.place);
+        pg.instructions = Object.assign({}, st.instructions);
+        pg.setPieces = Object.assign({}, st.setPieces);
+        pg.tacticName = st.tacticName;
+        pg.pending.push(...rest);
+        api.prematch = { word, kept: rest.map(c => c.type) };
+        if (rest.length) note(t('prematch_lineup_pending'));
+        if (word !== null) { prematchRebuild(word); return; }
+        nm.prematchDone = true;
+        screen.update();
+        return;
+      }
+      // in the match, on the human side, with the screen opened while the
+      // match was paused: the batch goes in at the next stop, as the
+      // original takes every change at a stoppage
+      if (model.inMatch && s === side && humanEngine(s) && !driver.commands.held && changes.length) {
+        note(t('change_waiting'));
+        nextStopFrom(driver.cursor()).then(stop => {
+          if (!stop) { note(t('engine_pending')); return null; }
+          return driver.commands.hold(s, stop[0]).then(() => commit(s, model, changes));
+        }).catch(e => console.warn('[play] engine hold failed: ' + (e && e.message || e)));
+        return;
+      }
       const pending = [];
       const held = driver.commands && driver.commands.held;
       // O1 names players by their person uid (or squad index)
@@ -200,12 +303,13 @@
       pg.setPieces = Object.assign({}, st.setPieces);
       pg.tacticName = st.tacticName;
       pg.pending.push(...pending);
-      if (pending.length) note(t(pending.some(c => c.type === 'substitution') ? 'sub_pending' : 'engine_pending'));
+      if (pending.length) note(t(held ? 'positions_pending' : pending.some(c => c.type === 'substitution') ? 'sub_pending' : 'engine_pending'));
       if (held) {
         // the batch goes in at the stop, as the original's confirm does
         driver.commands.commit().then(r => {
           api.commits.push(r);
           if (!r || !r.ok) { console.warn('[play] engine refused the batch: ' + (r && r.error)); note(t('engine_pending')); driver.commands.release(); }
+          else if (r.records && r.records.length && !pending.length) note(t('change_applied'));
           screen.update();
         });
       }

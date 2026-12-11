@@ -237,8 +237,14 @@
       const msg = ev.data;
       if (msg.type === 'init') {
         lead = msg.lead || lead; slice = msg.slice || slice; want = msg.want || 2;
-        decode(msg.world).then(bytes => {
-          live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null,
+        // P6-I1: world.compose is a new match to build here first (src/io/
+        // new-match.js buildDoc: two archives composed, the kick-off built
+        // on the pre-match world); its segments are bytes already
+        const C = msg.world && msg.world.compose;
+        const built = C ? decode(C.base).then(bb => ({ world: req('io/new-match.js').buildDoc(C, s => bb.get(s)).doc, get: s => s }))
+          : decode(msg.world).then(bytes => ({ world: msg.world, get: s => bytes.get(s) }));
+        built.then(({ world, get }) => {
+          live = EW.liveMatch(world, get, { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null,
             checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
           self.postMessage({ type: 'ready', doc: headOf(live.doc), humans: live.humans });
@@ -521,6 +527,9 @@
           });
         },
         release() { return command('release', {}).then(() => { cmds.held = null; cmds.pending = []; ensure(fd.cursor()); }); },
+        // P6-I1: have the engine play up to `frames` (the stop rows come as
+        // it plays; a paused screen asks no more frames itself)
+        prefetch(frames) { if (!ended) ask(frames); },
       };
     }
   }

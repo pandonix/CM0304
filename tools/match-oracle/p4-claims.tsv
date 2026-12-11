@@ -56,3 +56,9 @@ main (split into load_page_data / inline_page, output unchanged)	src/build.py	P6
 loadScripts	src/index.html	P6-H1	one-line hook: scripts inlined by src/build_pages.py (CMInline) run instead of being fetched
 create (new-match columns)	src/ui/picker.js	P6-H1	an index of new matches (newMatch rows): competition, weather, note columns, no score
 decode, decodeSync	src/ui/engine-driver.js	P6-H1	a segment may carry patch [offset, byte, ...] applied after unzipping (standalone pages share one image)
+buildFromPkm	src/io/match-world.js	P6-I1	body moved to src/io/kickoff-build.js (one copy for node and the page); match-world.js keeps the wrapper (loadWorld, saveDatabase)
+ENGINE_IO	src/build.py	P6-I1	add io/compose.js, io/kickoff-build.js, io/new-match.js to the engine bundle
+compose: prematch (new option)	src/io/compose.js	P6-I1	pre-match team instructions patched into the human side's TACTICS (+0x3ba) in the archive
+workerMain (init)	src/ui/engine-driver.js	P6-I1	init with world.compose (a new-match spec): the worker builds the world itself (src/io/new-match.js buildDoc) and plays it
+startWorker (wrap: commands.prefetch)	src/ui/engine-driver.js	P6-I1	one method on driver.commands: ask the worker for frames (stop rows ahead of a paused screen)
+sameThread (prefetch)	src/ui/commands.js	P6-I1	the same on the calling thread

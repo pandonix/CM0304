@@ -11,6 +11,8 @@
      and saves under copy/ (not in git). P6-H1 inlines them for dist/. -->
 <script src="../copy/ui-build/match-data.js" data-build="data"></script>
 <script src="../copy/ui-build/play-data.js" data-build="play"></script>
+<!-- P6-I1: the pool of new matches built in the page (tools/match-oracle/play_pool.js) -->
+<script src="../copy/ui-build/play-pool.js" data-build="pool"></script>
 <script src="ui/layout.js"></script>
 <script src="ui/skin.js"></script>
 <script src="ui/commentary.js"></script>
@@ -28,6 +30,7 @@
 <script src="ui/tactics-model.js"></script>
 <script src="ui/tactics-screen.js"></script>
 <script src="ui/play-start.js"></script>
+<script src="ui/play-new.js"></script>
 <script src="ui/play.js"></script>
 <!-- build:render -->
 <!-- build:engine -->
@@ -62,7 +65,12 @@
       // the tactics screen's strings too
       data = Object.assign({}, data, { lang: Object.assign({}, data.lang || {}, play.lang || {}) });
       CMPlayText.install(data.lang);
-      return { data: data, play: play };
+      // P6-I1: with the pool of new matches, the start screen offers its
+      // pairs and the page builds the match (play-new.js)
+      // (?mock=1 and ?worlds=1 keep the older pools: P6-T1's tests)
+      var pool = params.has('mock') || params.has('worlds') ? null : window.CM_PLAY_POOL || null;
+      if (pool && window.CMPlayNew) play = Object.assign({}, play, { pool: CMPlayNew.startPool(pool) });
+      return { data: data, play: play, newMatch: pool ? { pool: pool } : null };
     },
     world: function (name) {
       if (!/^[\w.-]+$/.test(name)) return Promise.reject(new Error('bad world name'));
@@ -91,7 +99,12 @@
   scripts.reduce(function (p, s) { return p.then(function () { return loadScript(s).catch(function () {}); }); }, Promise.resolve())
     .then(function () { return loadFont(got.data); })
     .then(function () {
-      window.cmPlay = CMPlay.run(app, { data: got.data, play: got.play, params: params, loadWorld: PlayData.world });
+      var go = function () {
+        window.cmPlay = CMPlay.run(app, { data: got.data, play: got.play, params: params, loadWorld: PlayData.world, newMatch: got.newMatch });
+      };
+      // the new matches are built by the engine bundle (src/io/new-match.js)
+      if (got.newMatch && !window.CMEngineModules) return loadScript('../copy/ui-build/engine-core.js').then(go);
+      go();
     });
 })();
 </script>
