@@ -2,5 +2,12 @@ copy/
 .DS_Store
 dist/
 prototypes/2d-match-demo/src/teams.orig.js
+/prototypes/2d-match-demo-v3/index.html
+/prototypes/2d-match-demo-v3/src/teams.orig.js
 .playwright-mcp/
 __pycache__/
+
+# Video recordings stay local (reference captures, demo replays)
+*.mp4
+*.mov
+*.webm
