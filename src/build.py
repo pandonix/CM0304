@@ -35,7 +35,7 @@ BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 # Skin image groups the screen uses (relative to skins/<skin>/graphics).
 SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item',
                'table/heading', 'icons', 'league table']
-UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js', 'ui/frame-driver.js',
+UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js', 'ui/pacing.js', 'ui/frame-driver.js',
               'ui/engine-driver.js', 'ui/replay.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
 # The engine the page runs live (?engine=, src/ui/engine-driver.js): every
 # src/core module plus the frame reader and the world loader, as CommonJS

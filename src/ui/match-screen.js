@@ -574,7 +574,9 @@
       const ms = ui.replay.moments, last = ms[ms.length - 1];
       if (step == null || (last && step - last.t < 5 * RP.STEPS_PER_SECOND)) return;   // one moment per incident
       const idx = ui.replay.mark(step, ev.key || ev.type, ev.type || null);
-      if (RP.qualifies(driver.state.mode, importance)) ui.pendingMoments.push(idx);
+      // with pacing the highlight is played live on the pitch (pacing.js),
+      // as the original does; replays are the bar's buttons only
+      if (!paced() && RP.qualifies(driver.state.mode, importance)) ui.pendingMoments.push(idx);
     }
     function drawPitchFrame(now) {
       const dt = lastDraw ? Math.min(250, now - lastDraw) : 0;
@@ -595,7 +597,9 @@
       }
       if (!f) {
         const mode = driver.state.mode;
-        f = mode === 0 ? live : null;     // Extended / Key / Commentary: empty pitch between moments
+        // Extended / Key / Commentary: empty pitch between moments; with
+        // pacing, the pitch shows while the view is the pitch
+        f = mode === 0 || (paced() && driver.pacing.view === PC.VIEW.PITCH) ? live : null;
       }
       try { ui.renderer.draw(f); } catch (err) { console.error(err); ui.renderer = null; }
     }
@@ -626,7 +630,11 @@
       add('preh', t('<< Previous'), 100, () => rp.previous());
       add('nexh', t('Next >'), 100, () => rp.next());
       const sp = add('rpsd', t(RP.SPEEDS[rp.speedIdx].name) + ' ▼', 170, () => { rp.setSpeed((rp.speedIdx + 1) % RP.SPEEDS.length); paintSpeed(); });
-      const paintSpeed = () => { sp.querySelector('.lbl').textContent = t(RP.SPEEDS[rp.speedIdx].name) + ' ▼'; };
+      // the bar's speed is also the live pitch's (controller +0x2e10, 00595d50)
+      const paintSpeed = () => {
+        sp.querySelector('.lbl').textContent = t(RP.SPEEDS[rp.speedIdx].name) + ' ▼';
+        if (paced()) driver.pacing.setPitchSpeed(RP.SPEEDS[rp.speedIdx].id);
+      };
       add('spdn', '-', 22, () => { rp.setSpeed(rp.speedIdx - 1); paintSpeed(); });
       add('spup', '+', 22, () => { rp.setSpeed(rp.speedIdx + 1); paintSpeed(); });
       p.bar = bar;
@@ -774,17 +782,47 @@
       r['poss:centre'].style.left = (POSS.fillIn + (w >> 1)) + 'px';
     }
 
+    // Pacing (P3-UI4, pacing.js): with a pacing driver each line has two
+    // times, as in 0059a880: `next`, when the following line or event may
+    // come (in the commentary view also how long the match waits, which the
+    // driver is told), and `times`, how long the last line stays when
+    // nothing follows. The pitch view never holds the match and its times
+    // are not scaled by speed. Without pacing (the mock driver, replays)
+    // the line times are both.
+    const PC = root.CMPacing;
+    const paced = () => !!(driver.pacing && PC);
     function showCommentary(ev, part, behind) {
       const f = formatCommentary(ev, part);
       if (!f) return false;
-      ui.commentary.lines = f.lines;
-      ui.commentary.idx = 0;
-      ui.commentary.duration = f.duration;
-      ui.commentary.times = CM.lineTimes ? CM.lineTimes(f.duration, f.lines.length, driver.state.speed, behind) : null;
-      ui.commentary.placeholder = f.placeholder;
-      ui.commentary.shownAt = nowMs();
+      const c = ui.commentary;
+      c.lines = f.lines;
+      c.idx = 0;
+      c.duration = f.duration;
+      c.times = CM.lineTimes ? CM.lineTimes(f.duration, f.lines.length, driver.state.speed, behind) : null;
+      c.next = null;
+      c.key = false;
+      if (paced() && part !== 'replay') {
+        const view = driver.pacing.view, sp = driver.state.speed;
+        // the highlight's own event (008ea2a0 against the incident): stand-in,
+        // an event of level 1 or more outside Full Match
+        c.key = !!(driver.state.mode && f.importance > 0);
+        c.view = view;
+        if (view === PC.VIEW.PITCH) {
+          const playOn = !(f.importance >= 2);
+          c.next = f.lines.map(() => PC.lineMs(view, f.duration, sp, { playOn }));
+          c.times = f.lines.map((x, i) => PC.pitchClearMs(f.duration, { last: i === f.lines.length - 1, key: c.key, behind }));
+        } else c.next = f.lines.map(() => PC.lineMs(view, f.duration, sp, { key: c.key }));
+      }
+      c.placeholder = f.placeholder;
+      c.shownAt = nowMs();
       paintCommentary();
+      lineShown();
       return true;
+    }
+    // A line is on the bar: in the commentary view the match waits for it.
+    function lineShown() {
+      const c = ui.commentary;
+      if (paced() && c.next && c.view === PC.VIEW.COMMENTARY) driver.pacing.lineShown(c.duration, c.key, c.shownAt);
     }
     // Events wait in order for the bar (the controller's index +0x2c0e into
     // the event list, 00599010). When the bar has fallen more than five
@@ -866,6 +904,16 @@
     function stepCommentary(now) {
       const c = ui.commentary;
       if (!c.lines.length) { if (!(ui.replay && ui.replay.playing)) takeCommentary(); return; }
+      if (c.next) {
+        // paced: the next line or event after `next`; the last line goes
+        // after its clear time when nothing follows
+        if (now - c.shownAt < c.next[c.idx]) return;
+        if (c.idx < c.lines.length - 1) { c.idx++; c.shownAt = now; paintCommentary(); lineShown(); return; }
+        if (ui.commentaryQueue.length && !(ui.replay && ui.replay.playing)) { takeCommentary(); return; }
+        const clear = c.times && c.times[c.idx] != null ? c.times[c.idx] : 3000;
+        if (now - c.shownAt > clear && !driver.state.finished) { c.lines = []; c.next = null; paintCommentary(); }
+        return;
+      }
       let per = c.times && c.times[c.idx] != null ? c.times[c.idx] : (c.duration || 2000) / Math.max(0.25, driver.state.speed);
       if (c.idx === c.lines.length - 1 && ui.commentaryQueue.length > 5) per = Math.min(per, 2000 / Math.max(0.25, driver.state.speed));
       if (now - c.shownAt < per) return;
@@ -1022,6 +1070,19 @@
     // ------------------------------------------------------ wiring ---
 
     const nowMs = () => (root.performance ? root.performance.now() : Date.now());
+    if (paced()) {
+      // the hold: an event waiting for the bar, or lines of the newest one
+      // still to come (0059ceb0, commentary view)
+      driver.pacing.setBusy(() => {
+        const c = ui.commentary;
+        return ui.commentaryQueue.length > 0 || (c.lines.length > 0 && c.idx < c.lines.length - 1);
+      });
+      // highlights (stand-in for the session's list): events.cfg importance
+      driver.pacing.setLevel(r => {
+        const def = commentaryDb.events && CM.byId(commentaryDb, r[0]);
+        return def && !CM.silent(def) ? def.importance | 0 : 0;
+      });
+    }
     driver.on('commentary', ev => {
       const step = currentStep();
       if (step != null) ui.commentaryLog.push({ step, ev });

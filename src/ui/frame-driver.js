@@ -11,17 +11,22 @@
 // older recording without those falls back to commentary keys derived from
 // the score and the slot owners.
 //
-// Time: one recorded frame per engine tick. In the live 2D view the pitch
-// controller (0059ceb0, view mode 3) steps the match one tick each time its
-// timer fires and re-arms the timer with 1 ms (00998fe0), so ticks come at
-// the rate of the Windows tick count, 64 per second; the 4.1.5 recordings
-// show about 12 match seconds per real second, which is what 64 ticks give
-// at 320 clock units a minute. The speed setting does not change that rate:
-// it divides the commentary times (0059a880), see match-screen.js.
+// Time: one recorded frame per engine tick. How many ticks a real second
+// shows, and when the match waits for the commentary bar, is pacing.js
+// (P3-UI4, the original's match controller 0059ceb0 / 0059a880 / 0059d9f0):
+// Full Match plays the 2D pitch at 8 ticks a second whatever the speed;
+// the other watch modes fast-forward between highlights (800 ticks a second
+// times the speed) and play each highlight on the pitch or at commentary
+// pace, where every line holds the match for its time divided by the speed.
+// Pacing only decides when the next frame is shown; the frames are the
+// recording's. opts.rate (match seconds per real second) keeps a fixed
+// rate instead (QA).
 (function (root) {
   'use strict';
+  const PC = typeof module !== 'undefined' && module.exports ? require('./pacing.js') : root.CMPacing;
 
   const CLOCK_PER_MINUTE = 320;
+  // advanceTicks' unit: the commentary view's rate between holds (pacing.js)
   const TICKS_PER_SECOND = 64;
   const S_FIRST_HALF = 0x40, S_SECOND_HALF = 0x80, S_FINISHED = 0x8000000;
 
@@ -135,7 +140,7 @@
     const blank = () => ({ shots: 0, on_target: 0, corners: 0, free_kicks: 0, throw_ins: 0, fouls: 0, offsides: 0, yellow: 0, red: 0,
       possession: 50, passes: [0, 0], crosses: [0, 0], tackles: [0, 0], headers: [0, 0] });
     const st = {
-      time: 0, half: 0, running: false, speed: 1, mode: 0, finished: false,
+      time: 0, half: 0, running: false, speed: 1, mode: 0, view: 1, finished: false,
       score: [0, 0], incidents: [], report: [], last5: [50, 50],
       stats: [blank(), blank()],
       fixture: {
@@ -378,6 +383,7 @@
       at.ts = 0; at.ps = 0; at.inc = 0; at.zn = 0;
       statsRow[0] = {}; statsRow[1] = {};
       cur = 0; pos = 0; started = false;
+      incAt = 0; pacer.restart();
       lifts.fill(null);
       Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50],
         stats: [blank(), blank()], halfTimeScore: null, zones: { play: [0, 0, 0], home: [50, 50, 50] }, latest: [] });
@@ -420,8 +426,57 @@
       return p;
     }
 
-    // opts.rate (match seconds per real second) keeps the old pacing for
-    // QA; without it playback runs at the live tick rate.
+    // ------------------------------------------------------- pacing ---
+    // The watch mode's view at a tick: highlights from the commentary
+    // events (pacing.js incidents, the stand-in for the session's list) as
+    // far as events have come; level(ev) is set by the screen.
+    const pacer = PC.create({ speed: st.speed });
+    let level = opts.level || null, busy = null;
+    let incs = [], incFrom = 0, incAt = 0;
+    function refreshIncidents() {
+      if (!level || incFrom >= EV.length) return;
+      // the last window may still grow: build again from its first event
+      let from = incFrom;
+      if (incs.length) {
+        const lastStart = incs[incs.length - 1].start;
+        incs.pop();
+        while (from > 0 && EV[from - 1][2] >= lastStart) from--;
+      }
+      incs = incs.concat(PC.incidents(EV.slice(from), level));
+      incFrom = EV.length;
+      if (incAt > incs.length) incAt = 0;
+    }
+    function incidentAt(t) {
+      refreshIncidents();
+      if (incAt >= incs.length || (incs[incAt] && incs[incAt].start > t)) incAt = 0;
+      while (incAt < incs.length && incs[incAt].end < t) incAt++;
+      const inc = incs[incAt];
+      return inc && inc.start <= t && t <= inc.end ? inc : null;
+    }
+    function viewAt(t) { return st.mode ? PC.viewFor(st.mode, incidentAt(t)) : PC.VIEW.PITCH; }
+    // One frame on, as the pacer asks: false while the next frame may not
+    // be shown yet. Commentary passed while fast-forwarding is not read
+    // out (the bar skips it, 0059a880 mode 2), only kept for the report.
+    function stepOne() {
+      ensure(cur + 2);
+      if (cur >= limit() || st.finished) return false;
+      start();
+      const fast = pacer.view === PC.VIEW.FAST;
+      if (fast) quiet = true;
+      try { step(++cur); } finally { if (fast) { quiet = false; quietLast = null; } }
+      pos = cur;
+      return true;
+    }
+    const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt, busy: () => !!(busy && busy()) };
+    function paced(now) {
+      if (st.finished) return;
+      start();
+      const n = pacer.run(now, io);
+      st.view = pacer.view;
+      if (n) emit('tick', st);
+    }
+
+    // opts.rate (match seconds per real second) keeps a fixed rate for QA.
     const rate = opts.rate || 0;
     let timer = null, last = 0;
     const nowMs = () => (root.performance ? root.performance.now() : Date.now());
@@ -431,7 +486,7 @@
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       if (rate) advance(dt * rate * st.speed);
-      else advanceTicks(dt * TICKS_PER_SECOND);
+      else paced(nowMs());
       timer = raf(loop);
     }
 
@@ -442,13 +497,29 @@
         if (st.finished || st.running) return;
         start();
         st.running = true; last = nowMs();
+        pacer.restart();
         emit('state', st);
         if (!timer) timer = raf(loop);
       },
       pause() { st.running = false; emit('state', st); },
       toggle() { st.running ? api.pause() : api.play(); },
-      setSpeed(x) { st.speed = x; emit('state', st); },
-      setMode(m) { st.mode = m; emit('state', st); },
+      setSpeed(x) { st.speed = x; pacer.setSpeed(x); emit('state', st); },
+      setMode(m) { st.mode = m; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
+      // Pacing (pacing.js): the screen gives the commentary level of an
+      // event (highlights), whether the bar is busy (the hold), and tells
+      // when it shows a line (the line's hold). run(now) steps as the
+      // animation loop would, for tests.
+      pacing: {
+        setLevel(fn) { level = fn; incs = []; incFrom = 0; incAt = 0; },
+        setBusy(fn) { busy = fn; },
+        setPitchSpeed(id) { pacer.setPitchSpeed(id); },
+        lineShown(d, key, now) { return pacer.lineShown(now == null ? nowMs() : now, d, key); },
+        run(now) { paced(now == null ? nowMs() : now); },
+        viewAt,
+        incidents() { refreshIncidents(); return incs; },
+        get view() { return pacer.view; },
+        get stats() { return pacer.state; },
+      },
       // A recording cannot take the user's changes.
       applyChange() { return false; },
       active: side => active[side],

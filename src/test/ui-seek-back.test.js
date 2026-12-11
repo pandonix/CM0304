@@ -249,7 +249,7 @@ test('engine driver without checkpoints: back steps the screen through the rows 
 //   * ?dev=1: the time slider over the news ticker; to the 60th minute,
 //     back to the 15th (every main-thread task under 50 ms), the frames the
 //     page holds equal to the original's recording, live play on from
-//     there at 64 ticks a second; the whole match equal to the original's
+//     there at 8 ticks a second (Full Match, P3-UI4); the whole match equal to the original's
 //     recording (the post-match step and save check included), the frames
 //     made again equal to those they replaced; back from full time;
 //   * a match between two clubs' other teams shows their names.
@@ -415,7 +415,8 @@ test('the page: the original\'s controls, the dev time slider back and forth, th
       assert.ok(lands(report.backFromEnd, 88), JSON.stringify(report.backFromEnd.seek));
       assert.ok(report.backToFifteen.seek.back && report.backToFifteen.seek.back.checkpoint <= report.backToFifteen.cursor);
       assert.strictEqual(report.backToFifteen.heldDiffering, 0);
-      assert.ok(Math.abs(live.ticksPerSecond - 64) < 3, `ticks per second ${live.ticksPerSecond}`);
+      // Full Match: the 2D pitch at 8 ticks a second (pacing.js, P3-UI4)
+      assert.ok(Math.abs(live.ticksPerSecond - 8) < 1, `ticks per second ${live.ticksPerSecond}`);
       assert.deepStrictEqual(bad, []);
       assert.ok(whole.finished);
       assert.deepStrictEqual(whole.score, want.result.score);

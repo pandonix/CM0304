@@ -23,7 +23,7 @@
 //   * the picker lists every world of copy/engine-worlds/index.js; the
 //     arrow keys and Enter open the chosen match;
 //   * ?engine=222-1051 runs the engine in a Web Worker and plays live at
-//     64 ticks a second; a seek to the 80th minute keeps the page
+//     8 ticks a second (Full Match, pacing.js); a seek to the 80th minute keeps the page
 //     responsive (every main-thread task under 50 ms: the long-task
 //     observer, a 4 ms timer probe and the driver's own chunk times);
 //   * the page's whole recording equals the original's, the post-match
@@ -207,7 +207,7 @@ test('the page: picker, live play in a worker, a responsive seek, the whole matc
       assert.strictEqual(report.picked.world, chosen);
       assert.strictEqual(report.picked.worker, true);
 
-      // -- live in a worker: 64 ticks a second
+      // -- live in a worker: the Full Match rate, 8 ticks a second (P3-UI4)
       const tLoad = Date.now();
       await page.goto(base + '?engine=222-1051');
       await page.waitForFunction(() => window.cmMatch && window.cmMatch.driver && window.cmMatch.driver.engine, null, { timeout: 60000 });
@@ -283,7 +283,8 @@ test('the page: picker, live play in a worker, a responsive seek, the whole matc
       assert.ok(fits.scrolls || listed.length < 25, 'the list scrolls inside its box');
       assert.ok(live.worker);
       assert.ok(live.clockSeconds[1] > live.clockSeconds[0], 'clock advances');
-      assert.ok(Math.abs(live.ticksPerSecond - 64) < 2, `ticks per second ${live.ticksPerSecond}`);
+      // Full Match: the 2D pitch at 8 ticks a second (pacing.js, P3-UI4)
+      assert.ok(Math.abs(live.ticksPerSecond - 8) < 1, `ticks per second ${live.ticksPerSecond}`);
       assert.ok(seek.clock >= 80 * 320 && Math.abs(seek.time - 4800) < 1, JSON.stringify(seek));
       assert.deepStrictEqual(seek.longTasks, [], 'no main-thread task of 50 ms or more during the seek');
       assert.ok(seek.driverSeek.maxTaskMs < 50 && seek.maxApplyMs < 50, JSON.stringify(seek.driverSeek));
