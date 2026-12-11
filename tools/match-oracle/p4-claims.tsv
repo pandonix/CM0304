@@ -66,3 +66,6 @@ standalone (tags)	src/build_pages.py	P6-H2	optional tags=(name, text): data-buil
 main (--play), play	src/build_pages.py	P6-H2	dist/cm0304-play.html: play.html with play-data.js and play-pool.js inlined
 rows (008ef950, 008ef780, 008ef6d0, 008ea0c0)	tools/match-oracle/port-ledger.tsv	P7-T	load_config and its helpers
 notes (UI/commentary rows)	tools/match-oracle/deferred-m5.tsv	P7-T	per-function status of the commentary class
+rows (008ddcf0 and the 16 quick-result functions)	tools/match-oracle/port-ledger.tsv	P7-Q	ledger rows of the quick-result path
+quick-result rows (98-113)	tools/match-oracle/deferred-m5.tsv	P7-Q	"reproduced by" column of the quick-result class
+quick_oracle kits (kick doc)	tools/match-oracle/quick_oracle.py	P7-Q	P7-Q own file

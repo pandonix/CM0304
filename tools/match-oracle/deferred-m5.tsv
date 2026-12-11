@@ -95,22 +95,22 @@ address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
 008cd550	11		same	never: destructor	no		destructor
 0095ced0	11		same	never: destructor	no		destructor
 008d2650	59		same	never: no-caller-found	no		no-caller-found
-0095e6c0	6260		same	never: quick-result mode	no		quick-result
-00960480	3804		changed	never: quick-result mode	no		quick-result
-008fe8e0	1590		same	never: quick-result mode	no		quick-result
-008ff6e0	1378		same	never: quick-result mode	no		quick-result
-008fef20	1222		same	never: quick-result mode	no		quick-result
-0095ff40	1011		same	never: quick-result mode	no		quick-result
-008ff3f0	743		changed	never: quick-result mode	no		quick-result
-00900010	603		same	never: quick-result mode	no		quick-result
-008ffdf0	532		same	never: quick-result mode	no		quick-result
-008ffc50	401		same	never: quick-result mode	no		quick-result
-00960340	250		same	never: quick-result mode	no		quick-result
-0095d000	92		same	never: quick-result mode	no		quick-result
-0095cfb0	80		same	never: quick-result mode	no		quick-result
-008d22f0	72		new	never: quick-result mode	no		quick-result
-00960440	60		same	never: quick-result mode	no		quick-result
-0095e5f0	51		same	never: quick-result mode	no		quick-result
+0095e6c0	6260		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+00960480	3804		changed	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008fe8e0	1590		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008ff6e0	1378		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008fef20	1222		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+0095ff40	1011		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008ff3f0	743		changed	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+00900010	603		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008ffdf0	532		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008ffc50	401		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+00960340	250		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+0095d000	92		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+0095cfb0	80		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+008d22f0	72		new	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+00960440	60		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
+0095e5f0	51		same	never: quick-result mode	no	P7-Q src/core/quick-result.js (ported, whole-run equal)	quick-result
 009060d0	4170	MATCH_PLAYER::vf3_009060d0	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
 008c9aa0	1186	MATCH_PERSON::vf3_008c9aa0	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
 008c2b50	873	MATCH_TEAM_STATS::vf2_008c2b50	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
