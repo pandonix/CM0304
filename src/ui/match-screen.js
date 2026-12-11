@@ -600,6 +600,8 @@
         // Extended / Key / Commentary: empty pitch between moments; with
         // pacing, the pitch shows while the view is the pitch
         f = mode === 0 || (paced() && driver.pacing.view === PC.VIEW.PITCH) ? live : null;
+        // between pitch updates the icons move smoothly (0059d9f0)
+        if (f && paced() && driver.smoothFrame) f = driver.smoothFrame(root.performance ? root.performance.now() : Date.now());
       }
       try { ui.renderer.draw(f); } catch (err) { console.error(err); ui.renderer = null; }
     }
@@ -801,11 +803,17 @@
       c.times = CM.lineTimes ? CM.lineTimes(f.duration, f.lines.length, driver.state.speed, behind) : null;
       c.next = null;
       c.key = false;
+      c.ev = ev;
+      c.keyOf = null;
       if (paced() && part !== 'replay') {
         const view = driver.pacing.view, sp = driver.state.speed;
-        // the highlight's own event (008ea2a0 against the incident): stand-in,
-        // an event of level 1 or more outside Full Match
-        c.key = !!(driver.state.mode && f.importance > 0);
+        // the highlight's own event (008ea2a0 against the incident's key
+        // event) and the incident's hold-unscaled flag (byte +3 of the key
+        // event's record, what 008ecb60 returns to +0x2cdc) with the
+        // engine's lists; else a stand-in, an event of level 1 or more
+        // outside Full Match
+        const k = keyOf(ev);
+        if (k) { c.key = k.key || k.unscaled; c.keyOf = k; } else if (!driver.pacing.lists || !driver.pacing.lists()) c.key = !!(driver.state.mode && f.importance > 0);
         c.view = view;
         if (view === PC.VIEW.PITCH) {
           const playOn = !(f.importance >= 2);
@@ -819,10 +827,40 @@
       lineShown();
       return true;
     }
+    // The session's highlight now (engine lists only) and whether ev is
+    // its key event; unscaled: the key event's record has byte +3 set.
+    function keyOf(ev) {
+      const v = driver.pacing.session ? driver.pacing.session() : null;
+      if (!v || !v.inc || ev.index == null) return null;
+      const inc = v.inc;
+      const def = commentaryDb.events && CM.byId(commentaryDb, inc.keyId);
+      const unscaled = !!(def && def.bytes && def.bytes[3]);
+      return { inc, view: v.view, key: ev.index === inc.endIdx && ev.code === inc.keyId, unscaled };
+    }
     // A line is on the bar: in the commentary view the match waits for it.
+    // The key event's last line (or the bar more than 5 events past it)
+    // ends a commentary highlight: the rest runs on FAST (0059a880, +0x2cc9).
     function lineShown() {
       const c = ui.commentary;
       if (paced() && c.next && c.view === PC.VIEW.COMMENTARY) driver.pacing.lineShown(c.duration, c.key, c.shownAt);
+      const k = c.keyOf;
+      if (paced() && k && driver.pacing.keyDone && c.idx === c.lines.length - 1 && k.view === PC.VIEW.COMMENTARY) {
+        const past = k.inc.endIdx >= 0 && c.ev.index > k.inc.endIdx + 5 && c.ev.tick > k.inc.keyTick;
+        if ((k.key && c.ev.index === k.inc.endIdx) || past) driver.pacing.keyDone(k.inc);
+      }
+    }
+    // The bar skips to the highlight's first event (0059a880: in the
+    // commentary view, and in the pitch view outside Full Match while the
+    // ball is out of play): events before it are not read out.
+    function skipToHighlight(q) {
+      if (!paced() || !driver.pacing.session) return;
+      const v = driver.pacing.session();
+      if (!v || !v.inc || driver.frame == null) return;
+      const f = driver.frame();
+      if (!f || f.tick < v.inc.start) return;
+      const out = driver.pacing.inPlay ? driver.pacing.inPlay() === false : false;
+      if (!(v.view === PC.VIEW.COMMENTARY || (v.view === PC.VIEW.PITCH && driver.state.mode && out))) return;
+      while (q.length && q[0].index != null && q[0].index < v.inc.startIdx) q.shift();
     }
     // Events wait in order for the bar (the controller's index +0x2c0e into
     // the event list, 00599010). When the bar has fallen more than five
@@ -837,6 +875,7 @@
       // more than a minute of match time old are dropped (ours, not the exe's).
       const now = driver.state.time;
       while (q.length && q[0].time != null && q[0].time < now - 60) q.shift();
+      skipToHighlight(q);
       while (q.length) {
         let k = 0;
         const behind = q.length > 5;
@@ -1076,6 +1115,12 @@
       driver.pacing.setBusy(() => {
         const c = ui.commentary;
         return ui.commentaryQueue.length > 0 || (c.lines.length > 0 && c.idx < c.lines.length - 1);
+      });
+      // the bar's half of the quiet-tick rule (0059ceb0)
+      if (driver.pacing.setBarSettled) driver.pacing.setBarSettled(t => {
+        const c = ui.commentary;
+        return PC.barSettled({ t, lines: c.lines.length, line: c.idx, waiting: ui.commentaryQueue.length > 0,
+          barTick: c.lines.length && c.ev ? c.ev.tick : null });
       });
       // highlights (stand-in for the session's list): events.cfg importance
       driver.pacing.setLevel(r => {

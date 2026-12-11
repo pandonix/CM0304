@@ -223,18 +223,19 @@
       if (!p) return '';
       return p.fullName || (p.nameSeed - tick) % 5 === 0 ? p.name : p.surname;
     };
-    function engineEvent(r) {
+    function engineEvent(r, index) {
       const [id, variant, tick, , , side1, , side2, value, byte, p1, p2] = r;
       const t1 = side1 === 0 || side1 === 1 ? teams[side1] : null, t2 = side2 === 0 || side2 === 1 ? teams[side2] : null;
       return {
-        code: id, variant, team: side1 === 0 ? 0 : 1, side1, side2, tick, byte,
+        code: id, variant, team: side1 === 0 ? 0 : 1, side1, side2, tick, byte, index, people: [r[4], r[5], r[6], r[7]],
         time: st.time,
         args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value },
       };
     }
     function emitEvents(tick) {
       while (evAt < EV.length && EV[evAt][2] <= tick) {
-        const ev = engineEvent(EV[evAt++]);
+        const ev = engineEvent(EV[evAt], evAt);
+        evAt++;
         st.report.push(ev);
         commentary(ev);
       }
@@ -427,11 +428,14 @@
     }
 
     // ------------------------------------------------------- pacing ---
-    // The watch mode's view at a tick: highlights from the commentary
-    // events (pacing.js incidents, the stand-in for the session's list) as
-    // far as events have come; level(ev) is set by the screen.
+    // The watch mode's view at a tick. With the engine's highlight lists
+    // (doc.highlights, the session's builder in the engine worker, P3-UI5)
+    // as the original's session chooses it (pacing.js sessionView);
+    // otherwise from the stand-in highlights (pacing.js incidents, from the
+    // commentary events as far as they have come; level(ev) is set by the
+    // screen).
     const pacer = PC.create({ speed: st.speed });
-    let level = opts.level || null, busy = null;
+    let level = opts.level || null, busy = null, barSettled = null;
     let incs = [], incFrom = 0, incAt = 0;
     function refreshIncidents() {
       if (!level || incFrom >= EV.length) return;
@@ -453,7 +457,32 @@
       const inc = incs[incAt];
       return inc && inc.start <= t && t <= inc.end ? inc : null;
     }
-    function viewAt(t) { return st.mode ? PC.viewFor(st.mode, incidentAt(t)) : PC.VIEW.PITCH; }
+    // The session's lists, rebuilt when the rows change (rows are replaced,
+    // never changed in place).
+    const hasLists = () => Array.isArray(doc.highlights);
+    let hlRows = null, hlSeen = [], lists = null;
+    function sessionLists() {
+      const rows = doc.highlights;
+      let same = rows === hlRows && rows.length === hlSeen.length;
+      for (let i = 0; same && i < rows.length; i++) if (rows[i] !== hlSeen[i]) same = false;
+      if (!same) { hlRows = rows; hlSeen = rows.slice(); lists = PC.listsOf(rows); }
+      return lists;
+    }
+    // After the key event's last line a COMMENTARY highlight runs on FAST
+    // (+0x2cc9): the highlight it was for.
+    let keyDone = null;
+    const sameInc = (a, b) => !!a && !!b && a.start === b.start && a.startIdx === b.startIdx && a.endIdx === b.endIdx;
+    function sessionAt(t) {
+      const mode = st.mode | 0;
+      const inc = PC.current(sessionLists()[mode] || [], t);
+      const v = PC.sessionView(mode, inc, t);
+      if (v.view === PC.VIEW.COMMENTARY && keyDone && sameInc(keyDone, inc)) return Object.assign({}, v, { view: PC.VIEW.FAST, until: v.inc.end < 0 ? Infinity : v.inc.end });
+      return v;
+    }
+    function viewAt(t) {
+      if (hasLists()) return sessionAt(t).view;
+      return st.mode ? PC.viewFor(st.mode, incidentAt(t)) : PC.VIEW.PITCH;
+    }
     // One frame on, as the pacer asks: false while the next frame may not
     // be shown yet. Commentary passed while fast-forwarding is not read
     // out (the bar skips it, 0059a880 mode 2), only kept for the report.
@@ -467,11 +496,27 @@
       pos = cur;
       return true;
     }
-    const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt, busy: () => !!(busy && busy()) };
+    // 0059ceb0's loop: after a PITCH step, step on through a quiet tick.
+    const QT = () => doc.quiet || [];
+    function quietNow() {
+      if (!hasLists() || cur + 1 >= F.length) return false;
+      const t = F[cur][0];
+      const v = sessionAt(t);
+      if (v.view !== PC.VIEW.PITCH) return false;
+      return PC.quietOk({ quiet: QT()[cur] === 1, t, until: v.until, inc: v.inc, mode: st.mode | 0,
+        barSettled: barSettled ? !!barSettled(t) : true });
+    }
+    // Drawing between PITCH updates (0059d9f0): the frame shown before the
+    // update (prev) and the one reached (cur).
+    let drawFrom = null, drawTo = null;
+    function updateBegins(view) { drawFrom = view === PC.VIEW.PITCH ? cur : null; }
+    const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt, busy: () => !!(busy && busy()), quiet: quietNow,
+      update: updateBegins };
     function paced(now) {
       if (st.finished) return;
       start();
       const n = pacer.run(now, io);
+      drawTo = cur;
       st.view = pacer.view;
       if (n) emit('tick', st);
     }
@@ -504,7 +549,7 @@
       pause() { st.running = false; emit('state', st); },
       toggle() { st.running ? api.pause() : api.play(); },
       setSpeed(x) { st.speed = x; pacer.setSpeed(x); emit('state', st); },
-      setMode(m) { st.mode = m; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
+      setMode(m) { st.mode = m; keyDone = null; st.view = viewAt(F.length ? F[cur][0] + 1 : 0); pacer.setView(st.view); emit('state', st); },
       // Pacing (pacing.js): the screen gives the commentary level of an
       // event (highlights), whether the bar is busy (the hold), and tells
       // when it shows a line (the line's hold). run(now) steps as the
@@ -512,11 +557,25 @@
       pacing: {
         setLevel(fn) { level = fn; incs = []; incFrom = 0; incAt = 0; },
         setBusy(fn) { busy = fn; },
+        // the bar's half of the quiet-tick rule (pacing.js barSettled)
+        setBarSettled(fn) { barSettled = fn; },
+        // the session's highlight at tick t for the watch mode (null
+        // without the engine's lists), and its view
+        session(t) { return hasLists() ? sessionAt(t == null ? (F.length ? F[cur][0] : 0) : t) : null; },
+        lists() { return hasLists() ? sessionLists() : null; },
+        // the key event's last line is done: the rest of the highlight
+        // runs on FAST (+0x2cc9)
+        keyDone(inc) { keyDone = inc; },
+        // the ball in play at the frame shown (state bit 0x200)
+        inPlay() { return F.length ? ((F[cur][2] >>> 0) & 0x200) !== 0 : null; },
         setPitchSpeed(id) { pacer.setPitchSpeed(id); },
         lineShown(d, key, now) { return pacer.lineShown(now == null ? nowMs() : now, d, key); },
         run(now) { paced(now == null ? nowMs() : now); },
         viewAt,
-        incidents() { refreshIncidents(); return incs; },
+        incidents() {
+          if (hasLists()) return sessionLists()[st.mode | 0] || [];
+          refreshIncidents(); return incs;
+        },
         get view() { return pacer.view; },
         get stats() { return pacer.state; },
       },
@@ -525,6 +584,28 @@
       active: side => active[side],
       advance, advanceTicks, seek, catchUp, reset,
       cursor: () => cur,
+      // The frame as drawn at real time `now` (ms, the pacer's clock):
+      // between two PITCH updates the people and the ball are drawn on the
+      // way from the frame before the update to the one reached (0059d9f0,
+      // pacing.js fraction; headings are not smoothed). Anything else
+      // (another view, a seek, no pacing) is frame().
+      smoothFrame(now) {
+        const f = api.frame();
+        if (!f || drawFrom == null || drawTo !== cur || drawFrom === cur || drawFrom >= F.length || pacer.view !== PC.VIEW.PITCH) return f;
+        const k = PC.lerp(0, 1, pacer.between(now == null ? nowMs() : now));
+        const a = F[drawFrom], b = F[cur];
+        const at = (p, j) => {
+          if (!p) return;
+          const o = nf + j * np;
+          if (a[o + 3] === 0xfe || b[o + 3] === 0xfe) return;   // not on the pitch at one end
+          p.x = PC.lerp(a[o], b[o], k); p.y = PC.lerp(a[o + 1], b[o + 1], k);
+        };
+        f.players.forEach(at);
+        f.officials.forEach((p, j) => at(p, 22 + j));
+        f.ball = { x: PC.lerp(a[7], b[7], k), y: PC.lerp(a[8], b[8], k), z: PC.lerp(a[9], b[9], k) };
+        f.between = k;
+        return f;
+      },
       frame() {
         if (!F.length) return null;
         start();

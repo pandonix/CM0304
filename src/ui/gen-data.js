@@ -84,13 +84,17 @@ function main() {
     Object.values(trees).forEach(walk);
     lang = TX.parseLtf(readText(ltf), [...keys]);
   }
-  // Keep only what the UI uses: drop sound names and the extra fields.
+  // Keep only what the UI uses: drop sound names. bytes: the eight numbers
+  // after the id (the event record's bytes +0..+7; the engine's highlight
+  // rules read them, src/core/incidents.js).
   const slim = {};
   for (const k in events) {
     const e = events[k];
     const langs = {};
     for (const l in e.langs) langs[l] = e.langs[l].map(v => (Object.assign({ duration: v.duration, ingame: v.ingame, report: v.report }, v.replay ? { replay: v.replay } : {})));
-    slim[k] = { id: e.id, importance: e.importance, langs };
+    const bytes = e.fields.slice(0, 8);
+    while (bytes.length < 8) bytes.push(0);
+    slim[k] = { id: e.id, importance: e.importance, bytes, langs };
   }
   const doc = {
     generated: 'gen-data.js from ' + path.basename(path.resolve(dataDir, '..')) + ', skin ' + skin,

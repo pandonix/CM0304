@@ -174,12 +174,16 @@ function readRecording(file) {
 
 // Field-by-field comparison of two recordings. Arrays of per-tick rows are
 // compared row by row; the first differing row of each field is reported.
+const SESSION_ONLY = new Set(['highlights', 'highlightFields', 'quiet']);
 function compareRecordings(got, want, opts = {}) {
   const skip = new Set(['source', 'seconds'].concat(opts.skip || []));
   const out = {};
   const keys = new Set(Object.keys(want).concat(Object.keys(got)));
   for (const k of keys) {
     if (skip.has(k)) continue;
+    // the session's highlight lists and quiet-tick flags (P3-UI5) are not
+    // in record_frames.py's recordings; compared only where both have them
+    if (SESSION_ONLY.has(k) && !(k in want)) continue;
     const a = got[k], b = want[k];
     if (Array.isArray(a) && Array.isArray(b) && a.length && Array.isArray(b[0])) {
       let first = -1, count = 0;

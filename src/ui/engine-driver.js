@@ -41,7 +41,8 @@
   const CLOCK_PER_MINUTE = 320;
   // Recording fields that grow row by row while the match is played; every
   // other field is set when the recorder starts or at full time.
-  const ROW_KEYS = ['frames', 'lineup', 'sideline', 'events', 'teamStats', 'playerStats', 'incidents', 'zones', 'gone'];
+  const ROW_KEYS = ['frames', 'lineup', 'sideline', 'events', 'teamStats', 'playerStats', 'incidents', 'zones', 'gone',
+    'highlights', 'quiet'];
   const LEAD = 640;          // frames the worker plays ahead of the screen (10 s)
   // Engine checkpoints (src/io/checkpoints.js) every this many frames, for
   // the backward seek. 1024 frames is 16 s of play: going back replays at
@@ -211,7 +212,7 @@
       if (msg.type === 'init') {
         lead = msg.lead || lead; slice = msg.slice || slice; want = msg.want || 2;
         decode(msg.world).then(bytes => {
-          live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source,
+          live = EW.liveMatch(msg.world, s => bytes.get(s), { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null,
             checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
           self.postMessage({ type: 'ready', doc: headOf(live.doc) });
@@ -375,7 +376,7 @@
         if (seeking) kick();
         if (ended && finishWaiters.length) finishWaiters.splice(0).forEach(f => f());
       };
-      post({ type: 'init', world, want: 2 + lead, lead, slice: opts.slice || SLICE_MS,
+      post({ type: 'init', world, want: 2 + lead, lead, slice: opts.slice || SLICE_MS, eventBytes: opts.eventBytes || null,
         checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
         source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
       asked = 2 + lead;
@@ -435,7 +436,7 @@
   function create(world, bytes, opts) {
     opts = opts || {};
     const EW = mod('io/engine-world.js');
-    const live = EW.liveMatch(world, s => bytes.get(s), { now,
+    const live = EW.liveMatch(world, s => bytes.get(s), { now, eventBytes: opts.eventBytes || null,
       checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
       source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
     // At least n frames, or the end of the match.

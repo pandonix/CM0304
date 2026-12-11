@@ -24,8 +24,19 @@
 //         by the highlights bar speed (00595d50; 1000 when live, 0059b3b0),
 //         i.e. 125 ms a tick = 8 ticks a second. The Options speed has no
 //         part in it. Within the same update the controller also steps
-//         through quiet ticks (the loop in 0059ceb0); not reproduced (needs
-//         engine fields the frames do not carry).
+//         through quiet ticks (the loop in 0059ceb0, P3-UI5): while a
+//         restart is being set up and nothing is due (the engine's half,
+//         frame row `quiet`, src/io/highlights.js quietTick), the view's
+//         stretch has not ended, the bar is on its last line and has no
+//         event under 16 ticks old waiting, and, outside Full Match, the
+//         highlight began more than 48 ticks ago and ends more than 40
+//         ticks on (quietOk below).
+//         Drawing (0059d9f0, P3-UI5): every update moves each icon's
+//         previous position to the current one, and a PITCH update sets the
+//         current one from the tick reached; between updates the icons are
+//         drawn at prev + (cur - prev) x f, f = (now + period - deadline) /
+//         period of the step timer, not clamped (fraction below). The
+//         heading is not smoothed.
 //       FAST: up to 40 ticks, timer trunc(n x 10 / (speed x 8)) ms, i.e.
 //         800 ticks a second at Normal, 1600 at Fast, 400 at Slow.
 //       COMMENTARY: one tick, timer 1 ms (a GetTickCount deadline, so in
@@ -43,10 +54,26 @@
 //     nothing follows) is commentary.js lineTimes in COMMENTARY; in PITCH it
 //     is d, or 2000 for a key event, or max(d, 3000) for the last line, none
 //     scaled by speed.
-// Which commentary events make a highlight, and its first and last tick,
-// come from the session's incident list (005aec90 with the importance rule
-// 008eadd0), not ported. incidents() below stands in for it with the
-// events.cfg importance and a fixed window; confidence low.
+//   * The highlights (P3-UI5): the session's lists (005aec90, src/io/
+//     highlights.js; the engine worker sends them as `highlights` rows,
+//     listsOf below), one per watch mode. The view at a tick (005ae9c0,
+//     sessionView): inside a highlight [start, end) PITCH when the mode is
+//     Full Match, the highlight is play (kind 3) and important enough for
+//     the mode (005a5fa0: Key level 5+, the goals list level 7, Only
+//     Commentary never, Extended always), or card-like (kind 2) in
+//     Extended; FAST for a less important play highlight in Key; else
+//     COMMENTARY. Outside: PITCH in Full Match, else FAST.
+//   * The bar (0059a880, P3-UI5): in COMMENTARY (and in PITCH outside Full
+//     Match while the ball is out of play) it skips to the highlight's
+//     first event; the line of the highlight's key event (008ea2a0) holds
+//     the match unscaled, as do all lines of a highlight whose key event's
+//     record has byte +3 set (the flag 008ecb60 returns, controller
+//     +0x2cdc); after the key event's last line, or once the bar is more
+//     than 5 events past it, a COMMENTARY highlight runs on FAST to its end
+//     (+0x2cc9, 00596cb0 with 2).
+// Recordings without `highlights` rows (record_frames.py, the mock) use
+// incidents() below, a stand-in from the events.cfg importance and a fixed
+// window.
 (function (root) {
   'use strict';
 
@@ -126,16 +153,82 @@
     return out;
   }
 
+  // ------------------------------------------- the session's lists ---
+  // Rows ([list, start, startIdx, endIdx, firstId, firstTick, keyId,
+  // keyTick, end, level, kind, minute, replay0..2], src/io/highlights.js)
+  // to five lists of highlights.
+  function listsOf(rows) {
+    const lists = [[], [], [], [], []];
+    for (const r of rows || []) {
+      lists[r[0]].push({ start: r[1], startIdx: r[2], endIdx: r[3], firstId: r[4], firstTick: r[5], keyId: r[6], keyTick: r[7],
+        end: r[8], level: r[9], kind: r[10], minute: r[11], replay: [r[12], r[13], r[14]] });
+    }
+    return lists;
+  }
+  // 005a5fa0: the highlight is important enough for the watch mode
+  function topLevel(inc, mode) {
+    if (mode === 4) return inc.level >= 7;
+    if (mode === MODE.KEY) return inc.level >= 5;
+    if (mode === MODE.COMMENTARY) return false;
+    return true;
+  }
+  // An open highlight (end -1: play has not stopped yet) runs on.
+  const endOf = inc => (inc.end < 0 ? Infinity : inc.end);
+  // The highlight of `list` for tick t: the first not ended at t (may start
+  // later), or null.
+  function current(list, t) {
+    for (const inc of list) if (endOf(inc) > t) return inc;
+    return null;
+  }
+  // 005ae9c0: the view at tick t and until when (+0x2c94); inc as current().
+  function sessionView(mode, inc, t) {
+    if (inc && t >= inc.start) {
+      const until = endOf(inc);
+      if (!mode || (inc.kind === 3 && topLevel(inc, mode)) || (inc.kind === 2 && mode === MODE.EXTENDED)) return { view: VIEW.PITCH, until, inc };
+      if (mode === MODE.KEY && inc.kind === 3) return { view: VIEW.FAST, until, inc };
+      return { view: VIEW.COMMENTARY, until: Math.min(until, t + 40), inc };
+    }
+    const next = inc ? inc.start : Infinity;
+    if (!mode) return { view: VIEW.PITCH, until: Math.min(next, t + 240), inc };
+    return { view: VIEW.FAST, until: Math.min(next, t + 480), inc };
+  }
+  // 0059ceb0's conditions to step on through a quiet tick, after a PITCH
+  // step to the frame of tick t: quiet the engine's half (frame row), until
+  // the stretch's end, inc the highlight, mode the watch mode, barSettled
+  // the bar's half.
+  function quietOk(o) {
+    if (!o.quiet) return false;
+    if (o.t >= o.until) return false;
+    if (!o.barSettled) return false;
+    if (o.mode && o.inc && (o.t <= o.inc.start + 48 || o.inc.end - 40 <= o.t)) return false;
+    return true;
+  }
+  // The bar's half of it: on the last line of its event, and either no
+  // event waiting or the one on the bar at least 16 ticks old.
+  function barSettled(o) {
+    if (o.lines && o.line !== o.lines - 1) return false;
+    if (!o.waiting) return true;
+    if (o.barTick == null) return false;
+    return !(o.t - 16 <= o.barTick);
+  }
+  // 0059d9f0 / 00998f10: how far the drawing is between two PITCH updates.
+  function fraction(now, due, period) { return period > 0 ? (now + period - due) / period : 1; }
+  const lerp = (a, b, f) => a + (b - a) * f;
+
   // The stepper. io (from the frame driver):
   //   tick()      the tick of the frame shown;
   //   step()      show the next frame; false if there is none yet;
   //   viewAt(t)   the view for tick t;
   //   busy()      the bar has an event waiting or lines left (optional; no
-  //               hold without it).
+  //               hold without it);
+  //   quiet()     after a PITCH step, step on through this tick (optional,
+  //               0059ceb0's loop);
+  //   update(v)   an update of view v begins (optional; the drawing's
+  //               previous positions).
   function create(opts) {
     opts = opts || {};
     const st = { speed: opts.speed || 1, pitchSpeed: LIVE_PITCH_SPEED, due: null, view: VIEW.PITCH,
-      holds: 0, heldMs: 0, lastHold: null };
+      holds: 0, heldMs: 0, lastHold: null, pitchUpdates: 0, quietTicks: 0, lastUpdateTicks: 0, perUpdate: [] };
     // Run the match up to real time `now` (ms); returns the ticks stepped.
     function run(now, io) {
       if (st.due == null || now - st.due > MAX_LAG_MS) st.due = now;
@@ -143,9 +236,14 @@
       while (st.due <= now) {
         const view = io.viewAt(io.tick() + 1);
         st.view = view;
+        if (io.update) io.update(view);
         if (view === VIEW.PITCH) {
           if (!io.step()) break;
-          n++;
+          let k = 1;
+          while (io.quiet && io.quiet() && io.step()) k++;
+          n += k;
+          st.pitchUpdates++; st.quietTicks += k - 1; st.lastUpdateTicks = k;
+          if (st.perUpdate.length < 4096) st.perUpdate.push(k);
           st.due += pitchTickMs(st.pitchSpeed);
         } else if (view === VIEW.FAST) {
           let k = 0;
@@ -172,8 +270,10 @@
       st.holds++; st.heldMs += h; st.lastHold = h;
       return h;
     }
+    // How far the drawing is between the last PITCH update and the next.
+    function between(now) { return st.due == null ? 1 : fraction(now, st.due, pitchTickMs(st.pitchSpeed)); }
     return {
-      run, lineShown,
+      run, lineShown, between,
       setSpeed(x) { st.speed = speedOf(x); },
       setPitchSpeed(id) { st.pitchSpeed = id | 0 || LIVE_PITCH_SPEED; },
       restart() { st.due = null; },
@@ -183,7 +283,8 @@
     };
   }
 
-  const api = { create, VIEW, MODE, viewFor, incidents, pitchTickMs, fastMs, holdMs, lineMs, pitchClearMs, ticksPerSecond,
+  const api = { create, VIEW, MODE, viewFor, incidents, listsOf, topLevel, current, sessionView, quietOk, barSettled, fraction, lerp,
+    pitchTickMs, fastMs, holdMs, lineMs, pitchClearMs, ticksPerSecond,
     PITCH_T, LIVE_PITCH_SPEED, TICK_COUNT_MS, FAST_CHUNK, LEAD, TAIL };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMPacing = api;

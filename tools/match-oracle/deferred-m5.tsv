@@ -4,11 +4,11 @@
 # Source: P3-M12 classification. Addresses and names only. Reopen per plan section 9.1 S1.
 address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
 008ecb60	8094		changed	UI/commentary	no		match-session
-005aec90	6782		changed	UI/commentary	no		match-session
+005aec90	6782		changed	UI/commentary	no	src/io/highlights.js create (P3-UI5; lists equal the original on 222-1051/1062/1456, highlights_oracle.py)	match-session
 008ef950	6218	MATCH_EVENT_HANDLER::load_config	changed	UI/commentary	no (runs in MATCH ctor; events.cfg table: commentary variants only, own RANDOM +0x413d4)		every match: unpack (before the trace starts)
 00969b70	1352		changed	UI/commentary	no		match-session
-008eadd0	791		changed	UI/commentary	no		match-session
-008d6a00	734		changed	UI/commentary	no		match-session
+008eadd0	791		changed	UI/commentary	no	src/core/incidents.js importance (P3-UI5; via 005aec90 lists)	match-session
+008d6a00	734		changed	UI/commentary	no	src/core/incidents.js stoppageKind (P3-UI5; via 005aec90 lists)	match-session
 005b0ac0	576	MATCH_SESSION::calculate_incidents	same	UI/commentary	no		match-session
 005adf60	356	MATCH_SESSION::play_match_to_time	same	UI/commentary	no		match-session
 005a5fd0	346	MATCH_KEY_INCIDENT::vf1_005a5fd0	same	UI/commentary	no		pack
@@ -22,10 +22,10 @@ address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
 008c3660	133		same	UI/commentary	no		called-from-outside-engine
 008ef6d0	111		same	UI/commentary	no		events-config
 008ea0c0	110		same	UI/commentary	no		events-config
-008ea8f0	61		same	UI/commentary	no		match-session
+008ea8f0	61		same	UI/commentary	no	src/core/incidents.js goalEvent (P3-UI5; via 005aec90 lists)	match-session
 008c3ab0	60		same	UI/commentary	no		called-from-outside-engine
 005a6290	58		same	UI/commentary	no		match-session
-008ea810	50		same	UI/commentary	no		match-session
+008ea810	50		same	UI/commentary	no	src/core/incidents.js mergeStop (P3-UI5; via 005aec90 lists)	match-session
 005a5ec0	48	MATCH_INCIDENT_EVENTS::vf1_005a5ec0	same	UI/commentary	no		pack
 008d24b0	23		changed	UI/commentary	no		match-session
 009827a0	17		same	UI/commentary	no		called-from-outside-engine

@@ -37,6 +37,14 @@
 //     plays, and rewindTo(frame) takes the match back to the latest one at
 //     or before that frame (the page's backward seek); playing on from
 //     there makes the same frames again.
+//     P3-UI5: after every tick the session's highlight builder
+//     (src/io/highlights.js, 005aec90) runs on the same memory and its
+//     lists go into the recording as `highlights` rows; each frame also
+//     gets the engine's half of the 2D view's quiet-tick rule (`quiet`,
+//     one 0/1 per frame, highlights.js quietTick). The builder needs byte
+//     +4 of each event's record: opts.eventBytes or doc.eventBytes ({ id:
+//     [eight bytes of the '=' line] }, parseEventBytes); without them every
+//     byte reads 0.
 'use strict';
 const { Mem } = require('../core/mem.js');
 const S = require('../core/simulate.js');
@@ -95,17 +103,32 @@ function parseEventWeights(text, lang = 'CHINESE_SIMPLIFIED') {
   return table;
 }
 
+// events.cfg -> { id: [b0..b7] }: the eight numbers after the id on each
+// '=' line, the record's bytes +0..+7 as the loader (008ef950) stores them.
+function parseEventBytes(text) {
+  const out = {};
+  for (const line of text.replace(/\r/g, '').split('\n')) {
+    if (!line.startsWith('=')) continue;
+    const nums = (line.split('SOUND_')[0].match(/-?\d+/g) || []).map(Number);
+    out[nums[0]] = nums.slice(1, 9).concat([0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 8);
+  }
+  return out;
+}
+
 // { id: [weight...] } -> the model events.js reads (variants, total,
 // weight(k), no follow-ups); an id the table lacks gets the replay
 // stand-in's record, as record_frames.py leaves it.
-function eventTable(weights) {
+// bytes ({ id: [b0..b7] }, optional): each record's bytes, for the
+// highlight rules (src/core/incidents.js; the match itself does not read
+// them), through table.bytes(id).
+function eventTable(weights, bytes) {
   const stand = EV.replayEventTable();
   const recs = new Map();
   for (const [id, ws] of Object.entries(weights)) {
     const total = ws.reduce((a, b) => a + b, 0);
     recs.set(Number(id), { variants: ws.length, total, weight: k => ws[k] | 0, followA: 0, followB: 0 });
   }
-  return { get: i => recs.get(i) || stand.get(i) };
+  return { get: i => recs.get(i) || stand.get(i), bytes: i => (bytes && bytes[i]) || null };
 }
 
 // The replay's people-table lists (match-world.js databaseLists), from the
@@ -185,11 +208,23 @@ function liveMatch(doc, bytes, opts) {
   opts = opts || {};
   const F = require('./frames.js');
   const { m, match } = fromDoc(doc, bytes);
-  const table = eventTable(doc.eventWeights);
+  const table = eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null);
   const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive,
     source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
   const now = opts.now || (() => Date.now());
   const cost = { ticks: 0, ms: 0, max: 0, over: 0, error: null };
+  // P3-UI5: the session's highlight lists and the quiet-tick flags
+  const HL = require('./highlights.js');
+  const hl = opts.highlights === false ? null : HL.create(m, match);
+  const hlRows = HL.rowMaker();
+  rec.doc.highlightFields = HL.ROW_FIELDS;
+  rec.doc.highlights = [];
+  rec.doc.quiet = [];
+  function afterTick() {
+    if (!hl) return;
+    m.eventTable = table;
+    if (hl.afterTick()) rec.doc.highlights = hlRows(hl.lists);
+  }
   const out = { doc: rec.doc, m, match, cost, ended: false, postMatch: null, playOne, finish, rewindTo, checkpointStats };
 
   // P3-UI3: checkpoints for going back (opts.checkpointEvery loop heads
@@ -208,7 +243,7 @@ function liveMatch(doc, bytes, opts) {
     if (!CP || n % every !== 0 || (cps.length && cps[cps.length - 1].frames >= n)) return;
     const t0 = now();
     const mem = CP.take();
-    cps.push({ frames: n, mem, mark: rec.mark() });
+    cps.push({ frames: n, mem, mark: rec.mark(), hl: hl ? hl.mark() : null });
     const dt = now() - t0;
     cpCost.taken++; cpCost.ms += dt; if (dt > cpCost.maxMs) cpCost.maxMs = dt;
     if (CP.bytes() > cpBytesCap && cps.length > 2) {
@@ -233,6 +268,8 @@ function liveMatch(doc, bytes, opts) {
     const t0 = now();
     const pages = CP.restore(c.mem);
     rec.rewind(c.mark);
+    rec.doc.quiet.length = rec.doc.frames.length;
+    if (hl && c.hl) { hl.rewind(c.hl); rec.doc.highlights = hlRows(hl.lists); }
     cps.length = k + 1;
     CP.keep(cps.map(x => x.mem));
     out.ended = false;
@@ -253,8 +290,13 @@ function liveMatch(doc, bytes, opts) {
     checkpoint();
     const t0 = now();
     rec.loopHead();
+    while (rec.doc.quiet.length < rec.doc.frames.length) rec.doc.quiet.push(HL.quietTick(m, match));
     let v;
     try { v = playTick(m, match, table); } catch (e) { cost.error = String(e && e.message || e); v = 0; }
+    // a fault in the highlight builder stops the lists, not the match
+    if (!cost.error && !cost.highlightsError) {
+      try { afterTick(); } catch (e) { cost.highlightsError = String(e && e.stack || e); }
+    }
     const dt = now() - t0;
     cost.ticks++; cost.ms += dt; if (dt > cost.max) cost.max = dt;
     if (dt > 1000 / 64) cost.over++;
@@ -293,5 +335,5 @@ function liveMatch(doc, bytes, opts) {
   return out;
 }
 
-module.exports = { playTick, withLog, parseEventWeights, eventTable, databaseLists, fromDoc, recordUid, postMatch, liveMatch,
+module.exports = { playTick, withLog, parseEventWeights, parseEventBytes, eventTable, databaseLists, fromDoc, recordUid, postMatch, liveMatch,
   byteDiff, fromHex, hexOf };

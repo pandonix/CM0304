@@ -90,6 +90,12 @@
   }
   function makeDriver(done) {
     var opts = { rate: Number(params.get('rate')) || 0 };
+    // the event records' bytes for the engine's highlight rules (P3-UI5)
+    var evs = data && data.commentary && data.commentary.events;
+    if (evs) {
+      opts.eventBytes = {};
+      Object.keys(evs).forEach(function (k) { if (evs[k].bytes && evs[k].id >= 0) opts.eventBytes[evs[k].id] = evs[k].bytes; });
+    }
     if (engineName) {
       if (!window.CM_ENGINE_WORLD || !window.CMEngineModules) {
         console.error('missing engine world copy/engine-worlds/' + engineName + '.js or the engine bundle (run src/build.py)');
