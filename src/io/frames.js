@@ -218,6 +218,9 @@ function recorder(m, mt, opts) {
     turf: { condition: m.u16(st + 0x1e), covered: !!(m.u8(st + 0x1c) & 1), capacity: m.i32(st + 0x30), temperature: m.i8(mt + 0x5a) },
     siDate: { day: m.i16(mt + 0xc + 4), year: m.i16(mt + 0xc + 6), flag: m.i8(mt + 0xc + 8) },
     crowd: m.i32(st + 0x24),
+    // P10-SND: MATCH_STADIUM +0x28 / +0x2c, the home and away crowds (the
+    // screen's crowd sound levels, 00597040..005971b0)
+    crowdSides: [m.i32(st + 0x28), m.i32(st + 0x2c)],
     referee: meta.referee === undefined ? null : meta.referee,
     officialsKit: { fill: m.u32(mt + 0x6c4), outline: m.u32(mt + 0x6c0), text: m.u32(mt + 0x6c0) },
     teams,

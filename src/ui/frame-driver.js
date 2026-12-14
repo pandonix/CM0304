@@ -524,6 +524,7 @@
       cur = 0; pos = 0; started = false;
       incAt = 0; pacer.restart();
       lifts.fill(null);
+      if (snd) { snd.reset(); snd.stopAll(); if (st.running) snd.background(); }
       bar.reset(); barJump = true; keyDone = null; stretch = null;
       rpl = null; viewer = null; replayedTo = null;
       Object.assign(st, { time: 0, half: 0, finished: false, score: [0, 0], incidents: [], last5: [50, 50], last5Label: null,
@@ -696,6 +697,8 @@
       if (a.line) {
         if (decisionLog) decisionLog.push(['b', c.tick, c.view, a.line.index, a.line.line, a.line.lineMs, a.line.clearMs, a.line.key ? 1 : 0, a.fast ? 1 : 0]);
         emit('bar', Object.assign({ type: 'line', ev: eventAt(a.line.index), tick: c.tick, fast: a.fast, flag3: bar.state.flag3, at: now }, a.line));
+        // 0059a880: in the commentary view below speed 3.0, the record's two sounds
+        if (snd && c.view === PC.VIEW.COMMENTARY && st.speed < 3 && EV[a.line.index]) snd.line(EV[a.line.index]);
       }
       if (a.step != null) pacer.hold(now, a.step);
       if (a.fast) {
@@ -757,7 +760,8 @@
       const b = bar.state, inc = sx.inc, row = F[cur];
       return { view: sx.view, mode: sx.mode, tick: t, inc: inc && { start: inc.start, end: inc.end, startIdx: inc.startIdx, keyTick: inc.keyTick },
         shown: b.shown, line: b.line, lines: b.lines, keyDone: b.keyDone, first: b.first,
-        outOfPlay: ((row[2] >>> 0) & 0x200) === 0, state: row[2] >>> 0, stopped: (flagsAt(cur) & 16) !== 0 };
+        outOfPlay: ((row[2] >>> 0) & 0x200) === 0, state: row[2] >>> 0, stopped: (flagsAt(cur) & 16) !== 0,
+        sound: snd ? () => snd.check() : null };
     }
     // 0059b290: true once the stretch is done
     function stretchDone(now) {
@@ -805,7 +809,9 @@
       if (v.view !== PC.VIEW.PITCH) return false;
       const settledBar = barActive() ? bar.settled(barCtx(PC.VIEW.PITCH)) : barSettled ? !!barSettled(t) : true;
       const o = { quiet: (flagsAt(cur) & 1) === 1, t, until: v.until, inc: v.inc, mode: st.mode | 0, barSettled: settledBar };
-      const r = PC.quietOk(o);
+      let r = PC.quietOk(o);
+      // the +8 check last (0059ceb0): no step on while the sound plays
+      if (r && snd && snd.check()) r = false;
       if (decisionLog) decisionLog.push(['q', t, o.mode, o.quiet ? 1 : 0, settledBar ? 1 : 0, r ? 1 : 0, o.until,
         o.inc ? o.inc.startIdx : -1, o.inc ? o.inc.endIdx : -1, o.inc ? o.inc.start : -1, o.inc ? o.inc.end : -1]);
       return r;
@@ -824,8 +830,30 @@
       if (decisionLog) decisionLog.push(['v', t, st.mode | 0, v, keyDone ? keyDone.endIdx : -1]);
       return v;
     }
+    // ------------------------------------------------- the sounds ---
+    // P10-SND (match-sound.js screenSound, set by the screen): 0059ceb0's
+    // sounds at the end of each 2D update outside an in-match replay (the
+    // kick, the match's sound queue, the new records), the commentary
+    // view's line sounds (0059a880, barUpdate) and the +8 check (the quiet
+    // loop, extendStretch). None without it: the original with sound off.
+    let snd = null, sndOn = false;
+    const SD = () => doc.sound || [];
+    const stadium = () => (doc.crowdSides ? { crowd: doc.crowd | 0, home: doc.crowdSides[0] | 0, away: doc.crowdSides[1] | 0,
+      capacity: (doc.turf && doc.turf.capacity) | 0 } : null);
+    function pitchSound(view) {
+      if (!snd || view !== PC.VIEW.PITCH || rpl || !F.length) return;
+      snd.pitch({ tick: F[cur][0], state: F[cur][2] >>> 0, row: SD()[cur] || 0, records: hasEngine ? EV : null });
+    }
+    // the match is played (00599450 with state 4): the levels once
+    // (00599540 -> 0095c350, which stops every sound), the backgrounds
+    // (00596c40, skipped while they play)
+    function soundOn() {
+      if (!snd) return;
+      if (!sndOn) { sndOn = true; snd.levels(stadium()); }
+      snd.background();
+    }
     const io = { tick: () => (F.length ? F[cur][0] : 0), step: stepOne, viewAt: loggedView, busy: () => !!(busy && busy()), quiet: quietNow,
-      update: updateBegins, held: null, bar: null, stretch: null, waiting: null };
+      update: updateBegins, held: null, bar: null, stretch: null, waiting: null, sound: pitchSound };
     function paced(now) {
       if (st.finished || rpl) return;     // a replay holds the live match (P4-W6)
       start();
@@ -866,6 +894,8 @@
       rpl = { kind, from: w.from, to, slow: kind === 'goal' ? w.slow : -1, i, prev: i, speedId: barSpeedId, due: null, liftFrom: new Array(25).fill(null) };
       replayedTo = F[i][0];
       emit('replay', { on: true, kind, from: w.from, to, index: viewer ? viewer.index : -1, list: viewer ? viewer.list : -1 });
+      // 0059a610 ends with 00596c40: the backgrounds (skipped while they play)
+      if (snd) snd.background();
       return true;
     }
     // 0059dce0 -> 00596370 -> 0059a610 with the highlight's replay window
@@ -883,7 +913,12 @@
       if (!rpl) return;
       const kind = rpl.kind;
       rpl = null;
-      if (kind === 'goal') { barSpeedId = 3; pacer.setPitchSpeed(barSpeedId); stretch = null; pacer.restart(); }
+      if (kind === 'goal') {
+        barSpeedId = 3; pacer.setPitchSpeed(barSpeedId); stretch = null; pacer.restart();
+        // 0059b3b0: back to the live match, 00599540 (-> 0095c350: every
+        // sound stops, the levels again) and 00596c40 (the backgrounds)
+        if (snd) { snd.levels(stadium()); snd.background(); }
+      }
       else if (exit || !viewer || viewer.next === -1) viewer = null;
       else { viewerPlay(viewer.next, viewer.list, true); return; }
       emit('replay', { on: false, kind, exit: !!exit });
@@ -907,6 +942,10 @@
         rpl.prev = rpl.i;
         for (let k = 0; k < 25; k++) rpl.liftFrom[k] = liftOf(F[rpl.i][nf + k * np + 3], lifts[k]);
         rpl.i++;
+        // a viewer highlight (+0x2e00 set, so 005963d0 is false): 0059ceb0's
+        // kick and queue sounds; its new-records index stays the live
+        // match's (0059a610 does not reset +0x2c12)
+        if (snd && rpl.kind === 'viewer') snd.pitch({ tick: F[rpl.i][0], state: F[rpl.i][2] >>> 0, row: SD()[rpl.i] || 0, records: null });
         const nt = F[rpl.i][0];
         replayedTo = nt;
         if (rpl.kind === 'goal') rpl.speedId = R.replaySpeedAt(nt, rpl.slow, rpl.speedId);
@@ -970,12 +1009,16 @@
         pacer.restart();
         emit('state', st);
         if (!timer) timer = raf(loop);
+        soundOn();
       },
       pause() { st.running = false; emit('state', st); },
       toggle() { st.running ? api.pause() : api.play(); },
       setSpeed(x) { st.speed = x; pacer.setSpeed(x); emit('state', st); },
       // P4-W6: Options > Replays (+0x2d85), the replays and the viewer
       setReplays(on) { replaysOn = !!on; },
+      // P10-SND: the screen's sounds (match-sound.js screenSound), or null
+      setSound(s) { snd = s || null; sndOn = false; if (snd && st.running) soundOn(); },
+      get sound() { return snd; },
       replay: {
         run(now) { return runReplay(now == null ? nowMs() : now); },
         get active() { return rpl ? rpl.kind : null; },

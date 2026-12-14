@@ -611,6 +611,70 @@
       if (k === 'replays' && driver.setReplays) driver.setReplays(v);
       if (RP) RP.saveSettings(storage, ui.settings);
     }
+    // ------------------------------------------------------ sounds ---
+    // P10-SND (match-sound.js): the original's sounds through WebAudio. The
+    // audio context is made at the first click or key on the page (the
+    // browsers' autoplay rule); before it nothing plays, as with the
+    // original's sound off. Off or a volume, stored (localStorage). The
+    // original's buffers are silent while its window is not in front
+    // (no focus flags), so the page's are while it is hidden or blurred.
+    const MS = root.CMMatchSound;
+    ui.sound = null;
+    if (MS && data.sounds && data.sounds.cfg && driver.setSound) {
+      const settings = MS.loadSettings(storage);
+      const audio = MS.webBackend(data.sounds.files, { volume: settings.volume, muted: settings.muted,
+        onReady: () => { if (driver.sound && driver.state.running && !driver.state.finished) driver.sound.background(); } });
+      const table = data.commentary && data.commentary.table;
+      const eventSounds = id => { const r = table && table[id]; return r ? r[2] : null; };
+      // the ids and chant prefixes the exe names (the build reads them there)
+      const mixer = MS.createMixer(MS.parseConfig(data.sounds.cfg), audio.backend, { chant: data.sounds.chant });
+      const screenSound = MS.screenSound(mixer, eventSounds, data.sounds.roles);
+      ui.sound = {
+        settings, audio, mixer, screen: screenSound,
+        set(v) {
+          v = Math.max(0, Math.min(100, v | 0));
+          if (v) settings.volume = v / 100;
+          settings.muted = !v;
+          audio.setVolume(settings.volume); audio.setMuted(settings.muted);
+          MS.saveSettings(storage, settings);
+          show();
+        },
+      };
+      // the control: outside the stage (the original's screen and its
+      // Options menu stay as they are), on/off and the volume
+      const box = el('div', 'cm-sound', host);
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', '声音');
+      const tab = el('span', null, box, '音');
+      tab.setAttribute('aria-hidden', 'true');
+      box.tabIndex = -1;
+      const tog = el('button', null, box);
+      tog.type = 'button';
+      tog.setAttribute('aria-keyshortcuts', 'M');
+      const vol = el('input', null, box);
+      vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.step = '10';
+      vol.setAttribute('aria-label', '音量');
+      tog.addEventListener('click', () => ui.sound.set(settings.muted ? Math.round(settings.volume * 100) || 80 : 0));
+      vol.addEventListener('input', () => ui.sound.set(Number(vol.value)));
+      function show() {
+        const v = Math.round(settings.volume * 100);
+        stage.dataset.sound = settings.muted ? 'off' : String(v);
+        tog.textContent = settings.muted ? '声音：关' : '声音：开';
+        tab.textContent = settings.muted ? '静' : '音';
+        box.title = (settings.muted ? '声音：关' : '声音：开 ' + v + '%') + '（M）';
+        tog.setAttribute('aria-pressed', settings.muted ? 'false' : 'true');
+        vol.value = String(settings.muted ? 0 : v);
+      }
+      show();
+      driver.setSound(screenSound);
+      const unlock = () => { if (audio.unlock()) { stage.dataset.audio = 'on'; root.removeEventListener('pointerdown', unlock, true); root.removeEventListener('keydown', unlock, true); } };
+      root.addEventListener('pointerdown', unlock, true);
+      root.addEventListener('keydown', unlock, true);
+      const focus = () => audio.setFocused(!(root.document && root.document.hidden) && (!root.document.hasFocus || root.document.hasFocus()));
+      root.addEventListener('blur', () => audio.setFocused(false));
+      root.addEventListener('focus', focus);
+      if (root.document) root.document.addEventListener('visibilitychange', focus);
+    }
     if (driver.state.mode !== ui.settings.mode) driver.setMode(ui.settings.mode);
     if (driver.state.speed !== ui.settings.speed) driver.setSpeed(ui.settings.speed);
     if (driver.setReplays) driver.setReplays(ui.settings.replays);
@@ -1462,6 +1526,7 @@
       else if (ev.key === '-' || ev.key === '_') setOption('speed', RP.stepSpeed(driver.state.speed, -1));
       else if (ev.key === 'v' || ev.key === 'V') setOption('mode', (driver.state.mode + 1) % 4);
       else if ((ev.key === 'o' || ev.key === 'O') && ui.refs['opts:btn']) openOptions(ui.refs['opts:btn']);
+      else if ((ev.key === 'm' || ev.key === 'M') && ui.sound) ui.sound.set(ui.sound.settings.muted ? Math.round(ui.sound.settings.volume * 100) : 0);
       else if (ev.key === 'Escape') closePopup();
       else if (/^[1-9]$/.test(ev.key) && !ui.popup) {
         const tabs = [...stage.querySelectorAll('.cm-tab')];
@@ -1600,7 +1665,8 @@
     return {
       selectPanel, showCommentary, update, layout: () => ui.layout, scale: () => ui.scale,
       renderer: () => ui.renderer,
-      destroy() { root.cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); host.textContent = ''; },
+      destroy() { root.cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey); if (ui.sound) ui.sound.mixer.stopAll(); host.textContent = ''; },
+      sound: () => ui.sound,
     };
   }
 

@@ -128,3 +128,22 @@ html, body { margin: 0; height: 100%; background: #080a0c; overflow: hidden; }
 .cm-dev-tag { color: #f6fc33; flex: none; }
 .cm-dev input[type=range] { flex: 1 1 auto; min-width: 0; margin: 0; accent-color: #f6fc33; }
 .cm-dev-time { flex: none; width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* P10-SND (match-sound.js): the page's own sound control, outside the
+   original's screen and menus (the game's sound switch is in its
+   preferences): on/off and a volume, kept in localStorage; 'M' toggles.
+   A small tab in the bottom-right corner that opens while hovered or
+   focused, so that it covers none of the screen's controls. */
+.cm-sound {
+  position: fixed; z-index: 50; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px;
+  min-width: 14px; min-height: 14px; box-sizing: border-box; padding: 0 3px;
+  background: rgba(20, 24, 32, .85); border: 1px solid #5a6a80; color: #fff; opacity: .6;
+  font: bold 11px "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.cm-sound > span { font-size: 9px; line-height: 12px; }
+.cm-sound > button, .cm-sound > input { display: none; }
+.cm-sound:hover, .cm-sound:focus-within { opacity: 1; padding: 2px 6px; }
+.cm-sound:hover > span, .cm-sound:focus-within > span { display: none; }
+.cm-sound:hover > button, .cm-sound:focus-within > button, .cm-sound:hover > input, .cm-sound:focus-within > input { display: inline-block; }
+.cm-sound button { font: inherit; color: inherit; background: none; border: 1px solid #5a6a80; padding: 0 6px; cursor: pointer; }
+.cm-sound input[type=range] { width: 80px; margin: 0; accent-color: #f6fc33; }

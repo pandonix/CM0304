@@ -42,7 +42,19 @@
   // Recording fields that grow row by row while the match is played; every
   // other field is set when the recorder starts or at full time.
   const ROW_KEYS = ['frames', 'lineup', 'sideline', 'events', 'teamStats', 'playerStats', 'incidents', 'zones', 'gone',
-    'highlights', 'quiet', 'possession', 'captains', 'refCalls'];
+    'highlights', 'quiet', 'possession', 'captains', 'refCalls', 'sound'];
+  // P10-SND: the lengths of each event's two sound names (the build's
+  // commentary table, gen-data.js) for the engine's event table, so the
+  // match's sound queue fills as the original's (engine-world.js
+  // eventTable); none outside a page with the data.
+  function eventSoundsOf(opts) {
+    if (opts.eventSounds !== undefined) return opts.eventSounds;
+    const D = root.CM_MATCH_DATA, T = D && D.commentary && D.commentary.table;
+    if (!Array.isArray(T)) return null;
+    const out = {};
+    T.forEach((r, id) => { const s = r && r[2]; if (s && (s[0] || s[1])) out[id] = [(s[0] || '').length, (s[1] || '').length]; });
+    return out;
+  }
   const LEAD = 640;          // frames the worker plays ahead of the screen (10 s)
   // Engine checkpoints (src/io/checkpoints.js) every this many frames, for
   // the backward seek. 1024 frames is 16 s of play: going back replays at
@@ -245,6 +257,7 @@
           : decode(msg.world).then(bytes => ({ world: msg.world, get: s => bytes.get(s) }));
         built.then(({ world, get }) => {
           live = EW.liveMatch(world, get, { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null, eventConfig: msg.eventConfig || null,
+            eventSounds: msg.eventSounds || null,
             checkpointEvery: msg.checkpointEvery == null ? 1024 : msg.checkpointEvery });
           track = makeTracker(live.doc);
           self.postMessage({ type: 'ready', doc: headOf(live.doc), humans: live.humans });
@@ -454,7 +467,7 @@
         if (ended && finishWaiters.length) finishWaiters.splice(0).forEach(f => f());
       };
       post({ type: 'init', world, want: 2 + lead, lead, slice: opts.slice || SLICE_MS, eventBytes: opts.eventBytes || null,
-        eventConfig: opts.eventConfig || null,
+        eventConfig: opts.eventConfig || null, eventSounds: eventSoundsOf(opts),
         checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
         source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
       asked = 2 + lead;
@@ -541,6 +554,7 @@
     opts = opts || {};
     const EW = mod('io/engine-world.js');
     const live = EW.liveMatch(world, s => bytes.get(s), { now, eventBytes: opts.eventBytes || null, eventConfig: opts.eventConfig || null,
+      eventSounds: eventSoundsOf(opts),
       checkpointEvery: opts.checkpointEvery == null ? CHECKPOINT_EVERY : opts.checkpointEvery,
       source: `${world.save} match_${world.archive}.pkm, JS engine port live in the page (src/ui/engine-driver.js)` });
     // At least n frames, or the end of the match; for paced play the

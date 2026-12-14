@@ -121,12 +121,16 @@ function parseEventBytes(text) {
 // bytes ({ id: [b0..b7] }, optional): each record's bytes, for the
 // highlight rules (src/core/incidents.js; the match itself does not read
 // them), through table.bytes(id).
-function eventTable(weights, bytes) {
+// sounds ({ id: [length A, length B] }, optional, P10-SND): the lengths of
+// the event's two sound names (the loader's STRINGs), so that replacing a
+// record with a sound queues it at MATCH+0x41dac as the original does.
+function eventTable(weights, bytes, sounds) {
   const stand = EV.replayEventTable();
   const recs = new Map();
   for (const [id, ws] of Object.entries(weights)) {
     const total = ws.reduce((a, b) => a + b, 0);
-    recs.set(Number(id), { variants: ws.length, total, weight: k => ws[k] | 0, followA: 0, followB: 0 });
+    const f = (sounds && sounds[id]) || [0, 0];
+    recs.set(Number(id), { variants: ws.length, total, weight: k => ws[k] | 0, followA: f[0] | 0, followB: f[1] | 0 });
   }
   return { get: i => recs.get(i) || stand.get(i), bytes: i => (bytes && bytes[i]) || null };
 }
@@ -213,7 +217,7 @@ function liveMatch(doc, bytes, opts) {
   // sound names, so the replaced-record queue at MATCH+0x41dac matches the
   // original's too (docs/commentary-text.md §4). Default: the weights only.
   const table = opts.eventConfig ? require('./event-config.js').eventTable(opts.eventConfig)
-    : eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null);
+    : eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null, opts.eventSounds || null);
   const fmIds = opts.eventConfig ? opts.eventConfig.records.map((r, i) => (r.variants.some(v => v.text.some(t => t.includes('<fm>'))) ? i : -1)).filter(i => i >= 0) : null;
   const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive, textJs: !!opts.eventConfig, fmIds,
     source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
@@ -226,6 +230,9 @@ function liveMatch(doc, bytes, opts) {
   rec.doc.highlightFields = HL.ROW_FIELDS;
   rec.doc.highlights = [];
   rec.doc.quiet = [];
+  // P10-SND: what the screen's sounds read after each tick (sound-rows.js)
+  const SR = require('./sound-rows.js');
+  rec.doc.sound = [];
   function afterTick() {
     if (!hl) return;
     m.eventTable = table;
@@ -332,6 +339,7 @@ function liveMatch(doc, bytes, opts) {
     const pages = CP.restore(c.mem);
     rec.rewind(c.mark);
     rec.doc.quiet.length = rec.doc.frames.length;
+    rec.doc.sound.length = rec.doc.frames.length;
     if (hl && c.hl) { hl.rewind(c.hl); rec.doc.highlights = hlRows(hl.lists); }
     cps.length = k + 1;
     CP.keep(cps.map(x => x.mem));
@@ -366,6 +374,7 @@ function liveMatch(doc, bytes, opts) {
     const t0 = now();
     rec.loopHead();
     while (rec.doc.quiet.length < rec.doc.frames.length) rec.doc.quiet.push(HL.frameFlags(m, match, hl));
+    while (rec.doc.sound.length < rec.doc.frames.length) rec.doc.sound.push(SR.soundRow(m, match));
     let v;
     try { v = playTick(m, match, table); } catch (e) { cost.error = String(e && e.message || e); v = 0; }
     // a fault in the highlight builder stops the lists, not the match

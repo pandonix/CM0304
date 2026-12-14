@@ -298,6 +298,8 @@
           // a line taken by this step has set st.due (lineShown)
           if (st.due <= now) st.due += TICK_COUNT_MS;
         }
+        // P10-SND: 0059ceb0's sounds, after its step (2D view; optional)
+        if (io.sound) io.sound(view);
         if (io.bar) io.bar(view, now);
       }
       return n;
@@ -357,7 +359,10 @@
     if (!inc) return 0;
     if (c.shown && c.view === VIEW.PITCH && c.mode && c.tick >= inc.end &&
       (c.outOfPlay || (c.state & 8) || (c.state & 0x18000000))) return 8;
-    if (inc.startIdx === -1) return 0;
+    // with no highlight records, a sound the controller started and still
+    // playing (+8, 00994060) lets the checks below run (P10-SND; c.sound
+    // polls it and clears +8 once nothing plays)
+    if (inc.startIdx === -1 && !(c.sound && c.sound())) return 0;
     if (c.line < c.lines - 1) return 8;
     if (!c.keyDone && c.tick <= inc.end + 16) return 16;
     if (c.view === VIEW.PITCH && c.mode && !c.keyDone && c.tick >= inc.end && !(inc.keyTick > -1 && inc.keyTick < c.tick - 16) &&

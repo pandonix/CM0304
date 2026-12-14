@@ -36,7 +36,7 @@ BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item',
                'table/heading', 'icons', 'league table']
 UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js', 'ui/pacing.js', 'ui/frame-driver.js',
-              'ui/commands.js', 'ui/engine-driver.js', 'ui/replay.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
+              'ui/commands.js', 'ui/engine-driver.js', 'ui/replay.js', 'ui/match-sound.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
 # The engine the page runs live (?engine=, src/ui/engine-driver.js): every
 # src/core module plus the frame reader and the world loader, as CommonJS
 # modules in one script (engine_bundle). Our own code only; the world it
@@ -44,7 +44,8 @@ UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js',
 ENGINE_IO = ['io/frames.js', 'io/engine-world.js', 'io/stats-world.js', 'io/record-uid.js', 'io/checkpoints.js',
              'io/highlights.js', 'io/match-commands.js', 'io/compose.js', 'io/kickoff-build.js', 'io/new-match.js',
              'io/event-config.js',   # P7-T2: the loader's table behind ?text=js
-             'ui/text-builder.js']   # P7-T2: names and <fm> behind ?text=js
+             'ui/text-builder.js',   # P7-T2: names and <fm> behind ?text=js
+             'io/sound-rows.js']     # P10-SND: what the screen's sounds read after each tick
 # The bundle is one function, CMEngineBundle(root) -> CMEngineModules, so the
 # page can also start it in a Web Worker from its own source text
 # (src/ui/engine-driver.js workerSource: Function.prototype.toString).
@@ -281,7 +282,123 @@ def full_page_data(data, assets, data_dir):
     full = dict(data)
     full['assets'] = {k: asset_entry(p, data_uri(p)) for k, p in assets.items()}
     full['renderSources'] = {k: data_uri(p) for k, p in render_sources(data_dir).items()}
+    full['sounds'] = sound_data(data_dir, inline=True)
     return full
+
+
+# P10-SND: the match screen's sounds (src/ui/match-sound.js). The game's
+# sound table (data/match events/match_sounds.cfg) goes in the page as it
+# is; of the sounds (data/sounds, 29 MB) only those the screen can play:
+# the ids the commentary file names (events.cfg '=' lines, the fields after
+# the nine numbers: the records and the match's sound queue are both
+# events), the kick and the home background (the away background never
+# gets a channel: 0095b250 puts it on channel 1, which the home loop
+# holds). The ids the controller names itself and the chant file prefixes
+# are read from the exe (SOUND_ROLES; nothing of the original's is written
+# here). Each sound is compressed once into copy/sound-cache (ffmpeg): MP3
+# for single sounds (the encoder's lead-in is `delay` samples; the page
+# skips it when the decoder keeps it), FLAC for loops (exact length, so the
+# loop has no gap). Without ffmpeg, the exe or the files, the page is built
+# without sounds (a warning; the screen is silent).
+SOUND_CACHE = os.path.join(ROOT, 'copy', 'sound-cache')
+MP3_DELAY = 1105        # LAME's 576 + the decoder's 529 samples
+# role: (string address, the instruction that pushes it), match-sound.js ROLES / CHANT
+SOUND_ROLES = {
+    'kick': (0x00be8f88, 0x0059d2fd), 'chantPlayer': (0x00be8f74, 0x0059d3f4), 'chantTeam': (0x00be8f60, 0x0059d496),
+    'bgHome': (0x00be8bac, 0x00596c5d), 'bgAway': (0x00be8b94, 0x00596c93),
+}
+SOUND_CHANT = {'player': (0x00c44d8c, 0x0095b5b8), 'team': (0x00c44d98, 0x0095b4f5)}
+
+
+def exe_strings(exe_path, want):
+    """{key: the C string at its address}, each checked against the
+    instruction that uses it (its 4 bytes there); None when not so."""
+    b = open(exe_path, 'rb').read()
+    pe = struct.unpack_from('<I', b, 0x3c)[0]
+    n, opt = struct.unpack_from('<H', b, pe + 6)[0], struct.unpack_from('<H', b, pe + 20)[0]
+    base = struct.unpack_from('<I', b, pe + 24 + 28)[0]
+    secs = [struct.unpack_from('<IIII', b, pe + 24 + opt + 40 * i + 8) for i in range(n)]
+
+    def off(va):
+        for vs, rva, rs, ro in secs:
+            if base + rva <= va < base + rva + rs:
+                return va - base - rva + ro
+        return None
+    out = {}
+    for k, (va, at) in want.items():
+        o, u = off(va), off(at)
+        if o is None or u is None or struct.pack('<I', va) not in b[u:u + 8]:
+            return None
+        out[k] = b[o:b.index(b'\0', o)].decode('latin-1')
+    return out
+
+
+def sound_table(text):
+    """The sound table -> [(id, file, loop)] by match-sound.js parseConfig's rules."""
+    out = []
+    for line in text.replace('\r', '').split('\n'):
+        if not line or line[0] == '#':
+            continue
+        sid, _, rest = line.partition(',')
+        if not sid:
+            break
+        fields = rest.split(',')
+        q = fields[0] if fields else ''
+        m = re.search(r'"([^"]*)', q)
+        loop = len(fields) > 1 and (re.match(r'\s*(-?\d+)', fields[1]) or [0, '0'])[1] not in ('0', '-0')
+        out.append((sid, m.group(1) if m else '', bool(loop)))
+    return out
+
+
+def sound_data(data_dir, inline):
+    import shutil
+    import wave
+
+    def skip(why):
+        print('warning: the page is built without sounds: ' + why, file=sys.stderr)
+        return None
+    cfg_path = os.path.join(data_dir, 'match events', 'match_sounds.cfg')
+    ev_path = os.path.join(data_dir, 'match events', 'events.cfg')
+    sdir = os.path.join(data_dir, 'sounds')
+    exe = os.path.join(os.path.dirname(os.path.abspath(data_dir)), 'cm0304.exe')
+    for p in (cfg_path, ev_path, sdir, exe):
+        if not os.path.exists(p):
+            return skip('missing original file ' + p)
+    if not shutil.which('ffmpeg'):
+        return skip('ffmpeg not found (brew install ffmpeg)')
+    roles, chant = exe_strings(exe, SOUND_ROLES), exe_strings(exe, SOUND_CHANT)
+    if not roles or not chant:
+        return skip(exe + ' is not the 4.1.5 exe (the sound ids are not where expected)')
+    cfg = open(cfg_path, encoding='latin-1').read()
+    raw = open(ev_path, 'rb').read()
+    ev = raw.decode('utf-16' if raw[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8', errors='replace')
+    want = {f.strip() for l in ev.split('\n') if l.startswith('=') for f in l.split(',')[9:]} - {''}
+    want |= {roles['kick'], roles['bgHome']}
+    files = {}
+    for sid, name, loop in sound_table(cfg):
+        if sid in want and name and name not in files:
+            wav = find_ci(sdir, name + '.wav')
+            if wav:
+                files[name] = (wav, loop)
+    os.makedirs(SOUND_CACHE, exist_ok=True)
+    out = {}
+    for name, (wav, loop) in sorted(files.items()):
+        with wave.open(wav, 'rb') as w:
+            frames, rate, chans = w.getnframes(), w.getframerate(), w.getnchannels()
+        ext, mime = ('flac', 'audio/flac') if loop else ('mp3', 'audio/mpeg')
+        dst = os.path.join(SOUND_CACHE, name + '.' + ext)
+        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(wav):
+            codec = ['-c:a', 'flac', '-compression_level', '8'] if loop else \
+                ['-c:a', 'libmp3lame', '-b:a', '64k' if chans > 1 else '40k']
+            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav] + codec + [dst], check=True)
+        entry = {'frames': frames, 'rate': rate, 'loop': loop, 'delay': 0 if loop else MP3_DELAY}
+        if inline:
+            with open(dst, 'rb') as f:
+                entry['url'] = 'data:%s;base64,%s' % (mime, base64.b64encode(f.read()).decode('ascii'))
+        else:
+            entry['url'] = os.path.relpath(dst, HERE).replace(os.sep, '/')
+        out[name] = entry
+    return {'source': 'the game\'s sound table and sounds, cm0304.exe', 'cfg': cfg, 'files': out, 'roles': roles, 'chant': chant}
 
 
 def inline_script(path):
@@ -321,6 +438,7 @@ def main():
     dev = dict(data)
     dev['assets'] = {k: asset_entry(p, os.path.relpath(p, HERE).replace(os.sep, '/')) for k, p in assets.items()}
     dev['renderAssetBase'] = os.path.relpath(os.path.join(args.data, 'graphics'), HERE).replace(os.sep, '/')
+    dev['sounds'] = sound_data(args.data, inline=False)
     with open(os.path.join(BUILD_DIR, 'match-data.js'), 'w', encoding='utf-8') as f:
         f.write('// Generated by src/build.py from the original game files. Do not commit.\n')
         f.write('window.CM_MATCH_DATA = %s;\n' % json.dumps(dev, ensure_ascii=False))
