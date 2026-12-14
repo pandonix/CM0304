@@ -222,14 +222,14 @@ class Original:
 
 def restore_rule(save_dir, pkm, mode):
     """Whether MATCH_TEAM +0x27 is restored before start: replay_pkm's rule
-    (not for a match of a human club, played_in_session) unless forced."""
+    (not for a match the game played in a session, archive_session) unless forced."""
     if mode != 'auto':
         return mode == 'on'
     try:
         aid = int(os.path.basename(pkm)[6:-4])
     except ValueError:
         return True
-    return not rp.played_in_session(save_dir, aid)
+    return not rp.archive_session(save_dir, aid)
 
 
 def dump_original(save_dir, pkm, stage, pre_path=None, restore_is_away=False):

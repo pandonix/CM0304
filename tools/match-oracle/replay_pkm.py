@@ -18,9 +18,10 @@ Game state an archive or a match reads, and what stands in for it:
     fields, nations of embedded clubs): logged stand-in records (Database);
     embedded people and clubs are built by the original from the archive;
   * MATCH_TEAM +0x27 (away side), set by the game's match build but not
-    archived: set_is_away restores it before start, except for matches of a
-    human club, which the game plays rebuilt from the archive itself
-    (played_in_session);
+    archived: set_is_away restores it before start, except for matches the
+    game deferred to a match session and played rebuilt from the archive
+    itself: those whose archive has MATCH_MANAGER +0x878 bit 0 on a side
+    (session_from_match / archive_session, P9-R1);
   * the one competition field the engine reads (u16 +0x60, at 00901f6c in
     the kick-off reputation roll of 00901bc0): the game's match build
     (008e97c0) copies it to MATCH +0x3e and MATCH::pack stores that, so the
@@ -481,7 +482,7 @@ def set_is_away(mc, m):
     first leg level with goals the away side then counts its first-leg goals
     (+4) instead of this leg's (+0x4ac) and the home side's kick-off rolls
     differ from the game's. Not for matches the game itself played from the
-    archive (played_in_session): there the gap is the game's too."""
+    archive (session_from_match): there the gap is the game's too."""
     for slot in (0x88, 0x8c):
         team = mc.u32(m + slot)
         if team:
@@ -515,12 +516,12 @@ def human_clubs(matches):
 
 
 def played_in_session(save_dir, aid, _cache={}):
-    """True if the archived match involves a human club: the game defers
-    such a fixture to a MATCH_SESSION (play_fixture 0061a7e0 via 006172a0 /
-    00616b00), which plays a match rebuilt from the archive
-    (calculate_incidents 005b0ac0: rebuild_match 005ac750 = MATCH::unpack,
-    start(0,1)), so MATCH_TEAM +0x27 is unset at kick-off exactly as in a
-    plain replay. None when the save's records are not decoded."""
+    """True if the archived match involves a human club (human_clubs, an
+    inference from the save's records). Kept for reports ('human' columns);
+    the +0x27 rule is archive_session (P9-R1): a human club's fixture is
+    played at once, not in a session, when its human was on holiday or not
+    connected (Roma/50, liverpool/112), and session_from_match reads that
+    from the archive. None when the save's records are not decoded."""
     key = os.path.abspath(save_dir)
     if key not in _cache:
         ms = save_matches(save_dir)
@@ -530,6 +531,46 @@ def played_in_session(save_dir, aid, _cache={}):
         return None
     f = ms[aid]['fixture']
     return bool({f['home_club_id'], f['away_club_id']} & humans)
+
+
+def session_from_match(mc, m):
+    """P9-R1: whether the game played this archive's fixture in a match
+    session (rebuilt from the archive, MATCH_TEAM +0x27 unset at kick-off)
+    rather than at once (the built match, +0x27 set): bit 0 of either side's
+    MATCH_MANAGER +0x878 in the unpacked MATCH. The match build sets it
+    (00972580) from MATCH_SERVER_GAME slot 0x60 (00429b50): 1 only for a
+    human manager whose fixture is in the matchday's deferred list
+    (00616bd0) as his own (006176d0 byte +4 == 1), present and not on
+    holiday (00401a60), 00616890 agreeing; MATCH::pack keeps it. See
+    src/io/session-rule.js and docs/r1-human-preference.md."""
+    for slot in (0x88, 0x8c):
+        team = mc.u32(m + slot)
+        g = mc.u32(team + 0x444) if team else 0
+        if g and mc.u32(g + 0x878) & 1:
+            return True
+    return False
+
+
+def archive_session(save_dir, aid, _cache={}):
+    """session_from_match without a machine: the same bit read from the
+    .pkm by the JS archive walker (node src/io/session-rule.js --scan),
+    cached per save in copy/replay/<save>/session_rule.json. None when the
+    save has no such archive."""
+    import json
+    import subprocess
+    key = os.path.abspath(save_dir)
+    if key not in _cache:
+        cache = os.path.join(os.path.dirname(key), 'session_rule.json')
+        n = len([f for f in os.listdir(key) if f.startswith('match_') and f.endswith('.pkm')])
+        d = json.load(open(cache)) if os.path.exists(cache) else None
+        if d is None or len(d) != n:
+            p = subprocess.run(['node', os.path.join(machine.ROOT, 'src', 'io', 'session-rule.js'), '--scan', key],
+                               capture_output=True, text=True, check=True)
+            d = json.loads(p.stdout)
+            with open(cache, 'w') as f:
+                json.dump(d, f)
+        _cache[key] = {int(k): bool(v) for k, v in d.items()}
+    return _cache[key].get(aid)
 
 
 def human_people(save_dir, _cache={}):
@@ -749,9 +790,11 @@ class Replay:
         self.managers = team_managers(mc, m)
         self.human_side = None if humans is None else [p in humans for p in self.managers]
         self.changes = mc.i16(m + 0x4276c + 8)       # touchline changes the archive carries
+        # P9-R1: played in a match session (rebuilt from the archive) or at once
+        self.in_session = session_from_match(mc, m)
         restore = self.restore_is_away
         if restore == 'auto':
-            restore = not self.session
+            restore = not self.in_session
         if restore:
             set_is_away(mc, m)
         self.is_away_restored = bool(restore)
@@ -880,6 +923,7 @@ def replay_one(job):
                                 'x60_save': (rp.competitions or {}).get(i, {}).get('x60')}
                                for i, ua, us in rp.competition_check()]
         out['session_match'] = rp.session
+        out['in_session'] = rp.in_session
         out['human_side'] = rp.human_side
         out['changes'] = rp.changes
         out['is_away_restored'] = rp.is_away_restored
@@ -946,7 +990,8 @@ def main():
                     help="do not load the save's competition records (comp_values.json); "
                          'with --no-archive-competition the stand-ins stay at zero')
     ap.add_argument('--restore-is-away', default='auto', choices=['auto', 'on', 'off'],
-                    help='MATCH_TEAM +0x27 before start: auto = not for a human club (played_in_session)')
+                    help='MATCH_TEAM +0x27 before start: auto = not for a match played in a session '
+                         '(MATCH_MANAGER +0x878 bit 0 in the archive, session_from_match)')
     a = ap.parse_args()
     manual = {int(k): int(v) for k, v in (x.split('=') for x in a.competition_value)}
     restore = {'auto': 'auto', 'on': True, 'off': False}[a.restore_is_away]

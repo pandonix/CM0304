@@ -309,7 +309,7 @@ def pre(a):
     doc['tactic_library'] = rec.tactic_library()
     restore = mode
     if restore == 'auto':
-        restore = not replay_pkm.played_in_session(members, a.id)
+        restore = not replay_pkm.archive_session(members, a.id)      # P9-R1
     doc['restore_is_away'] = bool(restore)
     kits = {}
     for table in (rp.teams or {}).values():

@@ -20,11 +20,12 @@ process and the save's pre document across matches, so a match costs only
 its own build, play and post-match step.
 
 Restore mode (plan section 9.1 R1): 'auto' is replay_pkm's rule (restore
-MATCH_TEAM +0x27 unless the match was played in a session, i.e. a human
-club's). The save does not hold the human manager's preference that decides
-it for a human club's level-tie second leg, so when an 'auto' row of a human
-club's match differs, the other mode ('on' or 'off') is run as well and both
-rows are kept. summary classifies each match:
+MATCH_TEAM +0x27 unless the game played the match in a session: a side's
+MATCH_MANAGER +0x878 bit 0 in the archive, replay_pkm.archive_session; P9-R1
+found the rule, docs/r1-human-preference.md). Kept as a safety net: when an
+'auto' row of a human club's match differs, the other mode ('on' or 'off')
+is run as well and both rows are kept (--no-retry turns it off); with the
+archive rule no row should need it. summary classifies each match:
   equal            the 'auto' record equals the save's
   R1               'auto' differs, the other mode equals (human club; flagged
                    'R1 outside leg2' when the corpus does not mark it a second leg)
@@ -141,7 +142,7 @@ def restore_flag(save, aid, mode):
         return True
     if mode == 'off':
         return False
-    return not replay_pkm.played_in_session(members(save), aid)    # whole_js.py pre's rule
+    return not replay_pkm.archive_session(members(save), aid)    # whole_js.py pre's rule (P9-R1)
 
 
 def select_rows(spec, per_save, seed=304):
