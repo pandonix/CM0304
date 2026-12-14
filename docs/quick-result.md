@@ -319,3 +319,49 @@ Engine worlds, made again with the current `start.js`:
 Every check passed: round trip, every loop head, result, packs and save
 check. `quick_kickcheck.js` reports 92 worlds, 0 not ok, and every
 kick-off equal to the original (`q5/worlds-*.txt`, `q5/kickcheck.txt`).
+
+## Status (2026-12-14, hand-back of P7-Q6)
+
+All 17 rows are fn-verified. Mutant 2027 (`chance` L1364, the 5 of
+`randomLogged(s2c < s20 ? 5 : 3)` changed to 6) is killed by the new case
+`q7-hunt5#0`. All 2,271 mutants are now resolved: 2,091 killed, 173
+equivalent and 7 unreachable.
+
+How the case was built (`copy/quick-mut/q6/scripts/h2027.js`):
+- **Start point.** In q7-neg-team#151 the chance falls at draw 2339 of
+  9,997, after several twists. The case therefore starts the driver at
+  the top of the driver loop that holds the chance, at draw 1724. Its
+  writes are #151's writes plus every byte the port changed between the
+  call's start and that loop top: heap, image and stand-in area, 318 runs
+  and 6,285 bytes.
+  - The heap blocks allocated before the loop top are scratch arrays.
+    Tactical change and place assignment calloc them and drop them in the
+    same call, so they are left out. A fresh call then allocates from the
+    same heap end in both the port and the original (both use the bump
+    allocator, `machine.py alloc`).
+  - Check: from this state the port makes the same draws as #151 up to
+    the deciding ones.
+- **Index moved.** The MATCH RANDOM index is set to 623. Cells 622..0 hold
+  the raw words that the call's draws read in #151, so no twist comes
+  before the deciding draws. Those are now draws 615 (L1364) and
+  616 (L1377).
+- **Placed draws.**
+  - The chance's draws with negative bounds (team figures) are placed so
+    that s20 = -492 and s2c = -1230.
+  - The L1364 draw is placed at 4 of 5. Under the mutant it is 5 of 6.
+  - sv (L1377) is placed on -716, so that L1380 sits on its boundary:
+    `su9 + sv = 3 - 716 = -713 = k4 - s20 + s2c`. The result is no goal
+    unmutated and a goal under the mutant.
+- **Answer from the original.** The case was generated in Unicorn
+  (`groups_p7q.py hunt --in copy/quick-mut/q6/h7-2027.json --group
+  q7-hunt5`, `q6/gen-hunt5.txt`). The port equals it.
+
+Checks:
+- **2027.** Killed by q7-hunt5#0, alone in a fresh process
+  (`quick_mutate.js --only 2027 --no-sanity`, `q6/k2027.txt`).
+- **Equivalent and unreachable mutants.** All 180 were run on the new
+  case, and none differs. As a control, 2027 differs there
+  (`q6/equiv5.txt`).
+- **Read check.** The new case shows 0 extra reads (`q6/readcheck5.txt`).
+- **Existing groups.** None was regenerated, so no earlier kill needed a
+  re-run.
