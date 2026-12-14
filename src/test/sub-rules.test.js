@@ -114,7 +114,8 @@ test('two men on the pitch swap their role slots (008f1be0 -> 008c14d0): the kee
   assert.strictEqual(R.keeper(), 9);
   const c = R.confirm();
   assert.deepStrictEqual(c, { ok: true, takenOff: [0] });
-  assert.deepStrictEqual(R.commands(), [{ kind: 'takeOff', player: 0 }]);
+  // P6-SW: the swap goes to the engine as the two role slots (kind 2), before the list
+  assert.deepStrictEqual(R.commands(), [{ kind: 'swapRoles', slotA: 0, slotB: 9 }, { kind: 'takeOff', player: 0 }]);
 });
 
 test('confirm: injured men with a substitution left keep the screen; with none they go off (005bdc60, 008f38b0)', () => {

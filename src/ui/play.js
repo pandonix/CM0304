@@ -336,6 +336,7 @@
           // the page's own lists follow (the engine's state is what the next screen reads)
           const st0 = held.state, idOf = i => { const q = st0.players.find(x => x.index === i); const p = q && (driver.teams[s].squad || []).find(x => x.uid === q.uid); return p ? p.id : null; };
           for (const c of ch.commands) {
+            if (c.kind === 'swapRoles') continue;    // P6-SW: places only (pg.slots below)
             const off = idOf(c.kind === 'sub' ? c.off : c.player), on = c.kind === 'sub' ? idOf(c.on) : null;
             const i = pg.onPitch.indexOf(off);
             if (on) { if (i >= 0) pg.onPitch[i] = on; pg.bench = pg.bench.filter(id => id !== on); pg.subs++; }

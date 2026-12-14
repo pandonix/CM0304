@@ -128,6 +128,12 @@
       gkSubs: m.u8(g + 0xd49), squadSize: m.i8(t + 0x564),
       linesOff: lines.filter(x => x.off !== 0).length,
       rule: m.i8(mt + 0x30),
+      // P6-SW: the screen's "no substitutions" byte (TACTICS_DETAILS +0x1e,
+      // from TACTIC_SCREEN +0x238d): 00596ea0 sets it when the MATCH's
+      // +0x6c8 bit 17 is clear (and no highlights are being watched); the
+      // session's own flag for it is the same bit at the stop (005aec90 /
+      // 005ad190 -> 00594d90 message 0x16). Clear in every match the page plays.
+      noSubs: ((m.u32(mt + 0x6c8) >>> 17) & 1) === 0,
       captainId: m.i32(g + ROLES + 0x64),
       players, instructions, teamWord: w32, teamWord64: [m.u32(g + TACTICS + TEAM64), m.u32(g + TACTICS + TEAM64 + 4)], roles,
     };
@@ -185,7 +191,11 @@
           if (!a || !b) throw new CommandError('sub: no such player');
           if (!a.onPitch || off.has(a.index)) throw new CommandError('sub: the player going off is not on the pitch');
           if (!b.canComeOn || on.has(b.index)) throw new CommandError('sub: the player coming on is not an available substitute');
-          if (subs <= 0) throw new CommandError('sub: no substitutions left');
+          // P6-SW: no check of the count here. 005c02b0 makes a kind 4 of
+          // every entry of the screen's list, and the screen lets one more
+          // through when it has no ordinary one left but a keeper one
+          // (R11, 008f36cf); 008df600 then takes +0xd48 below 0. The limit
+          // is the screen's (tactics-model.js subRules).
           subs--; off.add(a.index); on.add(b.index);
           moves.push({ kind: 4, out: a.index, on: b.index });
           break;
@@ -207,6 +217,12 @@
         case 'mentality':
           return buildRecords(m, mt, side, tick, cmds.map(x => (x === c ? { kind: 'instruction', group: 'mentality', value: c.value } : x)));
         case 'swapRoles': {        // two players exchange their positions and instructions
+          // 008c14d0 (TACTICS::swap the two slots; every byte but the
+          // vtable, 008bc720) on the screen's copy. 005c02b0 then redoes the
+          // copy's grid (008c0990), which for a swap gives each slot the
+          // grid bytes the other had: the grid of a slot follows from its
+          // own position words and the count per line, and a swap keeps both.
+          if (!(c.slotA >= 0 && c.slotA < 11 && c.slotB >= 0 && c.slotB < 11)) throw new CommandError('swapRoles: slots are 0..10');
           const a = slotBytes(c.slotA), b = slotBytes(c.slotB);
           const tmp = a.slice(4); a.set(b.slice(4), 4); b.set(tmp, 4);
           break;
@@ -239,11 +255,37 @@
       }
     }
     const recs = [];
-    for (let s = 0; s < 11; s++) if (slots.has(s)) recs.push({ kind: 2, side, tick, slot: s, tactics: slots.get(s) });
+    // 005c02b0: a kind 2 for each slot 008bc700 finds changed against the
+    // manager's TACTICS (a swap back, or of two equal slots, makes none)
+    for (let s = 0; s < 11; s++) if (slots.has(s) && !sameSlot(slots.get(s), readSlot(m, g, s))) recs.push({ kind: 2, side, tick, slot: s, tactics: slots.get(s) });
     if (w32 !== null) recs.push({ kind: 3, side, tick, w32, w64lo: w64[0], w64hi: w64[1] });
     for (const x of moves) recs.push(Object.assign({ side, tick }, x));
     if (roles) recs.push({ kind: 5, side, tick, roles });
     return recs;
+  }
+
+  // 008bc5f0: two PLAYER_TACTICS are equal when each of the 24 grid
+  // points (+4, two bytes each) has its first byte or its second byte equal
+  // (the original's test: either one is enough), and +0x34..+0x50 are equal
+  // (u16 +0x34, +0x36, +0x38, bytes +0x3a, +0x3b, dwords +0x3c..+0x48,
+  // bytes +0x4c..+0x50; +0x51 is not looked at).
+  function sameSlot(a, b) {
+    for (let k = 4; k < 0x34; k += 2) if (a[k] !== b[k] && a[k + 1] !== b[k + 1]) return false;
+    for (let k = 0x34; k <= 0x50; k++) if (a[k] !== b[k]) return false;
+    return true;
+  }
+
+  // 007b2180: the number of substitutes named for a match by the
+  // competition rule byte (MATCH +0x30); 008e97c0 writes 11 + this into each
+  // MATCH_TEAM +0x564 before create_squad (00964720) fills the squad, with
+  // `away` 0 for the home team and 1 for the away team (only rule 0x16 tells
+  // them apart). Rules above 0x17 give 5.
+  const BENCH = [7, 5, 3, 5, 7, 4, 4, 6, 12, 7, 9, 5, 5, 5, 5, 6, 8, 9, 12, 0, 7, 7, -1, 5];
+  function benchSize(rule, away) {
+    rule = (rule << 24) >> 24;
+    if (rule < 0 || rule > 0x17) return 5;
+    if (rule === 0x16) return away ? 5 : 9;
+    return BENCH[rule];
   }
 
   // the database id of squad member i's person (+0x788 -> +4), the value
@@ -416,7 +458,7 @@
   }
 
   const api = { TEAM_INSTRUCTIONS, PLAYER_RUNS, SIZE, CommandError, teamState, statsLines, buildRecords, writeRecord, appendLive,
-    dropFrom, packRecords, listRecords, stopAfterStep, personIdOf };
+    dropFrom, packRecords, listRecords, stopAfterStep, personIdOf, sameSlot, benchSize, readSlot };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMMatchCommands = api;
 })(this);

@@ -68,8 +68,9 @@
 //
 // T1 ADAPTER: supports(type) / apply(driver, change) take play-commands.js
 // changes ('substitution', 'tactics', and P6-S 'subList': { commands: [{ kind:
-// 'sub', off, on } | { kind: 'takeOff', player }] } in squad indexes, the
-// list the original's screen rules made); they are added to the open batch
+// 'sub', off, on } | { kind: 'takeOff', player } | (P6-SW) { kind: 'swapRoles',
+// slotA, slotB }] } in squad indexes and role slots, the list the original's
+// screen rules made); they are added to the open batch
 // (driver.commands must be holding) and go in on commit.
 (function (root) {
   'use strict';
@@ -125,7 +126,12 @@
     // (tactics-model.js subRules: squad indexes, list order, men taken off)
     if (change.type === 'subList') {
       const known = i => state.players.some(p => p.index === i);
-      for (const c of change.commands) if (!known(c.kind === 'sub' ? c.off : c.player) || (c.kind === 'sub' && !known(c.on))) return null;
+      const slot = v => Number.isInteger(v) && v >= 0 && v < 11;
+      for (const c of change.commands) {
+        // P6-SW: two men on the pitch changed places (role slots, kind 2)
+        if (c.kind === 'swapRoles') { if (!slot(c.slotA) || !slot(c.slotB)) return null; continue; }
+        if (!known(c.kind === 'sub' ? c.off : c.player) || (c.kind === 'sub' && !known(c.on))) return null;
+      }
       return change.commands.map(c => Object.assign({}, c));
     }
     return null;

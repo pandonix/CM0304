@@ -25,7 +25,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PAGE = path.join(ROOT, 'dist', 'cm0304-play.html');
+const PAGE = process.env.CM_PLAY_PAGE ? path.resolve(process.env.CM_PLAY_PAGE) : path.join(ROOT, 'dist', 'cm0304-play.html');
 const A = path.join(ROOT, 'copy/i1/p6s-a-920001');
 const GROUP = 'chelsea-20221231/466', PAIR = 40, SEEDS = [115, 202];
 const skip = (process.env.CM_BROWSER !== '1' && 'set CM_BROWSER=1') ||
@@ -39,7 +39,7 @@ test('play page: an injury opens the screen; the injured box; three subs by drag
     if (!pw) { t.skip('Playwright not found'); return; }
     const shots = path.join(ROOT, '.playwright-mcp');
     fs.mkdirSync(shots, { recursive: true });
-    const server = await serve(ROOT);
+    const server = await serve(path.dirname(PAGE));
     const browser = await launch(pw);
     const report = {};
     try {
@@ -48,7 +48,7 @@ test('play page: an injury opens the screen; the injured box; three subs by drag
       page.on('pageerror', e => errors.push(String(e)));
       page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
       const shot = name => page.screenshot({ path: path.join(shots, 'p6s-' + name + '.png') });
-      const base = `http://127.0.0.1:${server.address().port}/dist/cm0304-play.html`;
+      const base = `http://127.0.0.1:${server.address().port}/${path.basename(PAGE)}`;
       await page.goto(base + '?seeds=' + SEEDS.join(',') + '&rate=200');
       await page.waitForFunction(() => window.cmPlay && cmPlay.start, null, { timeout: 60000 });
       await page.evaluate(([key, k]) => {

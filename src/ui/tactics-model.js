@@ -263,7 +263,9 @@
       else if (inMatch) st.subs.forEach(s => out.push({ type: 'substitution', team: side, off: s.off, on: s.on }));
       else if (st.subs.length) out.push({ type: 'lineup', team: side, starters: st.rows.filter(r => st.place[r.id]).map(r => r.id),
         bench: st.rows.filter(r => !st.place[r.id]).map(r => r.id) });
-      if (JSON.stringify(was.place) !== JSON.stringify(st.place) && (st.swaps || st.moved))
+      // P6-SW: with the rules a swap of two men on the pitch is a kind 2
+      // pair in the sub list above; only dots moved on the pitch stay here
+      if (JSON.stringify(was.place) !== JSON.stringify(st.place) && ((!rules && st.swaps) || st.moved))
         out.push({ type: 'positions', team: side, tactic: st.tacticName, slots: onPitch().map(id => Object.assign({ id }, st.place[id])) });
       if (JSON.stringify(was.instructions) !== JSON.stringify(st.instructions) || JSON.stringify(was.setPieces) !== JSON.stringify(st.setPieces))
         out.push({ type: 'tactics', team: side, instructions: Object.assign({}, st.instructions), setPieces: Object.assign({}, st.setPieces) });
@@ -311,6 +313,9 @@
       pos: (ts.roles || []).map(r => r.position),            // the edited TACTICS slots' position words
       entries: Array.from({ length: 11 }, () => ({ on: -1, off: -1 })),  // TACTICS_DETAILS +0x4dc / +0x4dd
       gk: b8(ts.gkSubs | 0),                                  // +0x20
+      // P6-SW: the role-slot pairs whose PLAYER_TACTICS changed places
+      // (008c14d0 on the working TACTICS +0xfc), in the order made
+      swaps: [],
     };
     const subsLeft = b8(ts.subsLeft | 0), base = 0;          // +0x1f; +0x530 (only ever 0: 005c0c71, 0095c966)
     const keeperOf = i => (opts.isKeeper ? !!opts.isKeeper(i) : !!(by[i] && by[i].keeper));  // TS_PLAYER +0x14 bit 0
@@ -325,7 +330,9 @@
     // 008f1a00: subs in this edit + the lines with a replaced minute (+0x1d)
     const used = () => b8(base + editSubs() + (ts.linesOff | 0));
     function allowed() {                                                    // 008f1a80
-      if (opts.noSubs) return false;                                        // +0x1e
+      // +0x1e: 596ea0 sets it when MATCH +0x6c8 bit 17 is clear (the
+      // shoot-out phase); match-commands.js teamState reads it as noSubs
+      if (opts.noSubs || ts.noSubs) return false;
       if (!(used() < squad() - 11)) return false;
       return editSubs() < subsLeft;
     }
@@ -341,6 +348,7 @@
       if (onA && onB) {                       // 008f1be0 -> 008c14d0: the two role slots change contents
         const ra = s.role[a], rb = s.role[b];
         const t = s.pos[ra]; s.pos[ra] = s.pos[rb]; s.pos[rb] = t;
+        s.swaps.push([ra, rb]);
         return { ok: true, kind: 'swap' };
       }
       if (!onA && !onB) return { ok: false, why: 'bench' };
@@ -403,10 +411,12 @@
       }
       return { ok: true, takenOff };
     }
-    // 005c02b0: entries in list order; with a man on a substitution, with
-    // none a man taken off
+    // 005c02b0: first the role slots the swaps touched (kind 2; the slots
+    // whose PLAYER_TACTICS ends up different, 008bc700, are found by
+    // match-commands.js buildRecords from these swaps), then the entries in
+    // list order: with a man on a substitution, with none a man taken off
     function commands() {
-      const out = [];
+      const out = s.swaps.map(([a, b]) => ({ kind: 'swapRoles', slotA: a, slotB: b }));
       for (const e of s.entries) {
         if (e.off < 0) continue;
         if (e.on >= 0) out.push({ kind: 'sub', off: e.off, on: e.on });
@@ -415,7 +425,7 @@
       return out;
     }
     const snapshot = () => JSON.stringify(s);
-    const restore = j => { const o = JSON.parse(j); s.role = o.role; s.pos = o.pos; s.entries = o.entries; s.gk = o.gk; };
+    const restore = j => { const o = JSON.parse(j); s.role = o.role; s.pos = o.pos; s.entries = o.entries; s.gk = o.gk; s.swaps = o.swaps || []; };
     // what the list shows for a squad index
     function status(i) {
       if (!exists(i)) return null;
