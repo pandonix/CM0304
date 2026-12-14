@@ -863,7 +863,7 @@
       if (!F.length || w.from < 0) return false;
       const i = indexOfTick(w.from);
       const to = w.to < 0 ? F[Math.min(cur, F.length - 1)][0] : w.to;
-      rpl = { kind, from: w.from, to, slow: kind === 'goal' ? w.slow : -1, i, speedId: barSpeedId, due: null };
+      rpl = { kind, from: w.from, to, slow: kind === 'goal' ? w.slow : -1, i, prev: i, speedId: barSpeedId, due: null, liftFrom: new Array(25).fill(null) };
       replayedTo = F[i][0];
       emit('replay', { on: true, kind, from: w.from, to, index: viewer ? viewer.index : -1, list: viewer ? viewer.list : -1 });
       return true;
@@ -902,6 +902,10 @@
       while (rpl && now >= rpl.due) {
         const t = F[rpl.i][0];
         if (t >= rpl.to || rpl.i + 1 > Math.min(cur, F.length - 1)) { endReplay(false); return true; }
+        // the update's previous positions (0059d9f0 smooths every update,
+        // the replay's as the live match's): see smoothFrame
+        rpl.prev = rpl.i;
+        for (let k = 0; k < 25; k++) rpl.liftFrom[k] = liftOf(F[rpl.i][nf + k * np + 3], lifts[k]);
         rpl.i++;
         const nt = F[rpl.i][0];
         replayedTo = nt;
@@ -1045,20 +1049,33 @@
       // The frame as drawn at real time `now` (ms, the pacer's clock):
       // between two PITCH updates the people and the ball are drawn on the
       // way from the frame before the update to the one reached (0059d9f0,
-      // pacing.js fraction; headings are not smoothed). Anything else
-      // (another view, a seek, no pacing) is frame().
+      // pacing.js fraction; headings are not smoothed). 0059d9f0 does this
+      // on every update whatever match it shows, so a replay (the replay
+      // match at +0x2c1c shown as +0x30) is smoothed the same way, over
+      // the replay's own step timer (T x 0.125 ms by the bar speed, slower
+      // at the slow tick). Anything else (another view, a seek, no pacing,
+      // a paused replay) is frame().
       smoothFrame(now) {
         const f = api.frame();
-        if (!f || rpl || drawFrom == null || drawTo !== cur || drawFrom === cur || drawFrom >= F.length || pacer.view !== PC.VIEW.PITCH) return f;
-        const k = PC.lerp(0, 1, pacer.between(now == null ? nowMs() : now));
-        const a = F[drawFrom], b = F[cur];
+        if (!f) return f;
+        if (now == null) now = nowMs();
+        let a, b, k, lf;
+        if (rpl) {
+          if (rpl.due == null || rpl.prev === rpl.i || rpl.prev >= F.length) return f;
+          a = F[rpl.prev]; b = F[rpl.i]; lf = rpl.liftFrom;
+          k = PC.fraction(now, rpl.due, PC.pitchTickMs(rpl.speedId));
+        } else {
+          if (drawFrom == null || drawTo !== cur || drawFrom === cur || drawFrom >= F.length || pacer.view !== PC.VIEW.PITCH) return f;
+          a = F[drawFrom]; b = F[cur]; lf = liftFrom;
+          k = PC.lerp(0, 1, pacer.between(now));
+        }
         const at = (p, j) => {
           if (!p) return;
           const o = nf + j * np;
           if (a[o + 3] === 0xfe || b[o + 3] === 0xfe) return;   // not on the pitch at one end
           p.x = PC.lerp(a[o], b[o], k); p.y = PC.lerp(a[o + 1], b[o + 1], k);
           // z: the lift (0059ceb0's double from the person's byte)
-          if (liftFrom[j] != null && p.lift != null) p.lift = PC.lerp(liftFrom[j], p.lift, k);
+          if (lf[j] != null && p.lift != null) p.lift = PC.lerp(lf[j], p.lift, k);
         };
         f.players.forEach(at);
         f.officials.forEach((p, j) => at(p, 22 + j));

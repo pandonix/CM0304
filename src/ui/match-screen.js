@@ -487,11 +487,25 @@
             assetBase: data.renderAssetBase, sources: data.renderSources || null,
             teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: true,
             letters: iconLetters(), sideline: { upSide: 0 }, devicePixelRatio: dpr,
-          }, turfOptions(), opts.renderOptions || {}));
+          }, turfOptions(), pitchOptions()));
           if (ui.renderer.ready && ui.renderer.ready.catch) ui.renderer.ready.catch(err => console.error(err));
         } catch (err) { console.error('CMRender.create failed', err); ui.renderer = null; }
       }
       if (!ui.renderer) drawPlaceholderPitch(c);
+    }
+    // The renderer's pitch and officials from the match the driver plays
+    // (the stadium's length and width, match info +8 / +0xc, which the
+    // original's match screen hands to the pitch widget, 00595180 ->
+    // 009d7380; frame-driver.js renderOptions), then the page's own
+    // opts.renderOptions on top. A page that passes none (the play page)
+    // still draws the stadium's pitch: with the default 1100 x 750 a
+    // longer or narrower pitch put the players at its ends beyond the
+    // drawn goal lines (corner takers off the pitch, P8-V).
+    function pitchOptions() {
+      const FD = root.CMFrameDriver || (typeof module !== 'undefined' && module.exports ? require('./frame-driver.js') : null);
+      const rec = driver && driver.recording;
+      const base = rec && FD && FD.renderOptions ? FD.renderOptions(rec) : {};
+      return Object.assign(base, opts.renderOptions || {});
     }
     // Team colours and numbers in the renderer's format (0xAARRGGBB).
     const argb = c => (0xff000000 | (c[0] << 16) | (c[1] << 8) | c[2]) >>> 0;
@@ -642,7 +656,8 @@
       if (!ui.renderer || ui.panel !== 'hilg') return;
       let f = null;
       if (driverReplay()) {
-        f = live;
+        // replay frames are drawn between ticks as live ones are (0059d9f0)
+        f = driver.smoothFrame ? driver.smoothFrame(root.performance ? root.performance.now() : Date.now()) : live;
         replayCommentary(f);
       } else if (rp) {
         if (!rp.playing && ui.pendingMoments.length && rp.ready(ui.pendingMoments[0])) {
@@ -931,7 +946,7 @@
         const v = R.create(c, Object.assign({
           assetBase: data.renderAssetBase, sources: data.renderSources || null,
           teams: renderTeams(), fontFamily: getComputedStyle(stage).fontFamily, showClock: false, devicePixelRatio: dpr,
-        }, turfOptions(), opts.renderOptions || {}));
+        }, turfOptions(), pitchOptions()));
         const paint = () => { try { v.draw(null); } catch (err) { console.error(err); } };
         paint();
         if (v.ready && v.ready.then) v.ready.then(paint, () => {});
