@@ -210,3 +210,33 @@ more.
   - The planted shoot-out mutant (`r1 > 5` to `>=`, number 1879) is killed
     by q7-shoot#2 in a fresh process.
   - Not yet run: 540-1174 and 1497-2349.
+
+## Status (2026-12-11, hand-back of P7-Q4, part)
+
+The 17 rows stay `ported`. This stream fixed the mutation harness and redid the first pass, but did not finish it.
+
+Harness fixes:
+- `quick_mutate.js` no longer keeps every mutant's module tree alive. Each mutant takes milliseconds to about 50 s, and the process stays at 2.5–4 GB. Before, an alive mutant took 50–57 minutes and the process used 6 GB.
+- `compareCases` (`src/io/quick-run.js`, option `beyond`) now tracks writes past the heap end, past a stand-in's end, and outside heap, image and stand-ins. It reports them and clears them. Before, such writes stayed in the cached base world and caused false kills in later cases, so all P7-Q2/Q3 first-pass kills are distrusted. A planted stray write is reported (reverse control).
+- Before any mutant runs, case bases are now built with the unmutated source.
+- A mutant that runs longer than `--max-ms` is marked unresolved.
+- `quick_mutcov.js` records which mutant positions each case reaches, using V8 block coverage. The optimizing tiers must be off: inlined helpers otherwise read as not run. `quick_mutate.js --cov` runs a mutant only on the cases that reach it. A mutant that survives that subset still needs a fresh-process run on the full set (`--only N`) before it counts as alive.
+- `quick_hunt.js` searches the port for inputs that tell a survivor apart from the unmutated port. `groups_p7q.py hunt` turns those inputs into original-generated cases.
+- `quick_kickcheck.js` checks the engine worlds at kick-off against the original and flags worlds older than `src/core/start.js`.
+
+Results so far (current numbering, 2,271 mutants):
+- Mutants 0–1605, coverage-selected first pass: 1,465 killed, each naming its case (`copy/quick-mut/q4/p1-*.txt`). 20 sampled kills (18 case kills and 2 whole-run kills) were each re-run in a fresh process, and all 20 still fail (`copy/quick-mut/q4/sample-rerun.txt`).
+- The 141 first-pass survivors are not yet confirmed. Most have a draft equivalence reason in `copy/quick-mut/q4/manual.tsv`. The main kinds:
+  - a mask with bit 0 added (k → k|1) where an earlier `f & 1` test has already left that bit clear;
+  - a boundary mutant on a clamp that stores the boundary value anyway.
+- The 17 non-equivalent survivors are 612, 613, 670, 792, 909, 912, 936, 938, 1012, 1086, 1478, 1479, 1484, 1495, 1498, 1565 and 1568. Their distinguishing inputs are in `copy/quick-mut/q4/hunt1.json`, but the `q7-hunt1` group has not been generated in Unicorn yet.
+- Mutants 1606–2270 have not been run.
+
+What is left:
+- Generate `q7-hunt1`.
+- Run the first pass on 1606–2270.
+- Rebuild `cov.json.gz` with the fixed tool.
+- Confirm every survivor in a fresh process on the full set.
+- Run the read check on `q7-hunt1`.
+- Write `copy/quick-mut/verdicts.tsv`.
+- Regenerate the engine worlds.

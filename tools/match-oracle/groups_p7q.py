@@ -25,6 +25,8 @@ Functions (4.1.5; this, arguments):
 
   groups_p7q.py gen [--n N] [--only GROUP] [--bases K] [--seed S]
       -> copy/quick-fx/<group>.json.gz (exe-derived, not in git)
+  groups_p7q.py hunt --in copy/quick-mut/hunt.json --group q7-hunt-N
+      -> the inputs tools/match-oracle/quick_hunt.js found for surviving mutants (P7-Q4), run in the original
   groups_p7q.py reads [--per-group N] [--only GROUP]
       -> copy/quick-fx/reads/<group>.json.gz, the bytes the original read per sampled case
       (tools/match-oracle/quick_readcheck.js checks the port's reads against them)
@@ -1126,6 +1128,36 @@ def reads(a):
         print(f'{f}: {len(out)} cases with reads, {bad} did not reproduce', flush=True)
 
 
+def hunt(a):
+    """P7-Q4: the inputs tools/match-oracle/quick_hunt.js found (a JSON list
+    of {n, base, stage, fn, ecx, args, writes}) run in the original, as a
+    case group (copy/quick-fx/<group>.json.gz). An input the original faults
+    on is left out."""
+    oracle_lib.set_target('4.1.5')
+    entries = json.load(open(a.inp))
+    bases, cases, faults = {}, [], 0
+    t0 = time.time()
+    for e in entries:
+        b = bases.get(e['base'])
+        if b is None:
+            b = bases[e['base']] = Base(e['base'])
+        rec = Rec(b, e['stage'])
+        for ad, hx in e['writes']:
+            rec.put(ad, bytes.fromhex(hx))
+        call = (int(e['fn'], 16), e['ecx'], e['args'])
+        try:
+            res = run_case(rec, call)
+        except oracle_lib.OracleError:
+            faults += 1
+            continue
+        cases.append({'base': e['base'], 'stage': e['stage'], 'writes': rec.writes, 'fn': e['fn'], 'ecx': e['ecx'],
+                      'args': [x & 0xffffffff for x in e['args']], 'ret': res['ret'], 'changes': res['changes'],
+                      'mutant': e.get('n')})
+    path = os.path.join(OUT, f'{a.group}.json.gz')
+    QO.dump_json(path, {'format': 'quick-fx-1', 'group': a.group, 'seed': None, 'cases': cases})
+    print(f'{a.group}: {len(cases)} cases from {len(entries)} inputs, {faults} faults, {time.time() - t0:.1f}s', flush=True)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd')
@@ -1138,7 +1170,13 @@ def main(argv):
     rd.add_argument('--per-group', type=int, default=40)
     rd.add_argument('--only')
     rd.add_argument('--seed', type=int, default=1)
+    hu = sub.add_parser('hunt')
+    hu.add_argument('--in', dest='inp', required=True)
+    hu.add_argument('--group', required=True)
     a = ap.parse_args(argv)
+    if a.cmd == 'hunt':
+        hunt(a)
+        return 0
     if a.cmd == 'reads':
         reads(a)
         return 0

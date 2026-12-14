@@ -64,14 +64,12 @@ startWorker (wrap: commands.prefetch)	src/ui/engine-driver.js	P6-I1	one method o
 sameThread (prefetch)	src/ui/commands.js	P6-I1	the same on the calling thread
 standalone (tags)	src/build_pages.py	P6-H2	optional tags=(name, text): data-build tags inlined as scripts run where they stand; fails if a data-build tag is left (no change to --new-matches output)
 main (--play), play	src/build_pages.py	P6-H2	dist/cm0304-play.html: play.html with play-data.js and play-pool.js inlined
+P7-W pack	tools/match-oracle/port-ledger.tsv	P7-W	ledger rows of the 11 archive-write functions (008dabe0 MATCH::pack class); deferred-m5.tsv "reproduced by" column for those rows
 rows (008ef950, 008ef780, 008ef6d0, 008ea0c0)	tools/match-oracle/port-ledger.tsv	P7-T	load_config and its helpers
 notes (UI/commentary rows)	tools/match-oracle/deferred-m5.tsv	P7-T	per-function status of the commentary class
 rows (008ddcf0 and the 16 quick-result functions)	tools/match-oracle/port-ledger.tsv	P7-Q	ledger rows of the quick-result path
 quick-result rows (98-113)	tools/match-oracle/deferred-m5.tsv	P7-Q	"reproduced by" column of the quick-result class
 quick_oracle kits (kick doc)	tools/match-oracle/quick_oracle.py	P7-Q	P7-Q own file
-P7-W pack	tools/match-oracle/port-ledger.tsv	P7-W	ledger rows of the 11 archive-write functions (008dabe0 MATCH::pack class); deferred-m5.tsv "reproduced by" column for those rows
-startBody, teamSetup (STRING notes, stack TACTICS)	src/core/start.js	P7-Q2	the eight debug STRINGs and the per-team stack TACTICS of 008e01d0 / 009640e0 (pool bytes only); quick-run.js stand-in removed
-P7-Q2 quick fixtures	tools/match-oracle/groups_p7q.py, src/test/ports-p7q.js, tools/match-oracle/quick_*.js, src/io/quick-run.js	P7-Q2	P7-Q own files continued
 liveMatch table (?text=js)	src/io/engine-world.js	P7-T2	behind ?text=js the worker uses event-config.js loadConfig/eventTable (sounds included); default unchanged
 rows (008ef950 helpers, 008ecb60, 00969b70)	tools/match-oracle/port-ledger.tsv	P7-T2	status of load_config and the text builder
 ENGINE_IO / UI bundle	src/build.py	P7-T2	add io/event-config.js (and the text builder) to the page bundles if needed
@@ -80,10 +78,14 @@ engineOpts (?text=js)	src/ui/play.js	P7-T2	?text=js: the loader's table for the 
 commentaryDb (?text=js)	src/ui/match-screen.js	P7-T2	?text=js: variant lists by '=' id from the loader's table (CM.fromTable)
 fromTable (new)	src/ui/commentary.js	P7-T2	a commentary db built from event-config.js records (variant lists by id)
 commentary.table (new field)	src/ui/gen-data.js	P7-T2	the loader's table (event-config.js loadConfig, Chinese) in the build's data
+startBody, teamSetup (STRING notes, stack TACTICS)	src/core/start.js	P7-Q2	the eight debug STRINGs and the per-team stack TACTICS of 008e01d0 / 009640e0 (pool bytes only); quick-run.js stand-in removed
+P7-Q2 quick fixtures	tools/match-oracle/groups_p7q.py, src/test/ports-p7q.js, tools/match-oracle/quick_*.js, src/io/quick-run.js	P7-Q2	P7-Q own files continued
 recorder: textJs names / fm row field	src/io/frames.js	P7-T2	opts.textJs: squad names from the name object +0x788 (common name rule, text-builder.js); events row [12] the <fm> text (00969b70) for records whose texts carry <fm>
 engineEvent args.fm	src/ui/frame-driver.js	P7-T2	row [12] -> args.fm (the <fm> tag); nothing else
 P7-Q3 quick-result tables from code, boundary groups, mutation	src/core/quick-result.js, src/io/quick-run.js (mapCode), tools/match-oracle/groups_p7q.py, tools/match-oracle/quick_mutate.js, docs/quick-result.md	P7-Q3	rate tables decoded from the code bytes (no copied literals); q7-strength-k, q7-pick-k1; whole-file mutation
 copy/engine-worlds regeneration (new-2..6, 9, 10, real-match worlds)	copy/engine-worlds (not in git)	P7-Q3	STRING-pool bytes after the start.js fix; backups in the P7-Q3 scratchpad
+rows (008ecb60, 00969b70, 0095cc10, 0095cd30)	tools/match-oracle/port-ledger.tsv	P7-T4	text builder rows to fn-verified after the whole-match batch; notes of the two rare unpack change kinds (archive scan)
+P7-Q4 quick-result mutation, verdicts, ledger rows	tools/match-oracle/quick_mutate.js, tools/match-oracle/quick_mutcov.js (new), tools/match-oracle/groups_p7q.py, src/test/ports-p7q.js, docs/quick-result.md, tools/match-oracle/port-ledger.tsv (the 17 quick-result rows)	P7-Q4	coverage-selected mutation first pass, second pass, ledger status
+copy/engine-worlds regeneration (new-2..6, 9, 10, real-match worlds)	copy/engine-worlds (not in git)	P7-Q4	continue P7-Q3: STRING-pool bytes after the start.js fix
 replay smoothing (smoothFrame, runReplay rpl.prev)	src/ui/frame-driver.js	P8-V	draw replay frames between ticks as 0059d9f0 does for every update (live and replay)
 renderer pitch from the driver recording; replay frames smoothed	src/ui/match-screen.js (2D pitch create, zones pitch, drawPitchFrame replay branch)	P8-V	the stadium length/width from driver.recording when the page passes none (play page); replay frames through smoothFrame
-rows (008ecb60, 00969b70, 0095cc10, 0095cd30)	tools/match-oracle/port-ledger.tsv	P7-T4	text builder rows to fn-verified after the whole-match batch; notes of the two rare unpack change kinds (archive scan)

@@ -2,6 +2,7 @@
 // case that caught it.
 //
 //   node tools/match-oracle/quick_mutate.js [--only N] [--from N --to N] [--step K] [--list]
+//        [--cov copy/quick-mut/cov.json.gz] [--no-sanity] [--fx-quick]
 //
 // The source is read once at start (a frozen copy in memory; the file on
 // disk is never changed) and each mutant is compiled in its place. A mutant
@@ -113,7 +114,13 @@ function fxDocs() {
   const MW = require(path.join(ROOT, 'src/io/match-world.js'));
   if (!fs.existsSync(FX)) return [];
   return fs.readdirSync(FX).filter(f => f.endsWith('.json.gz')).sort()
-    .map(f => ({ g: f.replace(/\.json\.gz$/, ''), doc: MW.readDoc(path.join(FX, f)) }));
+    .map(f => {
+      // P7-Q4: change lists packed into Buffers (quick-run.js packCase): as
+      // read, the case documents held about 2 GB of the 3 GB heap cap
+      const doc = MW.readDoc(path.join(FX, f));
+      doc.cases = doc.cases.map(QBASE._internal.packCase);
+      return { g: f.replace(/\.json\.gz$/, ''), doc };
+    });
 }
 function cases() {
   const MW = require(path.join(ROOT, 'src/io/match-world.js'));
@@ -133,6 +140,10 @@ function cases() {
 
 function fresh() {
   for (const k of Object.keys(require.cache)) if (k.includes(`${path.sep}src${path.sep}`)) delete require.cache[k];
+  // P7-Q4: each require below adds a new Module to this module's children;
+  // without this every mutant's module tree stayed reachable, and the heap
+  // grew mutant by mutant (the 6 GB, hour-long runs of P7-Q3)
+  module.children = module.children.filter(c => !c.filename.includes(`${path.sep}src${path.sep}`));
   return { Q: require(path.join(ROOT, 'src/io/quick-run.js')), ports: require(path.join(ROOT, 'src/test/ports-p7q.js')).PORTS };
 }
 
@@ -152,7 +163,7 @@ function runOne(mu, docs, fx) {
     const lim = !QUICKPASS ? doc.cases.length : Math.min(own || want.includes(g) ? 300 : 80, doc.cases.length);
     for (let ci = 0; ci < lim; ci++) {
       let r;
-      try { r = QBASE.compareCases({ group: g, cases: [doc.cases[ci]] }, { ports, stopFirst: true }); } catch (e) { return `killed ${g}#${ci} (threw)`; }
+      try { r = QBASE.compareCases({ group: g, cases: [doc.cases[ci]] }, { ports, stopFirst: true, beyond: true }); } catch (e) { return `killed ${g}#${ci} (threw)`; }
       if (r.bad.length) return `killed ${g}#${ci}`;
     }
   }
@@ -165,6 +176,71 @@ function runOne(mu, docs, fx) {
   return 'alive';
 }
 
+// P7-Q4: the case bases (QBASE's cache: 12 kick worlds at start and at the
+// end) are built here by the unmutated source before any mutant runs. Before
+// this, --no-sanity let the first mutant that reached a base build it with
+// its own driver ("end" stage), and every later mutant compared against it.
+function prebuild(fx) {
+  override = null;
+  const dir = DIR;
+  const seen = new Set();
+  for (const { doc } of fx) for (const c of doc.cases) {
+    const id = `${c.base}\n${c.stage}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    QBASE._internal.baseWorld(dir, c.base, c.stage);
+  }
+  return seen.size;
+}
+
+// P7-Q4, --cov FILE (tools/match-oracle/quick_mutcov.js): a mutant runs only
+// the cases and whole runs whose unmutated run executes the mutated
+// position (V8 block coverage); its own groups first. "alive-cov K" means it
+// survived the K cases that reach it; it is not alive until a fresh-process
+// run on every case (--only N, no --cov) confirms it. "unreached": no case
+// executes the position.
+function runCov(mu, n, cov, docs, fx) {
+  override = lines.map((l, i) => (i + 1 === mu.line ? mu.text : l)).join('\n');
+  let Q, ports;
+  try { ({ Q, ports } = fresh()); } catch (e) { return `error load ${String(e.message).slice(0, 60)}`; }
+  const want = FN_GROUPS[fnOfLine(mu.line)] || [];
+  const all = cov.all.includes(n);
+  const order = fx.slice().sort((a, b) => (want.includes(a.g) ? want.indexOf(a.g) : 99) - (want.includes(b.g) ? want.indexOf(b.g) : 99));
+  let k = 0;
+  const t0 = Date.now();
+  for (const { g, doc } of order) {
+    const bits = cov.fx[g];         // a group newer than the coverage file: all its cases
+    for (let ci = 0; ci < doc.cases.length; ci++) {
+      if (!all && bits && !hasBit(bits[ci], n)) continue;
+      k++;
+      // a mutant that runs too long is left unresolved (a hang inside one
+      // case needs the caller's watchdog)
+      if (Date.now() - t0 > MAX_MS) return `unresolved slow after ${k} cases`;
+      let r;
+      try { r = QBASE.compareCases({ group: g, cases: [doc.cases[ci]] }, { ports, stopFirst: true, beyond: true }); } catch (e) { return `killed ${g}#${ci} (threw)`; }
+      if (r.bad.length) return `killed ${g}#${ci}`;
+    }
+  }
+  for (const d of docs) {
+    if (!all && !hasBit(cov.runs[d.k], n)) continue;
+    k++;
+    let r;
+    try { r = Q.compareQuick(d.kick, d.orig, { cap: 1 }); } catch (e) { return `killed ${d.k} (threw)`; }
+    if (!r.ok) return `killed ${d.k}`;
+  }
+  return k ? `alive-cov ${k}` : 'unreached';
+}
+const MAX_MS = Number(opt('--max-ms', 600000));
+function hasBit(b64, n) {
+  if (!b64) return false;
+  const byte = Buffer.from(b64, 'base64')[n >> 3];
+  return byte !== undefined && (byte >> (n & 7) & 1) === 1;
+}
+
+if (require.main !== module) {
+  module.exports = { mutants, lines, original, TARGET, FN_GROUPS, fnOfLine };
+  return;
+}
 const all = mutants();
 if (argv.includes('--list')) {
   all.forEach((mu, n) => console.log(`${n}\t${mu.line}\t${mu.op}`));
@@ -176,12 +252,16 @@ const docs = cases();
 note(`${docs.length} whole runs loaded`);
 const fx = fxDocs();
 note(`${fx.length} case groups loaded`);
+note(`${prebuild(fx)} case bases built by the unmutated source`);
+const COV = opt('--cov', null);
+const cov = COV ? require(path.join(ROOT, 'src/io/match-world.js')).readDoc(COV) : null;
+if (cov && cov.mutants !== all.length) { console.log(`coverage file has ${cov.mutants} mutants, the source ${all.length}`); process.exit(1); }
 // sanity: the unmutated source passes every case
 override = null;
 if (!argv.includes('--no-sanity')) {
   const { Q, ports } = fresh();
   for (const { g, doc } of fx) {
-    const r = QBASE.compareCases(doc, { ports });
+    const r = QBASE.compareCases(doc, { ports, beyond: true });
     if (r.bad.length) { console.log(`unmutated source differs on ${g}: ${r.bad.slice(0, 3)}`); process.exit(1); }
     note(`sane ${g}`);
   }
@@ -193,6 +273,7 @@ const pick = only !== null ? only.split(',').map(Number) : all.map((_, n) => n).
 for (const n of pick) {
   const mu = all[n];
   const t0 = Date.now();
-  console.log(`${n}\t${mu.line}\t${mu.op}\t${runOne(mu, docs, fx)}\t${Date.now() - t0}ms`);
+  console.log(`${n}\t${mu.line}\t${mu.op}\t${cov ? runCov(mu, n, cov, docs, fx) : runOne(mu, docs, fx)}\t${Date.now() - t0}ms`);
+  if (n % 25 === 0) note(`at ${n}, rss ${(process.memoryUsage().rss / 1e6).toFixed(0)} MB`);
 }
 console.log(`# ${pick.length} mutants of ${all.length}, ${fx.reduce((k, x) => k + x.doc.cases.length, 0)} function cases, ${docs.length} whole runs`);

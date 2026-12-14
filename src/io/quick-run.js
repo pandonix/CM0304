@@ -190,7 +190,8 @@
   // every whole run). Each case goes back to its stage, writes the case's
   // writes, calls ports[fn](m, ecx, args) and must leave the heap (to its
   // end), the globals and the stand-in area as the original did, returning
-  // the same value. Returns { cases, bad: [messages] }; opts.stopFirst stops
+  // the same value. Returns { cases, bad: [messages] }; opts.beyond also
+  // checks that nothing past those ends was written; opts.stopFirst stops
   // at the first bad case, opts.ports the entry points (src/test/ports-p7q.js),
   // opts.dir the kick worlds (copy/quick).
   const baseCache = new Map();
@@ -234,6 +235,62 @@
     b.dirtyTo = snap.brk;
   }
 
+  // A case's change list: [[address, hex], ...] as written, or one Buffer
+  // of (u32 address, u32 length, bytes) records (packCase, P7-Q4: the
+  // mutation runs hold every case at once; the arrays of hex strings took
+  // about 2 GB of the heap, mostly the driver groups).
+  function* runs(list) {
+    if (!Buffer.isBuffer(list)) { for (const [a, hx] of list) yield [a, Buffer.from(hx, 'hex')]; return; }
+    for (let o = 0; o < list.length;) {
+      const a = list.readUInt32LE(o), n = list.readUInt32LE(o + 4);
+      yield [a, list.subarray(o + 8, o + 8 + n)];
+      o += 8 + n;
+    }
+  }
+  function packList(list) {
+    let n = 0;
+    for (const [, hx] of list) n += 8 + hx.length / 2;
+    const out = Buffer.allocUnsafeSlow(n);
+    let o = 0;
+    for (const [a, hx] of list) {
+      out.writeUInt32LE(a >>> 0, o); out.writeUInt32LE(hx.length / 2, o + 4);
+      o += 8 + out.write(hx, o + 8, 'hex');
+    }
+    return out;
+  }
+  function packCase(c) {
+    const ch = c.changes;
+    // the small fields through a JSON round trip of their own: strings that
+    // JSON.parse cut from the document's text keep the whole text alive
+    const small = JSON.parse(JSON.stringify(Object.assign({}, c, { writes: [], changes: Object.assign({}, ch, { heap: [], image: [], standin: [] }) })));
+    small.writes = packList(c.writes);
+    Object.assign(small.changes, { heap: packList(ch.heap), image: packList(ch.image), standin: packList(ch.standin) });
+    return small;
+  }
+
+  // P7-Q4: the base's writers (own properties over the Mem's, so views
+  // made with Object.create see them too) note the highest heap and
+  // stand-in offsets written, and the first write anywhere else but the
+  // image (which restoreBase copies back whole).
+  function trackWrites(b) {
+    if (b.track) return;
+    const m = b.m, t = b.track = { heap: 0, standin: 0, other: 0 };
+    const P = Object.getPrototypeOf(m);
+    const hb = m.heap.base >>> 0, hl = m.heap.bytes.length;
+    const sb = m.standin.base >>> 0, sl = m.standin.bytes.length;
+    const ib = m.image.base >>> 0, il = m.image.bytes.length;
+    for (const [f, n] of [['w8', 1], ['w16', 2], ['w32', 4]]) {
+      const w = P[f];
+      m[f] = function (a, v) {
+        a >>>= 0;
+        const o = a - hb;
+        if (o >= 0 && o < hl) { if (o + n > t.heap) t.heap = o + n; }
+        else if (a - sb >= 0 && a - sb < sl) { if (a - sb + n > t.standin) t.standin = a - sb + n; }
+        else if (!(a - ib >= 0 && a - ib < il) && !t.other) t.other = a || 1;
+        return w.call(this, a, v);
+      };
+    }
+  }
   function compareCases(caseDoc, opts) {
     opts = opts || {};
     const path = require('path');
@@ -244,10 +301,10 @@
     for (let ci = 0; ci < caseDoc.cases.length; ci++) {
       const c = caseDoc.cases[ci];
       const b = baseWorld(dir, c.base, c.stage);
+      if (opts.beyond) trackWrites(b);
       const { m, mt, HEAP } = b;
       restoreBase(b);
-      for (const [a, hx] of c.writes) {
-        const bs = Buffer.from(hx, 'hex');
+      for (const [a, bs] of runs(c.writes)) {
         for (let k = 0; k < bs.length; k++) m.w8((a + k) >>> 0, bs[k]);
       }
       const before = { heap: m.bytes.slice(0, Math.max(m.brk, c.changes.brk) - HEAP), image: m.image.bytes.slice(),
@@ -259,7 +316,17 @@
       b.dirtyTo = Math.max(b.dirtyTo, m.brk >>> 0);
       n++;
       const tag = `${caseDoc.group} case ${ci} (${c.base} ${c.stage} ${c.fn})`;
-      if (err) { bad.push(`${tag}: threw ${String(err && err.message || err).slice(0, 160)}`); if (opts.stopFirst) break; continue; }
+      if (err) {
+        bad.push(`${tag}: threw ${String(err && err.message || err).slice(0, 160)}`);
+        if (opts.beyond) {
+          const t = b.track;
+          if (t.heap > before.heap.length) m.bytes.fill(0, before.heap.length, t.heap);
+          if (t.standin > before.standin.length) m.standin.bytes.fill(0, before.standin.length, t.standin);
+          t.heap = 0; t.standin = 0; t.other = 0;
+        }
+        if (opts.stopFirst) break;
+        continue;
+      }
       const errs = [];
       if (c.ret !== null && c.ret !== undefined) {
         const norm = c.ret < 0 ? (got | 0) : (got >>> 0);
@@ -267,18 +334,18 @@
       }
       if ((m.brk >>> 0) !== (c.changes.brk >>> 0)) errs.push(`brk ${(m.brk >>> 0).toString(16)} != ${(c.changes.brk >>> 0).toString(16)}`);
       const expHeap = before.heap;
-      for (const [a, hx] of c.changes.heap) expHeap.set(Buffer.from(hx, 'hex'), a - HEAP);
+      for (const [a, bs] of runs(c.changes.heap)) expHeap.set(bs, a - HEAP);
       const gotHeap = m.bytes.subarray(0, expHeap.length);
       const expImg = before.image;
       const ib = m.image.base >>> 0;
-      for (const [a, hx] of c.changes.image) expImg.set(Buffer.from(hx, 'hex'), a - ib);
+      for (const [a, bs] of runs(c.changes.image)) expImg.set(bs, a - ib);
       const sbase = m.standin.base >>> 0;
       let sl = before.standin.length;
-      for (const [a, hx] of c.changes.standin) sl = Math.max(sl, a - sbase + hx.length / 2);
+      for (const [a, bs] of runs(c.changes.standin)) sl = Math.max(sl, a - sbase + bs.length);
       sl = Math.max(sl, m.standinLen);
       const expSt = new Uint8Array(sl);
       expSt.set(before.standin);
-      for (const [a, hx] of c.changes.standin) expSt.set(Buffer.from(hx, 'hex'), a - sbase);
+      for (const [a, bs] of runs(c.changes.standin)) expSt.set(bs, a - sbase);
       const first = (x, y, base, name) => {
         if (Buffer.compare(Buffer.from(x.buffer, x.byteOffset, x.length), Buffer.from(y.buffer, y.byteOffset, y.length)) === 0) return;
         let i = 0;
@@ -288,12 +355,35 @@
       first(gotHeap, expHeap, HEAP, 'heap');
       first(m.image.bytes, expImg, ib, 'image');
       first(m.standin.bytes.subarray(0, sl), expSt, sbase, 'standin');
+      // opts.beyond (P7-Q4, the mutation runs): nothing may be written past
+      // the compared end of the heap or of the stand-in area, nor outside
+      // the heap, image and stand-ins. Such a write is a difference too, and
+      // restoreBase does not undo it: it stayed in the base for every later
+      // case of the process, which then failed on cases that never reach the
+      // mutated code (P7-Q3's false kills). The base's writers note the
+      // highest offset written (trackWrites); the bytes from the compared
+      // end to it must still be zero. They are reported and cleared.
+      if (opts.beyond) {
+        const t = b.track;
+        const rest = (buf, from, to, base, name) => {
+          if (to <= from) return;
+          const tail = buf.subarray(from, to);
+          let i = 0;
+          while (i < tail.length && tail[i] === 0) i++;
+          if (i < tail.length) errs.push(`${name} past the end written at ${(base + from + i).toString(16)}`);
+          tail.fill(0);
+        };
+        rest(m.bytes, expHeap.length, t.heap, HEAP, 'heap');
+        rest(m.standin.bytes, sl, t.standin, sbase, 'standin');
+        if (t.other) errs.push(`written outside the heap, image and stand-ins at ${t.other.toString(16)}`);
+        t.heap = 0; t.standin = 0; t.other = 0;
+      }
       if (errs.length) { bad.push(`${tag}: ${errs.join('; ')}`); if (opts.stopFirst) break; }
     }
     return { cases: n, bad };
   }
 
-  const api = { quickResult, readResult, compareQuick, compareCases, _internal: { baseWorld, restoreBase, withLog, mapCode } };
+  const api = { quickResult, readResult, compareQuick, compareCases, _internal: { baseWorld, restoreBase, withLog, mapCode, trackWrites, packCase } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMQuickRun = api;
 })(this);
