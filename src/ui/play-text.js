@@ -16,12 +16,14 @@
     'Mixed', 'Normal', 'Stand Off', 'Kick Off', 'Go To Match', 'Home', 'Away', 'Search:', 'Club', 'Clubs', 'Squad',
     'Match Setup', 'Processing', 'Waiting...', 'Opposition', 'Player', 'Goalkeeper', 'Select',
     'Ask Assistant To Pick', 'Default Team Selection',
+    // P6-LOOK: the captain tag (005c4e30) and the message boxes' button (panels/dialog.xml)
+    'Capt<COMMENT short for captain>', 'OK', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
   ];
   // P6-S: the substitution boxes of the tactics screen (008f33e0, 005bdc60),
   // by their string number in the 4.1.5 Chinese .ltf (play-gen.js copies
   // the text as '#<n>'); the OWN entry of the same id is the fallback
   const LTF_IDS = { sub_title: 9758, sub_no_more: 9759, sub_outfield: 16567, no_keeper_title: 11773, no_keeper: 15900,
-    injured_title: 11775, injured: 15789, ok: 682 };
+    injured_title: 11775, injured: 15789 };
   const OWN = {
     play_title: '单场比赛', play_sub: '选择两支球队，选定你执教的一方，然后安排阵容和战术',
     pool_box: '球队', pool_count: '{n} 支球队 · {m} 场开球档案', pool_save: '存档', pool_fixture: '对阵',
@@ -30,9 +32,9 @@
     choose_home: '先选主队', choose_away: '再选客队', no_pair: '这两队没有现成的开球档案（需要 P6-N1）',
     loading_match: '正在准备比赛…', load_failed: '比赛数据载入失败',
     sub_pending: '换人已提交，等待引擎执行（P6-O1）', engine_pending: '引擎尚未接入此类指令（等待 P6-O1）；改动只保留在界面上',
-    subs_left: '剩余换人 {n}', mark_red: '已罚下', mark_injured: '受伤',
+    mark_red: '已罚下', mark_injured: '受伤', mark_knock: '轻伤', mark_yellow: '黄牌', mark_two_yellows: '两黄变红', mark_sub_on: '换上', mark_sub_off: '换下',
     sub_title: '换人', sub_no_more: '换人名额已用完', sub_outfield: '场上球员不能再换了；只能换上守门员', no_keeper_title: '缺少门将',
-    no_keeper: '场上没有门将', injured_title: '有球员受伤', injured: '受伤球员还在场上', ok: '确定', no_subs_left: '换人名额已用完', mock_mode: '模拟驱动（界面测试）',
+    no_keeper: '场上没有门将', injured_title: '有球员受伤', injured: '受伤球员还在场上', OK: '确定', no_subs_left: '换人名额已用完', mock_mode: '模拟驱动（界面测试）',
     pool_count_new: '{n} 支球队 · {m} 种可踢的对阵（新比赛：从两队各自的开球档案组合，浏览器里生成）',
     prematch_applied: '赛前战术已写入比赛（球队指令）', prematch_rebuild: '按赛前战术重新生成开球…',
     prematch_lineup_pending: '赛前更换首发、位置暂不能进入比赛（原版在建队时按阵容重算球队强度，尚未解码完）；改动只保留在界面上',

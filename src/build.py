@@ -34,7 +34,11 @@ BUILD_DIR = os.path.join(ROOT, 'copy', 'ui-build')
 
 # Skin image groups the screen uses (relative to skins/<skin>/graphics).
 SKIN_GROUPS = ['panels', 'menubar', 'tabs', 'button', 'ticker', 'possession', 'boxes/plain', 'menu/box', 'menu/item',
-               'table/heading', 'icons', 'league table']
+               'table/heading', 'icons', 'league table',
+               # P6-LOOK: the tactics screen's list (number buttons, captain
+               # tag, the icon column, the row bullet) and its message boxes
+               'tactics/on_', 'tactics/off_', 'tactics/captain_', 'tactics/sub_o', 'tactics/injured', 'tactics/slightly injured',
+               'tactics/yellow_card', 'tactics/two_yellows', 'tactics/red_card', 'table/bullet', 'boxes/dialog']
 UI_SCRIPTS = ['ui/layout.js', 'ui/skin.js', 'ui/commentary.js', 'ui/text-zh.js', 'ui/panels.js', 'ui/mock-driver.js', 'ui/pacing.js', 'ui/frame-driver.js',
               'ui/commands.js', 'ui/engine-driver.js', 'ui/replay.js', 'ui/match-sound.js', 'ui/match-screen.js', 'ui/picker.js', 'ui/dev-controls.js']
 # The engine the page runs live (?engine=, src/ui/engine-driver.js): every

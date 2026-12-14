@@ -221,11 +221,14 @@ test('the boxes\' texts come from the .ltf by string number (play-gen.js; nothin
   skip: !require('node:fs').existsSync(require('node:path').join(__dirname, '../../copy/ui-build/play-data.js')) && 'run node src/ui/play-gen.js (needs copy/)' }, () => {
   const fs = require('node:fs'), path = require('node:path');
   const PT = require('../ui/play-text.js');
-  for (const k of Object.values(TM.SUB_MSG).concat('ok')) assert.ok(PT.LTF_IDS[k], k + ' has an .ltf number');
+  for (const k of Object.values(TM.SUB_MSG)) assert.ok(PT.LTF_IDS[k], k + ' has an .ltf number');
   const s = fs.readFileSync(path.join(__dirname, '../../copy/ui-build/play-data.js'), 'utf8');
   const d = JSON.parse(s.slice(s.indexOf('= ') + 2).replace(/;\s*$/, ''));
   for (const [k, id] of Object.entries(PT.LTF_IDS)) assert.ok(d.lang['#' + id], k + ': string ' + id + ' in the .ltf');
   PT.install(d.lang);
   for (const [k, id] of Object.entries(PT.LTF_IDS)) assert.strictEqual(PT.t(k), d.lang['#' + id].trim(), k + ' is the original\'s text');
+  // P6-LOOK: the boxes' one button is panels/dialog.xml's "OK", by its English key
+  assert.ok(d.lang.OK, 'the .ltf has OK');
+  assert.strictEqual(PT.t('OK'), d.lang.OK.trim());
   PT.install({});
 });

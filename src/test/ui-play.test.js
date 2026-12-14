@@ -203,7 +203,8 @@ async function flow(page, shots, tag, toFullTime) {
   const paused = await page.evaluate(() => !cmPlay.driver.state.running);
   const ids = await page.$$eval('.cm-tac-row', rs => rs.map(r => r.dataset.id));
   await drag(page, `.cm-tac-num[data-id="${ids[11]}"]`, `.cm-tac-row[data-id="${ids[9]}"]`);
-  const arrows = await page.$$eval('.cm-tac-cell.arrow', cs => cs.map(c => c.textContent).filter(Boolean));
+  // P6-LOOK: the arrows are the skin's sub_off / sub_on pictures in the icon column
+  const arrows = await page.$$eval('.cm-tac-row[data-icon]', rs => rs.map(r => r.dataset.icon));
   if (shots) await page.screenshot({ path: shots + tag + '-5-substitution.png' });
   await page.click('[data-act="cocc"]');
   const dialogText = await page.$eval('.cm-tac-dialog', d => d.textContent);
@@ -240,7 +241,7 @@ for (const [w, h] of [[800, 600], [1920, 1080]]) {
       const r = await flow(page, shots, 'mock-' + w, 120000);
       assert.ok(r.label && r.label.length > 0, 'the button says Waiting');
       assert.ok(r.paused, 'the match is paused while the tactics screen is open');
-      assert.deepEqual(r.arrows.sort(), ['←', '→'].sort());
+      assert.deepEqual(r.arrows.sort(), ['sub_off', 'sub_on']);
       assert.ok(r.dialogText.length > 4);
       assert.equal(r.after.running, false, 'back paused');
       assert.equal(r.after.subs, 1, 'the mock driver made the substitution');

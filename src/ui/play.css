@@ -17,6 +17,8 @@
   color: #f6fc33; background: rgba(0, 0, 0, .75); pointer-events: none; }
 
 .cm-tac { position: absolute; z-index: 15; pointer-events: none; }
+.cm-tac-date { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.25;
+  pointer-events: none; }
 .cm-tac > * { pointer-events: auto; }
 .cm-tac-area { position: absolute; overflow: hidden; }
 .cm-tac-title .cm-tac-h1 { bottom: 40%; }
@@ -25,22 +27,29 @@
 .cm-tac-row.drop { outline: 2px solid #f6fc33; outline-offset: -2px; }
 .cm-tac-cell { position: absolute; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
 .cm-tac-cell.name { padding-left: 4px; }
-.cm-tac-cell.arrow { justify-content: center; font-size: 16px; }
+.cm-tac-cell.icon { justify-content: center; }
 .cm-tac-cell.num { justify-content: center; }
+.cm-tac-cell.bullet { justify-content: center; }
+.cm-tac-cell.capt { justify-content: center; }
 .cm-tac-cell:first-child { justify-content: center; }
-.cm-tac-num { width: 30px; height: 17px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 3px; color: #fff; font: inherit; font-size: 11px;
+.cm-tac-pic { display: block; flex: none; background-size: 100% 100%; background-repeat: no-repeat; }
+/* the number button: the skin's tactics/on_ or off_ 3-slice (P6-LOOK) */
+.cm-tac-num { position: relative; width: 31px; height: 18px; border: 0; background: transparent; color: #fff; font: inherit;
   padding: 0; cursor: grab; touch-action: none; }
-.cm-tac-num:disabled { cursor: default; opacity: .8; }
-.cm-tac-capt { background: rgb(110, 20, 110); padding: 1px 5px; border-radius: 3px; }
+.cm-tac-num .lbl { position: absolute; inset: 0 7px 0 4px; display: flex; align-items: center; justify-content: center; }
+.cm-tac-num:disabled { cursor: default; }
+.cm-tac-capt { position: relative; display: block; width: 31px; height: 16px; color: #fff; }
+.cm-tac-capt .lbl { position: absolute; inset: 0 6px 0 2px; display: flex; align-items: center; justify-content: center; }
 .cm-tac-dash { position: absolute; border-top: 1px dashed rgba(255, 255, 255, .5); }
-.cm-tac-ghost { position: absolute; z-index: 40; width: 26px; height: 18px; border-radius: 3px; color: #fff; font-size: 11px; display: flex;
-  align-items: center; justify-content: center; pointer-events: none; opacity: .9; }
+.cm-tac-ghost { position: absolute; z-index: 40; width: 31px; height: 18px; color: #fff; pointer-events: none; opacity: .9; }
+.cm-tac-ghost .lbl { position: absolute; inset: 0 7px 0 4px; display: flex; align-items: center; justify-content: center; }
 .cm-tac-turf { position: absolute; background: repeating-linear-gradient(0deg, #2f7d2a 0 24px, #348a2e 24px 48px); overflow: hidden; }
 .cm-tac-line { position: absolute; border: 2px solid rgba(255, 255, 255, .85); }
 .cm-tac-line.half { border-width: 2px 0 0 0; }
 .cm-tac-circle { position: absolute; border: 2px solid rgba(255, 255, 255, .85); border-radius: 50%; }
 .cm-tac-dot { position: absolute; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   font-size: 10px; box-shadow: 0 1px 2px rgba(0, 0, 0, .6); cursor: grab; touch-action: none; z-index: 2; }
+.cm-tac-dot.injured { opacity: .45; }
 .cm-tac-dotname { position: absolute; width: 120px; text-align: center; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, .7); pointer-events: none; white-space: nowrap; }
 .cm-tac-slot { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: rgba(200, 60, 60, .35); pointer-events: none; }
 .cm-tac-check { position: absolute; display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -49,10 +58,15 @@
 .cm-tac-expl { position: absolute; display: flex; align-items: center; white-space: nowrap; }
 .cm-tac-menu { max-height: 560px; overflow-y: auto; }
 .cm-tac-sep { height: 1px; background: rgba(255, 255, 255, .3); margin: 3px 0; }
-.cm-tac-dialog { width: 460px; }
-.cm-tac-dlg-text { margin: 4px 0; }
-.cm-tac-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-.cm-tac-dlg-btns .cm-dlg-btn { position: relative; height: 22px; width: 70px; }
+/* message boxes (P6-LOOK): above everything of the screen, the stage dimmed */
+.cm-tac-dim { position: absolute; z-index: 60; background: rgba(0, 0, 0, .5); }
+.cm-tac-dialog { z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 26px 18px 12px; box-sizing: border-box; }
+.cm-tac-dialog > .sk3 { position: absolute; z-index: 1; }
+.cm-tac-dialog > .cm-tac-dlg-fill { position: absolute; inset: 3px; z-index: 0; border-radius: 3px; }
+.cm-tac-dialog > h2.cm-tac-dlg-title { position: absolute; z-index: 2; left: 0; right: 0; top: 7px; transform: translateY(-50%); margin: 0;
+  text-align: center; font-weight: bold; text-shadow: 1px 1px 0 rgba(0, 0, 0, .6); }
+.cm-tac-dlg-body { position: relative; z-index: 2; }
+.cm-tac-dlg-text { margin: 2px 0; }
+.cm-tac-dlg-btns { position: relative; z-index: 2; display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.cm-tac-dlg-btns .cm-dlg-btn { position: relative; height: 22px; flex: none; }
 .cm-tac-dlg-btns .cm-dlg-btn > .w { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; }
-.cm-tac-dialog > .sk3 { position: absolute; }
-.cm-tac-dialog { top: 45%; }

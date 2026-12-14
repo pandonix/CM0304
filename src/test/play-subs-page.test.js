@@ -69,7 +69,7 @@ test('play page: an injury opens the screen; the injured box; three subs by drag
         const c = cmPlay.driver.commands, st = c.held.state;
         return { tick: cmPlay.forced[0], frame: c.held.frame, cursor: cmPlay.driver.cursor(), running: cmPlay.driver.state.running,
           injured: st.players.filter(p => p.injuredMin).map(p => p.index), subsLeft: st.subsLeft, squad: st.squadSize,
-          rows: [...document.querySelectorAll('.cm-tac-row')].length, marks: [...document.querySelectorAll('.cm-tac-mark.inj')].length };
+          rows: [...document.querySelectorAll('.cm-tac-row')].length, marks: [...document.querySelectorAll('.cm-tac-row[data-icon="injured"]')].length };
       });
       report.opened = opened;
       assert.strictEqual(opened.tick, 6989);

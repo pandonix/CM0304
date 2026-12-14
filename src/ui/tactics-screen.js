@@ -75,6 +75,27 @@
     const navClick = ev => { ev.stopImmediatePropagation(); ev.preventDefault(); action('cocc'); };
     if (navBtn) { navBtn.addEventListener('click', navClick, true); if (navLbl) navLbl.textContent = t('Back To Match'); }
 
+    // P6-LOOK (§15 014): while the screen is open the menu bar's top box
+    // shows the day, the date and the kick-off time (SI_DATE: +4 day of the
+    // year, +6 year, +8 the time slot, 06:00 + (slot - 1) x 15 min; date
+    // text 009957f0) in place of the match clock
+    const clockBox = stage.querySelector('[data-id="mttm"]');
+    let dateBox = null;
+    const hidden = [];
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    function showDate() {
+      const d = opts.date;
+      if (!clockBox || !d || !(d.year > 0) || d.day == null || d.day < 0) return;
+      const dt = new Date(Date.UTC(d.year, 0, 1 + d.day));
+      const lines = [t(DAYS[dt.getUTCDay()]), dt.getUTCDate() + '.' + (dt.getUTCMonth() + 1) + '.' + d.year];
+      if (d.flag > 0) { const m = 6 * 60 + (d.flag - 1) * 15; lines.push(String(Math.trunc(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')); }
+      const lbls = [...clockBox.querySelectorAll('.lbl')];
+      const colour = lbls[0] ? getComputedStyle(lbls[0]).color : rgb(selc);
+      lbls.forEach(x => { hidden.push(x); x.style.visibility = 'hidden'; });
+      dateBox = el('div', 'cm-tac-date', clockBox);
+      lines.forEach(s => { const q = el('div', null, dateBox, s); q.style.fontSize = fonts.control + 'px'; q.style.color = colour; });
+    }
+
     function bgCopy(parent, r) {
       const bg = at(el('div', 'cm-bg', parent), { x: -r.x, y: -r.y, w: W, h: H });
       const pic = SK.asset('bg/default');
@@ -178,57 +199,105 @@
     }
 
     // --------------------------------------------------- team selection ---
+    // team_selection.xml's table (P6-LOOK, copy/web-ref/index.md §15): a
+    // bullet (table/bullet, show_bullets) left of the rows of men on the
+    // pitch; the number button drawn with tactics/on_* (on the pitch) or
+    // tactics/off_* (the bench, a man going off); one icon in the second
+    // column (005c4e30: tactics-model.js rowIcon); the name, grey for a man
+    // not on the pitch; the "Capt" tag (tactics/captain_*, 008f3070); the
+    // rating (for men who have played) and the condition % (everybody).
     const LAYO = '45,25,-1,40,80,30';
+    const GUTTER = 20;                      // the bullet's width (table/bullet is 20 px)
+    const ICON_TITLE = { sub_off: 'mark_sub_off', sub_on: 'mark_sub_on', injured: 'mark_injured', 'slightly injured': 'mark_knock',
+      yellow_card: 'mark_yellow', two_yellows: 'mark_two_yellows', red_card: 'mark_red' };
+    function skinPic(parent, key, cls, w, h) {
+      const a = SK.asset(key);
+      const i = el('i', 'cm-tac-pic ' + (cls || ''), parent);
+      i.style.width = (w || (a ? a.w : 20)) + 'px'; i.style.height = (h || (a ? a.h : 20)) + 'px';
+      if (a) i.style.backgroundImage = 'url("' + a.url + '")';
+      i.dataset.pic = key;
+      return i;
+    }
+    function numButton(parent, r, on) {
+      const btn = el('button', 'cm-tac-num', parent);
+      btn.type = 'button';
+      const base = on ? 'tactics/on' : 'tactics/off';
+      btn.dataset.skin = base;
+      if (SK.asset(base + '_left')) SK.slice3(btn, base);
+      else btn.style.background = rgb(on ? ON : OFF);
+      const n = el('span', 'lbl', btn, String(r.num));
+      n.style.fontSize = fonts.small + 'px';
+      btn.addEventListener('pointerenter', () => { if (!btn.disabled && SK.asset(base + '_over_left')) SK.slice3(btn, base, 'over'); });
+      btn.addEventListener('pointerleave', () => { if (SK.asset(base + '_left')) SK.slice3(btn, base); });
+      return btn;
+    }
     function drawList() {
       const body = ui.listBody, client = ui.listClient;
       body.textContent = '';
       const st = model.state;
       const header = [t('No.') === 'No.' ? 'No' : t('No.'), '', t('Player'), '', 'Rat', ''].map(text => ({ text }));
-      P.table(document, body, { x: 0, y: 0, w: client.w, h: 17 }, { layo: LAYO, rowh: 22, header, headerHeight: 17, rows: [], fontSize: fonts.control }, SK);
+      const tw = client.w - GUTTER;
+      P.table(document, body, { x: GUTTER, y: 0, w: tw, h: 17 }, { layo: LAYO, rowh: 22, header, headerHeight: 17, rows: [], fontSize: fonts.control }, SK);
       const rowh = 22, gap = 1;
       let y = 19;
       ui.rowEls = {};
+      const capt = model.captainRow ? model.captainRow() : null;
       st.rows.forEach((r, k) => {
         if (k === 11) { // the dashed line between the eleven and the bench
           const d = at(el('div', 'cm-tac-dash', body), { x: 4, y: y + 3, w: client.w - 8, h: 1 });
           d.setAttribute('aria-hidden', 'true');
           y += 7;
         }
-        const on = !!st.place[r.id];
+        const v = model.view ? model.view(r.id) : { on: !!st.place[r.id] };
+        const on = v.on;
         const e = at(el('div', 'cm-tac-row', body), { x: 0, y, w: client.w, h: rowh });
         e.dataset.id = r.id;
+        e.dataset.on = on ? '1' : '0';
         e.setAttribute('role', 'row');
         if (k % 2 === 0) e.style.background = 'rgba(0,0,0,0.15)';
-        const cols = colWidths(client.w);
-        let cx = 0;
+        if (on) {
+          const bl = at(el('div', 'cm-tac-cell bullet', e), { x: 0, y: 0, w: GUTTER, h: rowh });
+          skinPic(bl, 'table/bullet', 'bullet');
+        }
+        const cols = colWidths(tw);
+        let cx = GUTTER;
         const cell = (i, cls) => { const c = at(el('div', 'cm-tac-cell ' + (cls || ''), e), { x: cx, y: 0, w: cols[i], h: rowh }); cx += cols[i] + 1; return c; };
         const c0 = cell(0);
-        const btn = el('button', 'cm-tac-num', c0, String(r.num));
-        btn.type = 'button';
-        btn.style.background = rgb(r.status === 'used' ? [90, 90, 110] : on ? ON : OFF);
+        const btn = numButton(c0, r, on);
         btn.dataset.id = r.id;
         btn.title = t('drag_hint');
         btn.setAttribute('aria-label', r.num + ' ' + r.name);
         if (!ro && !r.unavailable) btn.addEventListener('pointerdown', ev => startRowDrag(ev, r, btn));
         else btn.disabled = true;
-        const c1 = cell(1, 'arrow');
-        if (r.status === 'off') { c1.textContent = '←'; c1.style.color = 'rgb(230,40,40)'; }
-        if (r.status === 'on') { c1.textContent = '→'; c1.style.color = 'rgb(60,220,60)'; }
+        const c1 = cell(1, 'icon');
+        if (v.icon) {
+          const ic = skinPic(c1, 'tactics/' + v.icon, 'status');
+          ic.title = t(ICON_TITLE[v.icon] || v.icon);
+          ic.setAttribute('role', 'img');
+          ic.setAttribute('aria-label', ic.title);
+          e.dataset.icon = v.icon;
+        }
         const c2 = cell(2, 'name');
         c2.textContent = r.name;
         c2.style.fontSize = fonts.control + 'px';
-        c2.style.color = rgb(r.status === 'off' || r.status === 'used' || r.unavailable ? dscl : txcl);
-        const c3 = cell(3);
-        const p = team.squad ? team.squad.find(q => q.id === r.id) : null;
-        if (p && p.captain && on) { const cp = el('span', 'cm-tac-capt', c3, 'Capt'); cp.style.fontSize = fonts.small + 'px'; }
-        // P6-S: our own markers (the original's look is not checked yet)
-        if (r.sentOff) { const k = el('span', 'cm-tac-mark red', c3, '■'); k.title = t('mark_red'); k.style.color = 'rgb(230,30,30)'; }
-        else if (r.injured) { const k = el('span', 'cm-tac-mark inj', c3, '✚'); k.title = t('mark_injured'); k.style.color = 'rgb(230,30,30)'; }
+        c2.style.color = rgb(on ? txcl : dscl);
+        const c3 = cell(3, 'capt');
+        if (capt === r.id && on) {
+          const cp = el('span', 'cm-tac-capt', c3);
+          if (SK.asset('tactics/captain_left')) SK.slice3(cp, 'tactics/captain');
+          const lb = el('span', 'lbl', cp, t('Capt<COMMENT short for captain>'));
+          lb.style.fontSize = fonts.small + 'px';
+          e.dataset.capt = '1';
+        }
         if (r.status) e.dataset.status = r.status;
-        const c4 = cell(4, 'num');
-        c4.textContent = p && p.rating != null ? String(Math.round(p.rating)) : '';
+        const c4 = cell(4, 'num rat');
+        c4.textContent = v.rating != null ? String(Math.trunc(v.rating)) : '';
         c4.style.fontSize = fonts.control + 'px';
-        cell(5);
+        c4.style.color = rgb(on ? txcl : dscl);
+        const c5 = cell(5, 'num cond');
+        c5.textContent = v.condition != null ? v.condition + '%' : '';
+        c5.style.fontSize = fonts.control + 'px';
+        c5.style.color = rgb(on ? txcl : dscl);
         ui.rowEls[r.id] = e;
         y += rowh + gap;
       });
@@ -242,8 +311,10 @@
     // Drag a number button onto another row (swap / substitution / lineup)
     function startRowDrag(ev, r, btn) {
       ev.preventDefault();
-      const ghost = el('div', 'cm-tac-ghost', root_, String(r.num));
-      ghost.style.background = btn.style.background;
+      const ghost = el('div', 'cm-tac-ghost', root_);
+      if (btn.dataset.skin && SK.asset(btn.dataset.skin + '_left')) SK.slice3(ghost, btn.dataset.skin);
+      else ghost.style.background = btn.style.background;
+      el('span', 'lbl', ghost, String(r.num)).style.fontSize = fonts.small + 'px';
       const k = scale();
       const base = root_.getBoundingClientRect();
       const moveTo = e2 => { ghost.style.left = ((e2.clientX - base.left) / k - 13) + 'px'; ghost.style.top = ((e2.clientY - base.top) / k - 9) + 'px'; };
@@ -313,6 +384,9 @@
         lab.style.left = (p.x - 60) + 'px'; lab.style.top = (p.y + 13) + 'px';
         lab.style.fontSize = fonts.small + 'px';
         d.dataset.id = id;
+        // the injured man's dot is drawn faded (REF1 030)
+        const v = model.view ? model.view(id) : null;
+        if (v && v.injured) { d.classList.add('injured'); d.dataset.injured = '1'; }
         if (!ro) d.addEventListener('pointerdown', ev => startDotDrag(ev, id, d, lab));
         ui.dots[id] = d;
       }
@@ -482,41 +556,57 @@
     });
 
     // ------------------------------------------------------------ dialogs ---
-    function dialog(title, lines, onYes) {
+    // The message boxes (P6-LOOK, §15 017/018): panels/dialog.xml (text,
+    // then the buttons right-aligned on the last row; the box centred on the
+    // screen) drawn with the skin's boxes/dialog pictures over its fill
+    // colour; the title in yellow on the top border; the whole stage dimmed
+    // behind, above everything of the screen.
+    function box(title, lines, buttons) {
       closeDialog();
+      const dim = at(el('div', 'cm-tac-dim', root_), { x: 0, y: 0, w: W, h: H });
+      dim.setAttribute('aria-hidden', 'true');
       const d = el('div', 'cm-dialog cm-tac-dialog', root_);
       d.setAttribute('role', 'alertdialog');
-      SK.slice9(d, 'boxes/plain');
-      const h = el('h2', null, d, title);
+      d.setAttribute('aria-modal', 'true');
+      const DB = (play && play.dialogBox) || {};
+      const fill = el('span', 'cm-tac-dlg-fill', d);
+      fill.style.background = rgb(DB.colour || [0, 50, 90], DB.tran == null ? 0.9 : DB.tran);
+      if (SK.asset('boxes/dialog_top_left')) SK.slice9(d, 'boxes/dialog');
+      else SK.slice9(d, 'boxes/plain');
+      const h = el('h2', 'cm-tac-dlg-title', d, title);
       h.id = 'cm-tac-dlg-title';
       d.setAttribute('aria-labelledby', h.id);
       h.style.color = rgb(selc);
-      lines.forEach(s => { const p = el('p', 'cm-tac-dlg-text', d, s); p.style.fontSize = fonts.control + 'px'; });
+      h.style.fontSize = fonts.text + 'px';
+      const body = el('div', 'cm-tac-dlg-body', d);
+      lines.forEach(s => { const p = el('p', 'cm-tac-dlg-text', body, s); p.style.fontSize = fonts.text + 'px'; p.style.color = rgb(txcl); if (!s) p.style.minHeight = '0.6em'; });
       const bs = el('div', 'cm-tac-dlg-btns', d);
-      const mk = (text, fn) => { const holder = el('div', 'cm-dlg-btn', bs); return skinButton(holder, { x: 0, y: 0, w: measure(text, fonts.control) + 32, h: 22 }, text, fn); };
-      mk(t('No'), () => closeDialog());
-      const yes = mk(t('Yes'), () => { closeDialog(); onYes(); });
-      ui.dialog = d;
-      yes.focus();
+      const made = buttons.map(([text, fn]) => {
+        const w = measure(text, fonts.control) + 32;
+        const holder = el('div', 'cm-dlg-btn', bs);
+        holder.style.width = w + 'px';
+        return skinButton(holder, { x: 0, y: 0, w, h: 22 }, text, fn);
+      });
+      // width from the longest line, as the dialog's text field sizes itself
+      const tw = Math.max(measure(title, fonts.text), ...lines.map(s => measure(s, fonts.text)));
+      d.style.width = Math.min(W - 80, Math.max(260, tw + 48)) + 'px';
+      ui.dialog = d; ui.dim = dim;
+      made[made.length - 1].focus();
+      return d;
     }
-    function closeDialog() { if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; } }
+    function dialog(title, lines, onYes) {
+      box(title, lines, [[t('No'), () => closeDialog()], [t('Yes'), () => { closeDialog(); onYes(); }]]);
+    }
+    function closeDialog() {
+      if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; }
+      if (ui.dim) { ui.dim.remove(); ui.dim = null; }
+    }
     // P6-S: a box with one button (the original's message boxes of the
-    // tactics screen, 009b9280 with 'NONE'); "\n" in the .ltf text breaks lines
+    // tactics screen, 009b9280 with 'NONE': OK_DIALOG, its "OK" button of
+    // panels/dialog.xml); "\n" in the .ltf text breaks lines
     function notice(title, text, onOk) {
-      closeDialog();
-      const d = el('div', 'cm-dialog cm-tac-dialog cm-tac-notice', root_);
-      d.setAttribute('role', 'alertdialog');
-      SK.slice9(d, 'boxes/plain');
-      const h = el('h2', null, d, title);
-      h.id = 'cm-tac-dlg-title';
-      d.setAttribute('aria-labelledby', h.id);
-      h.style.color = rgb(selc);
-      String(text).split(/\\n|\n/).forEach(s => { const p = el('p', 'cm-tac-dlg-text', d, s); p.style.fontSize = fonts.control + 'px'; if (!s) p.style.minHeight = '0.6em'; });
-      const bs = el('div', 'cm-tac-dlg-btns', d);
-      const holder = el('div', 'cm-dlg-btn', bs);
-      const ok = skinButton(holder, { x: 0, y: 0, w: measure(t('ok'), fonts.control) + 32, h: 22 }, t('ok'), () => { closeDialog(); if (onOk) onOk(); });
-      ui.dialog = d;
-      ok.focus();
+      const d = box(title, String(text).split(/\\n|\n/), [[t('OK'), () => { closeDialog(); if (onOk) onOk(); }]]);
+      d.classList.add('cm-tac-notice');
     }
     // P6-S: leaving the screen in the match runs the original's checks
     // (005bdc60): the goalkeeper box, the injured players box; men still
@@ -561,9 +651,11 @@
       flashTimer = setTimeout(refresh, 1800);
     }
     function refresh() {
+      // the tactic's name and " [Modified]" (005be8b0); the original shows
+      // no count of substitutions left: kept for tests as a data attribute
       const name = model.state.tacticName;
-      ui.subtitle.textContent = (name ? t(name) : '') + (model.modified() ? ' [' + t('Modified') + ']' : '')
-        + (model.rules ? '  ' + t('subs_left', { n: Math.max(0, model.subsLeft()) }) : '');
+      ui.subtitle.textContent = ((name ? t(name) : '') + (model.modified() ? ' [' + t('Modified') + ']' : '')).trim();
+      root_.dataset.subsLeft = String(model.subsLeft());
       if (ui.foot.uchc) ui.foot.uchc.setEnabled(model.canUndo());
       if (ui.posnBtn) ui.posnBtn.setEnabled(ui.view !== 'posn');
     }
@@ -579,11 +671,14 @@
       closeMenu(); closeDialog();
       document.removeEventListener('keydown', onKey, true);
       if (acts) acts.style.visibility = '';
+      if (dateBox) { dateBox.remove(); dateBox = null; }
+      hidden.forEach(x => { x.style.visibility = ''; });
       if (navBtn) { navBtn.removeEventListener('click', navClick, true); if (navLbl) navLbl.textContent = navText; }
       root_.remove();
     }
 
     build();
+    showDate();
     return { close, el: root_, model, action, showView, rebuild: build, get view() { return ui.view; } };
   }
 

@@ -138,6 +138,8 @@
         // +0x784 is set: 00595770) and keeper colours, when recorded
         const pn = doc.pitchNames && doc.pitchNames[q.index];
         if (pn) p.pitchName = (p.fullName ? pn[1] : pn[0]) || null;
+        // P6-LOOK: the tactics screen's pitch labels are always "Surname, I" (+0x7a4)
+        if (pn && pn[1]) p.initialName = pn[1];
         if (doc.iconKits) p.iconKeeper = !!doc.iconKits[q.index];
         people[q.index] = p;
         return p;

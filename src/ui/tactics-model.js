@@ -85,7 +85,7 @@
     const starters = team.players.slice(0, 11);
     const bench = team.bench.slice();
     const rows = starters.concat(bench).map((p, k) => ({
-      id: p.id, num: p.num, name: p.name, pitchName: p.pitchName || p.surname || p.name, keeper: p.pos === 'GK' || k === 0,
+      id: p.id, num: p.num, name: p.name, pitchName: initialName(p), keeper: p.pos === 'GK' || k === 0,
       starter: k < 11, status: k < 11 ? 'starter' : (opts.used && opts.used.includes(p.id) ? 'used' : 'bench'),
       unavailable: !!(p.red || p.subbedOff || (opts.used && opts.used.includes(p.id))),
     }));
@@ -277,8 +277,33 @@
       history.length = 1;
       return undo();
     }
+    // P6-LOOK: what a list row shows (005c4e30): on the pitch (bullet,
+    // green button, white name), the icon, the rating and condition columns
+    const person = id => (team.squad || starters.concat(bench)).find(p => p.id === id) || null;
+    function view(id) {
+      const r = row(id), on = !!st.place[id];
+      if (!r) return null;
+      if (rules) {
+        const q = rules.status(ix(id));
+        if (q) return { on, icon: q.icon, rating: q.rating, condition: q.condition, injured: q.injured };
+      }
+      const p = person(id) || {};
+      const f = { sentOff: !!(r.sentOff || p.red), booked: (p.yellow | 0) > 0, subOff: r.status === 'off' || r.status === 'used',
+        injured: !!r.injured, knock: false, subOn: r.status === 'on' };
+      return { on, icon: rowIcon(f), rating: (on || f.subOff) && p.rating != null ? p.rating : null,
+        condition: p.condition == null ? null : p.condition, injured: f.injured };
+    }
+    // the row with the "Capt" tag: the rules' captain (008f3070), else the
+    // page's captain while on the pitch, else the first row on the pitch
+    function captainRow() {
+      if (rules) { const i = rules.captain(); const r = st.rows.find(x => ix(x.id) === i); return r ? r.id : null; }
+      const c = st.rows.find(r => st.place[r.id] && (person(r.id) || {}).captain);
+      if (c) return c.id;
+      const f = st.rows.find(r => st.place[r.id]);
+      return f ? f.id : null;
+    }
     return { state: st, row, onPitch, drop, move, quickLoad, setInstruction, undo, reset, modified, changes, subsLeft, occupant,
-      confirmCheck, rules, canUndo: () => history.length > 0, inMatch };
+      confirmCheck, rules, canUndo: () => history.length > 0, inMatch, view, captainRow };
   }
 
   // ---------------------------------------------------------------------------
@@ -316,7 +341,14 @@
       // P6-SW: the role-slot pairs whose PLAYER_TACTICS changed places
       // (008c14d0 on the working TACTICS +0xfc), in the order made
       swaps: [],
+      // P6-LOOK: the screen's captain: TACTICS_DETAILS +0xec (its roles
+      // copy's +0x64, a person id; 005c0ad0 writes the person of squad
+      // index MATCH_MANAGER +0x8e4) and the copy's list 7
+      capId: -1, capList: (ts.captainList || []).slice(),
     };
+    const pidOf = i => (exists(i) && by[i].pid != null ? by[i].pid : -1);
+    const indexOfPid = id => (id === -1 || id == null ? -1 : by.findIndex(p => !!p && p.pid === id));
+    if (ts.captainIndex != null && ts.captainIndex >= 0) s.capId = pidOf(ts.captainIndex);
     const subsLeft = b8(ts.subsLeft | 0), base = 0;          // +0x1f; +0x530 (only ever 0: 005c0c71, 0095c966)
     const keeperOf = i => (opts.isKeeper ? !!opts.isKeeper(i) : !!(by[i] && by[i].keeper));  // TS_PLAYER +0x14 bit 0
     const onPitch = i => exists(i) && s.role[i] >= 0;                       // 008f17e0
@@ -373,6 +405,7 @@
       if (k < 0) return { ok: false, why: 'full' };
       s.entries[k].on = on; s.entries[k].off = was >= 0 ? was : off;
       if (s.gk > 0 && keeperOf(on)) s.gk = b8(s.gk - 1);
+      fixCaptain();
       return { ok: true, kind: 'sub', message };
     }
     // 008f2a80 / 008f2720: the holder of the first slot whose position has
@@ -409,6 +442,7 @@
         s.entries[k].on = -1; s.entries[k].off = i;
         takenOff.push(i);
       }
+      fixCaptain();
       return { ok: true, takenOff };
     }
     // 005c02b0: first the role slots the swaps touched (kind 2; the slots
@@ -424,20 +458,84 @@
       }
       return out;
     }
+    // P6-LOOK: who carries the "Capt" tag. 008f3070 (in the match, the
+    // screen not read-only): the first of list 7 with a role in this edit
+    // (+0x562, the TS_PLAYER's +0x2a) becomes +0xec; else +0xec while its
+    // man has a role; else none, and the list fill (005c4e30) puts the tag
+    // on the first row with a role and makes him captain (008f31f0: +0xec,
+    // and he moves to the end of list 7, as no one before him has a role).
+    // Run where the fill runs, after each change (and once at the start, so
+    // the opening state is the one the screen shows).
+    function fixCaptain() {
+      for (const id of s.capList) { const i = indexOfPid(id); if (i >= 0 && s.role[i] >= 0) { s.capId = id; return i; } }
+      const c = indexOfPid(s.capId);
+      if (s.capId >= 0 && c >= 0 && s.role[c] >= 0) return c;
+      for (let i = 0; i < N; i++) {
+        if (!onPitch(i)) continue;
+        const id = pidOf(i);
+        if (id >= 0) { s.capId = id; s.capList = s.capList.filter(x => x !== id).concat([id]); }
+        return i;
+      }
+      return -1;
+    }
+    fixCaptain();
+    const captain = () => {
+      const c = indexOfPid(s.capId);
+      if (s.capId >= 0 && c >= 0 && s.role[c] >= 0) return c;
+      for (let i = 0; i < N; i++) if (onPitch(i)) return i;
+      return -1;
+    };
     const snapshot = () => JSON.stringify(s);
-    const restore = j => { const o = JSON.parse(j); s.role = o.role; s.pos = o.pos; s.entries = o.entries; s.gk = o.gk; s.swaps = o.swaps || []; };
+    const restore = j => { const o = JSON.parse(j); s.role = o.role; s.pos = o.pos; s.entries = o.entries; s.gk = o.gk; s.swaps = o.swaps || [];
+      s.capId = o.capId == null ? -1 : o.capId; s.capList = o.capList || []; };
     // what the list shows for a squad index
     function status(i) {
       if (!exists(i)) return null;
       const p = by[i];
-      return { onPitch: onPitch(i), sentOff: p.redMin !== 0, injured: p.injuredMin !== 0, replaced: p.offMin !== 0 || offIn(i) >= 0,
-        cameOn: p.onMin !== 0 || s.entries.some(e => e.on === i), takenOff: offIn(i) >= 0 && s.entries[offIn(i)].on < 0 };
+      const onIn = s.entries.findIndex(e => e.on === i);
+      const replaced = p.offMin !== 0 || offIn(i) >= 0;                  // 008f2ac0 (008f2630 the same test)
+      const st = { onPitch: onPitch(i), sentOff: p.redMin !== 0, injured: p.injuredMin !== 0, replaced,
+        cameOn: p.onMin !== 0 || onIn >= 0, takenOff: offIn(i) >= 0 && s.entries[offIn(i)].on < 0,
+        // P6-LOOK: the list's columns (005c4e30, 005c2850)
+        booked: (p.booked | 0) !== 0,                                           // 008f25e0: +0x19
+        knock: p.injuredMin === 0 && (p.knock | 0) > 0,                         // 008f2540: +0x0c > 0, +0x20 clear
+        subOff: replaced,                                                       // 008f2ac0 / 008f2b20
+        subOn: b8(p.onMin | 0) > 0 || onIn >= 0,                                // 008f2b80 / 008f2be0
+        rating: onPitch(i) || replaced ? p.rating : null,                       // 005c2850 'vrat': 008f1820 (+0x22)
+        condition: p.condition == null ? null : p.condition,                    // 005c2850 last column: 008f2480 -> 008c1bc0
+      };
+      st.icon = rowIcon(st);
+      return st;
     }
     return { state: s, MSG, substitute, allowed, confirm, commands, keeper, hasKeeper, injuredDealtWith, status, snapshot, restore,
-      editSubs, subsLeft: () => subsLeft - editSubs(), onPitch, exists };
+      editSubs, subsLeft: () => subsLeft - editSubs(), onPitch, exists, captain };
   }
 
-  const api = { create, formationSlots, slotsFromFrame, subRules, SUB_MSG: MSG, COLS, ROWS, GK, DEFAULT_442 };
+  // P6-LOOK: the one icon of the list's second column (005c4e30's fill;
+  // TACTIC_STATUS_BUTTON 00592f50 picks the picture by its state: 0
+  // yellow_card, 1 two_yellows, 2 red_card, 3 slightly injured, 4 injured,
+  // 5 sub_off, 6 sub_on, the tactics/ skin pictures of 00a9a3c0..00a9a660).
+  // In the fill's order: sent off (with a booking two yellows, else red),
+  // taken off, injured (or a knock), booked, brought on.
+  function rowIcon(f) {
+    if (f.sentOff) return f.booked ? 'two_yellows' : 'red_card';
+    if (f.subOff) return 'sub_off';
+    if (f.injured) return 'injured';
+    if (f.knock) return 'slightly injured';
+    if (f.booked) return 'yellow_card';
+    if (f.subOn) return 'sub_on';
+    return null;
+  }
+  // The pitch dots' label (P6-LOOK, t1/014): "Surname, I", the person's
+  // +0x7a4 (frames.js pitchNames[1]); without it made from the name.
+  function initialName(p) {
+    if (p.initialName) return p.initialName;
+    const sur = p.surname || '', parts = String(p.name || '').trim().split(/\s+/);
+    if (sur && parts.length > 1 && parts[0] !== sur) return sur + ', ' + parts[0].charAt(0);
+    return sur || p.pitchName || p.name || '';
+  }
+
+  const api = { create, formationSlots, slotsFromFrame, subRules, rowIcon, initialName, SUB_MSG: MSG, COLS, ROWS, GK, DEFAULT_442 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTacticsModel = api;
 })(this);

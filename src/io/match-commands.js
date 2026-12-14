@@ -83,6 +83,26 @@
     return out;
   }
 
+  // 008c1bc0: a stats line's condition, the signed byte +0x0d x 3 / 5 + 40
+  // as a byte, kept to 1..100
+  function conditionOf(b) {
+    const v = ((Math.trunc(b * 3 / 5) + 40) << 24) >> 24;
+    return v > 100 ? 100 : v < 1 ? 1 : v;
+  }
+  // a STRING (+4 the node, its +8 the UTF-16 text), as frames.js reads names
+  function wideString(m, a) {
+    const n = m.u32(a + 4), s = n ? m.u32(n + 8) : 0;
+    let out = '';
+    for (let i = 0; s && i < 64; i++) { const c = m.u16(s + 2 * i); if (!c) break; out += String.fromCharCode(c); }
+    return out;
+  }
+  // list k of the manager's TACTIC_ROLES (+4 + 0xc k: storage +4, i16 count +8)
+  function roleList(m, g, k) {
+    const l = g + ROLES + 4 + 0xc * k, n = m.i16(l + 8), st = m.u32(l + 4), out = [];
+    for (let i = 0; i < n && i < 64; i++) out.push(m.i32(st + 4 * i));
+    return out;
+  }
+
   function teamState(m, mt, side) {
     const t = team(m, mt, side), g = manager(m, mt, side);
     const n = m.u8(t + 0x528);
@@ -106,6 +126,15 @@
         canComeOn: status === 8,
         injured: status === 4,
         replaced: m.i32(p + 0xc58), replacedBy: m.i32(p + 0xc5c),
+        // P6-LOOK: what the list of the screen shows (005c4e30 fill, its
+        // icon column and 005c2850's columns), from the same stats line:
+        // +0x19 bookings (008f25e0), +0x0c > 0 a knock (008f2540, with
+        // +0x20 clear), +0x22 the rating (008f1820), the condition of +0x0d
+        // as 008c1bc0 gives it; the person id (+0x788 -> +8) the screen
+        // keeps per squad member (005c0ad0) and its captain list holds
+        booked: L ? m.u8(L + 0x19) : 0, knock: L ? m.i8(L + 0xc) : 0, rating: L ? m.u8(L + 0x22) : 0,
+        condition: L ? conditionOf(m.i8(L + 0xd)) : null,
+        pid: m.u32(p + 0x788) ? m.i32(m.u32(p + 0x788) + 8) : -1,
       });
     }
     const w32 = m.u32(g + TACTICS + TEAM32);
@@ -135,6 +164,12 @@
       // 005ad190 -> 00594d90 message 0x16). Clear in every match the page plays.
       noSubs: ((m.u32(mt + 0x6c8) >>> 17) & 1) === 0,
       captainId: m.i32(g + ROLES + 0x64),
+      // P6-LOOK: the screen's captain (008f3070): its roles copy's list 7
+      // (the captains in order) and the captain id 005c0ad0 writes into the
+      // copy, the person of squad index +0x8e4
+      captainIndex: m.i8(g + 0x8e4), captainList: roleList(m, g, 7),
+      // the tactic's name (TACTICS +6), the screen's subtitle (005be8b0)
+      tacticName: wideString(m, g + TACTICS + 6),
       players, instructions, teamWord: w32, teamWord64: [m.u32(g + TACTICS + TEAM64), m.u32(g + TACTICS + TEAM64 + 4)], roles,
     };
   }

@@ -267,12 +267,14 @@
           bench: pg.bench.map(id => person(s, id)).filter(Boolean) };
       }
       const model = root.CMTacticsModel.create(team, {
-        inMatch, subsLeft: 3 - pg.subs, used: pg.off.slice(), tacticName: pg.tacticName,
+        // P6-LOOK: the subtitle's tactic name: the manager's TACTICS +6 at the stop (teamState)
+        inMatch, subsLeft: 3 - pg.subs, used: pg.off.slice(), tacticName: pg.tacticName || (held && held.tacticName) || '',
         slots: pg.slots, instructions: pg.instructions, setPieces: pg.setPieces, rules, indexOf,
       });
       const stage = app.querySelector('.cm-stage');
       tac = root.CMTacticsScreen.open({
         stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: s !== side, forced: !!(how && how.forced),
+        date: driver.state && driver.state.fixture ? driver.state.fixture.siDate || null : null,
         onClose: (changes, keep) => {
           tac = null;
           if (keep) commit(s, model, changes);
