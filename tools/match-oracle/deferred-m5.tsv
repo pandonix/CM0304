@@ -125,3 +125,5 @@ address	bytes	name	vs410	class	acceptance	reproduced_by	rare_paths_reason
 008c6ab0	51		same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
 00982900	11	RANDOM::vf2_00982900	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
 008c2f50	1	MATCH_PLAYER_STATS::vf2_008c2f50	same	never: vtable-slot-unused-by-match	no		vtable-slot-unused-by-match
+00907210	1280	MATCH_PLAYER::init_from_player	changed	before: build from database	no	not ported (P7-L: only caller 0096f380 at 0097113e; ledger row kept as todo)	build-from-database
+00965520	460	MATCH_STADIUM::setup	same	before: build from database	no	the archive carries the same fields (00965930 MATCH_STADIUM::unpack, src/core/unpack.js stadiumRead) (P7-L: only caller 008e97c0 at 008e9ddc; ledger row kept as todo)	build-from-database

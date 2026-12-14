@@ -214,7 +214,9 @@ function recorder(m, mt, opts) {
     source: opts.source || 'JS engine port (src/io/frames.js)',
     save: opts.save === undefined ? null : opts.save, archive: opts.archive === undefined ? null : opts.archive,
     result: null, check: null,
-    pitch: { length: m.i32(st + 8), width: m.i32(st + 0xc) },
+    // MATCH_STADIUM +8 length, +0xc width, +0x20 goal depth: what the
+    // screen gives the pitch control (00595180 -> 009d7380)
+    pitch: { length: m.i32(st + 8), width: m.i32(st + 0xc), goalDepth: m.i32(st + 0x20) },
     turf: { condition: m.u16(st + 0x1e), covered: !!(m.u8(st + 0x1c) & 1), capacity: m.i32(st + 0x30), temperature: m.i8(mt + 0x5a) },
     siDate: { day: m.i16(mt + 0xc + 4), year: m.i16(mt + 0xc + 6), flag: m.i8(mt + 0xc + 8) },
     crowd: m.i32(st + 0x24),
@@ -236,6 +238,13 @@ function recorder(m, mt, opts) {
     saveCheck: null,
     seconds: 0,
   };
+  // P7-L: the names of the fixture box's competition and stadium records
+  // (frame-driver.js fixtureOf). The engine world holds only the records;
+  // their names are the save database's (competition names unread: in the
+  // Unicorn runs the original's formatter writes the competition's name as
+  // an empty string, docs/commentary-text.md §7), so a page that knows the
+  // competition passes it in the world's meta.
+  if (meta.fixtureNames) doc.meta = { fixtureNames: meta.fixtureNames };
 
   // P4-W2: what the overview's fixture box (BOTH_MATCH_INCIDENTS_PANELS
   // update 005a4ff0) reads from MATCH_STATS: +8 the competition (the

@@ -182,6 +182,7 @@ XML 的 `<layout kind=...>` 在 exe 里是 LAYOUT_ATTACHMENT 的子类。规则�
 - 赛场：+0xc 为空时“Unknown Stadium”；否则 `<%stadium#1>`，球场有城市（其 +0x20）时为 `<%stadium#1>, <%city#1>`，太宽时退回只写球场名并把全称放提示里（网页未做，名字缺口补上后再做）。（H）
 - 入场人数：+0x58 不为 0，且 MATCH +0x6c8 不同时有 0x40 和 0x10 时才写入，数字按 `%ld` 原样（`0097d840`）。这两位在上半场一直同时存在，所以上半场显示“-”，下半场起显示人数，与原版截图（上半场 19 分钟为“-”）一致。（H）
 - **缺口**：赛事名和球场名、城市名在存档数据库的赛事表和球场表里，引擎世界只有记录序号（MATCH_STATS +8、+0xc 句柄的 +8）。这两张表的格式尚未解码（`cm0304-data` 技能的待查项），所以现在赛事显示“-”，有球场记录时赛场显示“-”。`frame-driver.js` 已预留 `doc.meta.fixtureNames`（competition、competitionShort、stadium、city），工具补上名字后界面即显示。
+  - P7-L（2026-12-14）：此前 `doc.meta.fixtureNames` 没有任何地方写入，录制里也没有 `meta`，所以赛事名在所有引擎和录制页面上都是空的（只有模拟数据模式有名字）。现在名字放在世界之外交给帧驱动（`opts.fixtureNames`），世界本身不变，仍与 node 端逐字节相同：新比赛页取索引里的赛事名（`build_pages.py` 在每个世界脚本旁写 `window.CM_FIXTURE_NAMES`，`index.html` 传入），单场比赛页的杯赛和欧战分组取分组名（`play-new.js` 的 start），解说里的 `<c>`/`<C>` 取同一个名字（短名优先）。真实比赛回放和联赛德比仍为空：赛事名在存档数据库里，Unicorn 里原版对存档读出的赛事记录写出的名字也是空串（`docs/commentary-text.md` §7），赛事名表尚未解码。
 
 **最近 5 分钟控球条**（`ls5m`）：比赛进行时值为 100 − trunc(MATCH +0x427a4 / 100)，写在 `0059a470`、`0059a880`、`00598b10`；+0x427a4 是引擎自己维护的控球份额（开球 5000，`simulate.js`）。全场结束（`0059c550`，以及 `00598b10` 状态 5）改为全场控球：两队统计 +0x2c 的主队 × 100 /（主 + 客）截断，两队都为 0 时 50，标签换成“Possession”。颜色 hcol/acol 为 MATCH_STATS +0x624/+0xcac（`00599540`）。（H）
 

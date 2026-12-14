@@ -76,7 +76,10 @@ test('engine driver: the first 3000 ticks equal the original\'s recording', { sk
   assert.strictEqual(d.state.time, want.frames[3000][1] * 60 / 320);
   assert.strictEqual(lines, want.events.filter(e => e[2] <= 3000).length);
   for (const k of ['teams', 'pitch', 'turf', 'officialsKit', 'referee', 'siDate', 'crowd']) {
-    assert.deepStrictEqual(d.recording[k], want[k], k);
+    let got = d.recording[k];
+    // P7-L: the pitch keeps the goal depth; recordings made before compare without it
+    if (k === 'pitch' && want.pitch && !('goalDepth' in want.pitch)) { got = Object.assign({}, got); delete got.goalDepth; }
+    assert.deepStrictEqual(got, want[k], k);
   }
   const s = d.engine.stats();
   assert.ok(s.ticks >= 3000 && !s.error && !s.ended, JSON.stringify(s));

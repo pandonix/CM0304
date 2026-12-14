@@ -184,7 +184,11 @@ function compareRecordings(got, want, opts = {}) {
     // the session's highlight lists and quiet-tick flags (P3-UI5) are not
     // in record_frames.py's recordings; compared only where both have them
     if (SESSION_ONLY.has(k) && !(k in want)) continue;
-    const a = got[k], b = want[k];
+    let a = got[k];
+    const b = want[k];
+    // P7-L: the stadium's goal depth (+0x20) joined the pitch; recordings
+    // made before it compare without it
+    if (k === 'pitch' && a && b && !('goalDepth' in b)) { a = Object.assign({}, a); delete a.goalDepth; }
     if (Array.isArray(a) && Array.isArray(b) && a.length && Array.isArray(b[0])) {
       let first = -1, count = 0;
       const n = Math.max(a.length, b.length);

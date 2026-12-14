@@ -163,7 +163,7 @@ def new_matches(out, data_dir, skin, version):
     if not os.path.exists(index_path):
         build.fail('missing %s (P6-N1: node tools/match-oracle/compose_worlds.js)' % index_path)
     index = read_assigned(index_path, 'CM_ENGINE_INDEX')
-    worlds = []
+    worlds, names = [], {}
     for m in index['matches']:
         nm = m.get('newMatch') or {}
         comp, _, note = (nm.get('description') or '').partition(', ')
@@ -173,6 +173,11 @@ def new_matches(out, data_dir, skin, version):
         if not re.match(r'^[\w.-]+$', m['name']) or not os.path.exists(world):
             build.fail('missing world %s' % world)
         worlds.append((m['name'], read_assigned(world, 'CM_ENGINE_WORLD')))
+        # P7-L: the fixture box's competition, beside the world (which stays
+        # byte for byte copy/engine-worlds/<name>.js); index.html passes it
+        # to the frame driver as opts.fixtureNames
+        if nm['competitionName']:
+            names[m['name']] = {'competition': nm['competitionName']}
     head = ('// The new matches composed from the original saves (P6-N1), from copy/engine-worlds/new-index.js\n'
             '// with the Chinese notes of src/build_pages.py. Do not commit or publish.\n')
     shared, scripts = share_images(worlds)
@@ -180,7 +185,8 @@ def new_matches(out, data_dir, skin, version):
     inline = [('../copy/engine-worlds/index.js', head + 'window.CM_ENGINE_INDEX = %s;\n' % json.dumps(index, ensure_ascii=False))]
     if shared:
         inline.append((SHARED_IMAGE, shared))
-    inline += [('../copy/engine-worlds/%s.js' % n, text) for n, text in scripts]
+    inline += [('../copy/engine-worlds/%s.js' % n, text + ('window.CM_FIXTURE_NAMES = %s;\n' % json.dumps(names[n], ensure_ascii=False)
+                                                           if n in names else '')) for n, text in scripts]
     size = standalone('index.html', out, inline, data_dir, skin, version, title='CM0304 新比赛')
     print('wrote %s (%.1f MB): %d new matches, %d inlined scripts' % (
         os.path.relpath(out, ROOT), size / 1048576, len(index['matches']), len(inline)))

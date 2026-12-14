@@ -46,6 +46,13 @@ Rules that matter (all confirmed against the original, §5):
   its weights and total stay raw. The old Python and JS readers ended it.
 - Numbers are read by `0097a0f0`: digits, blanks and one minus go to wcstol;
   other text packs its first characters into an integer.
+  A field that starts `0x` goes to swscanf `%x`. P7-L ran both with the
+  game's own msvcr71.dll in Unicorn (`tools/match-oracle/crt_msvcr71.py`,
+  `number_crt_check.py`): equal to the port on every case except `0x` with
+  no hex digit after it, where the real swscanf stores nothing and
+  `0097a0f0` returns its uninitialised local, which holds the STRING
+  holder's address (the `ecx` it pushed). The port returns 0 there. The
+  shipped events.cfg has no `0x` field.
 - Errors (unknown line start, text before an event or a variant, text already
   loaded, unknown `<` marker, missing language, no text, no game text) show a
   message (`00981390`) and the load goes on.
@@ -275,3 +282,9 @@ Everything else in a record (code, people, value, tick) comes from the match.
   livepool 0, parma-new 107, Roma20241012 142, and r250-all and r250-roles
   250. All 18 compares are equal. parma-new-107 (kind 5) is also in the
   whole-match batch above.
+
+  P7-L: both functions are fn-verified. Neither has a branch. 14 mutants of
+  the kind 3/5/6 code were each run in a fresh process against 7 of these
+  archives at stage unpack: 13 were killed and 1 is equivalent (a zero
+  written and then overwritten at the same address). The port reads no
+  memory for these records.

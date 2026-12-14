@@ -67,6 +67,10 @@
       kits: P.kits[g.save], database: P.database[g.save], eventWeights: P.eventWeights,
       name: 'new match', save: g.save, archive: 0 };
     if (teamWord) s.teamWord = teamWord;
+    // P7-L: the fixture box's competition: a cup or European group's label
+    // is its competition's name (play_pool.js GROUPS); a league derby's
+    // group is labelled as derbies and the league's name is not in the pool
+    if (!p[7] && g.label) s.fixtureNames = { competition: g.label };
     return s;
   }
 
@@ -94,6 +98,9 @@
   // worker, or it fails) the page thread does
   function start(sp, opts) {
     const ED = root.CMEngineDriver;
+    // P7-L: the fixture box's competition goes to the frame driver; the
+    // world (built by new-match.js, compared with node's) stays as it is
+    if (sp.fixtureNames) opts = Object.assign({}, opts, { fixtureNames: sp.fixtureNames });
     const world = { compose: sp, name: 'new-match', save: sp.save, archive: sp.archive };
     const onPage = async () => {
       const bb = await ED.decode(sp.base);

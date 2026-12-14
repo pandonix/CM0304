@@ -749,7 +749,7 @@ def main():
     doc = {
         'source': f'{save} match_{aid}.pkm, original 4.1.5 engine in Unicorn (tools/match-oracle/record_frames.py)',
         'save': save, 'archive': aid, 'result': res, 'check': check,
-        'pitch': {'length': mc.i32(st + 8), 'width': mc.i32(st + 0xc)},
+        'pitch': {'length': mc.i32(st + 8), 'width': mc.i32(st + 0xc), 'goalDepth': mc.i32(st + 0x20)},
         # Turf inputs (00595180 / 009d5120): weather flags (MATCH_STADIUM
         # +0x1e), the stadium flag bit 0 (+0x1c), capacity (+0x30), the
         # match-day temperature (MATCH +0x5a) and the packed date at MATCH +0xc.

@@ -173,11 +173,13 @@
     // fixtureOf) gives the date, weather, stadium and competition records
     // and the attendance; names of the competition and stadium records are
     // not in the world (open: the save database's tables), so they come
-    // from doc.meta when a tool put them there. Older recordings keep the
+    // from doc.meta when a tool put them there, else from the page
+    // (opts.fixtureNames, P7-L: the world compared with node stays as it
+    // is). Older recordings keep the
     // crowd from MATCH_STADIUM and no rules.
     const DF = doc.fixture || null;
     function fixtureOf() {
-      const names = (doc.meta && doc.meta.fixtureNames) || {};
+      const names = (doc.meta && doc.meta.fixtureNames) || (opts && opts.fixtureNames) || {};
       const out = {
         competition: names.competition || '', competitionShort: names.competitionShort || names.competition || '',
         siDate: DF ? DF.date : doc.siDate, referee: doc.referee || '', venue: names.stadium || '', city: names.city || '',
@@ -307,13 +309,18 @@
       if (!p) return '';
       return p.fullName || (p.nameSeed - tick) % 5 === 0 ? p.name : p.surname;
     };
+    // <c> / <C>: the competition (008ecb60 binds MATCH +0x18 as
+    // <%comp#1-short>); its name, when the page knows it, is the fixture
+    // box's (doc.meta.fixtureNames), else empty as in the Unicorn runs
+    const FN = (doc.meta && doc.meta.fixtureNames) || (opts && opts.fixtureNames) || {};
+    const compShort = FN.competitionShort || FN.competition || '';
     function engineEvent(r, index) {
       const [id, variant, tick, , , side1, , side2, value, byte, p1, p2] = r;
       const t1 = side1 === 0 || side1 === 1 ? teams[side1] : null, t2 = side2 === 0 || side2 === 1 ? teams[side2] : null;
       return {
         code: id, variant, team: side1 === 0 ? 0 : 1, side1, side2, tick, byte, index, people: [r[4], r[5], r[6], r[7]],
         time: st.time,
-        args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value,
+        args: { p1: nameFor(p1, tick), p2: nameFor(p2, tick), t: t1 ? t1.short : '', t2: t2 ? t2.short : '', value, c: compShort, C: compShort,
           ...(r.length > 12 ? { fm: r[12] } : {}) },          // P7-T2 ?text=js: the <fm> text (frames.js)
       };
     }
@@ -1177,10 +1184,16 @@
   }
 
   // Options for the renderer from a recording: the pitch and the officials'
-  // colours (MATCH +0x6c4 / +0x6c0).
+  // colours (MATCH +0x6c4 / +0x6c0). The pitch is the stadium record's
+  // length, width and goal depth (00595180 reads MATCH +0x7c +8, +0xc,
+  // +0x20 for 009d7380); a recording made before the goal depth was kept
+  // gets the control's default 18.
   function renderOptions(doc) {
     const o = {};
-    if (doc.pitch && doc.pitch.length) o.pitch = { length: doc.pitch.length, width: doc.pitch.width, goalDepth: 18 };
+    if (doc.pitch && doc.pitch.length) {
+      const d = doc.pitch.goalDepth;
+      o.pitch = { length: doc.pitch.length, width: doc.pitch.width, goalDepth: typeof d === 'number' ? d : 18 };
+    }
     if (doc.officialsKit) o.officials = doc.officialsKit;
     return o;
   }

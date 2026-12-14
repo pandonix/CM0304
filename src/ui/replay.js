@@ -7,6 +7,11 @@
 // match ran: every frame the pitch draws is kept (one per engine step) and a
 // highlight is the slice of steps around an incident. Swapping in
 // re-simulation later only changes where clip frames come from.
+// Since P4-W6 the engine and recording drivers replay through their own
+// re-run (frame-driver.js replay); the clip path below is what the mock
+// driver (?mock=1) uses: match-screen.js plays clips only for a driver
+// without replays and without pacing. Clips are drawn between steps as
+// 0059d9f0 draws (P7-L, step below).
 //
 // Watch modes are match controls.xml 'sthl' items (inf1): 0 Full Match,
 // 1 Extended, 2 Key, 3 Only Commentary. Which commentary events count as
@@ -32,6 +37,31 @@
     if (mode === MODE.KEY) return importance >= 2;
     if (mode === MODE.EXTENDED) return importance >= 1;
     return false;
+  }
+
+  // Frame b with each person and the ball moved back towards frame a: the
+  // point a fraction k of the way from a to b (lift too, as 0059ceb0's
+  // height). Someone missing at either end is drawn where b has him.
+  const lerp = (x, y, k) => x + (y - x) * k;
+  const placed = p => !!p && typeof p.x === 'number' && typeof p.y === 'number';
+  function between(a, b, k) {
+    if (!a || !b || a === b || !(k > 0)) return Object.assign({}, b);
+    const move = (pa, pb) => {
+      if (!placed(pa) || !placed(pb)) return pb;
+      const o = Object.assign({}, pb, { x: lerp(pa.x, pb.x, k), y: lerp(pa.y, pb.y, k) });
+      if (typeof pa.lift === 'number' && typeof pb.lift === 'number') o.lift = lerp(pa.lift, pb.lift, k);
+      return o;
+    };
+    const out = Object.assign({}, b);
+    for (const key of ['players', 'officials']) {
+      if (Array.isArray(b[key])) out[key] = b[key].map((p, j) => move(a[key] && a[key][j], p));
+    }
+    if (placed(a.ball) && placed(b.ball)) {
+      out.ball = Object.assign({}, b.ball, { x: lerp(a.ball.x, b.ball.x, k), y: lerp(a.ball.y, b.ball.y, k) });
+      if (typeof a.ball.z === 'number' && typeof b.ball.z === 'number') out.ball.z = lerp(a.ball.z, b.ball.z, k);
+    }
+    out.between = k;
+    return out;
   }
 
   function create(opts) {
@@ -77,6 +107,11 @@
     function stop() { st.playing = null; st.pos = 0; }
     // Advance by real milliseconds; returns the frame to draw (marked as a
     // replay so the renderer shows the 'replay' icon) or null when done.
+    // The original's controller update (0059d9f0) draws every icon between
+    // the step shown before and the current one by the share of the step
+    // period gone (the step timer's fraction, 00998f10), replays included;
+    // so does this clip player (P7-L; frame-driver.js smoothFrame does the
+    // same for the engine drivers' replays). Headings are not smoothed.
     function step(ms) {
       if (!st.playing) return null;
       st.acc += ms / SPEEDS[st.speedIdx].ms;
@@ -84,7 +119,8 @@
       st.acc -= n;
       st.pos += n;
       if (st.pos >= st.playing.length) { stop(); return null; }
-      return Object.assign({}, st.playing[st.pos], { event: 'replay' });
+      const b = st.playing[st.pos], a = st.playing[st.pos > 0 ? st.pos - 1 : 0];
+      return Object.assign(between(a, b, st.acc), { event: 'replay' });
     }
     // The newest recorded step at or below the moment can be replayed once
     // the tail has been recorded.
@@ -237,7 +273,7 @@
   // starts at 3 (0059e310).
   const BAR_SPEED_START = 3;
 
-  const api = { create, qualifies, MODE, SPEEDS, STEPS_PER_SECOND,
+  const api = { create, between, qualifies, MODE, SPEEDS, STEPS_PER_SECOND,
     OPTION_SPEEDS, WATCH_MODES, DEFAULTS, STORE_KEY, validSettings, loadSettings, saveSettings, stepSpeed,
     replayWanted, goalWindow, viewerWindow, replaySpeedAt, viewerIndex, VIEW_LISTS, BAR_SPEED_START };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

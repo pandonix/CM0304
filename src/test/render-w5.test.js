@@ -80,7 +80,7 @@ test('engine mode: the recording carries the stadium record\'s length and width'
     const { m, match } = EW.fromDoc(loadJs(worldFile(name), 'CM_ENGINE_WORLD'), gunzip);
     const doc = FR.recorder(m, match, {}).doc;
     const st = m.u32(match + 0x7c);
-    assert.deepStrictEqual(doc.pitch, { length: m.i32(st + 8), width: m.i32(st + 0xc) }, name);
+    assert.deepStrictEqual(doc.pitch, { length: m.i32(st + 8), width: m.i32(st + 0xc), goalDepth: m.i32(st + 0x20) }, name);   // P7-L: goal depth too
     assert.strictEqual(FD.renderOptions(doc).pitch.length, doc.pitch.length);
     seen.add(doc.pitch.length + 'x' + doc.pitch.width);
   }

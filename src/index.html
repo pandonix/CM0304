@@ -104,6 +104,8 @@
         console.error('missing engine world copy/engine-worlds/' + engineName + '.js or the engine bundle (run src/build.py)');
       } else {
         var world = window.CM_ENGINE_WORLD, started;
+        // P7-L: the competition's name a built page puts beside the world
+        if (window.CM_FIXTURE_NAMES) opts.fixtureNames = window.CM_FIXTURE_NAMES;
         // the worker, else (no Worker, or it cannot start) the page's own thread
         try { started = useWorker ? CMEngineDriver.startWorker(world, opts) : CMEngineDriver.load(world, opts); }
         catch (e) { console.warn('engine worker unavailable, playing on the page thread: ' + e); started = CMEngineDriver.load(world, opts); }
