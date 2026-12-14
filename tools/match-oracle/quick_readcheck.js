@@ -64,6 +64,9 @@ for (const [k, n] of [['w8', 1], ['w16', 2], ['w32', 4]]) {
 }
 
 const { baseWorld, restoreBase, withLog } = QRun._internal;
+const QR = require(path.join(ROOT, 'src/core/quick-result.js'));
+const TABLE_ENTRIES = [0x008fe8e0, 0x008fef20, 0x008ff3f0, 0x008ff6e0, 0x008ffc50, 0x008ffdf0, 0x00900010];
+let tablesWarm = false;
 const pre = process.argv[2] || '';
 const dir = path.join(ROOT, 'copy/quick');
 const byAt = new Map();
@@ -87,6 +90,11 @@ for (const f of fs.readdirSync(path.join(FX, 'reads')).filter(x => x.startsWith(
       for (const [a, hx] of c.changes[sec]) for (let k = 0; k < hx.length / 2; k++) st.ok.add(a + k);
     }
     st.written = new Set(); st.extra = [];
+    // P7-Q5: the rate tables are decoded from the code bytes once per process
+    // (quick-result.js stackTable, cached); those reads are the original's
+    // instruction fetches, not data reads. Decode them before the first
+    // checked call, so that no case depends on running first.
+    if (!tablesWarm) { QRun._internal.mapCode(m); for (const e of TABLE_ENTRIES) QR.stackTable(m, e, -0x24); tablesWarm = true; }
     st.on = true;
     try { withLog(m, mt, () => PORTS[c.fn](m, c.ecx >>> 0, c.args)); } finally { st.on = false; }
     b.dirtyTo = Math.max(b.dirtyTo, m.brk >>> 0);

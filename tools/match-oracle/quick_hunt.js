@@ -35,6 +35,18 @@ const ONLY = opt('--only', '').split(',').filter(Boolean).map(Number);
 const TRIES = Number(opt('--tries', 4000));
 const WANT = Number(opt('--want', 2));
 const OUT = opt('--out', path.join(ROOT, 'copy/quick-mut/hunt.json'));
+// P7-Q5: --pool g#ci[,g#ci...] the seed cases (instead of every case that
+// reaches the position); --no-perturb only places draws; --fix o:v[:w],...
+// writes v (width w bytes, default 4) at +o of every player of both teams
+// before the search (the case's own writes first)
+const POOL = opt('--pool', null);
+const NOPERT = argv.includes('--no-perturb');
+// --place-line L: place only the draws made at line L of quick-result.js
+// (every one of them, on each try)
+const PLACE_LINE = opt('--place-line', null);
+// --tscan o:lo:hi,... a random dword in [lo, hi] at +o of both teams on each try
+const TSCAN = (opt('--tscan', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number));
+const FIX = (opt('--fix', '') || '').split(',').filter(Boolean).map(x => x.split(':').map(Number));
 let seed = Number(opt('--seed', 1)) >>> 0;
 const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; seed ^= seed >>> 13; return (seed >>> 0) / 4294967296; };
 const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -140,6 +152,26 @@ function perturb(m, mt, fn, ecx, lits, w, lf) {
     const tr = m.u32(t + 0x628);
     if (tr && P(0.3)) for (const o of [9, 0x11, 0x12]) if (P(0.5)) i8(tr + o, pick([0, 1, 2, 3, 5, 6, 7, 10, 11, ri(0, 30)]));
   }
+  // P7-Q5: a goal byte at or above 0x80 (signed below 0: the i8 compares of
+  // 00961290), and reputations whose difference is one of the line's
+  // literals (the rep() boundaries of 00961290)
+  if (teams.length === 2 && teams[0] && teams[1]) {
+    if (P(0.1)) i8(teams[pick([0, 1])] + 0x4ac, ri(0x80, 0xff));
+    if (lits.length && P(0.3)) {
+      const [a, b] = P(0.5) ? teams : [teams[1], teams[0]];
+      const d = pick(lits) * (P(0.3) ? -1 : 1);
+      const base = ri(0, 8000);
+      i16(b + 0x24, base); i16(a + 0x24, base + d);
+    }
+  }
+  // P7-Q5: a player with +0x882 bit 0 and 0x40 but no 0x700 bits (the
+  // `& 0x700` masks of 0095ff40 next to an `& 1` test), with a record +0xe
+  if (players.length && P(0.15)) {
+    const p = pick(players);
+    i16(p + 0x882, (m.u16(p + 0x882) & ~0x7ff) | 0x41 | pick([0, 0x80]));
+    const rr = m.u32(p + 0xc60);
+    if (rr && P(0.7)) { i8(rr + 0xe, pick([1, 2, 3])); i8(rr + 0xf, pick([0, 0, 1])); }
+  }
   if (players.length && P(0.2)) {
     // keeper lines: two or more on the line, so that oneKeeperLine is 0
     for (const p of players.slice().sort(() => rnd() - 0.5).slice(0, ri(1, 3))) {
@@ -162,7 +194,7 @@ function runOn(b, ws, port, c, draws) {
   const { m, mt, HEAP } = b;
   applyWrites(m, ws);
   const st = (mt + 0x427b8 + 4) >>> 0;
-  globalThis.__qdraw = draws ? ((mm, s, n) => { if (mm === m && (s >>> 0) === st) { const i = m.u32(st + 0x9c0); draws.push([i === 0 ? -1 : i - 1, n | 0]); } }) : null;
+  globalThis.__qdraw = draws ? ((mm, s, n) => { if (mm === m && (s >>> 0) === st) { const i = m.u32(st + 0x9c0); draws.push([i === 0 ? -1 : i - 1, n | 0, PLACE_LINE !== null && new Error().stack.includes(`quick-result.js:${PLACE_LINE}:`)]); } }) : null;
   let ret, err = null;
   try { ret = QB._internal.withLog(m, mt, () => port(m, c.ecx >>> 0, c.args)); } catch (e) { err = String(e && e.message || e).slice(0, 80); }
   globalThis.__qdraw = null;
@@ -192,7 +224,7 @@ function main() {
       for (let ci = 0; ci < bits.length; ci++) if (cov.all.includes(n) || has(bits[ci], n)) seeds.push([g, ci]);
     }
     const direct = seeds.filter(([g]) => !/driver|edges2|neg-team|shoot/.test(g));
-    pools.set(n, direct.length ? direct : seeds);
+    pools.set(n, POOL ? POOL.split(',').map(x => { const [g, ci] = x.split('#'); return [g, Number(ci)]; }) : direct.length ? direct : seeds);
   }
   // their bases built now, by the unmutated source (baseWorld compiles the
   // driver from the module cache, which holds the mutant later)
@@ -216,7 +248,20 @@ function main() {
       const ws = caseWrites(c);
       applyWrites(b.m, ws);
       const extra = [];
-      if (P(0.85)) perturb(b.m, b.mt, c.fn, c.ecx >>> 0, lits, extra, lf);
+      if (TSCAN.length) {
+        for (const t of [b.m.u32(b.mt + 0x88), b.m.u32(b.mt + 0x8c)]) for (const [o, lo, hi] of TSCAN) { const bb = Buffer.alloc(4); bb.writeInt32LE(ri(lo, hi)); extra.push([t + o, bb]); }
+        applyWrites(b.m, extra);
+      }
+      if (FIX.length) {
+        const ts = [b.m.u32(b.mt + 0x88), b.m.u32(b.mt + 0x8c)];
+        for (const t of ts) for (let k = 0; k < Math.min(b.m.u8(t + 0x528), 0x20); k++) {
+          const p = b.m.u32(t + 0x4cc + 4 * k);
+          if (!p) continue;
+          for (const [o, v, wd] of FIX) { const bb = Buffer.alloc(4); bb.writeInt32LE(v | 0); extra.push([p + o, bb.subarray(0, wd || 4)]); }
+        }
+        applyWrites(b.m, extra);
+      }
+      if (!NOPERT && P(0.85)) perturb(b.m, b.mt, c.fn, c.ecx >>> 0, lits, extra, lf);
       // the draws of the unmutated call from here, then some of them placed
       const st = (b.mt + 0x427b8 + 4) >>> 0;
       const idxW = Buffer.alloc(4); idxW.writeUInt32LE(ri(300, 624));
@@ -224,12 +269,14 @@ function main() {
       let w = ws.concat(extra);
       const draws = [];
       runOn(b, w, U[c.fn], c, draws);
-      const ok = draws.filter(([cell, k]) => cell >= 0 && k > 0);
-      if (ok.length && P(0.8)) {
+      const ok = draws.filter(([cell, k, atLine]) => cell >= 0 && k > 0 && (PLACE_LINE === null || atLine));
+      if (ok.length && (PLACE_LINE !== null || P(0.8))) {
         const kk = Math.min(ok.length, pick([1, 2, 3, 5, ok.length]));
-        const chosen = P(0.4) ? ok.slice(0, kk) : ok.slice().sort(() => rnd() - 0.5).slice(0, kk);
+        const chosen = PLACE_LINE !== null ? ok : P(0.4) ? ok.slice(0, kk) : ok.slice().sort(() => rnd() - 0.5).slice(0, kk);
         for (const [cell, k] of chosen) {
-          const cands = [0, 1, k - 1, k - 2, ri(0, k - 1)].concat(lits.filter(x => x >= 0 && x < k));
+          const inLits = lits.filter(x => x >= 0 && x < k);
+          // --place-line: the line's literals when they are draw values
+          const cands = PLACE_LINE !== null && inLits.length && P(0.8) ? inLits : [0, 1, k - 1, k - 2, ri(0, k - 1)].concat(inLits);
           const v = Math.max(0, Math.min(k - 1, pick(cands)));
           const bb = Buffer.alloc(4); bb.writeUInt32LE(untemper(cellFor(v, k, P(0.5))));
           w = w.concat([[st + 4 * cell, bb]]);

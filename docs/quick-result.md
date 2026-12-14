@@ -240,3 +240,82 @@ What is left:
 - Run the read check on `q7-hunt1`.
 - Write `copy/quick-mut/verdicts.tsv`.
 - Regenerate the engine worlds.
+
+## Status (2026-12-13, hand-back of P7-Q5)
+
+16 of the 17 rows are fn-verified. The driver row (008ddcf0: `quickDriver`,
+`chance`, `shootout`) stays `ported`: one mutant of `chance` is open.
+
+Mutation (`copy/quick-mut/verdicts.tsv`, 2,271 mutants; the P7-Q2 file is
+kept as `verdicts-old.tsv`):
+- 2,090 killed, each with its case. 2,040 in the coverage-selected first
+  pass (`q4/p1-*.txt`, `q5/p1-*.txt`; 1995–2270 run here, with
+  `cov.json.gz` rebuilt without the optimizing tiers: 0 positions unreached).
+  50 more in the fresh-process run below.
+- 173 equivalent and 7 unreachable, each with the line
+  (`q5/manual.tsv`). 26 of the equivalent ones sit in `stackTable`. Its only
+  input is the fixed code bytes 008fe8e0..00900270, and on them each of the
+  26 builds the same 7 tables. `q5/scripts/stackcheck.js` checks this: 73 of
+  the 99 `stackTable` mutants throw or differ there, and those 73 are the
+  killed ones. The 6 unreachable ones in `chance` (L1343/L1344) need a goal
+  byte at 0x80 or more.
+- 1 unresolved, below.
+- Every first-pass survivor (231) was run again alone, in its own fresh
+  process, on every case and every whole run without `--cov`
+  (`q5/full.txt`, about 50 s each). 49 were killed there, all by the hunt
+  groups. One more is 2136 (L1474 `f20 !== 0` to `===`): it hung in the
+  first pass and hung again alone in a fresh process. Its driver loop runs
+  past 100,000 turns on q7-driver#5 (`q5/hangs.tsv`,
+  `q5/hang2136.txt`). The fresh run left none of the argued mutants dead.
+- New cases from `quick_hunt.js`, generated in Unicorn and equal on the
+  port: `q7-hunt2` (25), `q7-hunt3` (15), `q7-hunt4` (4). New
+  `quick_hunt.js` options for targeted searches:
+  - `--pool` picks the seed cases;
+  - `--fix` writes player fields;
+  - `--tscan` sets team dwords;
+  - `--place-line` places only the draws of one line;
+  - `--no-perturb`.
+  The perturbation also covers goal bytes of 0x80 and up, reputation
+  differences equal to a line's literal, and bit-0 players with 0x40 but no
+  0x700. The input for 1606 (a8c exactly 0x1963 at L1098) came from a
+  directed search (`q5/scripts/hunt1606.js`).
+- Spot checks of the arguments:
+  - Read again against the code: 446, 819, 975, 1237, 632, 1846, 1928/1929
+    (pickPlayer skips +0x882 bit 0, L428/L578), 2097 (dismiss.js:158), 2135,
+    2138 (every value +0x6c8 takes in the loop) and 2153.
+  - All of them stayed alive in the fresh run on every case.
+  - A search with `quick_hunt.js` on 29, 446, 975, 1120, 1237 and 1577
+    found no input that tells them apart (`q5/spot-equiv.txt`).
+
+Open: mutant 2027, `chance` L1364, the 5 of
+`randomLogged(s2c < s20 ? 5 : 3)` changed to 6. `s2c < s20` holds only with
+negative team totals. Only q7-neg-team#151 gets there. The mutant changes
+`k4` by at most 1, and `k4` is only compared at L1380, so a case must put
+that compare on its boundary. The two draws that decide it come after the
+MATCH RANDOM state has twisted, so placing table cells (the way the hunt
+does) cannot set them (`q5/scripts/h2027.js`). A case has to be built
+another way. One option: pick the kick world's random index so that the
+chance falls before the first twist.
+
+Read check: every group sampled (`groups_p7q.py reads`, 40 per group, all
+hunt cases): 1,236 cases, 0 extra reads (`q5/readcheck-all.txt`).
+`quick_readcheck.js` now decodes the rate tables before the first checked
+call. Before this, the cached `stackTable` decode read code bytes in
+whichever case ran first. A planted read in `rateTackles` is reported in
+23 of 25 cases (`q5/readctl.txt`).
+
+Branch coverage, with the optimizing tiers off
+(`node --no-opt --no-maglev --no-sparkplug quick_cover.js`, all 313 whole
+runs and 7,236 cases, 0 differ). Every block is entered except 21:
+- the browser-global arms of the module header;
+- `stackTable`'s guards and instruction forms that the 7 prologues do not
+  use;
+- `drawM`'s port-only throw.
+(`q5/cover.txt`).
+
+Engine worlds, made again with the current `start.js`:
+- new 2–6, 9 and 10 (`compose_worlds.js --only N`);
+- the 82 real ones (`js_worlds.js --force`, 8 shards).
+Every check passed: round trip, every loop head, result, packs and save
+check. `quick_kickcheck.js` reports 92 worlds, 0 not ok, and every
+kick-off equal to the original (`q5/worlds-*.txt`, `q5/kickcheck.txt`).
