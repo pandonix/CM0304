@@ -311,3 +311,68 @@ test('the driver: no sound without a mixer; kicks in the 2D view at the frame sh
   // one kick per frame with a kick row reached by an update (quiet ticks none here)
   assert.strictEqual(kicks, sound.slice(1, d.cursor() + 1).filter(Boolean).length);
 });
+
+// P10-SND2: the half-time and full-time whistles. 0059ceb0's records pass
+// plays a record's sounds at the 2D update that shows the tick after it
+// (made before the tick shown, of the last tick or later, +0x14 clear,
+// code 8000..0x2217, no 0x100000); nothing else plays them in the 2D view
+// (the 16 call sites of 0095b250: 00596c40 x2, 0059a880 x2, 0059ceb0 x12).
+// In a real match (new-1) the half-time record is the only one of its tick,
+// the update after it shows the next tick, and the state then has no
+// 0x100000: the whistle sounds (docs/match-sound.md §3).
+test('the driver: the half-time and full-time records\' whistle in the 2D view', () => {
+  const HALF = 433, FULL = 194;
+  // records as engine-world writes them: [id, .., tick, .., side (+0xd), .., +0x14 byte]
+  const events = [ev(10, 40, 0), ev(HALF, 100, 0), ev(HALF, 120, 0, 1), ev(FULL, 180, 0)];
+  const doc = synthetic(200, null, events);
+  const d = FD.create(doc, {});
+  const mx = recMixer(1);
+  const at = [];
+  const ss = MS.screenSound(mx, id => (id === HALF || id === FULL ? ['whistle-end', ''] : id === 10 ? ['cheer', ''] : null));
+  const pitch = ss.pitch;
+  ss.pitch = c => { const n = mx.calls.length; pitch(c); for (const k of mx.calls.slice(n)) at.push([k[0], c.tick]); };
+  d.setSound(ss);
+  d.setMode(0);
+  d.play();
+  for (let now = 1000; now < 40000 && d.cursor() < 199; now += 16) d.pacing.run(now);
+  d.pause();
+  // each at the update showing the tick after its record; the replayed one (+0x14 set) not
+  assert.deepStrictEqual(at, [['cheer', 41], ['whistle-end', 101], ['whistle-end', 181]]);
+  // one update later is too late: the record is then older than the last tick
+  const late = MS.screenSound(recMixer(1), id => (id === HALF ? ['whistle-end', ''] : null));
+  late.pitch({ tick: 102, state: 0, row: 0, records: [ev(HALF, 100, 0)] });
+  assert.strictEqual(late.mixer.calls.length, 0);
+});
+
+// P10-SND2: a sound whose table line names no file (the substitutions'
+// sounds in the game's table): 0095b250 tries to load "<sounds>/.wav"
+// (009942a0), which fails, so play returns 0 (0095bb04 -> 0095b3c9) without
+// noting the channel or the last entry; +8 is not set by it.
+test('0095b250: a sound with no file returns 0, leaves +8 clear', () => {
+  const b = fakeBackend(HAVE);
+  const mx = MS.createMixer(TABLE, b, { rng: () => 0 });
+  assert.strictEqual(mx.play('empty', true), 0);
+  assert.strictEqual(b.started.length, 0);
+  assert.strictEqual(mx.state.last, -1);
+  const ss = MS.screenSound(mx, id => (id === 27 ? ['empty', ''] : null));
+  ss.pitch({ tick: 9, state: 0, row: [0, 0, 1, 8027, 5, 0, 1], records: [ev(27, 8, 0)] });
+  assert.strictEqual(ss.state.flag8, false);
+  assert.strictEqual(b.started.length, 0);
+});
+
+test('the game\'s table: both substitution events name a sound with no file', { skip: !(fs.existsSync(CFG) && fs.existsSync(EVENTS)) && 'no copy/ data' }, () => {
+  const E = MS.parseConfig(fs.readFileSync(CFG, 'latin1'));
+  const ev2 = fs.readFileSync(EVENTS).toString('utf16le').split('\n').filter(l => l.startsWith('='));
+  const sounds = new Map(ev2.map(l => { const f = l.slice(1).split(',').map(x => x.trim()); return [Number(f[0]), f.slice(9)]; }));
+  for (const id of [27, 712]) {
+    const [a, b2] = sounds.get(id);
+    const e = E.find(x => x.id === a);
+    assert.ok(e && e.choices.length && e.choices.every(c => c.file === ''), 'event ' + id + ' A: no file');
+    assert.ok(!b2, 'event ' + id + ': no B');
+  }
+  // the whistle of the half-time and full-time records is the referee's and has a file
+  for (const id of [433, 434, 435, 194]) {
+    const e = E.find(x => x.id === sounds.get(id)[0]);
+    assert.ok(e.choices.every(c => c.type === 3 && c.file), 'event ' + id);
+  }
+});

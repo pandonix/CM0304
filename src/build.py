@@ -295,13 +295,23 @@ def full_page_data(data, assets, data_dir):
 # gets a channel: 0095b250 puts it on channel 1, which the home loop
 # holds). The ids the controller names itself and the chant file prefixes
 # are read from the exe (SOUND_ROLES; nothing of the original's is written
-# here). Each sound is compressed once into copy/sound-cache (ffmpeg): MP3
-# for single sounds (the encoder's lead-in is `delay` samples; the page
-# skips it when the decoder keeps it), FLAC for loops (exact length, so the
-# loop has no gap). Without ffmpeg, the exe or the files, the page is built
-# without sounds (a warning; the screen is silent).
+# here). Each sound is compressed once into copy/sound-cache (ffmpeg):
+# loops as FLAC (exact length, so the loop has no gap); single sounds as the
+# smallest of MP3 at the lowest bitrate of SOUND_LADDER whose waveform
+# signal-to-noise ratio against the original (decoded by ffmpeg, compared
+# sample by sample from the start) reaches SOUND_MIN_SNR dB, and FLAC
+# (lossless; also when no bitrate reaches it). The MP3 encoder's lead-in is
+# `delay` samples: ffmpeg's decoder drops it (the SNR is measured that way),
+# and the page skips it only when the browser's decoder keeps it.
+# copy/sound-cache/manifest.json notes each file's choice and SNR
+# (tools/match-oracle/sound_fidelity.js checks the files against it).
+# Without ffmpeg, the exe or the files, the page is built without sounds (a
+# warning; the screen is silent).
 SOUND_CACHE = os.path.join(ROOT, 'copy', 'sound-cache')
 MP3_DELAY = 1105        # LAME's 576 + the decoder's 529 samples
+SOUND_MIN_SNR = 20.0    # dB, every single sound (P10-SND2)
+SOUND_LADDER = {1: (40, 48, 56, 64, 80, 96, 112, 128), 2: (64, 80, 96, 112, 128, 160, 192)}
+SOUND_CHOICE_VERSION = 2   # bump to redo every choice
 # role: (string address, the instruction that pushes it), match-sound.js ROLES / CHANT
 SOUND_ROLES = {
     'kick': (0x00be8f88, 0x0059d2fd), 'chantPlayer': (0x00be8f74, 0x0059d3f4), 'chantTeam': (0x00be8f60, 0x0059d496),
@@ -350,6 +360,53 @@ def sound_table(text):
     return out
 
 
+def pcm16(path, chans, rate):
+    """A sound file as ffmpeg decodes it: 16-bit samples, interleaved."""
+    import array
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 's16le', '-acodec', 'pcm_s16le',
+                          '-ac', str(chans), '-ar', str(rate), '-'], check=True, capture_output=True).stdout
+    a = array.array('h')
+    a.frombytes(raw[:len(raw) // 2 * 2])
+    if sys.byteorder != 'little':
+        a.byteswap()
+    return a
+
+
+def snr_db(ref, got):
+    """Waveform signal-to-noise ratio in dB of got against ref, sample by
+    sample from the start over ref's length (missing samples count as 0)."""
+    import math
+    n = min(len(ref), len(got))
+    sig = sum(x * x for x in ref)
+    err = sum((x - y) * (x - y) for x, y in zip(ref[:n], got[:n])) + sum(x * x for x in ref[n:])
+    if err == 0:
+        return float('inf')
+    return 10 * math.log10(sig / err) if sig else float('-inf')
+
+
+def encode_sound(name, wav, loop, rate, chans):
+    """Compress one sound into SOUND_CACHE (see above); its manifest entry."""
+    def run(codec, dst):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav] + codec + [dst], check=True)
+    flac = os.path.join(SOUND_CACHE, name + '.flac')
+    mp3 = os.path.join(SOUND_CACHE, name + '.mp3')
+    run(['-c:a', 'flac', '-compression_level', '8'], flac)
+    pick = {'file': name + '.flac', 'codec': 'flac', 'kbps': None, 'snr': None, 'bytes': os.path.getsize(flac)}
+    if not loop:
+        ref = pcm16(wav, chans, rate)
+        for kbps in SOUND_LADDER[2 if chans > 1 else 1]:
+            run(['-c:a', 'libmp3lame', '-b:a', '%dk' % kbps], mp3)
+            snr = snr_db(ref, pcm16(mp3, chans, rate))
+            if snr >= SOUND_MIN_SNR:
+                if os.path.getsize(mp3) < pick['bytes']:
+                    pick = {'file': name + '.mp3', 'codec': 'mp3', 'kbps': kbps, 'snr': round(snr, 2), 'bytes': os.path.getsize(mp3)}
+                break
+    for p in (flac, mp3):
+        if os.path.basename(p) != pick['file'] and os.path.exists(p):
+            os.remove(p)
+    return pick
+
+
 def sound_data(data_dir, inline):
     import shutil
     import wave
@@ -381,23 +438,35 @@ def sound_data(data_dir, inline):
             if wav:
                 files[name] = (wav, loop)
     os.makedirs(SOUND_CACHE, exist_ok=True)
-    out = {}
+    man_path = os.path.join(SOUND_CACHE, 'manifest.json')
+    try:
+        manifest = json.load(open(man_path, encoding='utf-8'))
+    except (OSError, ValueError):
+        manifest = {}
+    out, new_manifest = {}, {}
     for name, (wav, loop) in sorted(files.items()):
         with wave.open(wav, 'rb') as w:
             frames, rate, chans = w.getnframes(), w.getframerate(), w.getnchannels()
-        ext, mime = ('flac', 'audio/flac') if loop else ('mp3', 'audio/mpeg')
-        dst = os.path.join(SOUND_CACHE, name + '.' + ext)
-        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(wav):
-            codec = ['-c:a', 'flac', '-compression_level', '8'] if loop else \
-                ['-c:a', 'libmp3lame', '-b:a', '64k' if chans > 1 else '40k']
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav] + codec + [dst], check=True)
-        entry = {'frames': frames, 'rate': rate, 'loop': loop, 'delay': 0 if loop else MP3_DELAY}
+        st = os.stat(wav)
+        key = [SOUND_CHOICE_VERSION, SOUND_MIN_SNR, st.st_size, int(st.st_mtime), bool(loop)]
+        m = manifest.get(name)
+        if not (m and m.get('key') == key and os.path.exists(os.path.join(SOUND_CACHE, m.get('file', '')))):
+            m = encode_sound(name, wav, loop, rate, chans)
+            m['key'] = key
+        m.update({'wav': os.path.relpath(wav, ROOT).replace(os.sep, '/'), 'rate': rate, 'channels': chans, 'loop': bool(loop)})
+        new_manifest[name] = m
+        dst = os.path.join(SOUND_CACHE, m['file'])
+        mime = 'audio/flac' if m['codec'] == 'flac' else 'audio/mpeg'
+        entry = {'frames': frames, 'rate': rate, 'loop': loop, 'delay': MP3_DELAY if m['codec'] == 'mp3' else 0}
         if inline:
             with open(dst, 'rb') as f:
                 entry['url'] = 'data:%s;base64,%s' % (mime, base64.b64encode(f.read()).decode('ascii'))
         else:
             entry['url'] = os.path.relpath(dst, HERE).replace(os.sep, '/')
         out[name] = entry
+    if new_manifest != manifest:
+        with open(man_path, 'w', encoding='utf-8') as f:
+            json.dump(new_manifest, f, indent=1, sort_keys=True)
     return {'source': 'the game\'s sound table and sounds, cm0304.exe', 'cfg': cfg, 'files': out, 'roles': roles, 'chant': chant}
 
 
