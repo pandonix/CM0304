@@ -89,3 +89,4 @@ P7-Q4 quick-result mutation, verdicts, ledger rows	tools/match-oracle/quick_muta
 copy/engine-worlds regeneration (new-2..6, 9, 10, real-match worlds)	copy/engine-worlds (not in git)	P7-Q4	continue P7-Q3: STRING-pool bytes after the start.js fix
 replay smoothing (smoothFrame, runReplay rpl.prev)	src/ui/frame-driver.js	P8-V	draw replay frames between ticks as 0059d9f0 does for every update (live and replay)
 renderer pitch from the driver recording; replay frames smoothed	src/ui/match-screen.js (2D pitch create, zones pitch, drawPitchFrame replay branch)	P8-V	the stadium length/width from driver.recording when the page passes none (play page); replay frames through smoothFrame
+D4 _CIpow hook: negative base with integer exponent	tools/match-oracle/groups_p3p.py (ci_pow, handled, install entry hook)	P9-D5	the hook models x < 0 with an integer y as the DLL does (|x| ** y, negated for odd y); x > 0 unchanged

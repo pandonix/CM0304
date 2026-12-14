@@ -340,8 +340,12 @@
     if (c630 === 0 && L > 10) {
       const age = m.i32(p + 0x384);
       const n = ((age > 0x13 ? 0x13 : age) - 9) | 0;
-      if (n < 0) throw new Error(`post-match: _CIpow(${n}, 3) (age ${age}) is outside the modelled path`);
-      const f = Mv.ftol(PW.ciPow(n, A.f64(m, THREE)) * A.f64(m, HALF));
+      // 008fd100: _CIpow(n, y), y the double 3.0 at 00adb608. For n < 0
+      // (age under 9) msvcr71 takes its negative-base branch (7c34426b): y
+      // is an integer, so it runs the same x87 steps on |n| and, y being
+      // odd, flips the sign (7c34411f). Real PC (D5): -(|n| ** 3).
+      const y = A.f64(m, THREE);
+      const f = Mv.ftol((n < 0 ? -PW.ciPow(-n, y) : PW.ciPow(n, y)) * A.f64(m, HALF));
       const b = m.i8(p + 0x833);
       if (b >= 0) {
         const scale = { 1: 12, 2: 11, 3: 10, 4: 8, 5: 10 }[b];

@@ -23,9 +23,17 @@ What msvcr71 7.10.3052 _CIpow does (read from the DLL, export 7c34406f):
         f2xm1              e = 2 ** d - 1           (not subject to PC)
         fld1 / faddp       s = 1 + e                (PC: rounded to 53 bits)
         fscale             s * 2 ** r               (exact here)
-    then an exponent check that leaves st0 alone. x = 0, x < 0, x or y
-    infinite / NaN / denormal, and y = 0 go to other branches that do not
-    use the transcendental instructions; the oracle leaves those to the DLL.
+    then an exponent check that leaves st0 alone. x = 0, x or y infinite /
+    NaN / denormal, and y = 0 go to other branches that do not use the
+    transcendental instructions; the oracle leaves those to the DLL.
+  * x < 0 (P9-D5): 7c34426b copies y and asks 7c344290 whether it is an
+    integer (frndint, compare) and, if so, whether y * 0.5 is too (even).
+    A non-integer y leaves for the domain-error branch (left to the DLL).
+    An integer y negates x (fchs, exact) and runs the same fyl2x ..
+    fscale sequence (7c344118, 7c345813) on |x|, then fchs again when y
+    is odd (7c34411f). So the result is +-(|x| ** y) with the same model;
+    the hook covers it (ci_pow_signed). 008fc320 reaches it with
+    x = age - 9 < 0 and y = 3.0.
 
 What Unicorn does wrong: QEMU works fyl2x out as a double expression
 (log(x) / log(2) * y) and f2xm1 as exp2(d) - 1 with the host libm, so t
@@ -126,6 +134,18 @@ def ci_pow(x, y):
     return math.ldexp(float(s), r)
 
 
+def ci_pow_signed(x, y):
+    """ci_pow, plus x < 0 with an integer y as the DLL's 7c34426b branch
+    computes it: |x| ** y, negated when y is odd. None where not modelled."""
+    if math.isfinite(x) and x < 0 and math.isfinite(y) and y == math.floor(y):
+        v = ci_pow(-x, y)
+        if v is None:
+            return None
+        odd = abs(y) < 2.0 ** 53 and int(y) % 2 == 1
+        return -v if odd else v
+    return ci_pow(x, y)
+
+
 # -- the oracle hook ---------------------------------------------------------------
 
 def _st(uc, i):
@@ -162,7 +182,7 @@ def install(uc):
     def entry(uc, addr, size, _):
         _, y = _st(uc, 0)
         _, x = _st(uc, 1)
-        v = ci_pow(x, y) if x == x and y == y else None
+        v = ci_pow_signed(x, y) if x == x and y == y else None
         if v is not None:
             pending[uc.reg_read(UC_X86_REG_ESP)] = v
 
