@@ -73,9 +73,15 @@
   // opts.inMatch, opts.subsLeft, opts.kickoff (points for slotsFromFrame:
   // [{ d along from own goal, a across from the left }] for players 1..10),
   // opts.used (ids already substituted earlier: not selectable).
+  // P6-S: opts.rules (a subRules edit over the held team state) with
+  // opts.indexOf(id) -> squad index: the list is the squad in index order,
+  // the men on the pitch are those with a role, and every drag in the match
+  // goes through the original's rules.
   function create(team, opts) {
     opts = opts || {};
     const inMatch = !!opts.inMatch;
+    const rules = inMatch && opts.rules ? opts.rules : null;
+    const ix = id => (rules ? opts.indexOf(id) : -1);
     const starters = team.players.slice(0, 11);
     const bench = team.bench.slice();
     const rows = starters.concat(bench).map((p, k) => ({
@@ -86,7 +92,10 @@
     // pitch places of the eleven: id -> slot
     const place = {};
     let slots = null;
-    if (opts.slots) slots = starters.map(p => opts.slots[p.id] || null);
+    // with the rules the men with a role are on the pitch (the original's
+    // list keeps a row for every squad member)
+    const eleven = rules ? starters.concat(bench).filter(p => rules.onPitch(ix(p.id))) : starters;
+    if (opts.slots) slots = eleven.map(p => opts.slots[p.id] || null);
     else if (opts.kickoff && opts.kickoff.length === 10) { const s = slotsFromFrame(opts.kickoff); if (s) slots = [GK].concat(s); }
     if (slots && slots.some(s => !s)) {
       // a player the kept places do not know (a change the engine has not
@@ -97,7 +106,7 @@
       slots = slots.map((s, k) => s || (k === 0 && !used.has(key(GK)) ? GK : free.find(f => f.row !== -1 && !used.has(key(f)) && used.add(key(f)))) || null);
     }
     if (!slots || slots.some(s => !s)) slots = DEFAULT_442;
-    starters.forEach((p, k) => { place[p.id] = Object.assign({}, slots[k]); });
+    eleven.forEach((p, k) => { if (slots[k]) place[p.id] = Object.assign({}, slots[k]); });
 
     const st = {
       rows, place, tacticName: opts.tacticName || '', instructions: Object.assign({}, opts.instructions || {}),
@@ -105,11 +114,27 @@
     };
     const history = [];
     const snapshot = () => JSON.stringify({ rows: st.rows, place: st.place, tacticName: st.tacticName, instructions: st.instructions,
-      setPieces: st.setPieces, subs: st.subs, swaps: st.swaps, moved: st.moved });
-    const initial = snapshot();
+      setPieces: st.setPieces, subs: st.subs, swaps: st.swaps, moved: st.moved, rules: rules ? rules.snapshot() : null });
+    let initial = snapshot();
     const push = () => history.push(snapshot());
     const row = id => st.rows.find(r => r.id === id);
-    const subsLeft = () => (opts.subsLeft == null ? 3 : opts.subsLeft) - st.subs.length;
+    const subsLeft = () => (rules ? rules.subsLeft() : (opts.subsLeft == null ? 3 : opts.subsLeft) - st.subs.length);
+    // the list rows from the rules: sent off, injured, replaced, came on
+    function syncRows() {
+      if (!rules) return;
+      for (const r of st.rows) {
+        const q = rules.status(ix(r.id));
+        if (!q) continue;
+        const thisEdit = rules.state.entries;
+        const i = ix(r.id);
+        r.sentOff = q.sentOff; r.injured = q.injured; r.cameOn = q.cameOn;
+        r.status = thisEdit.some(e => e.off === i) ? 'off' : thisEdit.some(e => e.on === i) ? 'on'
+          : q.onPitch ? 'starter' : q.sentOff ? 'sent' : q.replaced ? 'used' : 'bench';
+        r.unavailable = q.sentOff || r.status === 'used' || (q.injured && !q.onPitch);
+      }
+    }
+    syncRows();
+    initial = snapshot();
 
     // the eleven on the pitch now (ids, in list order of their places)
     function onPitch() { return Object.keys(st.place); }
@@ -118,6 +143,7 @@
     function drop(aId, bId) {
       const a = row(aId), b = row(bId);
       if (!a || !b || a === b) return { ok: false, why: 'same' };
+      if (rules) return ruleDrop(a, b);
       const aOn = !!st.place[aId], bOn = !!st.place[bId];
       if (aOn && bOn) {            // two on the pitch: swap places
         push();
@@ -148,6 +174,37 @@
       on.starter = true; off.starter = false; on.status = 'starter'; off.status = 'bench';
       st.subs.push({ off: off.id, on: on.id, lineup: true });
       return { ok: true, kind: 'lineup' };
+    }
+    // P6-S: a drag in the match through the original's substitute (008f33e0)
+    function ruleDrop(a, b) {
+      const ia = ix(a.id), ib = ix(b.id);
+      const offId = rules.onPitch(ia) ? a.id : b.id, onId = offId === a.id ? b.id : a.id;
+      push();
+      const res = rules.substitute(ia, ib);
+      if (!res.ok) { history.pop(); return { ok: false, why: res.why, message: res.message || null }; }
+      if (res.kind === 'swap') {
+        const t = st.place[a.id]; st.place[a.id] = st.place[b.id]; st.place[b.id] = t;
+        st.swaps++;
+      } else {
+        st.place[onId] = st.place[offId]; delete st.place[offId];
+        st.subs = rules.commands();
+      }
+      syncRows();
+      return { ok: true, kind: res.kind === 'swap' ? 'swap' : 'substitution', message: res.message || null };
+    }
+    // P6-S: 005bdc60's checks when the screen is left in the match. A man
+    // taken off with nobody for him leaves the pitch here.
+    function confirmCheck() {
+      if (!rules) return { ok: true, takenOff: [] };
+      const r = rules.confirm();
+      if (r.block) return r;
+      for (const i of r.takenOff) {
+        const rw = st.rows.find(x => ix(x.id) === i);
+        if (rw) delete st.place[rw.id];
+      }
+      st.subs = rules.commands();
+      syncRows();
+      return r;
     }
     function occupant(slot) { return Object.keys(st.place).find(id => st.place[id].col === slot.col && st.place[id].row === slot.row) || null; }
     // A dot dropped on a slot: an empty slot takes it; another player's
@@ -193,6 +250,7 @@
       Object.assign(st.place, s.place);
       st.tacticName = s.tacticName; st.instructions = s.instructions; st.setPieces = s.setPieces;
       st.subs = s.subs; st.swaps = s.swaps; st.moved = s.moved;
+      if (rules && s.rules) { rules.restore(s.rules); syncRows(); }
       return true;
     }
     const modified = () => snapshot() !== initial;
@@ -201,7 +259,8 @@
       const out = [];
       if (!modified()) return out;
       const was = JSON.parse(initial);
-      if (inMatch) st.subs.forEach(s => out.push({ type: 'substitution', team: side, off: s.off, on: s.on }));
+      if (rules) { const cmds = rules.commands(); if (cmds.length) out.push({ type: 'subList', team: side, commands: cmds }); }
+      else if (inMatch) st.subs.forEach(s => out.push({ type: 'substitution', team: side, off: s.off, on: s.on }));
       else if (st.subs.length) out.push({ type: 'lineup', team: side, starters: st.rows.filter(r => st.place[r.id]).map(r => r.id),
         bench: st.rows.filter(r => !st.place[r.id]).map(r => r.id) });
       if (JSON.stringify(was.place) !== JSON.stringify(st.place) && (st.swaps || st.moved))
@@ -210,11 +269,165 @@
         out.push({ type: 'tactics', team: side, instructions: Object.assign({}, st.instructions), setPieces: Object.assign({}, st.setPieces) });
       return out;
     }
-    return { state: st, row, onPitch, drop, move, quickLoad, setInstruction, undo, modified, changes, subsLeft, occupant,
-      canUndo: () => history.length > 0, inMatch };
+    // back to how the screen opened (Cancel in the match, P6-S)
+    function reset() {
+      if (!history.length) return false;
+      history.length = 1;
+      return undo();
+    }
+    return { state: st, row, onPitch, drop, move, quickLoad, setInstruction, undo, reset, modified, changes, subsLeft, occupant,
+      confirmCheck, rules, canUndo: () => history.length > 0, inMatch };
   }
 
-  const api = { create, formationSlots, slotsFromFrame, COLS, ROWS, GK, DEFAULT_442 };
+  // ---------------------------------------------------------------------------
+  // P6-S: the original's substitution rules on the in-match tactics screen
+  // (TACTICS_DETAILS, 4.1.5; docs/substitutions.md). Works on squad indexes
+  // (the change records' index, MATCH_TEAM +0x4cc, and the MATCH_STATS line
+  // of the same number). `ts` is the held team state (match-commands.js
+  // teamState: players with role, minutes offMin / onMin / injuredMin /
+  // redMin, subsLeft (+0xd48), gkSubs (+0xd49), squadSize (+0x564),
+  // linesOff, roles[].position).
+  //   substitute(a, b)  008f33e0: a dragged onto b
+  //   allowed()         008f1a80: one more ordinary substitution
+  //   confirm()         005bdc60's checks before "Return to match?"
+  //   commands()        the sub list as 005c02b0 walks it (kinds 4 and 6)
+  // Messages: play-text.js ids of the original's strings (the .ltf text by
+  // its number, LTF_IDS); the boxes with a person (the assistant manager's
+  // name, TACTICS_DETAILS +8) use the variant without one.
+  const MSG = {
+    title: 'sub_title', noMore: 'sub_no_more', outfield: 'sub_outfield',
+    noKeeperTitle: 'no_keeper_title', noKeeper: 'no_keeper', injuredTitle: 'injured_title', injured: 'injured',
+  };
+  const b8 = v => ((v & 0xff) << 24) >> 24;   // the screen's char arithmetic
+
+  function subRules(ts, opts) {
+    opts = opts || {};
+    const N = 23;
+    const by = new Array(N).fill(null);
+    for (const p of ts.players) if (p.index >= 0 && p.index < N) by[p.index] = p;
+    const exists = i => i >= 0 && i < N && !!by[i];
+    const s = {
+      role: by.map(p => (p ? p.role : -1)),                 // TS_PLAYER +0x2a
+      pos: (ts.roles || []).map(r => r.position),            // the edited TACTICS slots' position words
+      entries: Array.from({ length: 11 }, () => ({ on: -1, off: -1 })),  // TACTICS_DETAILS +0x4dc / +0x4dd
+      gk: b8(ts.gkSubs | 0),                                  // +0x20
+    };
+    const subsLeft = b8(ts.subsLeft | 0), base = 0;          // +0x1f; +0x530 (only ever 0: 005c0c71, 0095c966)
+    const keeperOf = i => (opts.isKeeper ? !!opts.isKeeper(i) : !!(by[i] && by[i].keeper));  // TS_PLAYER +0x14 bit 0
+    const onPitch = i => exists(i) && s.role[i] >= 0;                       // 008f17e0
+    const sentOff = i => exists(i) && by[i].redMin !== 0;                   // 008f2590
+    const injured = i => exists(i) && by[i].injuredMin !== 0;               // 008f24e0
+    const offIn = i => s.entries.findIndex(e => e.off === i);                // 008f1af0
+    const freeEntry = () => s.entries.findIndex(e => e.on === -1 && e.off === -1);  // 008f1410
+    const editSubs = () => s.entries.filter(e => e.on >= 0 && e.off >= 0).length;  // 008f1480
+    // 008f1450: squad members with a person (the team's +0x564 of them)
+    const squad = () => (ts.squadSize != null ? ts.squadSize : ts.players.filter(p => p.index >= 0 && p.index < N).length);
+    // 008f1a00: subs in this edit + the lines with a replaced minute (+0x1d)
+    const used = () => b8(base + editSubs() + (ts.linesOff | 0));
+    function allowed() {                                                    // 008f1a80
+      if (opts.noSubs) return false;                                        // +0x1e
+      if (!(used() < squad() - 11)) return false;
+      return editSubs() < subsLeft;
+    }
+    // 008f33e0. Returns { ok, kind: 'swap' | 'sub', message } (message: a
+    // key of MSG, shown in a one-button box titled MSG.title).
+    function substitute(a, b) {
+      if (!(a >= 0 && a < N && b >= 0 && b < N)) return { ok: false, why: 'index' };
+      if (a === b) return { ok: false, why: 'same' };
+      if (sentOff(a) || sentOff(b)) return { ok: false, why: 'sent_off' };
+      if (injured(a) && s.role[a] < 0) return { ok: false, why: 'injured' };
+      if (injured(b) && s.role[b] < 0) return { ok: false, why: 'injured' };
+      const onA = onPitch(a), onB = onPitch(b);
+      if (onA && onB) {                       // 008f1be0 -> 008c14d0: the two role slots change contents
+        const ra = s.role[a], rb = s.role[b];
+        const t = s.pos[ra]; s.pos[ra] = s.pos[rb]; s.pos[rb] = t;
+        return { ok: true, kind: 'swap' };
+      }
+      if (!onA && !onB) return { ok: false, why: 'bench' };
+      const off = onA ? a : b, on = onA ? b : a;
+      if (offIn(on) >= 0) return { ok: false, why: 'taken_off' };
+      if (sentOff(on)) return { ok: false, why: 'sent_off' };
+      if (exists(on) && by[on].offMin !== 0) return { ok: false, why: 'replaced' };   // 008f2630
+      let message = null;
+      if (!allowed()) {
+        if (s.gk < 1) return { ok: false, why: 'no_subs', message: 'noMore' };
+        // the box is shown and the substitution is still made (008f36cf
+        // falls through to 008f36ee): the original's own behaviour
+        if (!keeperOf(on)) message = 'outfield';
+      }
+      const rOff = s.role[off], rOn = s.role[on];
+      s.role[off] = rOn; s.role[on] = rOff;
+      // 008f1900: the man going off came on in this edit: his entry goes,
+      // the man he replaced is the one replaced now
+      let was = -1;
+      for (const e of s.entries) if (e.on === off) { was = e.off; e.on = -1; e.off = -1; }
+      const k = freeEntry();
+      if (k < 0) return { ok: false, why: 'full' };
+      s.entries[k].on = on; s.entries[k].off = was >= 0 ? was : off;
+      if (s.gk > 0 && keeperOf(on)) s.gk = b8(s.gk - 1);
+      return { ok: true, kind: 'sub', message };
+    }
+    // 008f2a80 / 008f2720: the holder of the first slot whose position has
+    // the keeper bit, through this edit's chain of men taken off
+    function keeper() {
+      const r = s.pos.findIndex(v => (v & 1) !== 0);
+      if (r < 0) return -1;
+      let h = s.role.findIndex(v => v === r);
+      if (h < 0) return -1;
+      for (let e = offIn(h), n = 0; e >= 0 && n < 12; n++) {
+        h = s.entries[e].on;
+        if (h < 0) return -1;
+        e = offIn(h);
+      }
+      return h;
+    }
+    const hasKeeper = () => { const h = keeper(); return h >= 0 && !injured(h); };
+    // 008f3950: every injured man (+0x20) was replaced (+0x1d) or is taken off in this edit
+    const injuredDealtWith = () => by.every((p, i) => !p || !injured(i) || p.offMin !== 0 || offIn(i) >= 0);
+    // 005bdc60 (in the match): the goalkeeper box, the injured players box
+    // (only while one more substitution is allowed), else the injured men
+    // still on are taken off with nobody for them (kind 6). Returns
+    // { block: { title, text } } (the screen stays) or { ok, takenOff: [...] }.
+    function confirm() {
+      if (!hasKeeper()) return { block: { title: MSG.noKeeperTitle, text: MSG.noKeeper, why: 'no_keeper' } };
+      if (!injuredDealtWith() && allowed()) return { block: { title: MSG.injuredTitle, text: MSG.injured, why: 'injured' } };
+      const takenOff = [];
+      for (let i = 0; i < N; i++) {
+        if (!injured(i)) continue;
+        if (by[i].offMin !== 0 || offIn(i) >= 0) continue;                   // 008f2ac0
+        if (s.role[i] < 0) continue;                                          // 008f38b0
+        const k = freeEntry();
+        if (k < 0) continue;
+        s.entries[k].on = -1; s.entries[k].off = i;
+        takenOff.push(i);
+      }
+      return { ok: true, takenOff };
+    }
+    // 005c02b0: entries in list order; with a man on a substitution, with
+    // none a man taken off
+    function commands() {
+      const out = [];
+      for (const e of s.entries) {
+        if (e.off < 0) continue;
+        if (e.on >= 0) out.push({ kind: 'sub', off: e.off, on: e.on });
+        else out.push({ kind: 'takeOff', player: e.off });
+      }
+      return out;
+    }
+    const snapshot = () => JSON.stringify(s);
+    const restore = j => { const o = JSON.parse(j); s.role = o.role; s.pos = o.pos; s.entries = o.entries; s.gk = o.gk; };
+    // what the list shows for a squad index
+    function status(i) {
+      if (!exists(i)) return null;
+      const p = by[i];
+      return { onPitch: onPitch(i), sentOff: p.redMin !== 0, injured: p.injuredMin !== 0, replaced: p.offMin !== 0 || offIn(i) >= 0,
+        cameOn: p.onMin !== 0 || s.entries.some(e => e.on === i), takenOff: offIn(i) >= 0 && s.entries[offIn(i)].on < 0 };
+    }
+    return { state: s, MSG, substitute, allowed, confirm, commands, keeper, hasKeeper, injuredDealtWith, status, snapshot, restore,
+      editSubs, subsLeft: () => subsLeft - editSubs(), onPitch, exists };
+  }
+
+  const api = { create, formationSlots, slotsFromFrame, subRules, SUB_MSG: MSG, COLS, ROWS, GK, DEFAULT_442 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTacticsModel = api;
 })(this);

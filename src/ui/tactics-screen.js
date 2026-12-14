@@ -221,6 +221,10 @@
         const c3 = cell(3);
         const p = team.squad ? team.squad.find(q => q.id === r.id) : null;
         if (p && p.captain && on) { const cp = el('span', 'cm-tac-capt', c3, 'Capt'); cp.style.fontSize = fonts.small + 'px'; }
+        // P6-S: our own markers (the original's look is not checked yet)
+        if (r.sentOff) { const k = el('span', 'cm-tac-mark red', c3, '■'); k.title = t('mark_red'); k.style.color = 'rgb(230,30,30)'; }
+        else if (r.injured) { const k = el('span', 'cm-tac-mark inj', c3, '✚'); k.title = t('mark_injured'); k.style.color = 'rgb(230,30,30)'; }
+        if (r.status) e.dataset.status = r.status;
         const c4 = cell(4, 'num');
         c4.textContent = p && p.rating != null ? String(Math.round(p.rating)) : '';
         c4.style.fontSize = fonts.control + 'px';
@@ -264,8 +268,12 @@
     }
     function dropRows(a, b) {
       const res = model.drop(a, b);
-      if (!res.ok) { flash(res.why === 'no_subs' ? t('no_subs_left') : ''); return; }
+      // P6-S: the original's box (008f33e0: "Substitution" with one button);
+      // a refusal without a box is silent, as in the original
+      const box = () => res.message && notice(t(M.SUB_MSG.title), t(M.SUB_MSG[res.message]));
+      if (!res.ok) { if (res.message) box(); else if (!model.rules) flash(res.why === 'no_subs' ? t('no_subs_left') : ''); return; }
       drawList(); drawRight(); refresh();
+      box();
     }
 
     // ------------------------------------------------------- right half ---
@@ -492,15 +500,48 @@
       yes.focus();
     }
     function closeDialog() { if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; } }
+    // P6-S: a box with one button (the original's message boxes of the
+    // tactics screen, 009b9280 with 'NONE'); "\n" in the .ltf text breaks lines
+    function notice(title, text, onOk) {
+      closeDialog();
+      const d = el('div', 'cm-dialog cm-tac-dialog cm-tac-notice', root_);
+      d.setAttribute('role', 'alertdialog');
+      SK.slice9(d, 'boxes/plain');
+      const h = el('h2', null, d, title);
+      h.id = 'cm-tac-dlg-title';
+      d.setAttribute('aria-labelledby', h.id);
+      h.style.color = rgb(selc);
+      String(text).split(/\\n|\n/).forEach(s => { const p = el('p', 'cm-tac-dlg-text', d, s); p.style.fontSize = fonts.control + 'px'; if (!s) p.style.minHeight = '0.6em'; });
+      const bs = el('div', 'cm-tac-dlg-btns', d);
+      const holder = el('div', 'cm-dlg-btn', bs);
+      const ok = skinButton(holder, { x: 0, y: 0, w: measure(t('ok'), fonts.control) + 32, h: 22 }, t('ok'), () => { closeDialog(); if (onOk) onOk(); });
+      ui.dialog = d;
+      ok.focus();
+    }
+    // P6-S: leaving the screen in the match runs the original's checks
+    // (005bdc60): the goalkeeper box, the injured players box; men still
+    // injured with no substitution left are taken off. Returns false when
+    // the screen stays.
+    function leaveChecks() {
+      if (!model.rules) return true;
+      const r = model.confirmCheck();
+      if (r.block) { notice(t(r.block.title), t(r.block.text)); return false; }
+      if (r.takenOff.length) { drawList(); drawRight(); refresh(); }
+      return true;
+    }
 
     function action(id) {
       closeMenu();
       if (id === 'uchc') { if (model.undo()) { drawList(); drawRight(); refresh(); } return; }
       if (id === 'cchc') {
-        if (!model.modified()) return finish(false);
-        return dialog(t('Cancel Changes?'), [t('Do you want to discard all your changes?')], () => finish(false));
+        // in the match the edit is dropped and the screen is left as any
+        // way out of it is (the checks below)
+        const back = () => { if (model.rules) { model.reset(); drawList(); drawRight(); refresh(); if (!leaveChecks()) return; if (model.modified()) return finish(true); } finish(false); };
+        if (!model.modified()) return back();
+        return dialog(t('Cancel Changes?'), [t('Do you want to discard all your changes?')], back);
       }
       if (id === 'cocc') {
+        if (!ro && !leaveChecks()) return;
         if (ro || !model.modified()) return finish(false);
         return dialog(t('Return to match?'), [t('You have made tactical changes.'), t('Do you want to keep these changes and return to the match?')], () => finish(true));
       }
@@ -521,7 +562,8 @@
     }
     function refresh() {
       const name = model.state.tacticName;
-      ui.subtitle.textContent = (name ? t(name) : '') + (model.modified() ? ' [' + t('Modified') + ']' : '');
+      ui.subtitle.textContent = (name ? t(name) : '') + (model.modified() ? ' [' + t('Modified') + ']' : '')
+        + (model.rules ? '  ' + t('subs_left', { n: Math.max(0, model.subsLeft()) }) : '');
       if (ui.foot.uchc) ui.foot.uchc.setEnabled(model.canUndo());
       if (ui.posnBtn) ui.posnBtn.setEnabled(ui.view !== 'posn');
     }

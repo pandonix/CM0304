@@ -133,6 +133,7 @@
       });
       root.cmMatch = { screen, driver };
       if (mock) note(t('mock_mode'));
+      if (humanEngine(side)) watchForced();
       // before kick-off: the team's tactics screen over the paused match
       // (once: after a pre-match rebuild the match is ready to start)
       if (!nm || !nm.prematchDone) openTactics(side, false);
@@ -142,7 +143,7 @@
       : driver.teams[s].players.concat(driver.teams[s].bench).find(p => p.id === id);
 
     function tacticsClicked(s, btn) {
-      if (tac) return;
+      if (tac || busy) return;
       if (waiting) { cancelWaiting(); return; }
       const st = driver.state;
       if (s !== side || st.finished || !st.running) {
@@ -233,18 +234,45 @@
       waiting = null;
     }
 
-    function openTactics(s, inMatch) {
+    // P6-S: the screen of the human side in the match works on the engine's
+    // state at the stop it is held at (the original's TACTICS_DETAILS is
+    // filled from the MATCH there: 005c0ad0). Opened while the match is
+    // paused, the engine is held at the next stop first.
+    function openTactics(s, inMatch, how) {
+      if (inMatch && s === side && humanEngine(s) && !driver.commands.held && !driver.state.finished && !(how && how.noHold)) {
+        busy = true;
+        nextStopFrom(driver.cursor()).then(stop => {
+          if (!stop) return null;
+          return driver.commands.hold(s, stop[0]);
+        }).catch(e => console.warn('[play] engine hold failed: ' + (e && e.message || e)))
+          .then(() => { busy = false; openTactics(s, inMatch, Object.assign({}, how, { noHold: true })); });
+        return;
+      }
       const pg = page[s], tm = driver.teams[s];
-      const team = { name: tm.name, short: tm.short, fg: tm.fg, bg: tm.bg, squad: tm.squad || tm.players.concat(tm.bench),
-        players: pg.onPitch.map(id => person(s, id)).filter(Boolean),
-        bench: pg.bench.map(id => person(s, id)).filter(Boolean) };
+      const held = inMatch && s === side && driver.commands && driver.commands.held && driver.commands.held.side === s ? driver.commands.held.state : null;
+      let team, rules = null, indexOf = null;
+      if (held) {
+        // the list: the squad in squad-index order (the original keeps a
+        // row for every member), the eleven of the kick-off first
+        const squad = tm.squad || tm.players.concat(tm.bench);
+        const pOf = q => squad.find(x => x.uid === q.uid) || null;
+        const order = held.players.slice().sort((a, b) => a.index - b.index).map(q => pOf(q)).filter(Boolean);
+        team = { name: tm.name, short: tm.short, fg: tm.fg, bg: tm.bg, squad, players: order.slice(0, 11), bench: order.slice(11) };
+        const idx = new Map(held.players.map(q => [pOf(q) && pOf(q).id, q.index]));
+        indexOf = id => (idx.has(id) ? idx.get(id) : -1);
+        rules = root.CMTacticsModel.subRules(held);
+      } else {
+        team = { name: tm.name, short: tm.short, fg: tm.fg, bg: tm.bg, squad: tm.squad || tm.players.concat(tm.bench),
+          players: pg.onPitch.map(id => person(s, id)).filter(Boolean),
+          bench: pg.bench.map(id => person(s, id)).filter(Boolean) };
+      }
       const model = root.CMTacticsModel.create(team, {
         inMatch, subsLeft: 3 - pg.subs, used: pg.off.slice(), tacticName: pg.tacticName,
-        slots: pg.slots, instructions: pg.instructions, setPieces: pg.setPieces,
+        slots: pg.slots, instructions: pg.instructions, setPieces: pg.setPieces, rules, indexOf,
       });
       const stage = app.querySelector('.cm-stage');
       tac = root.CMTacticsScreen.open({
-        stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: s !== side,
+        stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: s !== side, forced: !!(how && how.forced),
         onClose: (changes, keep) => {
           tac = null;
           if (keep) commit(s, model, changes);
@@ -304,6 +332,17 @@
           pg.off.push(ch.off); pg.subs++;
         }
         if (ch.type === 'lineup' && r.ok) { pg.onPitch = ch.starters.slice(); pg.bench = ch.bench.slice(); }
+        if (ch.type === 'subList' && r.ok) {
+          // the page's own lists follow (the engine's state is what the next screen reads)
+          const st0 = held.state, idOf = i => { const q = st0.players.find(x => x.index === i); const p = q && (driver.teams[s].squad || []).find(x => x.uid === q.uid); return p ? p.id : null; };
+          for (const c of ch.commands) {
+            const off = idOf(c.kind === 'sub' ? c.off : c.player), on = c.kind === 'sub' ? idOf(c.on) : null;
+            const i = pg.onPitch.indexOf(off);
+            if (on) { if (i >= 0) pg.onPitch[i] = on; pg.bench = pg.bench.filter(id => id !== on); pg.subs++; }
+            else if (i >= 0) pg.onPitch.splice(i, 1);
+            pg.off.push(off);
+          }
+        }
       }
       // pitch places and instructions as the screen left them (kept on the
       // page also when the engine has not taken them yet)
@@ -324,6 +363,31 @@
       }
       screen.update();
     }
+
+    // P6-S: a stop where one of the human side's men is down or sent off
+    // opens the screen by itself (005ad190; commands.js opensItself): the
+    // match halts there and the engine is held at the stop.
+    let busy = false, forcedFrom = 0;
+    function watchForced() {
+      const poll = () => {
+        if (!driver || !screen) return;
+        if (!tac && !busy && !waiting && driver.state.running && !driver.state.finished) {
+          const cur = driver.cursor();
+          const stop = driver.commands.stops().find(x => x[0] >= forcedFrom && root.CMCommands.opensItself(x, side));
+          if (stop && cur > stop[0]) forcedFrom = cur;
+          else if (stop && cur >= stop[0] - 48) {
+            forcedFrom = stop[0] + 1;
+            driver.pause();
+            busy = true;
+            driver.commands.hold(side, stop[0]).then(() => { busy = false; api.forced.push(stop[1]); openTactics(side, true, { forced: true, noHold: true }); },
+              e => { busy = false; console.warn('[play] engine hold failed: ' + (e && e.message || e)); });
+          }
+        }
+        root.requestAnimationFrame(poll);
+      };
+      root.requestAnimationFrame(poll);
+    }
+    api.forced = [];
 
     // a short line over the news ticker
     function note(text) {

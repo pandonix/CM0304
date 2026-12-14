@@ -68,15 +68,37 @@
   const manager = (m, mt, side) => m.u32(team(m, mt, side) + 0x444);
 
   // ---- reading the state the tactics screen shows ------------------------------------
+  // P6-S: the tactics screen's substitution rules (008f33e0, 008f1a80,
+  // 005bdc60; docs/substitutions.md) read the side's MATCH_STATS lines
+  // (MATCH +0x90, team record +0x5a0 + 0x688 * side, lines +0xc8 + 0x40 * i,
+  // as many as the byte +8) and, per line, the minutes +0x1d (replaced),
+  // +0x1f (came on), +0x20 (injured and unable to go on), +0x21 (sent off).
+  function statsLines(m, mt, side) {
+    const ts = (m.u32(mt + 0x90) + 0x5a0 + 0x688 * side) >>> 0;
+    const out = [];
+    for (let k = 0; k < m.u8(ts + 8); k++) {
+      const L = (ts + 0xc8 + 0x40 * k) >>> 0;
+      out.push({ line: L, off: m.u8(L + 0x1d), on: m.u8(L + 0x1f), injured: m.u8(L + 0x20), red: m.u8(L + 0x21) });
+    }
+    return out;
+  }
+
   function teamState(m, mt, side) {
     const t = team(m, mt, side), g = manager(m, mt, side);
     const n = m.u8(t + 0x528);
     const players = [];
+    const lines = statsLines(m, mt, side);
     for (let i = 0; i < n; i++) {
       const p = m.u32(t + 0x4cc + 4 * i);
       if (!p) continue;
       const status = m.u8(p + 0x8a6);
+      const L = m.u32(p + 0xc60), ln = lines[i];
       players.push({
+        // P6-S: the stats line of squad index i (the screen reads line i;
+        // statsLine says whether that is the player's own +0xc60) and its minutes
+        statsLine: !!ln && ln.line === L,
+        offMin: L ? m.u8(L + 0x1d) : 0, onMin: L ? m.u8(L + 0x1f) : 0, injuredMin: L ? m.u8(L + 0x20) : 0, redMin: L ? m.u8(L + 0x21) : 0,
+        keeper: (m.u16(p + 0x882) & 1) !== 0,
         index: i,                               // the record's squad index (team +0x4cc)
         uid: m.i32(p + 0xc), shirt: m.i32(p + 0x82c),
         slot: i8(m.u8(p + 0x830)), role: i8(m.u8(p + 0x831)), status,
@@ -101,6 +123,11 @@
     return {
       side, human: (m.u8(g + 0x878) & 1) !== 0,
       subsLeft: m.u8(g + 0xd48),
+      // P6-S: the screen takes +0xd48 and +0xd49 as signed bytes (005c0ad0
+      // writes them, 005bedb0 reads them into TACTICS_DETAILS +0x1f / +0x20)
+      gkSubs: m.u8(g + 0xd49), squadSize: m.i8(t + 0x564),
+      linesOff: lines.filter(x => x.off !== 0).length,
+      rule: m.i8(mt + 0x30),
       captainId: m.i32(g + ROLES + 0x64),
       players, instructions, teamWord: w32, teamWord64: [m.u32(g + TACTICS + TEAM64), m.u32(g + TACTICS + TEAM64 + 4)], roles,
     };
@@ -388,7 +415,7 @@
       flag: type === 1 ? ((~f >>> 17) & 1) : 0, haltsWaiting: type === 1 || type === 5 || type === 2 };
   }
 
-  const api = { TEAM_INSTRUCTIONS, PLAYER_RUNS, SIZE, CommandError, teamState, buildRecords, writeRecord, appendLive,
+  const api = { TEAM_INSTRUCTIONS, PLAYER_RUNS, SIZE, CommandError, teamState, statsLines, buildRecords, writeRecord, appendLive,
     dropFrom, packRecords, listRecords, stopAfterStep, personIdOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMMatchCommands = api;

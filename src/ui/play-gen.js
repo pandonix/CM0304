@@ -94,7 +94,15 @@ function main() {
     };
     Object.values(trees).forEach(walk);
     stock.forEach(s => keys.add(s));
-    lang = TX.parseLtf(readText(ltf), [...keys]);
+    const text = readText(ltf);
+    lang = TX.parseLtf(text, [...keys]);
+    // P6-S: strings named by their .ltf number (play-text.js LTF_IDS): the
+    // exe's English keys of these messages are not kept in the repository
+    const ids = new Set(Object.values(PT.LTF_IDS || {}).map(Number));
+    for (const raw of text.split(/\r?\n/)) {
+      const m = /^STR-(\d+): ?(.*)$/.exec(raw);
+      if (m && ids.has(Number(m[1])) && m[2] !== '') lang['#' + m[1]] = m[2];
+    }
   }
   const pool = readPool();
   const doc = { generated: 'play-gen.js from ' + path.basename(path.resolve(dataDir, '..')), trees, stock, lang, pool };
