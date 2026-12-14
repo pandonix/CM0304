@@ -188,10 +188,14 @@ def read_record(rp, save_dir, off, i, uid=None):
     # 00731980 on the database), a COMP its +0x48 / +0x4c / +0x50, through
     # the replay's database lists (stand-ins, given the uids the save's
     # database has: comp_values refs)
-    # (a COMP's +0x48 is an index into DB+0x1c, a table replay_pkm does not
-    # stand in for: a stand-in table is put there, after play)
-    if off == 0x18 and not mc.u32(dba + 0x1c):
-        db.table_at(dba + 0x1c, 'db+0x1c')
+    # (a COMP's +0x48 is an index into DB+0x1c; a NATION links +0x88, +0x8c,
+    # +0xa0, its list at +0x94 and +0xc0 through DB+0x1c, +0x50, +0x10, +0x28
+    # and +0x58 (0075c850: 00731830, 007319f0, 007316e0, 00731910,
+    # 00731ad0). Tables replay_pkm does not stand in for get a stand-in
+    # table, after play; the names the builder writes are the record's own)
+    for hold in (0x1c, 0x10, 0x28, 0x50, 0x58):
+        if not mc.u32(dba + hold):
+            db.table_at(dba + hold, f'db+{hold:#x}')
     mc.call(mc.u32(mc.u32(obj) + 0x10), [1, dba, 0], ecx=obj, limit=50_000_000)
     standin_uids(rp, cv)
     if uid is not None and mc.i32(obj + 4) != uid:

@@ -361,7 +361,16 @@ def run(a):
         eid = c.get('event', eid0)
         r = M.event(eid)
         nv = counts[eid]
-        keep = bytes(mc.read(r, 4))
+        try:
+            keep = bytes(mc.read(r, 4))
+        except Exception as e:
+            # P7-T4: the event list itself is no longer readable (a case
+            # that starts with a never-closed tag wrote past its text): the
+            # case is recorded as an oracle error, never compared
+            print(f"case {c['name']!r} (order {unclosed_first(c)}): event {eid} at {r:#x} unreadable: {e}")
+            out.append({'name': c['name'], 'event': eid, 'variants': nv, 'record': G.record(eid, c).hex(),
+                        'result': {'error': f'event list unreadable: {e}'[:200]}})
+            continue
         vs = [M.variant(r, k) for k in range(min(nv, 3))]
         keep_v = [bytes(mc.read(v + 4, 0x24)) for v in vs]
         for k, v in enumerate(vs):
@@ -385,8 +394,9 @@ def run(a):
     if a.reads:
         doc['reads'] = doc_reads
     doc['seconds'] = round(time.time() - t0, 1)
-    os.makedirs(OUT, exist_ok=True)
-    p = os.path.join(OUT, f'{a.save}-{a.id}.json.gz')
+    out_dir = a.out or OUT
+    os.makedirs(out_dir, exist_ok=True)
+    p = os.path.join(out_dir, f'{a.save}-{a.id}.json.gz')
     with gzip.open(p + '.tmp', 'wt') as f:
         json.dump(doc, f)
     os.replace(p + '.tmp', p)
@@ -406,6 +416,7 @@ def main(argv=None):
     ap.add_argument('--reads-every', type=int, default=10)
     ap.add_argument('--reads', action='store_true', help='read check part 1: the bytes the original reads per build '
                     '(text_readcheck.js is part 2)')
+    ap.add_argument('--out', default=None, help='output folder (default copy/p7t3/cases)')
     a = ap.parse_args(argv)
     a.flags = [int(x) for x in a.flags.split(',') if x]
     run(a)

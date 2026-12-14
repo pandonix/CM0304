@@ -124,8 +124,8 @@ Everything else in a record (code, people, value, tick) comes from the match.
 | `008ef780` | clears the list (728 records) before a load | in loadConfig (new records) |
 | `008ef6d0` | record constructor | in loadConfig |
 | `008ea0c0` | variant constructor (three STRINGs; weight and duration left unset, always set by the `>` line) | in loadConfig |
-| `008ecb60` | stage 4 text builder | ported (§4, §7) |
-| `00969b70` | a team's formation as text ("4-4-2"; from player roles when the tactic code is unknown); for the `<fm>` tag of `008ecb60` | ported (§7); only reached from `008ecb60` |
+| `008ecb60` | stage 4 text builder | fn-verified (§4, §7, §8) |
+| `00969b70` | a team's formation as text ("4-4-2"; from player roles when the tactic code is unknown); for the `<fm>` tag of `008ecb60` | fn-verified (§7, §8); only reached from `008ecb60` |
 | `008d24b0` | match clock in seconds (+0xac x +0xa0f48 x a constant, truncated); the `mm'ss` prefix of `008ecb60` with flag 2 (report text) | not ported; not called while playing |
 | `005b0ac0`, `005adf60`, `005ac750`, `005ae540` | the session's driver: rebuild the MATCH from the archive, play it, compare final random indexes, error messages when two runs differ | the JS drivers play the match once (engine-world, match-run); the cross-check and its messages have no JS counterpart and change nothing when the runs agree |
 | `005a5fd0`, `005a6130`, `005a5ec0`, `008ea130`, `008ea1f0` | write and read of key incidents and their records (session save) | not in a match; with the archive-write class (P7-W) if a session is ever saved |
@@ -181,3 +181,97 @@ Everything else in a record (code, people, value, tick) comes from the match.
   time equals the oracle's 90-minute record byte for byte, so the extra time
   and the shoot-out were decided outside the archived run. Their texts are
   covered by the every-event pass above.
+
+## 8. P7-T4: the whole-match batch and more saves (2026-12-11)
+
+- **Whole matches** (`text_whole.py` full run, then `text_whole.js --json`;
+  driver `copy/p7t4/one.sh`, one match per heavy-lock call). Each run
+  replays the archive in Unicorn with the game's own loaded table, and
+  runs `008ecb60` (flags 1) on every commentary record at full time,
+  with the team names read from the save's database. The port then plays the
+  match in JS from the same first loop head and is compared at every loop
+  head, every whole-memory fingerprint, the end row, every record, the
+  commentary RANDOM, and the text of every record (character for character).
+  It covers 20 real matches from 20 different saves (the 7 of P7-T2, run
+  again with team names, and 13 more) and the new matches 1, 3 and 5.
+  111-3 is a national-team match. All 23 runs are equal in every check:
+  52,986 records, 57,238 lines.
+
+| Match | Loop heads | Records | Lines | Equal (records / lines) | All checks equal |
+| --- | --- | --- | --- | --- | --- |
+| 111-3 | 52116 | 2274 | 2448 | 2274 / 2448 | yes |
+| 222-1051 | 35821 | 1896 | 2055 | 1896 / 2055 | yes |
+| AC Milan-2214 | 50148 | 2481 | 2670 | 2481 / 2670 | yes |
+| Arsenal-2826 | 51762 | 2499 | 2690 | 2499 / 2690 | yes |
+| Barcelona-1 | 52059 | 2287 | 2471 | 2287 / 2471 | yes |
+| Brescia-20230101-1111 | 50642 | 2469 | 2652 | 2469 / 2652 | yes |
+| Juventus-20221230-2209 | 35505 | 1943 | 2124 | 1943 / 2124 | yes |
+| Juventus-875 | 50802 | 3252 | 3496 | 3252 / 3496 | yes |
+| Real Madrid-20221230-800 | 50532 | 3649 | 3984 | 3649 / 3984 | yes |
+| Roma-1492 | 50728 | 2746 | 2962 | 2746 / 2962 | yes |
+| Roma20241012-125 | 51086 | 2952 | 3217 | 2952 / 3217 | yes |
+| chelsea-20221231-1544 | 51911 | 2496 | 2696 | 2496 / 2696 | yes |
+| livepool-190 | 35806 | 1874 | 2039 | 1874 / 2039 | yes |
+| liverpool-120 | 36086 | 2020 | 2192 | 2020 / 2192 | yes |
+| madeli-676 | 50666 | 2257 | 2453 | 2257 / 2453 | yes |
+| manlian-2803 | 35506 | 1421 | 1542 | 1421 / 1542 | yes |
+| new-1 | 36126 | 1954 | 2095 | 1954 / 2095 | yes |
+| new-3 | 35901 | 2149 | 2302 | 2149 / 2302 | yes |
+| new-5 | 35815 | 2017 | 2180 | 2017 / 2180 | yes |
+| parma-1117 | 35702 | 1826 | 1960 | 1826 / 1960 | yes |
+| parma-20221214-126 | 51013 | 2888 | 3102 | 2888 / 3102 | yes |
+| parma-new-107 | 35807 | 1792 | 1922 | 1792 / 1922 | yes |
+| 黅-1501 | 35820 | 1844 | 1986 | 1844 / 1986 | yes |
+
+- **National teams.** On 111-3, the first full run failed in the text step
+  (`0075c850`, the NATION record's link pass). That pass links the record's
+  +0x88, +0x8c, +0xa0, its list at +0x94 and +0xc0 through DB+0x1c, +0x50,
+  +0x10, +0x28 and +0x58, and replay_pkm has no stand-ins for those tables.
+  `text_clubs.py` now puts a stand-in table into each of those holders that
+  is empty, after play only. The builder writes the record's own name.
+- **Extra time and penalties.** As in §7, no archived match plays extra time
+  in the engine (111-3's fixture went to extra time; the archived run ends at
+  90 minutes). The extra-time and shoot-out texts are covered by the
+  every-event pass (§7 and below).
+- **Competition names.** In every run, including the P7-T3 cases, the
+  original writes `<c>` as an empty string for the competition record read
+  from game_db.dat. So the batch checks the tag's place and markup but no
+  non-empty competition name. The JS takes the name as an input from the
+  original's own run (`text['names']`).
+- **Reverse control.** A copy of the builder with the surname rule's `% 5`
+  changed to `% 4` gives 1176 of 1896 records equal on 222-1051 (the real
+  builder: 1896 of 1896).
+- **More saves** (`text_cases.py --all-events --reads --out copy/p7t4/cases`,
+  `text_cases.js`, `text_readcheck.js`):
+  - Juventus-875: 26,222 of 26,222 equal (617 cases, 312 `00969b70` runs,
+    3252 records x 4 flags, 3073 event variants x 4 flags); read check 0
+    extra.
+  - Roma20241012-125: 25,022 of 25,022 equal; read check 0 extra.
+  - parma-new-107: 20,382 of 20,382 equal. The read check found one gap,
+    7 builds of the case "name part 0x14 missing" (a person with a
+    common name, his first part set to 0). The port read the name object's
+    +0x18 and the original does not: `00723fa0` asks for the second part
+    only when +0x14 is set or when there is no common name. On AC Milan the
+    person had no common name, so this did not show there. `personNames` now
+    reads the common name first, then the second part, then the first; its
+    output is unchanged. After the fix: 0 extra reads over all four case
+    files (12,833 builds), the same equal counts, and the 23 batch runs again
+    equal on the port side (`copy/p7t4/recheck`). The changed lines were
+    mutated again (`text_mutate.js --lines 409-431`, see the ledger note).
+  - Not compared, as in §7: the 3 cases where the original faults and the 4
+    cases with a never-closed opening tag.
+- **Rare tactic-change kinds** (`tools/match-oracle/unpack_kinds.js`;
+  reverse control `--self-test`: an appended kind 6 record is counted). Every
+  `.pkm` under `copy/` was unpacked by the port: 36,120 files, 17,978
+  distinct. The 20 real saves' archives (18,019) carry:
+  - kind 5 (`0095cc10`): 131 records in 129 archives;
+  - kind 6 (`0095cd30`): 3 records (parma 223, parma-new 293,
+    Brescia-20230101 557);
+  - kind 3 (`0095cc10`): 1 record (livepool 0).
+
+  The human-command archives (Roma20241012@r250-*, i1-cmd@cmd) carry kinds 3
+  and 6 as well. `kickoff_compare.py` was run at stages unpack and start on
+  9 of these archives: parma 223, parma-new 293, Brescia-20230101 557 and 48,
+  livepool 0, parma-new 107, Roma20241012 142, and r250-all and r250-roles
+  250. All 18 compares are equal. parma-new-107 (kind 5) is also in the
+  whole-match batch above.

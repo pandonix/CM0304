@@ -416,14 +416,16 @@
       const z = a => { const node = m.u32(a + 4), t = node ? m.u32(node + 8) : 0; let o = ''; for (let i = 0; t; i++) { const c = m.u16(t + 2 * i); if (!c) break; o += String.fromCharCode(c); } return o; };
       return { name: z(p + 0x78c), surname: z(p + 0x798) };
     }
-    const e14 = m.u32(nm + 0x14), e18 = m.u32(nm + 0x18), e1c = m.u32(nm + 0x1c);
+    // the common name first: with it the original never asks the second
+    // part when the first is 0 (00723fa0 asks +0x18 only behind a set +0x14
+    // or when there is no common name; P7-T4 read check, parma-new-107)
     const part = e => (e ? wstr(m, m.u32(e + 0x10)) : '');
-    const common = part(e1c);
+    const common = part(m.u32(nm + 0x1c));
     if (common) return { name: common, surname: common };
     // a missing second part: the first stands for the surname too
-    const second = part(e18);
+    const second = part(m.u32(nm + 0x18));
     if (want === 'surname' && second) return { name: undefined, surname: second };
-    const first = part(e14);
+    const first = part(m.u32(nm + 0x14));
     return { name: first && second ? first + ' ' + second : first || second, surname: second || first };
   }
 
