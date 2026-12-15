@@ -16,6 +16,15 @@ Subsystem of a function, first rule that applies:
      strings, containers, lists, dates, RTTI, many processes)
 
   copy/venv-oracle/bin/python -I tools/game-oracle/build_ledger.py --save 222
+
+Several samples (W0-B): --sample LABEL=PATH (repeatable) merges the
+calls.tsv-format files of each sample (w0.py day --trace, w0b.py span
+--trace); the ledger then gets a column `samples` with the labels of the
+samples that reached each function, and the summary counts the functions
+each sample adds to the ones before it (in the order given).
+
+  copy/venv-oracle/bin/python -I tools/game-oracle/build_ledger.py \
+      --sample day1=copy/game-oracle/222/calls.tsv --sample week=...
 """
 import argparse
 import collections
@@ -110,33 +119,50 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--save', default='222')
     ap.add_argument('--out', default=os.path.join(HERE, 'w0-ledger.tsv'))
+    ap.add_argument('--sample', action='append', default=[], metavar='LABEL=PATH')
     a = ap.parse_args()
-    calls_tsv = os.path.join(ROOT, 'copy', 'game-oracle', a.save, 'calls.tsv')
-    _, rows = read_tsv(calls_tsv)
+    samples = [x.split('=', 1) for x in a.sample] or \
+        [('day1', os.path.join(ROOT, 'copy', 'game-oracle', a.save, 'calls.tsv'))]
+    merged = {}                       # addr -> [name, size, calls, roots Counter, [labels]]
+    added = []
+    for label, path in samples:
+        _, rows = read_tsv(path)
+        new = 0
+        for r in rows:
+            addr, name, size, n = int(r[0], 16), r[1], int(r[2]), int(r[3])
+            m = merged.get(addr)
+            if m is None:
+                m = merged[addr] = [name, size, 0, collections.Counter(), []]
+                new += 1
+            m[2] += n
+            for part in (r[4].split(',') if len(r) > 4 and r[4] else []):
+                k, v = part.rsplit(':', 1)
+                m[3][k] += int(v)
+            if label not in m[4]:
+                m[4].append(label)
+        added.append((label, len(rows), new))
     closure, mledger = match_sets()
     out = []
-    for r in rows:
-        addr, name, size, n = int(r[0], 16), r[1], int(r[2]), int(r[3])
-        roots = collections.Counter()
-        for part in (r[4].split(',') if len(r) > 4 and r[4] else []):
-            k, v = part.rsplit(':', 1)
-            roots[k] += int(v)
+    for addr, (name, size, n, roots, labels) in merged.items():
         in_match = addr in closure or addr in mledger
         sub, why = classify(name, roots, in_match)
-        out.append((addr, name, size, n, sub, mledger.get(addr, ''), why))
+        out.append((addr, name, size, n, sub, mledger.get(addr, ''), why, ','.join(labels)))
     with open(a.out, 'w') as f:
-        f.write('# W0 ledger draft: original functions one day of the game runs (tools/game-oracle/w0.py\n'
-                '# day --trace, save given below), in address order. Addresses, names and sizes only;\n'
+        f.write('# W0 ledger draft: original functions the sampled days run (tools/game-oracle/w0.py\n'
+                '# day --trace, w0b.py span --trace; samples below), in address order. Addresses, names and sizes only;\n'
                 '# the call counts are save-derived and stay in copy/game-oracle/<save>/calls.tsv.\n'
                 '# subsystem: fixtures | matchday | match | transfers | development | finance | news | other | shared\n'
                 '#   (build_ledger.py; first pass, by class name and by the process the calls ran under).\n'
                 '# match_status: status in tools/match-oracle/port-ledger.tsv when the match module has it.\n'
-                f'# save: {a.save}\n')
-        f.write('address\tname\tbytes\tsubsystem\tmatch_status\tstatus\tnote\n')
-        for addr, name, size, n, sub, ms, why in sorted(out):
-            f.write(f'{addr:08x}\t{name}\t{size}\t{sub}\t{ms}\ttodo\t{why}\n')
+                '# samples: labels of the runs (docs/game-oracle.md) that reached the function.\n'
+                f'# samples given: {" ".join(l for l, _ in samples)}\n')
+        f.write('address\tname\tbytes\tsubsystem\tmatch_status\tstatus\tsamples\tnote\n')
+        for addr, name, size, n, sub, ms, why, labels in sorted(out):
+            f.write(f'{addr:08x}\t{name}\t{size}\t{sub}\t{ms}\ttodo\t{labels}\t{why}\n')
+    for label, k, new in added:
+        print(f'sample {label}: {k} functions, {new} not in the samples before it')
     by = collections.defaultdict(lambda: [0, 0, 0])
-    for addr, name, size, n, sub, ms, why in out:
+    for addr, name, size, n, sub, ms, why, labels in out:
         by[sub][0] += 1
         by[sub][1] += size
         by[sub][2] += n

@@ -224,7 +224,7 @@ def continue_one_day(mc, game, max_ticks=2000, counter=None):
     stop date one day ahead instead of its seven: then GAME's tick until
     the clock reaches the stop date. Returns (ticks, seconds)."""
     n = mc.u32(game + 0xd4)
-    lst = mc.u32(game + 0xcc)
+    lst = game + 0xcc                    # the T_ARRAY of client windows itself (vftable at +0xcc)
     get = mc.u32(mc.u32(lst) + 0x24)
     for i in range(n):
         h, _ = mc.call(get, [i], ecx=lst)
