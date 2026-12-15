@@ -354,6 +354,7 @@
     function drawList() {
       const body = ui.listBody, client = ui.listClient;
       body.textContent = '';
+      stage.querySelectorAll('.cm-prof-tip').forEach(x => x.remove());   // P6-PROF: a name's hover box of the rows drawn before
       const st = model.state;
       const header = [t('No.') === 'No.' ? 'No' : t('No.'), '', t('Player'), '', 'Rat', ''].map(text => ({ text }));
       const tw = client.w - GUTTER;
@@ -399,6 +400,14 @@
         }
         const c2 = cell(2, 'name');
         c2.textContent = r.name;
+        // P6-PROF (§17 034/035): hovering a name shows "Select to view
+        // <name>'s profile"; a click opens the profile over this screen
+        if (opts.onProfile) {
+          c2.classList.add('cm-prof-link');
+          c2.dataset.person = r.id;
+          if (root.CMProfileScreen) root.CMProfileScreen.hint(c2, t('prof_hint', { person: r.name }), stage, scale);
+          c2.addEventListener('click', () => { closeMenu(); opts.onProfile(r.id); });
+        }
         c2.style.fontSize = fonts.control + 'px';
         c2.style.color = rgb(on ? txcl : dscl);
         const c3 = cell(3, 'capt');

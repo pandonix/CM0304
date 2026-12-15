@@ -40,9 +40,11 @@
     const data = textJs ? Object.assign({}, env.data, { commentary: root.CMCommentary.fromTable(env.data.commentary) }) : env.data;
     const play = env.play;
     const allowMock = params.has('mock') || play.pool.kind !== 'worlds';
-    let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null, nm = null;
+    let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null, nm = null, prof = null;
     const page = [null, null];      // per side: the lineup and tactics as the page has them
     const api = { get screen() { return screen; }, get driver() { return driver; }, get tactics() { return tac; },
+      // P6-PROF: the open profile screen, and each side's archive records by person
+      get profile() { return prof; }, get profiles() { return nm && nm.profiles; },
       get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [], textJs,
       // P6-FLOW: what the flow did, for the tests ('processing' / 'processed'
       // around a kept change, 'back' with the panel the match screen shows)
@@ -107,6 +109,7 @@
       const tw = nm.teamWord === null ? null : { [nm.human]: nm.teamWord };
       return root.CMPlayNew.spec(P, nm.key, nm.k, nm.human, nm.seeds, tw).then(sp => {
         nm.spec = sp;
+        nm.profiles = profilesOf(sp);
         return root.CMPlayNew.start(sp, engineOpts());
       });
     }
@@ -140,6 +143,7 @@
       screen = root.CMMatchScreen.create(app, {
         data, driver, managerName: t('you_manage'),
         onTactics: (s, btn) => tacticsClicked(s, btn),
+        onProfile: (s, p) => openProfile(s, p, 'match'),
         onBack: () => { location.href = location.pathname + location.search; },
       });
       root.cmMatch = { screen, driver };
@@ -154,17 +158,24 @@
       : driver.teams[s].players.concat(driver.teams[s].bench).find(p => p.id === id);
 
     function tacticsClicked(s, btn) {
-      if (tac || busy) return;
+      if (tac || busy || prof) return;
       if (waiting) { cancelWaiting(); return; }
       const st = driver.state;
-      if (s !== side || st.finished || !st.running) {
+      const inMatch = st.time > 0 || st.half > 0 || !!st.finished;
+      // P6-PROF (§17 030-032): our own screen clicked while the match is
+      // paused in open play waits too ("Waiting"), and nothing opens until
+      // Play is pressed; at kick-off, half time or a stoppage (and after a
+      // change confirmed there) it opens at once
+      const untilPlay = s === side && !st.finished && !st.running && inMatch && !pausedAtStop();
+      if (!untilPlay && (s !== side || st.finished || !st.running)) {
         // the opponent's screen opens at once and pauses the match (§16 041)
         if (st.running && s !== side) driver.pause();
-        return openTactics(s, st.time > 0 || st.half > 0 || !!st.finished);
+        return openTactics(s, inMatch);
       }
       // ball in play: wait for the next stoppage
       const lbl = btn.querySelector('.lbl');
-      waiting = { btn, lbl, text: lbl ? lbl.textContent : '', s };
+      waiting = { btn, lbl, text: lbl ? lbl.textContent : '', s, untilPlay };
+      if (untilPlay) api.flow.push('waiting:paused');
       if (lbl) lbl.textContent = t('Waiting');
       btn.setAttribute('aria-busy', 'true');
       let sawPlay = false;
@@ -199,6 +210,12 @@
       };
       const poll = () => {
         if (!waiting) return;
+        if (waiting.untilPlay) {
+          // paused in open play: nothing happens until Play is pressed
+          if (!driver.state.running && !driver.state.finished) { waiting.raf = root.requestAnimationFrame(poll); return; }
+          waiting.untilPlay = false;
+          if (O1) waiting.from = fromFrame();
+        }
         const stop = O1 ? o1Stop() : null;
         if (O1 && (stop || !driver.state.running)) {
           const w = waiting; cancelWaiting();
@@ -217,6 +234,21 @@
         waiting.raf = root.requestAnimationFrame(poll);
       };
       waiting.raf = root.requestAnimationFrame(poll);
+    }
+    // P6-PROF: the match is paused at a stoppage (the ball not in play:
+    // kick-off, half time, a dead ball; or the page halted it just before
+    // a stop for a waiting screen, or a change was confirmed there). A
+    // driver that does not say whether the ball is in play counts as stopped.
+    function pausedAtStop() {
+      const p = driver.pacing && typeof driver.pacing.inPlay === 'function' ? driver.pacing.inPlay() : null;
+      if (p !== true) return true;
+      if (humanEngine(side)) {
+        const cur = driver.cursor();
+        if (committedAt >= 0 && cur <= committedAt + 48) return true;
+        const stop = root.CMCommands.nextStop(driver.commands.stops(), cur);
+        if (stop && stop[0] - cur <= 48) return true;
+      }
+      return false;
     }
     // the engine takes this side's commands (a human manager, P6-O1 API)
     function humanEngine(s) {
@@ -293,6 +325,8 @@
       const stage = app.querySelector('.cm-stage');
       tac = root.CMTacticsScreen.open({
         stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: view, finished, forced: !!(how && how.forced),
+        // P6-PROF: a name in the list opens the profile over the screen
+        onProfile: id => openProfile(s, team.squad.find(p => p.id === id) || person(s, id), 'tactics'),
         date: driver.state && driver.state.fixture ? driver.state.fixture.siDate || null : null,
         onClose: (changes, keep) => {
           tac = null;
@@ -448,6 +482,63 @@
       clearTimeout(note.timer);
       note.timer = setTimeout(() => n.remove(), 6000);
     }
+    // P6-PROF: each side's players as their kick-off archive records them
+    // (the attribute bytes and the ability before kick-off: MATCH_PLAYER
+    // +0x7bc and +0x80c, what the engine's match starts from): the home
+    // side is club A of archive v, the away side club B of archive w on
+    // its side there (compose.js). Keyed by the person (+0xc, the driver's
+    // uid).
+    function profilesOf(sp) {
+      try {
+        const C = root.CMEngineModules.require('io/compose.js'), PS = root.CMProfileScreen;
+        const out = [new Map(), new Map()];
+        const put = (bytes, team, s) => team.players.forEach(pl => out[s].set(pl.id, PS.fromArchive(bytes, pl.at[0])));
+        put(sp.v, C.scan(sp.v).home, 0);
+        put(sp.w, C.scan(sp.w)[sp.bSide], 1);
+        return out;
+      } catch (e) { console.warn('[play] no profile data: ' + (e && e.message || e)); return null; }
+    }
+    // P6-PROF (§17): the profile of a player over the match screen. Opened
+    // while the ball is in play it pauses the match at once (022-024).
+    // "Back To Match" returns to the match screen, paused, on the Overview;
+    // the back arrow returns to where it came from (the tactics screen with
+    // its edits, or the match screen as it was).
+    function openProfile(s, p, from) {
+      if (prof || !p || !screen) return;
+      const st = driver.state;
+      if (st.running && !st.finished) { driver.pause(); api.flow.push('profile:paused'); }
+      if (waiting) cancelWaiting();
+      const tm = driver.teams[s];
+      const rec = nm && nm.profiles && nm.profiles[s] ? nm.profiles[s].get(p.uid) || null : null;
+      // the condition as the tactics screen shows it (008c1bc0 of the
+      // stats line +0x0d): the held state's when there is one
+      let cond = p.condition == null ? null : p.condition;
+      const held = driver.commands && driver.commands.held && driver.commands.held.side === s ? driver.commands.held.state : null;
+      const q = held ? held.players.find(x => x.uid === p.uid) : null;
+      if (q && q.condition != null) cond = q.condition;
+      const under = from === 'tactics' && tac ? tac.el : null;
+      if (under) under.style.visibility = 'hidden';
+      const stage = app.querySelector('.cm-stage');
+      prof = root.CMProfileScreen.open({
+        stage, data, play, layout: screen.layout(), team: tm, side: s, own: s === side, person: p, profile: rec, condition: cond, from,
+        date: st.fixture ? st.fixture.siDate || null : null,
+        onClose: how => {
+          prof = null;
+          if (under) under.style.visibility = '';
+          api.flow.push('profile:' + from + ':' + how);
+          if (from === 'tactics') {
+            // the left menu's "Back To Match" is the tactics screen's own
+            // way back (its Confirm), taken after the profile is gone
+            if (how === 'match' && tac) tac.action('cocc');
+            return;
+          }
+          if (how === 'match' && !st.finished) screen.selectPanel('bmin', false);
+          screen.update();
+          api.flow.push('back:' + (driver.state.running ? 'running' : 'paused'));
+        },
+      });
+    }
+    api.openProfile = openProfile;
     api.openTactics = openTactics;
     return api;
   }

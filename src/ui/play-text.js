@@ -32,7 +32,10 @@
     // no captain, a new captain, tactics, set piece takers
     ret_sub1: 9332, ret_sub2: 9752, ret_sub3: 9753, ret_subs_n: 9331, ret_capt_none: 9335, ret_capt: 9336,
     ret_tactics: 11764, ret_set_pieces: 9337,
-    num_4: 5884, num_5: 5885, num_6: 5886, num_7: 5887, num_8: 5888, num_9: 5889, num_10: 5890, num_11: 5891 };
+    num_4: 5884, num_5: 5885, num_6: 5886, num_7: 5887, num_8: 5888, num_9: 5889, num_10: 5890, num_11: 5891,
+    // P6-PROF: the hover box of a name in the Player Ratings panel and the
+    // tactics list ("Select to view <%person#1-full>{s} profile")
+    prof_hint: 14857 };
   const OWN = {
     play_title: '单场比赛', play_sub: '选择两支球队，选定你执教的一方，然后安排阵容和战术',
     pool_box: '球队', pool_count: '{n} 支球队 · {m} 场开球档案', pool_save: '存档', pool_fixture: '对阵',
@@ -57,6 +60,8 @@
     ret_tactics: '战术有改动。', ret_set_pieces: '定位球主罚人有改动。',
     num_4: '4', num_5: '5', num_6: '6', num_7: '7', num_8: '8', num_9: '9', num_10: '10', num_11: '11',
     positions_pending: '位置与个人指令的改动尚未接入引擎；改动只保留在界面上',
+    // P6-PROF: our own words (the original has no such line)
+    prof_hint: '查看 <%person#1> 的资料', prof_no_data: '比赛数据里没有这一项',
     formation: '阵型', versus: '对', not_available: '暂不可用', pool_date: '最近一场', drag_hint: '拖动号码按钮可交换位置或换人', go_to_match: '进入比赛',
   };
   const TX = () => (root.CMText || (typeof require === 'function' ? require('./text-zh.js') : null));
@@ -75,6 +80,7 @@
       // original leaves unset stays empty
       if (vars.persons) s = s.replace(/<%person#(\d)[^>]*>/g, (m, n) => (vars.persons[n - 1] != null ? vars.persons[n - 1] : ''));
       s = s.replace(/<%person#1[^>]*>/g, vars.person != null ? vars.person : '');
+      s = s.replace(/\{s\}/g, '');                // P6-PROF: the English possessive marker
       s = s.replace(/<%number#(\d)[^>]*>/g, (m, n) => (vars['n' + n] != null ? vars['n' + n] : m));
     }
     return strip(s).trim();

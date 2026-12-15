@@ -13,6 +13,7 @@ const path = require('path');
 const L = require('./layout.js');
 const TX = require('./text-zh.js');
 const PT = require('./play-text.js');
+const PR = require('./profile-screen.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 
@@ -77,6 +78,8 @@ function main() {
     teamSelection: L.parse(readText(need('panels/team_selection.xml'))),
     teamInstructions: L.parse(readText(need('panels/team_instructions.xml'))),
     teamSetPieces: L.parse(readText(need('panels/team_sp_instructions.xml'))),
+    // P6-PROF: the Profile tab's panel (the three attribute boxes, colours)
+    playerProfile: L.parse(readText(need('panels/player profile.xml'))),
   };
   // the stock tactics the File > Quick Load menu lists (data/tactics/*.tac)
   const tacDir = need('tactics');
@@ -94,6 +97,8 @@ function main() {
     };
     Object.values(trees).forEach(walk);
     stock.forEach(s => keys.add(s));
+    // P6-PROF: attribute names (0071ddc0), titles and the special rows (007063f0)
+    PR.KEYS.forEach(k => keys.add(k));
     const text = readText(ltf);
     lang = TX.parseLtf(text, [...keys]);
     // P6-S: strings named by their .ltf number (play-text.js LTF_IDS): the

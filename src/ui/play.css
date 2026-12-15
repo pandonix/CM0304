@@ -77,3 +77,16 @@
 .cm-tac-dlg-btns { position: relative; z-index: 2; display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
 .cm-tac-dlg-btns .cm-dlg-btn { position: relative; height: 22px; flex: none; }
 .cm-tac-dlg-btns .cm-dlg-btn > .w { position: absolute; left: 0 !important; top: 0 !important; width: 100% !important; }
+
+/* P6-PROF: the player profile over the match screen (and over the tactics screen) */
+.cm-prof { position: absolute; z-index: 16; pointer-events: none; }
+.cm-prof > * { pointer-events: auto; }
+.cm-prof-area { position: absolute; overflow: hidden; }
+.cm-prof-title .cm-prof-h1 { inset: 0; display: flex; align-items: center; justify-content: center; }
+.cm-prof-tabs .cm-tab[aria-disabled="true"] { cursor: default; }
+.cm-prof-train { position: absolute; display: flex; align-items: center; justify-content: flex-end; gap: 6px; cursor: default; }
+.cm-prof-none { position: absolute; display: flex; align-items: center; }
+.cm-prof-link { cursor: pointer; }
+.cm-prof-link:hover { text-decoration: underline; }
+.cm-prof-tip { position: absolute; z-index: 70; padding: 1px 4px; background: rgb(255, 255, 160); color: #000; border: 1px solid #000;
+  font-size: 11px; white-space: nowrap; pointer-events: none; }

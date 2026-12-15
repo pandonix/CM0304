@@ -1027,9 +1027,33 @@
       box.textContent = '';
       const build = PANELS && PANELS.BUILDERS[p.node.kind];
       if (build) build(panelCtx(box), ui.bodySize);
+      if (p.node.kind === 'bmts' && opts.onProfile) hookRatings(box);
       const again = box.querySelector('.cm-scroll');
       if (again) again.scrollTop = scroll;
       if (id === 'bmin') paintCommentary();
+    }
+
+    // P6-PROF: a name in the Player Ratings panel (either team, the bench
+    // too) opens that player's profile (copy/web-ref/index.md §17, prof/
+    // 001-003); hovering shows the original's yellow box. The rows are the
+    // ones panels.js teamTable lays out: the men on the pitch, then the bench.
+    function hookRatings(box) {
+      const PS = root.CMProfileScreen, PT = root.CMPlayText;
+      stage.querySelectorAll('.cm-prof-tip').forEach(x => x.remove());     // a box of the rows drawn before
+      [...box.querySelectorAll('.cm-tab-table')].forEach((tb, side) => {
+        if (side > 1) return;
+        const active = panelCtx(box).active(side);
+        const list = active.concat((teams[side].bench || []).filter(p => !active.includes(p)));
+        [...tb.querySelectorAll('.cm-row:not(.head)')].forEach((r, k) => {
+          const p = list[k], cell = r.querySelectorAll('.cm-cell')[2];
+          if (!p || !cell) return;
+          cell.classList.add('cm-prof-link');
+          cell.dataset.person = p.id;
+          cell.dataset.side = String(side);
+          if (PS && PT) PS.hint(cell, PT.t('prof_hint', { person: p.name }), stage, () => ui.scale || 1);
+          cell.addEventListener('click', () => opts.onProfile(side, p));
+        });
+      });
     }
 
     // ------------------------------------------------------ commentary ---
