@@ -303,6 +303,31 @@ W1 的 JS 内存要**照这个替身实现分配器**（比赛模块的 `src/cor
 
 E–I 可以在 D 之后分两三路并行（各自只碰自己的表函数），J、K 与 I 并行。
 
+### 6.2.1 按步分摊的工作量（W1-A 重跑 `heapmap_calls.py` 后细化）
+
+`load-calls.tsv`（`StepCounter`，兄弟调用出栈已改正）：读档执行 1,693 个函数、336 KB 代码，与 W1-MAP 的总数相同。一个函数被几步共用时，只记在**最先执行它的那一步**（按读档顺序：`0043bb30` 的各调用按地址，`00749ae0`、`007b0e80`、`007b0730` 在原处展开；`GAME:load` 是各步之间读档函数自己的代码，最先运行）。这就是移植顺序下每棒真正要新写的量。工具 `tools/game-oracle/w1a_legs.py`。
+
+| 棒 | 新函数 | 新代码 KB | 执行到的全部函数 / KB |
+| --- | --- | --- | --- |
+| C+D（`GAME:load` 本身 210 个 / 29.3 KB，加 `.cm4` 解包、头部） | 231 | 32.7 | 231 / 32.7 |
+| E（`00749ae0` 本身 98 个 / 15.5 KB，池、各小表各 2–10 个） | 160 | 38.1 | 238 / 46.1 |
+| F（CLUB 33 个 / 7.6 KB，NATION 12，CITY/STADIUM/COMP 各 3–4） | 56 | 15.4 | 103 / 20.4 |
+| G（名字表） | 4 | 1.2 | 41 / 5.5 |
+| H（人员 `00742a00` 114 个 / 19.7 KB，TEAM 12 个） | 126 | 22.8 | 186 / 29.2 |
+| I（`lang_db` 的 `0072e070` 134 个 / 22.4 KB） | 139 | 23.8 | 242 / 34.7 |
+| **J 规则组和赛事** | **640** | **109.4** | 825 / 129.7 |
+| K（比赛事件配置） | 17 | 8.0 | 94 / 15.3 |
+| L（战术 49、AWARD_MANAGER 40、TCR 24、转会 18、PRM 10） | 141 | 37.5 | 301 / 55.1 |
+| M（NEWS::load 42 个 / 15.2 KB 最大；训练 41、球探 23、`00653810` 20、再生 14，其余 1–7） | 179 | 47.6 | 383 / 71.0 |
+
+与 6.2 的估计相比：
+
+1. **J 占读档代码的三分之一**，一棒做不完，拆成四棒：J1 设置 `007aff50`（301 个 / 34.6 KB，最大的一块）；J2 `load_rule_groups` 本身 + `007d5000` + `007a6990`（103 个 / 20.4 KB）；J3 COMP_MANAGER::load `007d0dd0`（112 个 / 34.3 KB）；J4 赛事文件 `007aa150` + `007f9e00`（122 个 / 19.2 KB）。J1 不依赖数据库的表，可以和 E–I 并行。
+2. **G 名字表几乎不新增函数**（4 个），它的难点全在文本驻留（C）；G 可以并入 C 之后的第一棒，或与 E 合做。
+3. **I 的 `0072e070` 单独就是一棒**（134 个），与 H 的分量相当。
+4. **C+D 合计 231 个**：`GAME:load` 在各步之间先执行，流、字符串、容器、文件名等共用函数都最先出现在这里，C 和 D 的分界按函数地址段而不是按步。
+5. M 拆两棒：M1 NEWS::load、训练、球探、再生（120 个 / 31.9 KB）；M2 其余小管理器和读档收尾（59 个 / 15.7 KB）。
+
 ### 6.3 浏览器的内存和耗时
 
 - **内存**：堆跨度 55 MB（存档 222；更大的数据库规模会更大，按人数大致线性）+ `.data` 2.7 MB，用一个 `Uint8Array` 足够；预留增长空间（W0 推进一周后堆约 53–54 MB）。桌面浏览器没有问题。存进浏览器本地存储（G4）时压缩后约 12–13 MB（与 `loaded.state` 的 zlib 大小相当）。
@@ -320,7 +345,99 @@ E–I 可以在 D 之后分两三路并行（各自只碰自己的表函数）�
 7. **W0 工具的一处归属错误**：`tools/game-oracle/calltrace.py` 的 `CallCounter._block` 只在 esp 严格更高时出栈（`esp > st[-1][0]`）。一个根返回后，调用者紧接着以相同 esp 调用的兄弟函数仍算在这个根名下，调用次数本身不受影响。对 W0 的 `calls.tsv` 影响可能有限：那里的根是各进程的槽函数，各自由 Python 以同一 esp 调起，后一个根会压在前一个之上；受影响的是同一 esp 下的非根调用，例如 KERNEL 的投递 `009984b0` 及其下层会记到上一个进程名下（未核实具体数量）。应改成 `>=`（本棒没有改共享文件，自己的 `heapmap_calls.py` 用子类改了）。需要协调者决定是否修 `calltrace.py` 并重算 `w0-ledger.tsv` 的子系统归属。
 8. `opens.tsv` 里的“打开者”取自栈上扫描到的返回地址，偶尔会是陈旧的返回地址，只作参考；各步的文件归属以 `steps.tsv`（call 钩子）为准。
 
-## 8. 文件和命令
+## 8. W1-A 底座（已建）
+
+W1-A 只建工具和 JS 底座，不移植原版函数。各部分和后续各棒的用法如下。
+
+### 8.1 状态文件格式 CMGS（Python 和 JS 都能读）
+
+`tools/game-oracle/gstate.py` 定义，`src/game/game-state.js` 读写。文件 = zlib(`CMGS` + 版本 + JSON 头 + 二进制负载)。一条记录是完整状态（full）或相对上一条的变化（delta）；完整状态就是“相对空状态的变化”，所以两种记录用同一个函数应用。记录里有：四个区域（`.data`、堆、栈、TEB）变化的字节段（16 字节粒度）、分配器（存活块表的增删、各容量的空闲表按原顺序全量、brk、live）、替身的计数（tick、rand、tm 缓冲地址、find 句柄）、打开的文件（FILE 地址、路径、模式、位置、缓冲）、文件覆盖层（解包和写出的文件）和自由格式的 `meta`。
+
+### 8.2 分步快照 `w1a_steps.py`
+
+照 `heapmap_sites.py` 的办法在 `0043bb30`、`00749ae0`、`007b0e80`、`007b0730` 的 call 指令上挂只读钩子。只读的通用助手（同一函数里从两处以上调用的被调函数：字符串、文件名、流读取）不切开，它们的改动并入下一条记录。每个切开的调用记两次：
+
+- `pre`：到达 call 指令时（这一步的输入），meta 里有 ecx、esp、栈上 6 个参数、被调函数（间接调用在运行时解出目标）；
+- `post`：以同一 esp 到达返回地址时（这一步的输出），meta 里有 eax 和对应 `pre` 的编号。
+
+第 0 条 `start` 是第一次调用读档时的完整状态（启动、替身 KERNEL、`w0.load` 自己建的文件夹和文件名对象）；最后一条 `end` 是读档循环结束后的状态，即 `loaded.state`。输出在 `copy/game-oracle/steps/<存档>/`：`NNN.cmgs` 和 `index.json`（每条的种类、所在步骤函数、call 地址、被调函数、第几次读档调用、寄存器、新增/释放的块数、改动字节数）。
+
+自检（结果写在 `index.json` 的 `result`）：
+
+- 每写一条，立即从文件读回、叠加到回放状态上，与此刻机器的状态逐项比较（`gstate.same`：四个区域逐字节、存活块表、空闲表顺序、计数、文件、覆盖层）；
+- 全部记录从头回放，与 `copy/game-oracle/222/loaded.state` 逐项相同，`heapmap_cmp.compare` 也报相等；
+- 第 0 条与 `heapmap/boot.state` 的差别（`w0.load` 的三个小块）；
+- 新建机器在运行任何代码之前的 `.data` 与 exe 文件里 `.data` 节（补零到虚拟大小）的差别，这是 JS 从用户 exe 映射 `.data` 的依据。
+
+结果见 8.6。
+
+### 8.3 JS 整局内存 `src/game/`
+
+| 文件 | 内容 |
+| --- | --- |
+| `game-mem.js` | `GameMem`（继承 `src/core/mem.js` 的 `Mem`，只复用字节访问、段和视图；`Mem` 本身没改，比赛引擎仍是只增不减的分配器）。堆从 `0x31000000` 起，缓冲按需翻倍（地址不变），分配器照 4.2 的替身逐条移植：`capacity`、末尾释放先用、复用时清零整个容量、`realloc` 的三种情况（同容量原地且不清零、末块原地增长、否则新块拷贝再释放）。`.data` 从用户自己的 `copy/CM0304-MC/cm0304.exe` 映射（浏览器里由调用者传 exe 字节），也可映射 `.rdata`；`GameMem.fromState` 从状态建内存（可带栈和 TEB）。 |
+| `game-state.js` | CMGS 解码（node 用 zlib；浏览器用 `inflateAsync`/DecompressionStream）、应用记录、`replaySteps(目录, 到第几条)`、`encodeFull`、`stateOf(内存, 环境)`、`sameState`。 |
+| `game-cmp.js` | 比较器，规则与 `heapmap_cmp.compare` 相同（第 5 节），输出字段和文字也相同；标签取自 `heapmap.py` 对 `loaded.state` 的分类（池槽按槽里的类、数组按元素报偏移）。 |
+| `game-env.js` | VFS（路径折成小写的 `c:\cm0304\…`，底层只读：node 用 `copy/CM0304-MC`，浏览器用提供者对象；覆盖层存写出、解包、删除）和替身：`fopen` 取 0x20 的 FILE 块（读不存在的文件不取）、`fclose` 释放、EOF 写进 FILE+0xc、`localtime` 第一次取 0x24 的结果块；固定的时间 `FIXED_TIME`、tick 起点 100000 每次 +16、`GlobalMemoryStatus`（768 MB 可用）、`GetSystemInfo`、键盘布局、msvcr71 的 rand。测试直接从 `gamevm.py` 源码读这些常数比对，两边不会漂移。 |
+
+四个模块都是 IIFE + `module.exports` 双出口，浏览器全局名 `CMGameMem`、`CMGameState`、`CMGameCmp`、`CMGameEnv`（测试在无 `require` 的 vm 上下文里加载过）。
+
+### 8.4 导出 `w1a_export.py`（不跑原版）
+
+写 `copy/game-oracle/w1a/`：`loaded-222.cmgs`、`boot.cmgs`、`alloc-222.cmgs`（`sites-base.pkl` 里启动加读档的 223,043 个分配/释放/realloc 事件）、`labels-222.cmgs`（107,171 块的标签，池页按槽给类）、`planted-222.cmgs` 和 `planted-222-py.json`（在 `loaded.state` 上植入 6 处错误后 Python 比较器的报告）。
+
+### 8.5 测试（`src/test/game-*.test.js`，无 `copy/` 数据时跳过）
+
+- `game-mem.test.js`：容量规则、复用顺序和清零、`realloc` 各分支、堆增长不搬地址、视图共用一个堆、`Mem` 仍是只增不减；`.data` 映射；**回放 223,043 个事件，每次分配和 realloc 的地址都与替身相同，结束时 brk、存活块表、空闲表（含顺序）、live 都与 `loaded.state` 相同**；反向对照：把复用顺序改成先进先出，回放立即报出；浏览器全局名。
+- `game-cmp.test.js`：`loaded` 自比相等（状态和由它建的 `GameMem` 两种视图）；JS 侧植入 CLUB 池槽 +0x5c、FULL_CONTRACT +0x31、TEAM_LAST_TACTICS 尾部空隙、缺一个 STADIUM_CHOICE 块、`.data` 日期字节、一个空闲块，分别报为 `CLUB +0x5c:1`、`FULL_CONTRACT +0x30:1`（行内偏移 +0x31）、`slack_nonzero [0,1]`、`blocks_only_a 1`、`.data 0x00d54f9c`、死块计数，忽略区间生效；Python 植入的同一组错误，JS 报告与 `heapmap_cmp.compare` 的逐字段相同（含 `first` 文字和标签顺序）。
+- `game-state.test.js`：`loaded` 经 `GameMem` + `GameEnv` + CMGS 往返后逐项相同；反向对照（改一个堆字节、tick、覆盖层，三处都报出）；替身的 FILE 和 tm 块确实在原版堆里；分步记录回放到 `loaded`。
+- `game-env.test.js`：常数与 `gamevm.py` 一致；时间、tick、rand、内存状态；文件的打开、读、EOF 标志、关闭后 FILE 块复用、写出进覆盖层、`_stat`、`_findfirst`；用户游戏目录大小写不敏感。
+
+### 8.6 结果
+
+存档 222（`copy/game-oracle/steps/222/index.json` 的 `result`，日志 `copy/game-oracle/steps-222.log`）：
+
+| 项目 | 结果 |
+| --- | --- |
+| 挂钩的 call 指令 | 124 处（四个步骤函数里去掉通用助手和 ≤200 字节的小函数后） |
+| 记录 | 316 条：`start` 1、`pre` 157、`post` 157、`end` 1；没有配不上 `post` 的 `pre`。第一次读档调用（参数 1）只做了 2 步，几乎全部步骤在第二次调用里；赛事文件 `007aa150` 在循环里调用 51 次，每次一对 |
+| 文件 | 46 MB（打开着的文件缓冲只在变化时存；第一版每条都存 12 MB 的 `game_db.dat`，233 MB） |
+| 耗时 | 1,697 秒（带钩子的 Unicorn 本身变慢，快照只占 11 秒），经 `heavy.sh` |
+| 每条写入后读回与机器比较 | 316 条全部相同 |
+| 全部回放 vs `loaded.state` | 逐项相同（`exact_differs: []`），`heapmap_cmp` 相等（0 块、0 字节、尾部空隙 0、死块 0、`.data` 0） |
+| 反向对照（`--check`，`copy/game-oracle/steps-222-check.json`） | 在最后一条改堆的记录里改 1 个堆字节：报 `mem.heap`、`live_bytes 1`；最后一条改 1 个 `.data` 字节：报 `mem.data`、`data_bytes 1`；未改动：相等。注意：植入在较早记录里的字节可能被后面的记录覆盖，所以植入点选最后改堆的那条 |
+| 第 0 条 vs `boot.state` | 多 4 个块（`w0.load` 的文件夹 0x10、存档名 4 字节、文件名对象 0x40，以及文件名构造时的一个 1,000 字节块），其余块内容不变，`.data` 0 差异 |
+| 新建机器的 `.data` vs exe 的 `.data` 节 | 0 字节不同：JS 从用户 exe 映射 `.data` 就是原版运行前的初值 |
+| JS 分配器回放 `sites-base.pkl` 的 223,043 个事件 | 129,678 次分配、46,163 次释放、47,202 次 realloc 的地址全部与替身相同；结束时 brk `0x344a4b30`、存活块表、空闲表顺序、live 都与 `loaded.state` 相同 |
+| JS 比较器 vs Python 比较器 | 同一组植入（CLUB +0x5c、FULL_CONTRACT +0x30、尾部空隙、空闲块、`.data` 日期、缺 STADIUM_CHOICE 块）的报告逐字段相同 |
+
+做法上的两处修正（第一、二次运行发现）：
+
+1. `post` 的判定原来要求 esp 与 call 时相同，漏掉了被调函数自己弹参数的情况（thiscall/stdcall；`.cm4` 解包 `0099b730` 还按值传了一个 54 字节的结构，返回时 esp 高 0x50）。改为 esp 在 call 时的值到其上 0x200 之间。
+2. 循环里被反复调用的小助手（字符串、文件列表，`009c9640`、`0079e100`、`00980740` 等）第一版各切出几十对记录（559 条），改为不切开。
+
+### 8.7 后续各棒怎么用
+
+```js
+const GS = require('../game/game-state.js');
+const { GameMem } = require('../game/game-mem.js');
+const { GameEnv } = require('../game/game-env.js');
+const { compare, loadLabels } = require('../game/game-cmp.js');
+const dir = 'copy/game-oracle/steps/222';
+const idx = GS.stepIndex(dir).records;            // 找到本棒那一步的 pre 和 post 编号
+const before = GS.replaySteps(dir, pre);          // 这一步的输入
+const m = GameMem.fromState(before); m.mapRdata();
+const env = GameEnv.fromState(m, before);         // 覆盖层里有解包出的存档成员
+// 用 idx[pre].ecx / args 调移植的函数 …
+const after = GS.replaySteps(dir, post);
+const r = compare(after, GS.stateOf(m, env, before), { labels });   // 0 差异为通过
+```
+
+- 标签来自 `loaded.state`：中间状态里后来被释放或复用的块会标错或标 `?`，按地址再查即可；需要时可对任意中间状态重跑 `heapmap.py --state`。
+- 步与步之间的通用助手（字符串、文件名）改动并入下一条记录；一棒若要从某步 `pre` 精确起步，应从 `pre` 记录起步，而不是上一步的 `post`。
+- 比较时 `.data` 若有运行库自身的数据，用 `ignoreData` 写明范围；栈和 TEB 不在比较规则里（第 5 节），只在需要读未初始化栈的函数里用 `GameMem.fromState(st, {withStack: true})`。
+
+## 9. 文件和命令
 
 新增（未提交）：
 
@@ -330,6 +447,7 @@ E–I 可以在 D 之后分两三路并行（各自只碰自己的表函数）�
 - `tools/game-oracle/heapmap_load.py`：由分配记录写每一步的内容、打开的文件、外部输入。
 - `tools/game-oracle/heapmap_boot.py`：只跑启动，存 `boot.state`。
 - `tools/game-oracle/heapmap_calls.py`：带调用计数重跑读档，按步统计执行的原版函数。
+- W1-A：`tools/game-oracle/gstate.py`（CMGS 格式）、`w1a_steps.py`（分步快照，`--verify`、`--check`）、`w1a_export.py`（JS 测试的输入）、`w1a_legs.py`（按步和按棒的工作量）；`src/game/game-mem.js`、`game-state.js`、`game-cmp.js`、`game-env.js`；`src/test/game-{mem,cmp,state,env}.test.js`。
 
 ```sh
 H=/private/tmp/claude-501/s/899991667832/heavy.sh
@@ -339,6 +457,11 @@ $H copy/venv-oracle/bin/python -I tools/game-oracle/heapmap_sites.py --save 222 
 copy/venv-oracle/bin/python -I tools/game-oracle/heapmap_load.py
 $H copy/venv-oracle/bin/python -I tools/game-oracle/heapmap_boot.py
 $H copy/venv-oracle/bin/python -I tools/game-oracle/heapmap_calls.py --save 222
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1a_steps.py --save 222     # 约 28 分钟，写 steps/222/
+copy/venv-oracle/bin/python -I tools/game-oracle/w1a_steps.py --save 222 --verify|--check
+copy/venv-oracle/bin/python -I tools/game-oracle/w1a_export.py --save 222      # 约 5 秒，写 w1a/
+copy/venv-oracle/bin/python -I tools/game-oracle/w1a_legs.py
+cd src && node --test test/game-*.test.js
 ```
 
 `copy/game-oracle/heapmap/` 下的数据：`blocks.tsv`（每块地址、大小、归属、分配处、当时打开的文件、阶段）、`labels.tsv`、`objects.tsv`、`edges.tsv`、`roots.tsv`、`sites.tsv`、`files.tsv`、`steps.tsv`、`opens.tsv`、`outside.tsv`、`perturbed-diff.json`、`summary.json`、`boot.state`、`sites-*.pkl`、`run-perturbed/loaded.state`、`cm4-222/`（存档成员）。
