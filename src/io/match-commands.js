@@ -170,6 +170,9 @@
       captainIndex: m.i8(g + 0x8e4), captainList: roleList(m, g, 7),
       // the tactic's name (TACTICS +6), the screen's subtitle (005be8b0)
       tacticName: wideString(m, g + TACTICS + 6),
+      // P6-FLOW: both managers' tactic names (home, away): the opponent's
+      // tactics screen (a view) shows its side's name as the subtitle (§16 041)
+      tacticNames: [0, 1].map(k => wideString(m, manager(m, mt, k) + TACTICS + 6)),
       players, instructions, teamWord: w32, teamWord64: [m.u32(g + TACTICS + TEAM64), m.u32(g + TACTICS + TEAM64 + 4)], roles,
     };
   }

@@ -60,6 +60,8 @@
 .cm-tac-sep { height: 1px; background: rgba(255, 255, 255, .3); margin: 3px 0; }
 /* message boxes (P6-LOOK): above everything of the screen, the stage dimmed */
 .cm-tac-dim { position: absolute; z-index: 60; background: rgba(0, 0, 0, .5); }
+/* P6-FLOW: the "Match Setup" box while a confirmed change goes in, over the match screen */
+.cm-tac-busy { position: absolute; z-index: 15; }
 .cm-tac-dialog { z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 26px 18px 12px; box-sizing: border-box; }
 .cm-tac-dialog > .sk3 { position: absolute; z-index: 1; }
 .cm-tac-dialog > .cm-tac-dlg-fill { position: absolute; inset: 3px; z-index: 0; border-radius: 3px; }

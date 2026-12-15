@@ -302,8 +302,47 @@
       const f = st.rows.find(r => st.place[r.id]);
       return f ? f.id : null;
     }
+    // P6-FLOW: the "Return to match?" box (005bdc60 -> 0095c470): what the
+    // body says, from this edit against the state the screen opened with.
+    // { changed, pieces } (returnText); changed false: no box, straight back.
+    const was0 = JSON.parse(initial);
+    const slotSig = place => Object.values(place).map(p => p.col + ':' + p.row).sort().join(',');
+    function returnInfo() {
+      const was = was0;
+      // 008bd090 on the copies' TACTICS: name, team and set piece
+      // instructions, the eleven role slots (positions: moved dots, two men
+      // swapped, a stock formation). A substitution leaves the TACTICS as it is.
+      const tacticsChanged = st.tacticName !== was.tacticName || JSON.stringify(st.instructions) !== JSON.stringify(was.instructions) ||
+        JSON.stringify(st.setPieces) !== JSON.stringify(was.setPieces) || (st.moved > 0 && slotSig(st.place) !== slotSig(was.place));
+      const nameOf = p => (p ? p.name || '' : null);
+      if (rules) {
+        const r = rules.returnInput();
+        const byIndex = i => { const rw = st.rows.find(x => ix(x.id) === i); return rw ? person(rw.id) || rw : null; };
+        const byPid = id => { const i = r.capIndex(id); return i >= 0 ? byIndex(i) : null; };
+        const out = returnText({ table: r.table, name: i => (i >= 0 ? nameOf(byIndex(i)) : null),
+          capNow: r.capNow, capOld: r.capOld, first: r.first, capName: id => (id >= 0 ? nameOf(byPid(id)) : null),
+          list7Changed: r.list7Changed, setPiecesChanged: false, tacticsChanged: tacticsChanged || r.posChanged });
+        if (out.captainSet != null) rules.setCaptainId(out.captainSet);
+        return out;
+      }
+      // without the rules (the mock driver, a side the engine does not take):
+      // the page's own list of substitutions as the table, rows as squad indexes
+      const idx = id => st.rows.findIndex(x => x.id === id);
+      const table = Array.from({ length: 11 }, (_, k) => {
+        const e = inMatch ? st.subs[k] : null;
+        return e ? { on: idx(e.on), off: idx(e.off) } : { on: -1, off: -1 };
+      });
+      // the captain counts as changed only when his man left the pitch in
+      // this visit (the page has no captain choice of its own)
+      const capRow = captainRow(), capWas = was0cap && st.place[was0cap] ? capRow : was0cap;
+      return returnText({ table, name: i => (i >= 0 && st.rows[i] ? nameOf(person(st.rows[i].id) || st.rows[i]) : null),
+        capNow: capRow ? idx(capRow) : -1, capOld: capWas ? idx(capWas) : -1, first: 0,
+        capName: i => (i >= 0 && st.rows[i] ? nameOf(person(st.rows[i].id) || st.rows[i]) : null),
+        list7Changed: false, setPiecesChanged: false, tacticsChanged });
+    }
+    const was0cap = captainRow();
     return { state: st, row, onPitch, drop, move, quickLoad, setInstruction, undo, reset, modified, changes, subsLeft, occupant,
-      confirmCheck, rules, canUndo: () => history.length > 0, inMatch, view, captainRow };
+      confirmCheck, rules, canUndo: () => history.length > 0, inMatch, view, captainRow, returnInfo };
   }
 
   // ---------------------------------------------------------------------------
@@ -433,6 +472,7 @@
       if (!hasKeeper()) return { block: { title: MSG.noKeeperTitle, text: MSG.noKeeper, why: 'no_keeper' } };
       if (!injuredDealtWith() && allowed()) return { block: { title: MSG.injuredTitle, text: MSG.injured, why: 'injured' } };
       const takenOff = [];
+      let capGone = false;
       for (let i = 0; i < N; i++) {
         if (!injured(i)) continue;
         if (by[i].offMin !== 0 || offIn(i) >= 0) continue;                   // 008f2ac0
@@ -441,9 +481,22 @@
         if (k < 0) continue;
         s.entries[k].on = -1; s.entries[k].off = i;
         takenOff.push(i);
+        // P6-FLOW: 008f38b0 then asks for the captain (008f3070; the man
+        // keeps his role, so he still counts) and, when it is the man just
+        // taken off, clears +0xec. 005bdc60 goes on to 0095c470 with no list
+        // fill in between, so the box says no captain was chosen.
+        if (cap3070() === i) { s.capId = -1; capGone = true; }
       }
-      fixCaptain();
+      if (!capGone) fixCaptain();
       return { ok: true, takenOff };
+    }
+    // 008f3070 (in the match, not read-only) without the list fill: the
+    // first of list 7 with a role (written to +0xec), else +0xec while its
+    // man has a role; -1 when none
+    function cap3070() {
+      for (const id of s.capList) { const i = indexOfPid(id); if (i >= 0 && s.role[i] >= 0) { s.capId = id; return i; } }
+      const c = indexOfPid(s.capId);
+      return s.capId >= 0 && c >= 0 && s.role[c] >= 0 ? c : -1;
     }
     // 005c02b0: first the role slots the swaps touched (kind 2; the slots
     // whose PLAYER_TACTICS ends up different, 008bc700, are found by
@@ -479,6 +532,9 @@
       return -1;
     }
     fixCaptain();
+    // P6-FLOW: the copies 0095c470 compares with (TACTICS_DETAILS +0x1eb8 and
+    // +0xf70): the state the screen opened with
+    const opened = { capId: s.capId, capList: s.capList.slice(), pos: s.pos.slice() };
     const captain = () => {
       const c = indexOfPid(s.capId);
       if (s.capId >= 0 && c >= 0 && s.role[c] >= 0) return c;
@@ -507,8 +563,95 @@
       st.icon = rowIcon(st);
       return st;
     }
+    // P6-FLOW: what 0095c470 compares (see returnText): this edit's table,
+    // the captain (+0xec, the copy's +0xc4) now and at the start, list 7
+    // (008bfc00(7)) and the role slots' positions (part of 008bd090)
+    function returnInput() {
+      return { table: s.entries.map(e => ({ on: e.on, off: e.off })), capNow: s.capId, capOld: opened.capId,
+        first: pidOf(0), capIndex: indexOfPid, list7Changed: JSON.stringify(s.capList) !== JSON.stringify(opened.capList),
+        posChanged: JSON.stringify(s.pos) !== JSON.stringify(opened.pos) };
+    }
+    // the side effect of 0095c470's "no captain" sentence: the copy's +0xc4
+    // becomes the person of squad index 0
+    function setCaptainId(id) { s.capId = id; }
     return { state: s, MSG, substitute, allowed, confirm, commands, keeper, hasKeeper, injuredDealtWith, status, snapshot, restore,
-      editSubs, subsLeft: () => subsLeft - editSubs(), onPitch, exists, captain };
+      editSubs, subsLeft: () => subsLeft - editSubs(), onPitch, exists, captain, returnInput, setCaptainId };
+  }
+
+  // ---------------------------------------------------------------------------
+  // P6-FLOW: 0095c470, the body of the "Return to match?" box (005bdc60
+  // calls it against the copy +0x1eb8, then, when that says nothing
+  // changed, against +0xf70; the page has one copy, the opened state).
+  // Read from the disassembly:
+  //   * the "old" table argument is null (count 0), so the count compared is
+  //     this edit's entries with both a man on and a man off (+4 and +5 not
+  //     negative); a man taken off with nobody (on -1) is not counted;
+  //   * count 1, 2, 3: one sentence with the full names (person +0xc) of the
+  //     first `count` entries by position, on then off (persons 2k+1, 2k+2);
+  //     a man whose person is not found leaves his field (and, for the man
+  //     on, his partner's) unset; count 4 or more: the sentence with the
+  //     number as a word (00977b20 through the .ltf; over 20: digits);
+  //   * captain: the copy's +0xc4 negative -> the no-captain sentence (the
+  //     person of squad index 0), and +0xc4 becomes him; else when it
+  //     differs from the old copy's -> the new-captain sentence;
+  //   * list 7 (captains) differs (008bfc00(7)) -> the tactics sentence;
+  //     else lists 0..6 (008c0740, set piece takers) -> the takers sentence;
+  //   * each later sentence is added after a blank line and one space; one
+  //     into an empty text just becomes the text;
+  //   * only when the text is still empty: the TACTICS differ (008bd090,
+  //     name, instructions, role slots) -> the tactics sentence. So a tactics
+  //     change in the same visit as a substitution gets no sentence.
+  //   * the result: whether any sentence was made (the flag is also set by
+  //     the captain and list branches).
+  // Returns { changed, pieces: [{ key, persons, n }], captainSet }, keys of
+  // play-text.js; the screen joins them (joinReturnText).
+  function returnText(inp) {
+    const pieces = [];
+    let changed = false, captainSet = null;
+    const tab = inp.table || [];
+    const valid = e => e && e.on >= 0 && e.off >= 0;
+    let count = 0;
+    for (const e of tab) if (valid(e)) count++;
+    const countOld = 0;
+    if (count !== countOld) {
+      changed = true;
+      if (count > 3) pieces.push({ key: 'ret_subs_n', persons: [], n: count });
+      else {
+        const p = { key: ['', 'ret_sub1', 'ret_sub2', 'ret_sub3'][count], persons: [] };
+        for (let k = 0; k < count; k++) {
+          const e = tab[k] || { on: -1, off: -1 };
+          const a = e.on >= 0 ? inp.name(e.on) : null;
+          if (a == null) continue;
+          p.persons[2 * k] = a;
+          const b = e.off >= 0 ? inp.name(e.off) : null;
+          if (b != null) p.persons[2 * k + 1] = b;
+        }
+        pieces.push(p);
+      }
+    }
+    if (inp.capNow == null || inp.capNow < 0) {
+      changed = true;
+      captainSet = inp.first;
+      pieces.push({ key: 'ret_capt_none', persons: [inp.first >= 0 ? inp.capName(inp.first) : null] });
+    } else if (inp.capNow !== inp.capOld) {
+      changed = true;
+      pieces.push({ key: 'ret_capt', persons: [inp.capName(inp.capNow)] });
+    }
+    if (inp.list7Changed) { changed = true; pieces.push({ key: 'ret_tactics', persons: [] }); }
+    else if (inp.setPiecesChanged) { changed = true; pieces.push({ key: 'ret_set_pieces', persons: [] }); }
+    if (!pieces.length && inp.tacticsChanged) { changed = true; pieces.push({ key: 'ret_tactics', persons: [] }); }
+    return { changed, pieces, captainSet };
+  }
+  // The box body as 005bdc60 makes it: the sentences joined as above, then
+  // "\n\n" and the question. `t(key, vars)` is play-text.js t.
+  function joinReturnText(info, t) {
+    const word = n => (n >= 4 && n <= 11 ? t('num_' + n) : String(n));
+    let s = '';
+    for (const p of info.pieces) {
+      const one = t(p.key, { persons: p.persons, n1: p.n != null ? word(p.n) : undefined });
+      s = s ? s + '\n\n ' + one : one;
+    }
+    return s + '\n\n' + t('Do you want to keep these changes and return to the match?');
   }
 
   // P6-LOOK: the one icon of the list's second column (005c4e30's fill;
@@ -535,7 +678,7 @@
     return sur || p.pitchName || p.name || '';
   }
 
-  const api = { create, formationSlots, slotsFromFrame, subRules, rowIcon, initialName, SUB_MSG: MSG, COLS, ROWS, GK, DEFAULT_442 };
+  const api = { create, formationSlots, slotsFromFrame, subRules, rowIcon, initialName, returnText, joinReturnText, SUB_MSG: MSG, COLS, ROWS, GK, DEFAULT_442 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTacticsModel = api;
 })(this);

@@ -67,13 +67,24 @@
     // the match screen's own buttons in the info bar give way to ours
     const acts = stage.querySelector('[data-id="acts"]');
     if (acts) acts.style.visibility = 'hidden';
+    // P6-FLOW (§16 017, 041): the ticker in that box stays ("Home v Away")
+    const ticker = acts ? acts.querySelector('.cm-ticker') : null;
+    if (ticker) ticker.style.visibility = 'visible';
     // the menu bar's top button reads "Back To Match" while the screen is
     // open (t1/001) and acts as Confirm
     const navBtn = stage.querySelector('[data-id="mtpl"] button');
     const navLbl = navBtn && navBtn.querySelector('.lbl');
     const navText = navLbl ? navLbl.textContent : '';
     const navClick = ev => { ev.stopImmediatePropagation(); ev.preventDefault(); action('cocc'); };
-    if (navBtn) { navBtn.addEventListener('click', navClick, true); if (navLbl) navLbl.textContent = t('Back To Match'); }
+    // P6-FLOW (§16 043/044): after full time the screen is a view and the
+    // button keeps what the match screen shows there (the original: "Continue
+    // Game"); it is the way out, so it is enabled while the view is open
+    const navWasDisabled = navBtn ? navBtn.disabled : false;
+    if (navBtn) {
+      navBtn.addEventListener('click', navClick, true);
+      if (opts.finished) navBtn.disabled = false;
+      else if (navLbl) navLbl.textContent = t('Back To Match');
+    }
 
     // P6-LOOK (§15 014): while the screen is open the menu bar's top box
     // shows the day, the date and the kick-off time (SI_DATE: +4 day of the
@@ -183,13 +194,15 @@
       // info bar actions
       const ia = (L.find(lay.infoBar, 'acts') || lay.infoBar).abs;
       const foot = at(el('div', 'w cm-tac-foot', root_), { x: ia.x, y: ia.y, w: ia.w, h: ia.h });
-      const names = [['cchc', t('Cancel')], ['uchc', t('Undo Last')], ['cocc', ro ? t('Back To Match') : t('Confirm')]];
+      // P6-FLOW (§16 041, 044): a view (the opponent's side, or after full
+      // time) has no buttons here, only the ticker; the left menu's top
+      // button is the way out
+      const names = ro ? [] : [['cchc', t('Cancel')], ['uchc', t('Undo Last')], ['cocc', t('Confirm')]];
       let fx = ia.w;
       const bh = 22, by = Math.max(0, Math.round((ia.h - bh) / 2));
       ui.foot = {};
       for (let k = names.length - 1; k >= 0; k--) {
         const [id, text] = names[k];
-        if (ro && id !== 'cocc') continue;
         const w = bw(text);
         fx -= w;
         ui.foot[id] = skinButton(foot, { x: fx, y: by, w, h: bh }, text, () => action(id), { id });
@@ -561,41 +574,21 @@
     // screen) drawn with the skin's boxes/dialog pictures over its fill
     // colour; the title in yellow on the top border; the whole stage dimmed
     // behind, above everything of the screen.
-    function box(title, lines, buttons) {
+    function box(title, lines, buttons, o) {
       closeDialog();
-      const dim = at(el('div', 'cm-tac-dim', root_), { x: 0, y: 0, w: W, h: H });
-      dim.setAttribute('aria-hidden', 'true');
-      const d = el('div', 'cm-dialog cm-tac-dialog', root_);
-      d.setAttribute('role', 'alertdialog');
-      d.setAttribute('aria-modal', 'true');
-      const DB = (play && play.dialogBox) || {};
-      const fill = el('span', 'cm-tac-dlg-fill', d);
-      fill.style.background = rgb(DB.colour || [0, 50, 90], DB.tran == null ? 0.9 : DB.tran);
-      if (SK.asset('boxes/dialog_top_left')) SK.slice9(d, 'boxes/dialog');
-      else SK.slice9(d, 'boxes/plain');
-      const h = el('h2', 'cm-tac-dlg-title', d, title);
-      h.id = 'cm-tac-dlg-title';
-      d.setAttribute('aria-labelledby', h.id);
-      h.style.color = rgb(selc);
-      h.style.fontSize = fonts.text + 'px';
-      const body = el('div', 'cm-tac-dlg-body', d);
-      lines.forEach(s => { const p = el('p', 'cm-tac-dlg-text', body, s); p.style.fontSize = fonts.text + 'px'; p.style.color = rgb(txcl); if (!s) p.style.minHeight = '0.6em'; });
-      const bs = el('div', 'cm-tac-dlg-btns', d);
+      const { d, dim, bs } = boxFrame(root_, { W, H, play, selc, txcl, fonts, measure }, title, lines, o);
       const made = buttons.map(([text, fn]) => {
         const w = measure(text, fonts.control) + 32;
         const holder = el('div', 'cm-dlg-btn', bs);
         holder.style.width = w + 'px';
         return skinButton(holder, { x: 0, y: 0, w, h: 22 }, text, fn);
       });
-      // width from the longest line, as the dialog's text field sizes itself
-      const tw = Math.max(measure(title, fonts.text), ...lines.map(s => measure(s, fonts.text)));
-      d.style.width = Math.min(W - 80, Math.max(260, tw + 48)) + 'px';
       ui.dialog = d; ui.dim = dim;
       made[made.length - 1].focus();
       return d;
     }
-    function dialog(title, lines, onYes) {
-      box(title, lines, [[t('No'), () => closeDialog()], [t('Yes'), () => { closeDialog(); onYes(); }]]);
+    function dialog(title, lines, onYes, o) {
+      box(title, lines, [[t('No'), () => closeDialog()], [t('Yes'), () => { closeDialog(); onYes(); }]], o);
     }
     function closeDialog() {
       if (ui.dialog) { ui.dialog.remove(); ui.dialog = null; }
@@ -631,15 +624,40 @@
         return dialog(t('Cancel Changes?'), [t('Do you want to discard all your changes?')], back);
       }
       if (id === 'cocc') {
-        if (!ro && !leaveChecks()) return;
-        if (ro || !model.modified()) return finish(false);
-        return dialog(t('Return to match?'), [t('You have made tactical changes.'), t('Do you want to keep these changes and return to the match?')], () => finish(true));
+        if (ro) return finish(false);
+        if (!leaveChecks()) return;
+        // P6-FLOW: the body as 0095c470 makes it (tactics-model.js
+        // returnText); when it finds nothing there is no box. 005bdc60 then
+        // goes straight back without sending the edit (open item: a man
+        // taken off with nobody for him, and nothing else, would be lost
+        // that way; the page still sends him, docs/substitutions.md §8)
+        const info = model.returnInfo();
+        ui.lastReturn = info;
+        if (!info.changed) return finish(model.modified());
+        const body = M.joinReturnText(info, t);
+        // 005bdc60 gives the box 'widt' 500 and 'heig' 400 (00985240)
+        return dialog(t('Return to match?'), body.split('\n'), () => finish(true), { maxW: 500, maxH: 400 });
       }
     }
+    // P6-FLOW: with a change kept in the match the screen stays while it
+    // goes in, the "Match Setup" box over it (§16 018); onClose may return
+    // a promise for that
     function finish(keep) {
       const changes = keep ? model.changes(opts.side) : [];
-      close();
-      if (opts.onClose) opts.onClose(changes, keep);
+      if (!(keep && model.inMatch && changes.length)) {
+        close();
+        if (opts.onClose) opts.onClose(changes, keep);
+        return;
+      }
+      closeMenu(); closeDialog();
+      document.removeEventListener('keydown', onKey, true);
+      const busy = processing({ stage, data: opts.data, play, layout: lay });
+      ui.busy = busy;
+      if (opts.onBusy) opts.onBusy(true);
+      let r;
+      try { r = opts.onClose ? opts.onClose(changes, keep) : null; } catch (e) { r = Promise.reject(e); }
+      const done = () => { busy.close(); ui.busy = null; close(); if (opts.onBusy) opts.onBusy(false); };
+      Promise.resolve(r).then(done, e => { console.warn('[tactics] ' + (e && e.message || e)); done(); });
     }
 
     // -------------------------------------------------------------- state ---
@@ -671,18 +689,80 @@
       closeMenu(); closeDialog();
       document.removeEventListener('keydown', onKey, true);
       if (acts) acts.style.visibility = '';
+      if (ticker) ticker.style.visibility = '';
       if (dateBox) { dateBox.remove(); dateBox = null; }
       hidden.forEach(x => { x.style.visibility = ''; });
-      if (navBtn) { navBtn.removeEventListener('click', navClick, true); if (navLbl) navLbl.textContent = navText; }
+      if (navBtn) { navBtn.removeEventListener('click', navClick, true); if (navLbl) navLbl.textContent = navText; if (opts.finished) navBtn.disabled = navWasDisabled; }
       root_.remove();
     }
 
     build();
     showDate();
-    return { close, el: root_, model, action, showView, rebuild: build, get view() { return ui.view; } };
+    return { close, el: root_, model, action, showView, rebuild: build, get view() { return ui.view; }, get lastReturn() { return ui.lastReturn || null; } };
   }
 
-  const api = { open };
+  // The message box's frame (P6-LOOK, §15 017/018): panels/dialog.xml (text,
+  // then the buttons right-aligned on the last row; the box centred on the
+  // screen) drawn with the skin's boxes/dialog pictures over its fill
+  // colour; the title in yellow on the top border; the whole stage dimmed
+  // behind. Width from the longest line, as the dialog's text field sizes
+  // itself, up to o.maxW (the box's 'widt'); o.maxH caps the height.
+  function boxFrame(host, env, title, lines, o) {
+    o = o || {};
+    const { W, H, play, selc, txcl, fonts, measure } = env;
+    const rgb = (c, a) => SK.rgbCss(c, a);
+    const mk = (tag, cls, parent, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+    const dim = mk('div', 'cm-tac-dim', host);
+    Object.assign(dim.style, { left: '0px', top: '0px', width: W + 'px', height: H + 'px' });
+    dim.setAttribute('aria-hidden', 'true');
+    const d = mk('div', 'cm-dialog cm-tac-dialog', host);
+    d.setAttribute('role', 'alertdialog');
+    d.setAttribute('aria-modal', 'true');
+    const DB = (play && play.dialogBox) || {};
+    const fill = mk('span', 'cm-tac-dlg-fill', d);
+    fill.style.background = rgb(DB.colour || [0, 50, 90], DB.tran == null ? 0.9 : DB.tran);
+    if (SK.asset('boxes/dialog_top_left')) SK.slice9(d, 'boxes/dialog');
+    else SK.slice9(d, 'boxes/plain');
+    const h = mk('h2', 'cm-tac-dlg-title', d, title);
+    h.id = 'cm-tac-dlg-title';
+    d.setAttribute('aria-labelledby', h.id);
+    h.style.color = rgb(selc);
+    h.style.fontSize = fonts.text + 'px';
+    const body = mk('div', 'cm-tac-dlg-body', d);
+    lines.forEach(s => { const p = mk('p', 'cm-tac-dlg-text', body, s); p.style.fontSize = fonts.text + 'px'; p.style.color = rgb(txcl); if (!s) p.style.minHeight = '1.2em'; });
+    const bs = mk('div', 'cm-tac-dlg-btns', d);
+    const tw = Math.max(measure(title, fonts.text), ...lines.map(s => measure(s, fonts.text)));
+    d.style.width = Math.min(W - 80, o.maxW || Infinity, Math.max(260, tw + 48)) + 'px';
+    if (o.maxH) d.style.maxHeight = o.maxH + 'px';
+    return { d, dim, bs, body };
+  }
+
+  // P6-FLOW (§16 018): after Yes on "Return to match?" the original shows
+  // the processing box, its title and text by their .ltf keys (005bd760, when the
+  // edit differs from the copy +0x1eb8: 008f2150) while the change goes in,
+  // with no button. Drawn on the stage over the match screen; close() takes
+  // it away.
+  function processing(opts) {
+    const S = opts.data.settings || {};
+    const stage = opts.stage, lay = opts.layout;
+    const fonts = { control: pt(S.cnsn || 9), text: pt(S.txsn || 10) };
+    const host = el('div', 'cm-tac-busy', stage);
+    at(host, { x: 0, y: 0, w: lay.W, h: lay.H });
+    const measure = (text, px) => {
+      const c = measure.c || (measure.c = document.createElement('canvas').getContext('2d'));
+      c.font = 'bold ' + px + 'px CMText, sans-serif';
+      return Math.ceil(c.measureText(text).width);
+    };
+    const lines = String(t('Processing...\\n\\nPlease wait')).split(/\\n|\n/);
+    const f = boxFrame(host, { W: lay.W, H: lay.H, play: opts.play, selc: S.selc || [255, 255, 51],
+      txcl: Array.isArray(S.txcl) ? S.txcl : [255, 255, 255], fonts, measure }, t('Match Setup'), lines);
+    f.d.classList.add('cm-tac-processing');
+    f.d.setAttribute('aria-busy', 'true');
+    f.bs.remove();
+    return { el: host, close() { host.remove(); } };
+  }
+
+  const api = { open, processing };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTacticsScreen = api;
 })(this);

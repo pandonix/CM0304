@@ -18,12 +18,21 @@
     'Ask Assistant To Pick', 'Default Team Selection',
     // P6-LOOK: the captain tag (005c4e30) and the message boxes' button (panels/dialog.xml)
     'Capt<COMMENT short for captain>', 'OK', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+    // P6-FLOW: the box shown while a confirmed change goes in (005bd760);
+    // both .ltf lines have no string number, so they go by their key
+    'Processing...\\n\\nPlease wait',
   ];
   // P6-S: the substitution boxes of the tactics screen (008f33e0, 005bdc60),
   // by their string number in the 4.1.5 Chinese .ltf (play-gen.js copies
   // the text as '#<n>'); the OWN entry of the same id is the fallback
   const LTF_IDS = { sub_title: 9758, sub_no_more: 9759, sub_outfield: 16567, no_keeper_title: 11773, no_keeper: 15900,
-    injured_title: 11775, injured: 15789 };
+    injured_title: 11775, injured: 15789,
+    // P6-FLOW: the "Return to match?" box body (0095c470): one, two, three
+    // substitutions, more (with the count as a word, 00977b20 -> .ltf),
+    // no captain, a new captain, tactics, set piece takers
+    ret_sub1: 9332, ret_sub2: 9752, ret_sub3: 9753, ret_subs_n: 9331, ret_capt_none: 9335, ret_capt: 9336,
+    ret_tactics: 11764, ret_set_pieces: 9337,
+    num_4: 5884, num_5: 5885, num_6: 5886, num_7: 5887, num_8: 5888, num_9: 5889, num_10: 5890, num_11: 5891 };
   const OWN = {
     play_title: '单场比赛', play_sub: '选择两支球队，选定你执教的一方，然后安排阵容和战术',
     pool_box: '球队', pool_count: '{n} 支球队 · {m} 场开球档案', pool_save: '存档', pool_fixture: '对阵',
@@ -38,7 +47,15 @@
     pool_count_new: '{n} 支球队 · {m} 种可踢的对阵（新比赛：从两队各自的开球档案组合，浏览器里生成）',
     prematch_applied: '赛前战术已写入比赛（球队指令）', prematch_rebuild: '按赛前战术重新生成开球…',
     prematch_lineup_pending: '赛前更换首发、位置暂不能进入比赛（原版在建队时按阵容重算球队强度，尚未解码完）；改动只保留在界面上',
+    // P6-FLOW: not on the ticker any more (the original's ticker keeps the
+    // fixture); kept for the page's own log (api.notes, console)
     change_applied: '改动已在停球时进入比赛', change_waiting: '等待下一次停球…',
+    // P6-FLOW fallbacks of the box texts above (our own words)
+    ret_sub1: '<%person#1> 换下 <%person#2>。', ret_sub2: '<%person#1> 换下 <%person#2>，<%person#3> 换下 <%person#4>。',
+    ret_sub3: '<%person#1> 换下 <%person#2>，<%person#3> 换下 <%person#4>，<%person#5> 换下 <%person#6>。',
+    ret_subs_n: '本次共换人 <%number#1-text> 次。', ret_capt_none: '未指定队长，由 <%person#1> 担任。', ret_capt: '队长改为 <%person#1>。',
+    ret_tactics: '战术有改动。', ret_set_pieces: '定位球主罚人有改动。',
+    num_4: '4', num_5: '5', num_6: '6', num_7: '7', num_8: '8', num_9: '9', num_10: '10', num_11: '11',
     positions_pending: '位置与个人指令的改动尚未接入引擎；改动只保留在界面上',
     formation: '阵型', versus: '对', not_available: '暂不可用', pool_date: '最近一场', drag_hint: '拖动号码按钮可交换位置或换人', go_to_match: '进入比赛',
   };
@@ -54,6 +71,9 @@
     if (vars) {
       s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
       s = s.replace(/<%team#1[^>]*>/g, vars.team != null ? vars.team : '');
+      // P6-FLOW: persons 1..6 of a sentence (0095c470); a field the
+      // original leaves unset stays empty
+      if (vars.persons) s = s.replace(/<%person#(\d)[^>]*>/g, (m, n) => (vars.persons[n - 1] != null ? vars.persons[n - 1] : ''));
       s = s.replace(/<%person#1[^>]*>/g, vars.person != null ? vars.person : '');
       s = s.replace(/<%number#(\d)[^>]*>/g, (m, n) => (vars['n' + n] != null ? vars['n' + n] : m));
     }

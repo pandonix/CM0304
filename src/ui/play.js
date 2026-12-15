@@ -43,7 +43,18 @@
     let screen = null, driver = null, cmd = null, side = 0, sel = null, tac = null, waiting = null, nm = null;
     const page = [null, null];      // per side: the lineup and tactics as the page has them
     const api = { get screen() { return screen; }, get driver() { return driver; }, get tactics() { return tac; },
-      get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [], textJs };
+      get commands() { return cmd; }, get side() { return side; }, page, notes: [], commits: [], textJs,
+      // P6-FLOW: what the flow did, for the tests ('processing' / 'processed'
+      // around a kept change, 'back' with the panel the match screen shows)
+      flow: [] };
+    // P6-FLOW: the tactic names (TACTICS +6) of both sides as the engine had
+    // them at the last stop it was held at (teamState tacticNames)
+    const knownTactic = ['', ''];
+    // P6-FLOW: the stop a batch last went in at; the next hold is after it
+    // (held there again the engine would stand before the batch has run, and
+    // the screen would show the men as they were)
+    let committedAt = -1;
+    const fromFrame = () => Math.max(driver.cursor(), committedAt + 1);
 
     const start = root.CMPlayStart.create(app, { data, pool: play.pool, allowMock, onStart: begin });
     api.start = start;
@@ -147,8 +158,9 @@
       if (waiting) { cancelWaiting(); return; }
       const st = driver.state;
       if (s !== side || st.finished || !st.running) {
+        // the opponent's screen opens at once and pauses the match (§16 041)
         if (st.running && s !== side) driver.pause();
-        return openTactics(s, st.time > 0 || st.half > 0);
+        return openTactics(s, st.time > 0 || st.half > 0 || !!st.finished);
       }
       // ball in play: wait for the next stoppage
       const lbl = btn.querySelector('.lbl');
@@ -174,7 +186,7 @@
       // stop after the click, halt the screen there and hold the engine
       // (only when the engine writes stop rows: an older engine bundle does not)
       const O1 = humanEngine(s);
-      if (O1) waiting.from = driver.cursor();
+      if (O1) waiting.from = fromFrame();
       const o1Stop = () => {
         const cur = driver.cursor();
         const stop = root.CMCommands.nextStop(driver.commands.stops(), waiting.from);
@@ -241,7 +253,7 @@
     function openTactics(s, inMatch, how) {
       if (inMatch && s === side && humanEngine(s) && !driver.commands.held && !driver.state.finished && !(how && how.noHold)) {
         busy = true;
-        nextStopFrom(driver.cursor()).then(stop => {
+        nextStopFrom(fromFrame()).then(stop => {
           if (!stop) return null;
           return driver.commands.hold(s, stop[0]);
         }).catch(e => console.warn('[play] engine hold failed: ' + (e && e.message || e)))
@@ -250,6 +262,11 @@
       }
       const pg = page[s], tm = driver.teams[s];
       const held = inMatch && s === side && driver.commands && driver.commands.held && driver.commands.held.side === s ? driver.commands.held.state : null;
+      if (held && held.tacticNames) held.tacticNames.forEach((n, k) => { if (n) knownTactic[k] = n; });
+      // P6-FLOW (§16 041, 044): the opponent's screen, and either screen
+      // after full time, is a view (nothing can be changed, no buttons)
+      const finished = !!(driver.state && driver.state.finished);
+      const view = s !== side || finished;
       let team, rules = null, indexOf = null;
       if (held) {
         // the list: the squad in squad-index order (the original keeps a
@@ -264,21 +281,32 @@
       } else {
         team = { name: tm.name, short: tm.short, fg: tm.fg, bg: tm.bg, squad: tm.squad || tm.players.concat(tm.bench),
           players: pg.onPitch.map(id => person(s, id)).filter(Boolean),
-          bench: pg.bench.map(id => person(s, id)).filter(Boolean) };
+          // P6-FLOW (§16 044): the men taken off keep their rows (after full
+          // time the screen has no engine state to list the squad from)
+          bench: pg.bench.concat(pg.off.filter(id => !pg.bench.includes(id) && !pg.onPitch.includes(id))).map(id => person(s, id)).filter(Boolean) };
       }
       const model = root.CMTacticsModel.create(team, {
         // P6-LOOK: the subtitle's tactic name: the manager's TACTICS +6 at the stop (teamState)
-        inMatch, subsLeft: 3 - pg.subs, used: pg.off.slice(), tacticName: pg.tacticName || (held && held.tacticName) || '',
+        inMatch, subsLeft: 3 - pg.subs, used: pg.off.slice(), tacticName: pg.tacticName || (held && held.tacticName) || knownTactic[s] || '',
         slots: pg.slots, instructions: pg.instructions, setPieces: pg.setPieces, rules, indexOf,
       });
       const stage = app.querySelector('.cm-stage');
       tac = root.CMTacticsScreen.open({
-        stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: s !== side, forced: !!(how && how.forced),
+        stage, data, play, layout: screen.layout(), team, side: s, model, readOnly: view, finished, forced: !!(how && how.forced),
         date: driver.state && driver.state.fixture ? driver.state.fixture.siDate || null : null,
         onClose: (changes, keep) => {
           tac = null;
-          if (keep) commit(s, model, changes);
-          else if (driver.commands && driver.commands.held) driver.commands.release();
+          let done = null;
+          if (keep) {
+            if (model.inMatch && changes.length) api.flow.push('processing');
+            done = commit(s, model, changes);
+          } else if (driver.commands && driver.commands.held) driver.commands.release();
+          // back on the match screen: paused, on the Overview (§16 019, 042)
+          return Promise.resolve(done).then(() => {
+            if (keep && model.inMatch && changes.length) api.flow.push('processed');
+            if (inMatch && !finished && screen) { screen.selectPanel('bmin', false); screen.update(); }
+            api.flow.push('back:' + (driver.state.running ? 'running' : 'paused'));
+          });
         },
       });
       api.lastModel = model;
@@ -312,12 +340,11 @@
       // match was paused: the batch goes in at the next stop, as the
       // original takes every change at a stoppage
       if (model.inMatch && s === side && humanEngine(s) && !driver.commands.held && changes.length) {
-        note(t('change_waiting'));
-        nextStopFrom(driver.cursor()).then(stop => {
+        log(t('change_waiting'));
+        return nextStopFrom(fromFrame()).then(stop => {
           if (!stop) { note(t('engine_pending')); return null; }
           return driver.commands.hold(s, stop[0]).then(() => commit(s, model, changes));
         }).catch(e => console.warn('[play] engine hold failed: ' + (e && e.message || e)));
-        return;
       }
       const pending = [];
       const held = driver.commands && driver.commands.held;
@@ -355,16 +382,19 @@
       pg.tacticName = st.tacticName;
       pg.pending.push(...pending);
       if (pending.length) note(t(held ? 'positions_pending' : pending.some(c => c.type === 'substitution') ? 'sub_pending' : 'engine_pending'));
+      screen.update();
       if (held) {
         // the batch goes in at the stop, as the original's confirm does
-        driver.commands.commit().then(r => {
+        const at = driver.commands.heldFrame;
+        return driver.commands.commit().then(r => {
           api.commits.push(r);
+          if (r && r.ok) committedAt = Math.max(committedAt, at);
           if (!r || !r.ok) { console.warn('[play] engine refused the batch: ' + (r && r.error)); note(t('engine_pending')); driver.commands.release(); }
-          else if (r.records && r.records.length && !pending.length) note(t('change_applied'));
+          else if (r.records && r.records.length && !pending.length) log(t('change_applied'));
           screen.update();
         });
       }
-      screen.update();
+      return null;
     }
 
     // P6-S: a stop where one of the human side's men is down or sent off
@@ -392,6 +422,12 @@
     }
     api.forced = [];
 
+    // P6-FLOW: a line for the page's own log only (the original's ticker
+    // keeps the fixture: change_waiting / change_applied are not shown)
+    function log(text) {
+      api.notes.push(text);
+      console.info('[play] ' + text);
+    }
     // a short line over the news ticker
     function note(text) {
       api.notes.push(text);
