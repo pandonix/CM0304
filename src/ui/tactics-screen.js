@@ -40,10 +40,117 @@
   // pbtn ids -> the word the original shows on a greyed (team default)
   // dropdown (copy/web-ref t1/007)
   const DEFAULT_WORD = { mtss: 'Mixed', mfps: 'Mixed', mttk: 'Normal', mtpr: 'Stand Off', mtme: 'Normal' };
-  // pitch slot -> place in the field, as fractions (measured on t1/001:
-  // field x 487..783, y 118..583 in canvas pixels; rows SW..F, keeper)
-  const ROW_Y = { '-1': 0.91, 0: 0.815, 1: 0.725, 2: 0.56, 3: 0.415, 4: 0.26, 5: 0.10 };
-  const colX = c => 0.11 + c * 0.126;
+  // pitch slot -> place in the field, as fractions of the field rectangle
+  // (P6-PITCH, measured on the original's 4-4-2: copy/web-ref prof/033 and
+  // t1/025, whose drag grid shows every row; rows SW..F, keeper)
+  const ROW_Y = { '-1': 0.971, 0: 0.867, 1: 0.776, 2: 0.605, 3: 0.443, 4: 0.276, 5: 0.107 };
+  // columns: the original's slots sit at 1/8, 3/8, 1/2, 5/8, 7/8 of the
+  // width; our seven columns are the eighths between the touchlines
+  const colX = c => (c + 1) / 8;
+  // The pitch widget of the tactics screen (screens/tactics.xml 'ptwt',
+  // PITCH_WITH_TACTICS < PITCH_WITH_PLAYERS < PITCH): the widget defaults
+  // (ctor 009d8200: 110 x 75 yards in tenths, margin 80) laid out by
+  // 009d74f0 in its vertical mode ('vert'), which fits length + 2 margins
+  // to the height and width + 2 margins to the width with one scale;
+  // 'pprd' 3 makes the dot property 30 (radius trunc(30 x s), 009d74f0).
+  const PITCH_OPTS = { length: 1100, width: 750, margin: 80 };
+  const DOT_PROP = 30, LABEL_PX = 9;
+
+  // ------------------------------------------------- the pitch (P6-PITCH) ---
+  const Pitch = () => root.CMRenderPitch || (typeof require === 'function' ? require('../render/pitch.js') : null);
+  // The pitch in a W x H box: the field rectangle (touch and goal lines),
+  // the layout of src/render/pitch.js for the transposed widget (H x W:
+  // its x runs down our box), the dot radius and number font (PERSON_ICON
+  // 009dbbf0 with size step 0) and where the name goes.
+  function pitchGeometry(W, H) {
+    const P = Pitch();
+    const L = P.layout(H, W, PITCH_OPTS);
+    const field = { x: L.insetT, y: L.insetL, w: L.pitchY, h: L.pitchX };
+    let dot = Math.max(2, Math.trunc(DOT_PROP * L.s)), font = 10;
+    if (dot < font) { dot += 1; font -= 1; }
+    // the markings in our coordinates (transposed), for tests and tools
+    const tx = (x, y) => ({ x: y + L.bitmapY, y: x + L.bitmapX });
+    const markings = P.markings(L).list.map(m => {
+      const o = { id: m.id, kind: m.kind };
+      if (m.kind === 'rect') { const a = tx(m.x0, m.y0), b = tx(m.x1, m.y1); Object.assign(o, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }); }
+      else if (m.kind === 'line') { const a = tx(m.x, m.y0), b = tx(m.x, m.y1); Object.assign(o, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }); }
+      else { const c = tx(m.cx, m.cy); Object.assign(o, { cx: c.x, cy: c.y, r: m.r }); }
+      return o;
+    });
+    // PERSON_ICON draw 009db5c0: the name's top at the dot box's bottom + 2
+    return { W, H, L, field, dot, font, labelDy: Math.trunc((2 * dot + 5) / 2) + 2, markings };
+  }
+
+  // The original grass textures (data/graphics/textures/grass, inlined by
+  // the build as renderSources), decoded once for the page.
+  let grass = null, grassJob = null;
+  function loadGrass(data) {
+    if (grass) return Promise.resolve(grass);
+    if (!grassJob) {
+      const A = root.CMRenderAssets;
+      grassJob = A ? A.load({ base: data && data.renderAssetBase, sources: (data && data.renderSources) || null })
+        .then(a => { grass = a.grass; return grass; }) : Promise.reject(new Error('no CMRenderAssets'));
+      grassJob.catch(() => { grassJob = null; });
+    }
+    return grassJob;
+  }
+  // The box's grass as RGBA at its logical size: the pitch bitmap
+  // (PITCH fillGrass, turned upright) on the border texture, which also
+  // fills the room the letterbox leaves.
+  const grassCache = new Map();
+  function grassPixels(g) {
+    const key = g.W + 'x' + g.H;
+    if (grassCache.has(key)) return grassCache.get(key);
+    const P = Pitch(), L = g.L, W = g.W, H = g.H;
+    const out = new Uint8ClampedArray(W * H * 4);
+    const D = grass.lush, rand = P.grainRandom(1);
+    for (let k = 0; k < W * H; k++) {
+      const i = (rand(D.h) * D.w + rand(D.w)) * 4;
+      out[k * 4] = D.data[i]; out[k * 4 + 1] = D.data[i + 1]; out[k * 4 + 2] = D.data[i + 2]; out[k * 4 + 3] = 255;
+    }
+    const b = P.fillGrass(L, grass, { seed: 0 });
+    for (let y = 0; y < b.height; y++) {
+      for (let x = 0; x < b.width; x++) {
+        const X = y + L.bitmapY, Y = x + L.bitmapX;
+        if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const s = (y * b.width + x) * 4, d = (Y * W + X) * 4;
+        out[d] = b.data[s]; out[d + 1] = b.data[s + 1]; out[d + 2] = b.data[s + 2]; out[d + 3] = 255;
+      }
+    }
+    if (grassCache.size > 4) grassCache.clear();
+    grassCache.set(key, out);
+    return out;
+  }
+  // Paint the box at q device pixels per logical pixel: the grass (two
+  // flat greens in the same stripes until the textures are in), then
+  // PITCH's markings (drawMarkings) through a transposing transform.
+  function paintPitch(cv, g, q) {
+    q = Math.max(1, q || 1);
+    const P = Pitch(), L = g.L, W = g.W, H = g.H;
+    cv.width = Math.max(1, Math.round(W * q)); cv.height = Math.max(1, Math.round(H * q));
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    if (grass) {
+      const flat = document.createElement('canvas');
+      flat.width = W; flat.height = H;
+      flat.getContext('2d').putImageData(new ImageData(grassPixels(g), W, H), 0, 0);
+      ctx.drawImage(flat, 0, 0, cv.width, cv.height);
+      cv.dataset.grass = 'texture';
+    } else {
+      ctx.setTransform(q, 0, 0, q, 0, 0);
+      ctx.fillStyle = 'rgb(84,128,44)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgb(76,118,40)';
+      const y0 = L.bitmapX + L.margin, y1 = L.bitmapX + L.bw - L.margin;
+      for (let y = y0, k = 0; y < y1; y += L.stripeWidth, k++) {
+        if (k % 2 === 0) ctx.fillRect(L.bitmapY + L.margin, y, L.bh - 2 * L.margin, Math.min(L.stripeWidth, y1 - y));
+      }
+      cv.dataset.grass = 'flat';
+    }
+    // (x, y) of the horizontal bitmap -> (bitmapY + y, bitmapX + x) here
+    ctx.setTransform(0, q, q, 0, L.bitmapY * q, L.bitmapX * q);
+    P.drawMarkings(ctx, L);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
   const KEEPER = [40, 160, 70], ON = [44, 150, 70], OFF = [45, 100, 175];
 
   function open(opts) {
@@ -367,35 +474,42 @@
       box.textContent = '';
       if (ui.view === 'tetb') drawInstructions(box, r); else drawPitch(box, r);
     }
-    function fieldRect(r) { return { x: Math.round(r.w * 0.09), y: Math.round(r.h * 0.055), w: Math.round(r.w * 0.82), h: Math.round(r.h * 0.89) }; }
-    function slotXY(f, s) { return { x: f.x + f.w * colX(s.col), y: f.y + f.h * ROW_Y[s.row] }; }
+    // The pitch (P6-PITCH): PITCH's own drawing turned upright. The
+    // horizontal layout and markings of src/render/pitch.js (the same
+    // widget) are computed for an H x W widget and drawn through a
+    // transposing transform, so the field keeps the original's
+    // proportions in any box (letterboxed in grass, never stretched). The
+    // grass is the original textures: stripes bitmap width >> 4 across the
+    // length (009d5a80 with 'vert'), the border texture around.
+    function slotXY(f, s) { return { x: f.x + Math.round(f.w * colX(s.col)), y: f.y + Math.round(f.h * ROW_Y[s.row]) }; }
     function drawPitch(box, r) {
       const turf = at(el('div', 'cm-tac-turf', box), { x: 0, y: 0, w: r.w, h: r.h });
-      const f = fieldRect(r);
-      const line = (x, y, w, h, cls) => at(el('div', 'cm-tac-line ' + (cls || ''), turf), { x, y, w, h });
-      line(f.x, f.y, f.w, f.h);                                   // touch and goal lines
-      line(f.x, f.y + f.h / 2, f.w, 0, 'half');                   // halfway
-      const cr = f.w * 0.17;
-      at(el('div', 'cm-tac-circle', turf), { x: f.x + f.w / 2 - cr / 2, y: f.y + f.h / 2 - cr / 2, w: cr, h: cr });
-      const bw = f.w * 0.59, bh = f.h * 0.16, sw = f.w * 0.27, sh = f.h * 0.055;
-      line(f.x + (f.w - bw) / 2, f.y, bw, bh); line(f.x + (f.w - sw) / 2, f.y, sw, sh);
-      line(f.x + (f.w - bw) / 2, f.y + f.h - bh, bw, bh); line(f.x + (f.w - sw) / 2, f.y + f.h - sh, sw, sh);
-      ui.field = f; ui.turf = turf;
+      const g = pitchGeometry(r.w, r.h), f = g.field;
+      const cv = at(el('canvas', 'cm-tac-grass', turf), { x: 0, y: 0, w: r.w, h: r.h });
+      turf.dataset.field = [f.x, f.y, f.w, f.h].join(',');
+      const paint = () => { if (cv.isConnected) paintPitch(cv, g, scale() * (root.devicePixelRatio || 1)); };
+      paint();
+      if (!grass) loadGrass(opts.data).then(paint, () => {});
+      ui.field = f; ui.turf = turf; ui.pitch = g;
       const st = model.state;
       ui.dots = {};
+      const rad = g.dot;
       for (const id of Object.keys(st.place)) {
         const r0 = model.row(id);
         const s = st.place[id], p = slotXY(f, s);
         const d = el('div', 'cm-tac-dot', turf);
-        d.style.left = (p.x - 13) + 'px'; d.style.top = (p.y - 13) + 'px';
+        d.style.width = 2 * rad + 'px'; d.style.height = 2 * rad + 'px';
+        d.style.left = (p.x - rad) + 'px'; d.style.top = (p.y - rad) + 'px';
         const keeper = s.row === -1;
         const kit = keeper ? KEEPER : (team.bg || [200, 0, 0]);
         d.style.background = rgb(kit);
         d.style.color = rgb(keeper ? [255, 255, 255] : (team.fg || [255, 255, 255]));
+        if (keeper) d.classList.add('keeper');
+        d.style.fontSize = g.font + 'px';
         el('span', 'n', d, String(r0 ? r0.num : ''));
         const lab = el('div', 'cm-tac-dotname', turf, r0 ? r0.pitchName : '');
-        lab.style.left = (p.x - 60) + 'px'; lab.style.top = (p.y + 13) + 'px';
-        lab.style.fontSize = fonts.small + 'px';
+        lab.style.left = (p.x - 60) + 'px'; lab.style.top = (p.y + g.labelDy) + 'px';
+        lab.style.fontSize = LABEL_PX + 'px';
         d.dataset.id = id;
         // the injured man's dot is drawn faded (REF1 030)
         const v = model.view ? model.view(id) : null;
@@ -406,21 +520,23 @@
     }
     function startDotDrag(ev, id, dot, lab) {
       ev.preventDefault();
-      const f = ui.field, turf = ui.turf, k = scale();
+      const f = ui.field, turf = ui.turf, k = scale(), rad = ui.pitch.dot, dy = ui.pitch.labelDy;
       const keeper = model.state.place[id].row === -1;
       const grid = [];
+      // the faint slot grid of the original (t1/025): dot-sized discs
       if (!keeper) for (let row = 0; row < M.ROWS; row++) for (let col = 0; col < M.COLS; col++) {
         const p = slotXY(f, { col, row });
         const g = el('div', 'cm-tac-slot', turf);
-        g.style.left = (p.x - 10) + 'px'; g.style.top = (p.y - 10) + 'px';
+        g.style.width = 2 * rad + 'px'; g.style.height = 2 * rad + 'px';
+        g.style.left = (p.x - rad) + 'px'; g.style.top = (p.y - rad) + 'px';
         grid.push({ col, row, x: p.x, y: p.y });
       }
       const base = turf.getBoundingClientRect();
       let pos = null;
       const mv = e2 => {
         const x = (e2.clientX - base.left) / k, y = (e2.clientY - base.top) / k;
-        dot.style.left = (x - 13) + 'px'; dot.style.top = (y - 13) + 'px';
-        lab.style.left = (x - 60) + 'px'; lab.style.top = (y + 13) + 'px';
+        dot.style.left = (x - rad) + 'px'; dot.style.top = (y - rad) + 'px';
+        lab.style.left = (x - 60) + 'px'; lab.style.top = (y + dy) + 'px';
         pos = { x, y };
       };
       const up = () => {
@@ -762,7 +878,7 @@
     return { el: host, close() { host.remove(); } };
   }
 
-  const api = { open, processing };
+  const api = { open, processing, pitchGeometry, ROW_Y, colX };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMTacticsScreen = api;
 })(this);
