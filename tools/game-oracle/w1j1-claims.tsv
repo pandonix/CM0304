@@ -1,0 +1,306 @@
+# W1-J1 claims: the 301 functions first executed in the rule-group settings step 007aff50
+# (RULE_GROUP_MANAGER::load 007b0e80 at 007b1025), leg J1 of tools/game-oracle/w1-ledger.tsv.
+# Addresses and names only. "generic" = not specific to rule groups (dates, text, containers, CRT,
+# look-ups); they are J1 only because this step runs them first. Shared with other legs on request.
+address	name	bytes	leg	reason
+004017f0	FUN_004017f0	106	J1	generic: COMP key object destructor (temporary for look-up)
+00404230	FUN_00404230	423	J1	generic: COMP look-up by id (bsearch over the comp index)
+00420d80	FUN_00420d80	51	J1	generic: qsort comparator on SI_SHORT_DATE (later first)
+00461390	FUN_00461390	51	J1	generic: qsort comparator on SI_SHORT_DATE (earlier first)
+0061a5b0	FUN_0061a5b0	75	J1	generic: growable pointer array append (by 50)
+006c2d60	FUN_006c2d60	17	J1	generic: language/locale index from a global (calls 009824d0)
+006cb590	FUN_006cb590	1317	J1	rule groups: transfer rules setup (largest J1 function)
+007306d0	FUN_007306d0	395	J1	generic: STRING table look-up (lang text)
+00732240	FUN_00732240	52	J1	generic: database record by index (comp or nation container)
+007412c0	FUN_007412c0	159	J1	rule groups: settings structure
+0074d2f0	FUN_0074d2f0	17	J1	generic: club/comp accessor
+007a1dc0	FUN_007a1dc0	273	J1	rule groups: settings structure
+007a1ee0	FUN_007a1ee0	141	J1	rule groups: settings structure
+007a6020	FUN_007a6020	180	J1	rule groups: settings structure
+007a61e0	FUN_007a61e0	60	J1	rule groups: settings structure
+007a6520	FUN_007a6520	35	J1	rule groups: settings structure
+007a6550	FUN_007a6550	56	J1	rule groups: settings structure
+007a67b0	FUN_007a67b0	427	J1	rule groups: settings structure
+007a6960	FUN_007a6960	39	J1	rule groups: settings structure
+007a7110	FUN_007a7110	56	J1	rule groups: settings structure
+007a7680	FUN_007a7680	133	J1	container: T_ARRAY (6-byte elements) resize
+007a7b90	T_ARRAY_U_division_level_info_F::vf1_007a7b90	67	J1	container: T_ARRAY of division_level_info add
+007a7be0	FUN_007a7be0	134	J1	container: T_ARRAY of division_level_info resize
+007a8dc0	FUN_007a8dc0	189	J1	rule groups: settings structure
+007aa020	FUN_007aa020	272	J1	rule groups: settings structure
+007aff50	FUN_007aff50	1037	J1	rule groups: settings structure
+007cee40	FUN_007cee40	317	J1	rule groups: transfer window dates
+007fce00	T_DEL_ARRAY_EXTERN_PAVDISCIPLINE_RULES_D::vf10_007fce00	31	J1	container: T_DEL_ARRAY of DISCIPLINE_RULES element delete
+007fe700	FUN_007fe700	56	J1	rule groups: settings structure
+007fe740	eur_get_settings	61	J1	rule groups: per-nation settings (code-driven)
+00803f50	FUN_00803f50	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00804670	eur_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00804fa0	FUN_00804fa0	105	J1	rule groups: settings structure
+008055b0	eur_setup_continental_cup_seeding	24	J1	rule groups: continental seeding factory
+00806120	FUN_00806120	62	J1	rule groups: settings structure
+00806190	FUN_00806190	49	J1	rule groups: settings structure
+008061d0	FUN_008061d0	64	J1	rule groups: settings structure
+008069c0	FUN_008069c0	68	J1	rule groups: settings structure
+00806a10	FUN_00806a10	236	J1	rule groups: settings structure
+008088a0	FUN_008088a0	293	J1	rule groups: settings structure
+008089d0	FUN_008089d0	332	J1	rule groups: settings structure
+00808b70	FUN_00808b70	63	J1	rule groups: settings structure
+00808bb0	FUN_00808bb0	77	J1	rule groups: settings structure
+00808c00	FUN_00808c00	70	J1	rule groups: settings structure
+00808c50	FUN_00808c50	242	J1	rule groups: settings structure
+00808d50	FUN_00808d50	197	J1	rule groups: settings structure
+008098e0	FUN_008098e0	88	J1	rule groups: settings structure
+00809940	FUN_00809940	71	J1	rule groups: settings structure
+00809db0	FUN_00809db0	87	J1	rule groups: settings structure
+008209a0	FUN_008209a0	160	J1	rule groups: settings structure
+00820a40	FUN_00820a40	157	J1	rule groups: settings structure
+00820ae0	FUN_00820ae0	152	J1	rule groups: settings structure
+00821330	hun_get_settings	211	J1	rule groups: per-nation settings (code-driven)
+00821410	hun_get_minimum_division_teams	85	J1	rule groups: per-nation minimum division sizes
+00821780	HUN_TRANSFER_RULES::vf0_00821780	119	J1	rule groups: per-nation transfer rules (virtual setup)
+008228d0	FUN_008228d0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00823040	hun_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00823540	ukr_get_settings	113	J1	rule groups: per-nation settings (code-driven)
+008235c0	ukr_get_minimum_division_teams	118	J1	rule groups: per-nation minimum division sizes
+008238d0	UKR_TRANSFER_RULES::vf0_008238d0	259	J1	rule groups: per-nation transfer rules (virtual setup)
+00823ed0	FUN_00823ed0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00824360	ukr_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008246b0	idn_get_settings	133	J1	rule groups: per-nation settings (code-driven)
+00824780	idn_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+00824830	IDN_TRANSFER_RULES::vf0_00824830	146	J1	rule groups: per-nation transfer rules (virtual setup)
+00824ab0	FUN_00824ab0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00824d60	idn_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00824d80	slv_get_settings	163	J1	rule groups: per-nation settings (code-driven)
+00824e70	slv_get_minimum_division_teams	64	J1	rule groups: per-nation minimum division sizes
+00825020	SLV_TRANSFER_RULES::vf0_00825020	133	J1	rule groups: per-nation transfer rules (virtual setup)
+00825740	FUN_00825740	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00825cc0	slv_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00826150	col_get_settings	298	J1	rule groups: per-nation settings (code-driven)
+00826280	col_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00826560	COL_TRANSFER_RULES::vf0_00826560	133	J1	rule groups: per-nation transfer rules (virtual setup)
+00827590	FUN_00827590	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008275f0	col_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00829260	hon_get_settings	159	J1	rule groups: per-nation settings (code-driven)
+00829330	hon_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+00829840	HON_TRANSFER_RULES::vf0_00829840	66	J1	rule groups: per-nation transfer rules (virtual setup)
+0082ab40	FUN_0082ab40	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0082af20	hon_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0082bd50	sin_get_settings	196	J1	rule groups: per-nation settings (code-driven)
+0082be50	sin_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+0082bf90	SIN_TRANSFER_RULES::vf0_0082bf90	119	J1	rule groups: per-nation transfer rules (virtual setup)
+0082c700	FUN_0082c700	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0082ca60	sin_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0082d0e0	ind_get_settings	151	J1	rule groups: per-nation settings (code-driven)
+0082d1c0	ind_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+0082d5d0	IND_TRANSFER_RULES::vf0_0082d5d0	161	J1	rule groups: per-nation transfer rules (virtual setup)
+0082dbc0	FUN_0082dbc0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0082de70	ind_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0082e5b0	wal_get_settings	195	J1	rule groups: per-nation settings (code-driven)
+0082e700	wal_get_minimum_division_teams	46	J1	rule groups: per-nation minimum division sizes
+0082eb40	WAL_TRANSFER_RULES::vf0_0082eb40	205	J1	rule groups: per-nation transfer rules (virtual setup)
+0082fdd0	FUN_0082fdd0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00830160	wal_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00830d30	isr_get_settings	175	J1	rule groups: per-nation settings (code-driven)
+00830e20	isr_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00831270	ISR_TRANSFER_RULES::vf0_00831270	116	J1	rule groups: per-nation transfer rules (virtual setup)
+00831cb0	FUN_00831cb0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008321a0	isr_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00832ac0	mex_get_settings	245	J1	rule groups: per-nation settings (code-driven)
+00832bc0	mex_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00833250	MEX_TRANSFER_RULES::vf0_00833250	168	J1	rule groups: per-nation transfer rules (virtual setup)
+00834980	FUN_00834980	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00834bc0	mex_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008363d0	swi_get_settings	169	J1	rule groups: per-nation settings (code-driven)
+00836480	swi_get_minimum_division_teams	127	J1	rule groups: per-nation minimum division sizes
+00836870	SWI_TRANSFER_RULES::vf0_00836870	146	J1	rule groups: per-nation transfer rules (virtual setup)
+008370e0	FUN_008370e0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008373f0	swi_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00837d10	aut_get_settings	212	J1	rule groups: per-nation settings (code-driven)
+00837df0	aut_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+00838260	AUT_TRANSFER_RULES::vf0_00838260	133	J1	rule groups: per-nation transfer rules (virtual setup)
+008389d0	FUN_008389d0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00838d30	aut_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00839770	yug_get_settings	347	J1	rule groups: per-nation settings (code-driven)
+008398d0	yug_get_minimum_division_teams	205	J1	rule groups: per-nation minimum division sizes
+00839e90	YUG_TRANSFER_RULES::vf0_00839e90	133	J1	rule groups: per-nation transfer rules (virtual setup)
+0083bc80	FUN_0083bc80	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0083c4c0	yug_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0083cdd0	cze_get_settings	241	J1	rule groups: per-nation settings (code-driven)
+0083ced0	cze_get_minimum_division_teams	169	J1	rule groups: per-nation minimum division sizes
+0083d370	CZE_TRANSFER_RULES::vf0_0083d370	137	J1	rule groups: per-nation transfer rules (virtual setup)
+0083db00	FUN_0083db00	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0083e0a0	cze_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0083e450	rus_get_settings	256	J1	rule groups: per-nation settings (code-driven)
+0083e550	rus_get_minimum_division_teams	151	J1	rule groups: per-nation minimum division sizes
+0083ed50	RUS_TRANSFER_RULES::vf0_0083ed50	355	J1	rule groups: per-nation transfer rules (virtual setup)
+0083f7a0	FUN_0083f7a0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0083fdb0	rus_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008404c0	pol_get_settings	212	J1	rule groups: per-nation settings (code-driven)
+008405e0	pol_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+008409b0	POL_TRANSFER_RULES::vf0_008409b0	160	J1	rule groups: per-nation transfer rules (virtual setup)
+00841380	FUN_00841380	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008413a0	pol_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008420c0	ire_get_settings	210	J1	rule groups: per-nation settings (code-driven)
+008421a0	ire_get_minimum_division_teams	115	J1	rule groups: per-nation minimum division sizes
+00842620	IRE_TRANSFER_RULES::vf0_00842620	205	J1	rule groups: per-nation transfer rules (virtual setup)
+00843f70	FUN_00843f70	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008441e0	ire_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00845720	bra_get_settings	231	J1	rule groups: per-nation settings (code-driven)
+00845850	bra_get_minimum_division_teams	1036	J1	rule groups: per-nation minimum division sizes
+00846210	BRA_TRANSFER_RULES::vf0_00846210	111	J1	rule groups: per-nation transfer rules (virtual setup)
+0084ca40	FUN_0084ca40	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0084d6e0	bra_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00852ab0	cro_get_settings	211	J1	rule groups: per-nation settings (code-driven)
+00852b90	cro_get_minimum_division_teams	151	J1	rule groups: per-nation minimum division sizes
+00852ea0	CRO_TRANSFER_RULES::vf0_00852ea0	134	J1	rule groups: per-nation transfer rules (virtual setup)
+00853df0	FUN_00853df0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00854360	cro_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00854f70	tur_get_settings	227	J1	rule groups: per-nation settings (code-driven)
+00855060	tur_get_minimum_division_teams	115	J1	rule groups: per-nation minimum division sizes
+00855410	TUR_TRANSFER_RULES::vf0_00855410	187	J1	rule groups: per-nation transfer rules (virtual setup)
+00855b70	FUN_00855b70	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00856310	tur_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00856640	jap_get_settings	257	J1	rule groups: per-nation settings (code-driven)
+00856750	jap_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00856ea0	JAP_TRANSFER_RULES::vf0_00856ea0	132	J1	rule groups: per-nation transfer rules (virtual setup)
+00857b50	FUN_00857b50	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00857dd0	jap_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00859220	aus_get_settings	150	J1	rule groups: per-nation settings (code-driven)
+00859310	aus_get_minimum_division_teams	21	J1	rule groups: per-nation minimum division sizes
+00859450	AUS_TRANSFER_RULES::vf0_00859450	181	J1	rule groups: per-nation transfer rules (virtual setup)
+00859c70	FUN_00859c70	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00859cd0	aus_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0085a920	nir_get_settings	437	J1	rule groups: per-nation settings (code-driven)
+0085aae0	nir_get_minimum_division_teams	79	J1	rule groups: per-nation minimum division sizes
+0085b570	NIR_TRANSFER_RULES::vf0_0085b570	204	J1	rule groups: per-nation transfer rules (virtual setup)
+0085cbe0	FUN_0085cbe0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0085cea0	nir_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0085ec50	gre_get_settings	197	J1	rule groups: per-nation settings (code-driven)
+0085ed20	gre_get_minimum_division_teams	79	J1	rule groups: per-nation minimum division sizes
+0085f240	GRE_TRANSFER_RULES::vf0_0085f240	161	J1	rule groups: per-nation transfer rules (virtual setup)
+0085fc80	FUN_0085fc80	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0085fd00	gre_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00860aa0	fre_get_settings	256	J1	rule groups: per-nation settings (code-driven)
+00860ba0	fre_get_minimum_division_teams	67	J1	rule groups: per-nation minimum division sizes
+008612f0	FRE_TRANSFER_RULES::vf0_008612f0	133	J1	rule groups: per-nation transfer rules (virtual setup)
+008622b0	FUN_008622b0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00862ac0	fre_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008636c0	dan_get_settings	250	J1	rule groups: per-nation settings (code-driven)
+00863a00	DAN_TRANSFER_RULES::vf0_00863a00	119	J1	rule groups: per-nation transfer rules (virtual setup)
+00863b40	dan_get_minimum_division_teams	196	J1	rule groups: per-nation minimum division sizes
+00864000	FUN_00864000	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00864740	dan_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00864c50	swe_get_settings	221	J1	rule groups: per-nation settings (code-driven)
+00864d30	swe_get_minimum_division_teams	343	J1	rule groups: per-nation minimum division sizes
+00865140	SWE_TRANSFER_RULES::vf0_00865140	133	J1	rule groups: per-nation transfer rules (virtual setup)
+008665e0	FUN_008665e0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00866e20	swe_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00867d30	hol_get_settings	233	J1	rule groups: per-nation settings (code-driven)
+00867e60	hol_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00868290	HOL_TRANSFER_RULES::vf0_00868290	133	J1	rule groups: per-nation transfer rules (virtual setup)
+00868e20	FUN_00868e20	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00869900	hol_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00869e60	esp_get_settings	181	J1	rule groups: per-nation settings (code-driven)
+00869f80	esp_get_minimum_division_teams	115	J1	rule groups: per-nation minimum division sizes
+0086a280	ESP_TRANSFER_RULES::vf0_0086a280	240	J1	rule groups: per-nation transfer rules (virtual setup)
+0086c180	FUN_0086c180	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0086cae0	esp_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0086d540	chn_get_settings	219	J1	rule groups: per-nation settings (code-driven)
+0086d690	chn_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+0086da40	CHN_TRANSFER_RULES::vf0_0086da40	136	J1	rule groups: per-nation transfer rules (virtual setup)
+0086e930	FUN_0086e930	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0086f1a0	chn_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0086fba0	por_get_settings	242	J1	rule groups: per-nation settings (code-driven)
+0086fcf0	por_get_minimum_division_teams	118	J1	rule groups: per-nation minimum division sizes
+008700d0	POR_TRANSFER_RULES::vf0_008700d0	161	J1	rule groups: per-nation transfer rules (virtual setup)
+00870c70	FUN_00870c70	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008717f0	por_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00871e40	arg_get_settings	229	J1	rule groups: per-nation settings (code-driven)
+00871f70	arg_get_minimum_division_teams	43	J1	rule groups: per-nation minimum division sizes
+00872460	ARG_TRANSFER_RULES::vf0_00872460	189	J1	rule groups: per-nation transfer rules (virtual setup)
+00873350	FUN_00873350	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+008733f0	arg_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008747b0	ger_get_settings	177	J1	rule groups: per-nation settings (code-driven)
+00874870	ger_get_minimum_division_teams	247	J1	rule groups: per-nation minimum division sizes
+00874ca0	GER_TRANSFER_RULES::vf0_00874ca0	146	J1	rule groups: per-nation transfer rules (virtual setup)
+00875e20	FUN_00875e20	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00876620	ger_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00876be0	rsa_get_settings	162	J1	rule groups: per-nation settings (code-driven)
+00876cd0	rsa_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+00877330	RSA_TRANSFER_RULES::vf0_00877330	203	J1	rule groups: per-nation transfer rules (virtual setup)
+00878450	FUN_00878450	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00878900	rsa_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00879750	kor_get_settings	245	J1	rule groups: per-nation settings (code-driven)
+00879880	kor_get_minimum_division_teams	97	J1	rule groups: per-nation minimum division sizes
+00879c30	KOR_TRANSFER_RULES::vf0_00879c30	97	J1	rule groups: per-nation transfer rules (virtual setup)
+0087ae50	FUN_0087ae50	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0087b370	kor_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0087ba90	sco_get_settings	338	J1	rule groups: per-nation settings (code-driven)
+0087bc50	sco_get_minimum_division_teams	88	J1	rule groups: per-nation minimum division sizes
+0087c350	SCO_TRANSFER_RULES::vf0_0087c350	220	J1	rule groups: per-nation transfer rules (virtual setup)
+0087ce40	FUN_0087ce40	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0087dab0	sco_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0087e590	fin_get_settings	163	J1	rule groups: per-nation settings (code-driven)
+0087e690	fin_get_minimum_division_teams	61	J1	rule groups: per-nation minimum division sizes
+0087e930	FIN_TRANSFER_RULES::vf0_0087e930	98	J1	rule groups: per-nation transfer rules (virtual setup)
+0087f1e0	FUN_0087f1e0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0087f240	fin_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0087ff40	bel_get_settings	301	J1	rule groups: per-nation settings (code-driven)
+008800b0	bel_get_minimum_division_teams	139	J1	rule groups: per-nation minimum division sizes
+008805f0	BEL_TRANSFER_RULES::vf0_008805f0	133	J1	rule groups: per-nation transfer rules (virtual setup)
+00881890	FUN_00881890	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00882140	bel_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00883520	nor_get_settings	211	J1	rule groups: per-nation settings (code-driven)
+00883660	nor_get_minimum_division_teams	133	J1	rule groups: per-nation minimum division sizes
+008838d0	NOR_TRANSFER_RULES::vf0_008838d0	84	J1	rule groups: per-nation transfer rules (virtual setup)
+008843b0	FUN_008843b0	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00884900	nor_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008851c0	nam_get_settings	52	J1	rule groups: per-nation settings (code-driven)
+00885970	FUN_00885970	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00885aa0	nam_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00885dd0	sam_get_settings	61	J1	rule groups: per-nation settings (code-driven)
+00888b70	FUN_00888b70	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00888d20	sam_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00889e00	ita_get_settings	473	J1	rule groups: per-nation settings (code-driven)
+0088a040	ita_get_minimum_division_teams	112	J1	rule groups: per-nation minimum division sizes
+0088a660	ITA_TRANSFER_RULES::vf0_0088a660	235	J1	rule groups: per-nation transfer rules (virtual setup)
+0088d480	FUN_0088d480	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0088d7c0	ita_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00890560	eng_get_settings	292	J1	rule groups: per-nation settings (code-driven)
+008906d0	eng_get_minimum_division_teams	106	J1	rule groups: per-nation minimum division sizes
+008910e0	ENG_TRANSFER_RULES::vf0_008910e0	349	J1	rule groups: per-nation transfer rules (virtual setup)
+00892670	FUN_00892670	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00892980	eng_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+00895060	asi_get_settings	61	J1	rule groups: per-nation settings (code-driven)
+00898210	FUN_00898210	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+00898430	asi_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+008990d0	afr_get_settings	52	J1	rule groups: per-nation settings (code-driven)
+0089acb0	FUN_0089acb0	69	J1	rule groups: continental seeding helper
+0089ade0	afr_setup_continental_cup_seeding	24	J1	rule groups: continental seeding factory
+0089ae00	FUN_0089ae00	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0089ae40	afr_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0089bc20	oce_get_settings	52	J1	rule groups: per-nation settings (code-driven)
+0089c730	FUN_0089c730	18	J1	rule groups: per-nation TRANSFER_RULES constructor
+0089c7d0	oce_setup_transfer_rules	24	J1	rule groups: per-nation transfer rules factory
+0089ccd0	wwclub_get_settings	61	J1	rule groups: per-nation settings (code-driven)
+0089d320	inter_get_settings	52	J1	rule groups: per-nation settings (code-driven)
+008b7ea0	FUN_008b7ea0	103	J1	rule groups: continental seeding helper
+008c3ab0	FUN_008c3ab0	60	J1	rule groups: settings structure
+00975ee0	FUN_00975ee0	431	J1	generic: dates (days between two SI_SHORT_DATEs)
+00976090	FUN_00976090	119	J1	generic: dates (day of the week)
+009762d0	FUN_009762d0	301	J1	generic: dates (date minus/plus days, static result)
+00979980	FUN_00979980	183	J1	generic: text (upper-case Latin-1 accented code unit to lower)
+0097a3d0	FUN_0097a3d0	30	J1	generic: text (STRING wcscoll compare)
+0097b010	FUN_0097b010	31	J1	generic: text (empty STRING by value)
+0097bb70	FUN_0097bb70	35	J1	generic: text (STRING append)
+0097bba0	FUN_0097bba0	214	J1	generic: text (STRING concatenation, by value)
+0097bf70	FUN_0097bf70	178	J1	generic: text (lower-case a STRING)
+0097cef0	FUN_0097cef0	19	J1	generic: text (STRING from a C string)
+00986c70	SI_WINDOW_PLATFORM::vf24_00986c70	3	J1	generic: empty virtual method (ret 0x10)
+0098cc90	FUN_0098cc90	9	J1	generic: constructor that zeroes the first field (container/handle)
+00995b80	FUN_00995b80	156	J1	generic: dates (SI_DATE minus days, by value)
+009dcda0	FUN_009dcda0	24	J1	generic: module handle (FreeLibrary wrapper)
+009dcdc0	FUN_009dcdc0	114	J1	generic: exported-function lookup by name (GetProcAddress or the registered table)
+009dcf40	FUN_009dcf40	273	J1	generic: module load by name (LoadLibraryA or the registered table)
+009dd060	FUN_009dd060	265	J1	generic: module availability by name
+00a4010e	MSVCR71.DLL::qsort	6	J1	generic: CRT import qsort (msvcr71; src/core/qsort.js)

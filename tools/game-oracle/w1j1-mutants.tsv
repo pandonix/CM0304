@@ -1,0 +1,33 @@
+# W1-J1 mutation sample: game-rules-transfer.js, every 63rd of 1892 whole-file mutants (ids 5,68,...), frozen copy, one fresh node process per mutant,
+# checked by tools/game-oracle/w1j1_mutate.js --own (sampled calls of the step trace). Other files not yet run.
+file	id	line	result	by_or_reason
+game-rules-transfer.js	5	18	killed	step#22418:7cee40
+game-rules-transfer.js	68	48	killed	step#22418:7cee40
+game-rules-transfer.js	131	57	killed	step#22418:7cee40
+game-rules-transfer.js	194	73	killed	step#22418:7cee40
+game-rules-transfer.js	257	103	killed	step#32178:8061d0
+game-rules-transfer.js	320	124	killed	step#121394:808bb0
+game-rules-transfer.js	383	147	killed	step#22387:806a10
+game-rules-transfer.js	446	162	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	509	185	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	572	204	killed	step#22384:808c50
+game-rules-transfer.js	635	227	killed	step#22383:809940
+game-rules-transfer.js	698	250	killed	step#22413:8088a0
+game-rules-transfer.js	761	263	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	824	273	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	887	297	killed	step#22368:808d50
+game-rules-transfer.js	950	325	killed	step#35561:6cb590
+game-rules-transfer.js	1013	336	killed	step#35561:6cb590
+game-rules-transfer.js	1076	349	killed	step#35561:6cb590
+game-rules-transfer.js	1139	371	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	1202	381	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	1265	401	killed	step#22483:6cb590
+game-rules-transfer.js	1328	414	killed	step#35561:6cb590
+game-rules-transfer.js	1391	428	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	1454	441	open	alive: no case reaches a differing value yet (needs a targeted case or an argument)
+game-rules-transfer.js	1517	458	killed	step#35561:6cb590
+game-rules-transfer.js	1580	479	killed	step#22714:8b7ea0
+game-rules-transfer.js	1643	501	equivalent	ecx is the constant 0 here (set a few lines above), so ecx&256 == ecx&0xff == 0
+game-rules-transfer.js	1706	519	equivalent	eax is overwritten by the 008b7ea0 call result on the next statement before any read
+game-rules-transfer.js	1769	533	killed	step#25165:804fa0
+game-rules-transfer.js	1832	552	killed	step#22713:89acb0
