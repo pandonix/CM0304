@@ -1,0 +1,59 @@
+// W1-E: one place that registers every port the database load needs on a
+// W1-D runtime (game-rt.js): W1-D's streams and files, W1-C's text (its
+// ports have the shape (m, ecx, args, ctx); adapted here), and leg E's.
+//
+// The text adapter: W1-C's RAW_STRING read and write take their stream
+// functions as `io` (game-text.js); here they go through the runtime, so
+// whatever is registered for those addresses (a port or a stand-in) runs.
+// RAW_STRING read (0097f010) keeps a 0x808-byte buffer in its frame; it
+// gets one on the runtime's stack.
+(function (root) {
+  'use strict';
+  const node = typeof require === 'function' && typeof module !== 'undefined';
+  const req = (n, g) => node ? require(n) : root[g];
+  const Stream = req('./game-stream.js', 'CMGameStream');
+  const Files = req('./game-files.js', 'CMGameFiles');
+  const Text = req('./game-text.js', 'CMGameText');
+  const Pool = req('./game-db-pool.js', 'CMGameDbPool');
+  const Table = req('./game-db-table.js', 'CMGameDbTable');
+  const Small = req('./game-db-small.js', 'CMGameDbSmall');
+  const Clear = req('./game-db-clear.js', 'CMGameDbClear');
+
+  const IO = [0x00974210, 0x009741b0, 0x00974440, 0x00974410];
+
+  function textPorts() {
+    const out = {};
+    for (const [a, f] of Object.entries(Text.PORTS)) {
+      const addr = Number(a);
+      out[addr] = (R, ecx, ...args) => {
+        const io = {};
+        for (const k of IO) io[k] = (m, s, x) => R.call(k, s, x);
+        if (addr !== 0x0097f010) return f(R.m, ecx, args, { io });
+        const sp = R.sp;
+        try {
+          const frame = (R.alloca(0x810) + 0x810) >>> 0;
+          return f(R.m, ecx, args, { io, frame });
+        } finally { R.sp = sp; }
+      };
+    }
+    return out;
+  }
+
+  // leg E's ports by address
+  const E_PORTS = Object.assign({}, Pool.PORTS, Table.PORTS, Small.PORTS, Clear.PORTS);
+
+  // everything; `extra` (e.g. test stand-ins) last, so it can replace
+  function register(R, extra) {
+    R.register({ 0x009740c0: (R2, _, n) => R2.newMem(n) });
+    R.register(Stream.PORTS);
+    R.register(Files.PORTS);
+    R.register(textPorts());
+    R.register(E_PORTS);
+    if (extra) R.register(extra);
+    return R;
+  }
+
+  const api = { register, textPorts, E_PORTS };
+  if (node && module.exports) module.exports = api;
+  else root.CMGameDbLink = api;
+})(this);

@@ -1,0 +1,1148 @@
+# W1-E mutation verdicts: whole-file mutants of src/game/game-db-{pool,table,small,clear,link}.js
+# (tools/game-oracle/w1e_mutate.js), frozen copies, one fresh process per mutant. Kills name what caught
+# them (step:<call>, cases:<function>#<case>, <trace>#<function>); survivors carry a reason.
+file	mutant	line	verdict	by_or_reason
+game-db-clear.js	0	15	killed	(throws) 0x00740ef0 not ported
+game-db-clear.js	1	15	killed	(throws) 0x00740ef0 not ported
+game-db-clear.js	2	15	open	alive
+game-db-clear.js	3	16	open	alive
+game-db-clear.js	4	16	killed	(throws) memory access out of range: 0x6aa76a
+game-db-clear.js	5	16	killed	(throws) memory access out of range: 0x0
+game-db-clear.js	6	17	killed	step:00749b82
+game-db-clear.js	7	17	killed	step:00749b82
+game-db-clear.js	8	18	open	alive
+game-db-clear.js	9	18	open	alive
+game-db-clear.js	10	19	open	alive
+game-db-clear.js	11	19	open	alive
+game-db-clear.js	12	20	open	alive
+game-db-clear.js	13	20	open	alive
+game-db-clear.js	14	25	open	alive
+game-db-clear.js	15	25	open	alive
+game-db-clear.js	16	25	open	alive
+game-db-clear.js	17	25	open	alive
+game-db-clear.js	18	25	open	alive
+game-db-clear.js	19	25	open	alive
+game-db-clear.js	20	25	open	alive
+game-db-clear.js	21	26	open	alive
+game-db-clear.js	22	26	open	alive
+game-db-clear.js	23	26	open	alive
+game-db-clear.js	24	26	open	alive
+game-db-clear.js	25	26	open	alive
+game-db-clear.js	26	26	open	alive
+game-db-clear.js	27	26	open	alive
+game-db-clear.js	28	26	open	alive
+game-db-clear.js	29	26	open	alive
+game-db-clear.js	30	27	open	alive
+game-db-clear.js	31	27	open	alive
+game-db-clear.js	32	27	open	alive
+game-db-clear.js	33	27	open	alive
+game-db-clear.js	34	27	open	alive
+game-db-clear.js	35	27	open	alive
+game-db-clear.js	36	27	open	alive
+game-db-clear.js	37	27	open	alive
+game-db-clear.js	38	27	open	alive
+game-db-clear.js	39	35	open	alive
+game-db-clear.js	40	35	open	alive
+game-db-clear.js	41	35	open	alive
+game-db-clear.js	42	35	open	alive
+game-db-clear.js	43	35	open	alive
+game-db-clear.js	44	35	open	alive
+game-db-clear.js	45	36	open	alive
+game-db-clear.js	46	36	open	alive
+game-db-clear.js	47	36	open	alive
+game-db-clear.js	48	36	open	alive
+game-db-clear.js	49	36	open	alive
+game-db-clear.js	50	36	open	alive
+game-db-clear.js	51	36	open	alive
+game-db-clear.js	52	36	open	alive
+game-db-clear.js	53	36	open	alive
+game-db-clear.js	54	36	open	alive
+game-db-clear.js	55	37	open	alive
+game-db-clear.js	56	37	open	alive
+game-db-clear.js	57	37	open	alive
+game-db-clear.js	58	37	open	alive
+game-db-clear.js	59	37	open	alive
+game-db-clear.js	60	37	open	alive
+game-db-clear.js	61	37	open	alive
+game-db-clear.js	62	37	open	alive
+game-db-clear.js	63	37	open	alive
+game-db-clear.js	64	37	open	alive
+game-db-clear.js	65	38	open	alive
+game-db-clear.js	66	38	open	alive
+game-db-clear.js	67	38	open	alive
+game-db-clear.js	68	39	open	alive
+game-db-clear.js	69	39	open	alive
+game-db-clear.js	70	39	open	alive
+game-db-clear.js	71	39	open	alive
+game-db-clear.js	72	39	open	alive
+game-db-clear.js	73	42	open	alive
+game-db-clear.js	74	42	open	alive
+game-db-clear.js	75	42	killed	step:00749b82
+game-db-clear.js	76	42	open	alive
+game-db-clear.js	77	42	killed	step:00749b82
+game-db-clear.js	78	47	killed	(throws) 0x007c0021 not ported
+game-db-clear.js	79	47	killed	(throws) 0x007c001f not ported
+game-db-clear.js	80	48	open	alive
+game-db-clear.js	81	48	open	alive
+game-db-clear.js	82	48	open	alive
+game-db-clear.js	83	48	killed	(throws) memory access out of range: 0x18
+game-db-clear.js	84	48	killed	step:00749b82
+game-db-clear.js	85	48	open	alive
+game-db-clear.js	86	48	open	alive
+game-db-clear.js	87	48	killed	step:00749b82
+game-db-clear.js	88	55	open	alive
+game-db-clear.js	89	55	open	alive
+game-db-clear.js	90	55	open	alive
+game-db-clear.js	91	55	open	alive
+game-db-clear.js	92	55	open	alive
+game-db-clear.js	93	55	open	alive
+game-db-clear.js	94	55	open	alive
+game-db-clear.js	95	55	open	alive
+game-db-clear.js	96	55	open	alive
+game-db-clear.js	97	55	open	alive
+game-db-clear.js	98	56	open	alive
+game-db-clear.js	99	56	open	alive
+game-db-clear.js	100	56	open	alive
+game-db-clear.js	101	57	open	alive
+game-db-clear.js	102	57	open	alive
+game-db-clear.js	103	57	open	alive
+game-db-clear.js	104	57	open	alive
+game-db-clear.js	105	57	open	alive
+game-db-clear.js	106	59	open	alive
+game-db-clear.js	107	59	open	alive
+game-db-clear.js	108	59	killed	step:00749b82
+game-db-clear.js	109	59	open	alive
+game-db-clear.js	110	59	killed	step:00749b82
+game-db-clear.js	111	60	killed	step:00749b82
+game-db-clear.js	112	60	open	alive
+game-db-clear.js	113	60	open	alive
+game-db-clear.js	114	60	open	alive
+game-db-clear.js	115	60	killed	step:00749b82
+game-db-clear.js	116	60	open	alive
+game-db-clear.js	117	60	open	alive
+game-db-clear.js	118	60	killed	step:00749b82
+game-db-clear.js	119	69	open	alive
+game-db-clear.js	120	69	open	alive
+game-db-clear.js	121	69	open	alive
+game-db-clear.js	122	69	open	alive
+game-db-clear.js	123	69	open	alive
+game-db-clear.js	124	69	open	alive
+game-db-clear.js	125	71	open	alive
+game-db-clear.js	126	71	open	alive
+game-db-clear.js	127	71	open	alive
+game-db-clear.js	128	71	open	alive
+game-db-clear.js	129	71	open	alive
+game-db-clear.js	130	71	open	alive
+game-db-clear.js	131	72	open	alive
+game-db-clear.js	132	72	open	alive
+game-db-clear.js	133	72	open	alive
+game-db-clear.js	134	73	open	alive
+game-db-clear.js	135	73	open	alive
+game-db-clear.js	136	73	open	alive
+game-db-clear.js	137	73	open	alive
+game-db-clear.js	138	73	open	alive
+game-db-clear.js	139	76	open	alive
+game-db-clear.js	140	76	open	alive
+game-db-clear.js	141	76	open	alive
+game-db-clear.js	142	76	open	alive
+game-db-clear.js	143	76	open	alive
+game-db-clear.js	144	77	open	alive
+game-db-clear.js	145	77	open	alive
+game-db-clear.js	146	77	open	alive
+game-db-clear.js	147	77	open	alive
+game-db-clear.js	148	77	open	alive
+game-db-clear.js	149	83	open	alive
+game-db-clear.js	150	83	open	alive
+game-db-clear.js	151	83	open	alive
+game-db-clear.js	152	83	open	alive
+game-db-clear.js	153	83	open	alive
+game-db-clear.js	154	83	open	alive
+game-db-clear.js	155	85	open	alive
+game-db-clear.js	156	85	open	alive
+game-db-clear.js	157	85	open	alive
+game-db-clear.js	158	85	open	alive
+game-db-clear.js	159	85	open	alive
+game-db-clear.js	160	85	open	alive
+game-db-clear.js	161	86	open	alive
+game-db-clear.js	162	86	open	alive
+game-db-clear.js	163	86	open	alive
+game-db-clear.js	164	87	open	alive
+game-db-clear.js	165	87	open	alive
+game-db-clear.js	166	87	open	alive
+game-db-clear.js	167	87	open	alive
+game-db-clear.js	168	87	open	alive
+game-db-clear.js	169	90	open	alive
+game-db-clear.js	170	90	open	alive
+game-db-clear.js	171	90	open	alive
+game-db-clear.js	172	90	open	alive
+game-db-clear.js	173	90	open	alive
+game-db-clear.js	174	92	open	alive
+game-db-clear.js	175	92	open	alive
+game-db-clear.js	176	92	open	alive
+game-db-clear.js	177	92	open	alive
+game-db-clear.js	178	92	open	alive
+game-db-clear.js	179	92	open	alive
+game-db-clear.js	180	93	open	alive
+game-db-clear.js	181	93	open	alive
+game-db-clear.js	182	93	open	alive
+game-db-clear.js	183	94	open	alive
+game-db-clear.js	184	94	open	alive
+game-db-clear.js	185	94	open	alive
+game-db-clear.js	186	94	open	alive
+game-db-clear.js	187	94	open	alive
+game-db-clear.js	188	96	open	alive
+game-db-clear.js	189	96	open	alive
+game-db-clear.js	190	96	open	alive
+game-db-clear.js	191	96	open	alive
+game-db-clear.js	192	96	open	alive
+game-db-clear.js	193	102	open	alive
+game-db-clear.js	194	102	open	alive
+game-db-clear.js	195	102	open	alive
+game-db-clear.js	196	102	open	alive
+game-db-clear.js	197	102	open	alive
+game-db-clear.js	198	102	open	alive
+game-db-clear.js	199	102	open	alive
+game-db-clear.js	200	102	open	alive
+game-db-clear.js	201	102	open	alive
+game-db-clear.js	202	103	open	alive
+game-db-clear.js	203	103	killed	(throws) memory access out of range: 0xd0310658
+game-db-clear.js	204	103	open	alive
+game-db-clear.js	205	103	killed	(throws) memory access out of range: 0x310658
+game-db-clear.js	206	103	killed	(throws) memory access out of range: 0x658a000
+game-db-clear.js	207	103	open	alive
+game-db-clear.js	208	103	killed	(throws) memory access out of range: 0x658d031
+game-db-clear.js	209	104	killed	(throws) memory access out of range: 0x0
+game-db-clear.js	210	105	killed	(throws) 0x200072f9 not ported
+game-db-clear.js	211	105	open	alive
+game-db-clear.js	212	105	open	alive
+game-db-clear.js	213	105	killed	(throws) 0x72f9d000 not ported
+game-db-clear.js	214	105	open	alive
+game-db-clear.js	215	105	open	alive
+game-db-clear.js	216	106	killed	(throws) memory access out of range: 0x18
+game-db-clear.js	217	106	killed	(throws) memory access out of range: 0xc0e7
+game-db-clear.js	218	106	killed	(throws) 0x200078a0 not ported
+game-db-clear.js	219	106	open	alive
+game-db-clear.js	220	106	open	alive
+game-db-clear.js	221	106	killed	(throws) memory access out of range: 0xc0cf2418
+game-db-clear.js	222	106	killed	(throws) 0x78a05000 not ported
+game-db-clear.js	223	106	open	alive
+game-db-clear.js	224	106	open	alive
+game-db-clear.js	225	108	killed	(throws) 0x0040ae00 not ported
+game-db-clear.js	226	108	killed	(throws) memory access out of range: 0xe431065e
+game-db-clear.js	227	108	killed	(throws) memory access out of range: 0x65ea000
+game-db-clear.js	228	109	killed	step:00749b82
+game-db-clear.js	229	109	open	alive
+game-db-clear.js	230	109	open	alive
+game-db-clear.js	231	110	killed	(throws) 0x0073f231 not ported
+game-db-clear.js	232	110	killed	(throws) 0x0073f22f not ported
+game-db-clear.js	233	111	killed	(throws) 0x009740b1 not ported
+game-db-clear.js	234	111	open	alive
+game-db-clear.js	235	111	killed	(throws) 0x009740af not ported
+game-db-clear.js	236	111	open	alive
+game-db-clear.js	237	113	killed	step:00749b82
+game-db-clear.js	238	113	killed	step:00749b82
+game-db-clear.js	239	114	killed	step:00749b82
+game-db-clear.js	240	114	open	alive
+game-db-clear.js	241	114	open	alive
+game-db-clear.js	242	114	open	alive
+game-db-clear.js	243	114	open	alive
+game-db-clear.js	244	114	open	alive
+game-db-clear.js	245	114	open	alive
+game-db-clear.js	246	114	open	alive
+game-db-clear.js	247	114	open	alive
+game-db-clear.js	248	114	open	alive
+game-db-clear.js	249	114	open	alive
+game-db-clear.js	250	115	open	alive
+game-db-clear.js	251	115	open	alive
+game-db-clear.js	252	115	open	alive
+game-db-clear.js	253	115	open	alive
+game-db-clear.js	254	115	killed	step:00749b82
+game-db-clear.js	255	115	open	alive
+game-db-clear.js	256	115	killed	step:00749b82
+game-db-clear.js	257	115	open	alive
+game-db-clear.js	258	115	killed	step:00749b82
+game-db-clear.js	259	115	open	alive
+game-db-clear.js	260	115	killed	step:00749b82
+game-db-clear.js	261	115	open	alive
+game-db-clear.js	262	115	killed	step:00749b82
+game-db-clear.js	263	115	open	alive
+game-db-clear.js	264	115	killed	step:00749b82
+game-db-clear.js	265	117	killed	step:00749b82
+game-db-clear.js	266	117	killed	step:00749b82
+game-db-clear.js	267	117	killed	step:00749b82
+game-db-clear.js	268	118	killed	step:00749b82
+game-db-clear.js	269	118	killed	step:00749b82
+game-db-clear.js	270	118	killed	step:00749b82
+game-db-clear.js	271	122	killed	(throws) 0x00740ef0 not ported
+game-db-clear.js	272	122	killed	(throws) 0x00740ef0 not ported
+game-db-clear.js	273	123	killed	(throws) 0x007c0020 not ported
+game-db-clear.js	274	123	killed	(throws) 0x007c0020 not ported
+game-db-clear.js	275	124	killed	(throws) 0x0072f9d0 not ported
+game-db-clear.js	276	124	killed	(throws) 0x0072f9d0 not ported
+game-db-clear.js	277	125	killed	(throws) 0x0078a050 not ported
+game-db-clear.js	278	125	killed	(throws) 0x0078a050 not ported
+game-db-clear.js	279	126	killed	(throws) 0x0073f230 not ported
+game-db-clear.js	280	126	killed	(throws) 0x0073d251 not ported
+game-db-clear.js	281	126	killed	(throws) 0x0073f230 not ported
+game-db-clear.js	282	126	killed	(throws) 0x0073d24f not ported
+game-db-clear.js	283	127	killed	(throws) 0x0073d250 not ported
+game-db-clear.js	284	127	killed	(throws) 0x00739431 not ported
+game-db-clear.js	285	127	killed	(throws) 0x0073d250 not ported
+game-db-clear.js	286	127	killed	(throws) 0x0073942f not ported
+game-db-clear.js	287	128	killed	(throws) 0x00739430 not ported
+game-db-clear.js	288	128	killed	(throws) 0x00739430 not ported
+game-db-link.js	0	12	killed	(throws) Cannot read properties of undefined (reading 'PORTS')
+game-db-link.js	1	12	killed	(throws) Cannot read properties of undefined (reading 'PORTS')
+game-db-link.js	2	12	equivalent	node test: under node both operands are true, in the browser (vm, no require/module) both false
+game-db-link.js	3	22	killed	(throws) io[READ_I32] is not a function
+game-db-link.js	4	22	killed	(throws) io[READ_U16] is not a function
+game-db-link.js	5	22	unreachable	io entries 00974440 / 00974410 are the RAW_STRING write helpers; no E step writes a stream
+game-db-link.js	6	22	unreachable	io entries 00974440 / 00974410 are the RAW_STRING write helpers; no E step writes a stream
+game-db-link.js	7	22	killed	(throws) io[READ_I32] is not a function
+game-db-link.js	8	22	killed	(throws) io[READ_U16] is not a function
+game-db-link.js	9	22	unreachable	io entries 00974440 / 00974410 are the RAW_STRING write helpers; no E step writes a stream
+game-db-link.js	10	22	unreachable	io entries 00974440 / 00974410 are the RAW_STRING write helpers; no E step writes a stream
+game-db-link.js	11	31	killed	injury#743e20
+game-db-link.js	12	31	killed	injury#743e20
+game-db-link.js	13	31	killed	injury#743e20
+game-db-link.js	14	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	15	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	16	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	17	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	18	34	killed	(throws) memory access out of range: 0x183fed4e
+game-db-link.js	19	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	20	34	equivalent	0097f010's frame only holds its own locals (length, units) below the caller's esp: dead stack in the original, not compared (or the scratch segment when no frame is given); the values read are the same
+game-db-link.js	21	34	killed	(throws) memory access out of range: 0xfffff7f8
+game-db-link.js	22	47	unreachable	no E port reaches 009740c0 through R.call: they call R.newMem directly, the text ports m.malloc
+game-db-link.js	23	47	unreachable	no E port reaches 009740c0 through R.call: they call R.newMem directly, the text ports m.malloc
+game-db-pool.js	0	19	killed	(throws) 0x0071d440 not ported
+game-db-pool.js	1	19	killed	(throws) 0x0071d440 not ported
+game-db-pool.js	2	19	open	alive
+game-db-pool.js	3	20	open	alive
+game-db-pool.js	4	20	killed	(throws) memory access out of range: 0x18876588
+game-db-pool.js	5	20	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	6	22	killed	(throws) memory access out of range: 0x1193660
+game-db-pool.js	7	22	killed	step:00749b4d
+game-db-pool.js	8	22	killed	step:00749b4d
+game-db-pool.js	9	22	killed	(throws) memory access out of range: 0x1193660
+game-db-pool.js	10	23	killed	(throws) 0x700071d3 not ported
+game-db-pool.js	11	23	killed	(throws) 0x71d32000 not ported
+game-db-pool.js	12	24	open	alive
+game-db-pool.js	13	24	open	alive
+game-db-pool.js	14	31	killed	(throws) 0x00973fe0 not ported
+game-db-pool.js	15	31	open	alive
+game-db-pool.js	16	31	killed	(throws) 0x00973fe0 not ported
+game-db-pool.js	17	31	open	alive
+game-db-pool.js	18	31	open	alive
+game-db-pool.js	19	31	open	alive
+game-db-pool.js	20	31	open	alive
+game-db-pool.js	21	31	open	alive
+game-db-pool.js	22	31	open	alive
+game-db-pool.js	23	40	killed	pool#71d050
+game-db-pool.js	24	40	open	alive
+game-db-pool.js	25	40	open	alive
+game-db-pool.js	26	41	killed	step:00749b4d
+game-db-pool.js	27	41	killed	(throws) memory access out of range: 0x23865004
+game-db-pool.js	28	41	killed	(throws) memory access out of range: 0x81238750
+game-db-pool.js	29	42	killed	step:00749b4d
+game-db-pool.js	30	42	killed	step:00749b4d
+game-db-pool.js	31	42	killed	step:00749b4d
+game-db-pool.js	32	42	killed	step:00749b4d
+game-db-pool.js	33	42	killed	step:00749b4d
+game-db-pool.js	34	42	killed	step:00749b4d
+game-db-pool.js	35	42	killed	(throws) memory access out of range: 0x30ffff50
+game-db-pool.js	36	43	killed	step:00749b4d
+game-db-pool.js	37	43	killed	(throws) memory access out of range: 0xcedc79b0
+game-db-pool.js	38	43	killed	(throws) memory access out of range: 0x81238651
+game-db-pool.js	39	43	killed	step:00749b4d
+game-db-pool.js	40	44	killed	step:00749b4d
+game-db-pool.js	41	44	open	alive
+game-db-pool.js	42	44	open	alive
+game-db-pool.js	43	44	killed	step:00749b4d
+game-db-pool.js	44	44	open	alive
+game-db-pool.js	45	44	open	alive
+game-db-pool.js	46	44	open	alive
+game-db-pool.js	47	44	killed	step:00749b4d
+game-db-pool.js	48	44	open	alive
+game-db-pool.js	49	44	open	alive
+game-db-pool.js	50	46	killed	step:00749b4d
+game-db-pool.js	51	46	killed	step:00749b4d
+game-db-pool.js	52	46	killed	step:00749b4d
+game-db-pool.js	53	49	killed	step:00749b4d
+game-db-pool.js	54	49	killed	pool#71d050
+game-db-pool.js	55	49	killed	step:00749b4d
+game-db-pool.js	56	49	killed	step:00749b4d
+game-db-pool.js	57	49	killed	step:00749b4d
+game-db-pool.js	58	49	killed	step:00749d29
+game-db-pool.js	59	49	killed	step:00749b4d
+game-db-pool.js	60	49	killed	(throws) memory access out of range: 0x40238654
+game-db-pool.js	61	49	killed	step:00749b4d
+game-db-pool.js	62	49	killed	step:00749b4d
+game-db-pool.js	63	56	killed	pool#71d320
+game-db-pool.js	64	56	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	65	56	open	alive
+game-db-pool.js	66	57	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	67	57	killed	pool#71d320
+game-db-pool.js	68	57	open	alive
+game-db-pool.js	69	57	open	alive
+game-db-pool.js	70	58	killed	step:00749b4d
+game-db-pool.js	71	58	killed	step:00749b4d
+game-db-pool.js	72	58	killed	step:00749b4d
+game-db-pool.js	73	59	killed	step:00749b4d
+game-db-pool.js	74	59	killed	step:00749b4d
+game-db-pool.js	75	59	killed	(throws) memory access out of range: 0xb10eb490
+game-db-pool.js	76	60	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	77	60	killed	pool#71d320
+game-db-pool.js	78	60	killed	step:00749b4d
+game-db-pool.js	79	60	killed	(throws) memory access out of range: 0xeb490c4
+game-db-pool.js	80	60	killed	(throws) 0x00401051 not ported
+game-db-pool.js	81	60	open	alive
+game-db-pool.js	82	60	killed	step:00749b4d
+game-db-pool.js	83	60	killed	(throws) memory access out of range: 0x310eb4
+game-db-pool.js	84	60	killed	(throws) 0x0040104f not ported
+game-db-pool.js	85	60	killed	pool#71d320
+game-db-pool.js	86	60	killed	step:00749b4d
+game-db-pool.js	87	62	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	88	62	killed	step:00749d29
+game-db-pool.js	89	62	killed	step:00749d29
+game-db-pool.js	90	62	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	91	62	killed	(throws) memory access out of range: 0x310eb4
+game-db-pool.js	92	62	killed	step:00749d29
+game-db-pool.js	93	62	killed	(throws) memory access out of range: 0xb10eb490
+game-db-pool.js	94	62	killed	(throws) memory access out of range: 0xeb49000
+game-db-pool.js	95	62	killed	step:00749d29
+game-db-pool.js	96	62	killed	step:00749b4d
+game-db-pool.js	97	63	killed	step:00749d29
+game-db-pool.js	98	63	killed	step:00749b4d
+game-db-pool.js	99	63	killed	step:00749b4d
+game-db-pool.js	100	63	killed	step:00749b4d
+game-db-pool.js	101	63	killed	step:00749b4d
+game-db-pool.js	102	63	killed	step:00749b4d
+game-db-pool.js	103	64	killed	step:00749b4d
+game-db-pool.js	104	64	killed	step:00749b4d
+game-db-pool.js	105	64	killed	step:00749b4d
+game-db-pool.js	106	65	killed	pool#71d320
+game-db-pool.js	107	65	killed	pool#71d320
+game-db-pool.js	108	65	killed	pool#71d320
+game-db-pool.js	109	75	open	alive
+game-db-pool.js	110	75	open	alive
+game-db-pool.js	111	75	open	alive
+game-db-pool.js	112	75	killed	(throws) memory access out of range: 0x400
+game-db-pool.js	113	76	killed	step:00749b4d
+game-db-pool.js	114	76	killed	step:00749b4d
+game-db-pool.js	115	76	killed	(throws) 0x00401051 not ported
+game-db-pool.js	116	76	killed	step:00749b4d
+game-db-pool.js	117	76	killed	step:00749b4d
+game-db-pool.js	118	76	killed	(throws) 0x0040104f not ported
+game-db-pool.js	119	76	killed	step:00749b4d
+game-db-pool.js	120	76	killed	step:00749b4d
+game-db-pool.js	121	77	open	alive
+game-db-pool.js	122	77	killed	step:00749b4d
+game-db-pool.js	123	77	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	124	77	open	alive
+game-db-pool.js	125	77	open	alive
+game-db-pool.js	126	77	killed	step:00749b4d
+game-db-pool.js	127	77	killed	(throws) memory access out of range: 0x19
+game-db-pool.js	128	77	open	alive
+game-db-pool.js	129	77	open	alive
+game-db-pool.js	130	77	killed	(throws) memory access out of range: 0x17
+game-db-pool.js	131	77	killed	(throws) memory access out of range: 0x30fffffc
+game-db-pool.js	132	78	killed	step:00749b4d
+game-db-pool.js	133	78	killed	step:00749b4d
+game-db-pool.js	134	78	killed	step:00749b4d
+game-db-pool.js	135	80	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	136	80	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	137	80	killed	step:00749d29
+game-db-pool.js	138	80	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	139	80	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	140	80	killed	step:00749d29
+game-db-pool.js	141	80	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	142	81	killed	step:00749b4d
+game-db-pool.js	143	81	killed	step:00749b4d
+game-db-pool.js	144	82	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	145	82	open	alive
+game-db-pool.js	146	82	open	alive
+game-db-pool.js	147	83	open	alive
+game-db-pool.js	148	83	open	alive
+game-db-pool.js	149	83	open	alive
+game-db-pool.js	150	83	killed	(throws) realloc of a pointer not allocated: 0x1
+game-db-pool.js	151	83	open	alive
+game-db-pool.js	152	83	killed	(throws) memory access out of range: 0x4
+game-db-pool.js	153	83	open	alive
+game-db-pool.js	154	83	killed	(throws) realloc of a pointer not allocated: 0xffffffff
+game-db-pool.js	155	83	open	alive
+game-db-pool.js	156	83	killed	(throws) memory access out of range: 0xfffffffc
+game-db-pool.js	157	85	open	alive
+game-db-pool.js	158	85	open	alive
+game-db-pool.js	159	85	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	160	85	open	alive
+game-db-pool.js	161	85	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	162	86	open	alive
+game-db-pool.js	163	86	open	alive
+game-db-pool.js	164	87	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	165	87	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	166	87	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	167	87	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	168	88	killed	step:00749b4d
+game-db-pool.js	169	88	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	170	88	killed	step:00749b4d
+game-db-pool.js	171	88	killed	(throws) memory access out of range: 0x14
+game-db-pool.js	172	89	killed	step:00749b4d
+game-db-pool.js	173	89	killed	step:00749b4d
+game-db-pool.js	174	89	killed	step:00749b4d
+game-db-pool.js	175	90	open	alive
+game-db-pool.js	176	90	open	alive
+game-db-pool.js	177	90	open	alive
+game-db-pool.js	178	90	open	alive
+game-db-pool.js	179	90	open	alive
+game-db-pool.js	180	90	killed	step:00749b4d
+game-db-pool.js	181	90	open	alive
+game-db-pool.js	182	90	killed	(throws) memory access out of range: 0x5
+game-db-pool.js	183	90	open	alive
+game-db-pool.js	184	90	killed	step:00749b4d
+game-db-pool.js	185	90	open	alive
+game-db-pool.js	186	90	killed	step:00749b4d
+game-db-pool.js	187	90	open	alive
+game-db-pool.js	188	90	killed	step:00749b4d
+game-db-pool.js	189	90	open	alive
+game-db-pool.js	190	90	killed	(throws) memory access out of range: 0x3
+game-db-pool.js	191	90	open	alive
+game-db-pool.js	192	90	killed	step:00749b4d
+game-db-pool.js	193	90	open	alive
+game-db-pool.js	194	90	killed	step:00749b4d
+game-db-pool.js	195	91	killed	step:00749b4d
+game-db-pool.js	196	91	killed	step:00749b4d
+game-db-pool.js	197	91	open	alive
+game-db-pool.js	198	91	killed	step:00749b4d
+game-db-pool.js	199	91	open	alive
+game-db-pool.js	200	91	killed	step:00749b4d
+game-db-pool.js	201	91	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	202	91	killed	step:00749b4d
+game-db-pool.js	203	91	killed	step:00749b4d
+game-db-pool.js	204	93	killed	(throws) memory access out of range: 0x20
+game-db-pool.js	205	93	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	206	93	killed	(throws) memory access out of range: 0x20
+game-db-pool.js	207	93	killed	(throws) memory access out of range: 0x18
+game-db-pool.js	208	94	killed	step:00749b4d
+game-db-pool.js	209	94	killed	step:00749d29
+game-db-pool.js	210	94	open	alive
+game-db-pool.js	211	94	killed	step:00749b4d
+game-db-pool.js	212	94	killed	continent#71d440
+game-db-pool.js	213	94	killed	step:00749b4d
+game-db-pool.js	214	95	killed	step:00749b4d
+game-db-pool.js	215	95	killed	step:00749b4d
+game-db-pool.js	216	95	killed	step:00749b4d
+game-db-pool.js	217	95	killed	step:00749b4d
+game-db-pool.js	218	95	killed	step:00749b4d
+game-db-pool.js	219	95	killed	step:00749b4d
+game-db-pool.js	220	96	killed	(throws) 0x700071d3 not ported
+game-db-pool.js	221	96	killed	(throws) 0x71d32000 not ported
+game-db-pool.js	222	97	killed	(throws) 0x0071d051 not ported
+game-db-pool.js	223	97	killed	(throws) 0x0071d04f not ported
+game-db-pool.js	224	99	killed	step:00749b4d
+game-db-pool.js	225	99	killed	(throws) memory access out of range: 0x4031238a
+game-db-pool.js	226	99	killed	(throws) memory access out of range: 0x23865004
+game-db-pool.js	227	100	killed	step:00749b4d
+game-db-pool.js	228	100	open	alive
+game-db-pool.js	229	100	open	alive
+game-db-pool.js	230	100	open	alive
+game-db-pool.js	231	100	open	alive
+game-db-pool.js	232	100	open	alive
+game-db-pool.js	233	101	killed	step:00749b4d
+game-db-pool.js	234	101	killed	step:00749b4d
+game-db-pool.js	235	101	killed	step:00749b4d
+game-db-pool.js	236	101	killed	step:00749b4d
+game-db-pool.js	237	101	killed	step:00749b4d
+game-db-pool.js	238	101	killed	step:00749b4d
+game-db-pool.js	239	102	killed	step:00749b4d
+game-db-pool.js	240	102	killed	step:00749b4d
+game-db-pool.js	241	102	killed	step:00749b4d
+game-db-pool.js	242	102	killed	step:00749b4d
+game-db-pool.js	243	102	killed	step:00749b4d
+game-db-pool.js	244	102	killed	step:00749b4d
+game-db-pool.js	245	102	killed	step:00749b4d
+game-db-pool.js	246	102	killed	step:00749b4d
+game-db-pool.js	247	102	killed	step:00749b4d
+game-db-pool.js	248	103	killed	step:00749b4d
+game-db-pool.js	249	103	killed	step:00749d29
+game-db-pool.js	250	103	killed	step:00749b4d
+game-db-pool.js	251	103	killed	step:00749b4d
+game-db-pool.js	252	103	killed	step:00749d29
+game-db-pool.js	253	103	killed	step:00749b4d
+game-db-pool.js	254	103	killed	step:00749b4d
+game-db-pool.js	255	103	killed	step:00749d29
+game-db-pool.js	256	103	killed	step:00749b4d
+game-db-pool.js	257	112	killed	step:00749d29
+game-db-pool.js	258	112	killed	(throws) 0x00974211 not ported
+game-db-pool.js	259	112	killed	step:00749d29
+game-db-pool.js	260	112	killed	(throws) 0x0097420f not ported
+game-db-pool.js	261	112	killed	cases:0074c280#54
+game-db-pool.js	262	113	killed	step:00749d29
+game-db-pool.js	263	113	killed	(throws) 0x00974211 not ported
+game-db-pool.js	264	113	killed	step:00749d29
+game-db-pool.js	265	113	killed	(throws) 0x0097420f not ported
+game-db-pool.js	266	113	killed	step:00749d29
+game-db-pool.js	267	114	killed	step:00749d29
+game-db-pool.js	268	114	killed	step:00749d29
+game-db-pool.js	269	114	killed	step:00749d29
+game-db-pool.js	270	115	killed	step:00749d29
+game-db-pool.js	271	115	killed	step:00749d29
+game-db-pool.js	272	115	killed	step:00749d29
+game-db-pool.js	273	115	killed	step:00749d29
+game-db-pool.js	274	115	killed	step:00749d29
+game-db-pool.js	275	115	killed	step:00749d29
+game-db-pool.js	276	115	killed	cases:0074c280#0
+game-db-pool.js	277	115	killed	step:00749d29
+game-db-pool.js	278	115	killed	step:00749d29
+game-db-pool.js	279	115	killed	step:00749d29
+game-db-pool.js	280	115	killed	step:00749d29
+game-db-pool.js	281	116	killed	continent#71d0b0
+game-db-pool.js	282	116	killed	step:00749d29
+game-db-pool.js	283	116	killed	step:00749d29
+game-db-pool.js	284	124	killed	(throws) 0x0072cbf0 not ported
+game-db-pool.js	285	124	killed	(throws) 0x0072cbf0 not ported
+game-db-pool.js	286	125	open	alive
+game-db-pool.js	287	125	killed	(throws) memory access out of range: 0x31a3ca60
+game-db-pool.js	288	125	killed	(throws) memory access out of range: 0x334b5030
+game-db-pool.js	289	125	open	alive
+game-db-pool.js	290	126	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	291	126	killed	(throws) memory access out of range: 0x1
+game-db-pool.js	292	126	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	293	126	open	alive
+game-db-pool.js	294	126	open	alive
+game-db-pool.js	295	126	killed	(throws) 0xc00073d8 not ported
+game-db-pool.js	296	126	killed	(throws) memory access out of range: 0x173123ca
+game-db-pool.js	297	126	killed	(throws) memory access out of range: 0x71d420
+game-db-pool.js	298	126	open	alive
+game-db-pool.js	299	126	killed	(throws) 0x73d8b000 not ported
+game-db-pool.js	300	126	killed	(throws) memory access out of range: 0x23ca6000
+game-db-pool.js	301	126	killed	(throws) memory access out of range: 0x31
+game-db-pool.js	302	127	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	303	127	killed	step:00749d29
+game-db-pool.js	304	127	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	305	127	killed	(throws) memory access out of range: 0x173123ca
+game-db-pool.js	306	127	killed	(throws) memory access out of range: 0x31
+game-db-pool.js	307	127	killed	(throws) memory access out of range: 0x23ca6000
+game-db-pool.js	308	127	killed	step:00749d29
+game-db-pool.js	309	130	open	alive
+game-db-pool.js	310	130	open	alive
+game-db-pool.js	311	130	open	alive
+game-db-pool.js	312	131	open	alive
+game-db-pool.js	313	131	open	alive
+game-db-pool.js	314	131	open	alive
+game-db-pool.js	315	131	open	alive
+game-db-pool.js	316	131	open	alive
+game-db-pool.js	317	131	open	alive
+game-db-pool.js	318	131	open	alive
+game-db-pool.js	319	131	open	alive
+game-db-pool.js	320	132	open	alive
+game-db-pool.js	321	132	open	alive
+game-db-pool.js	322	132	open	alive
+game-db-pool.js	323	133	open	alive
+game-db-pool.js	324	133	open	alive
+game-db-pool.js	325	133	open	alive
+game-db-pool.js	326	134	open	alive
+game-db-pool.js	327	134	open	alive
+game-db-pool.js	328	134	open	alive
+game-db-pool.js	329	134	open	alive
+game-db-pool.js	330	134	open	alive
+game-db-pool.js	331	134	open	alive
+game-db-pool.js	332	134	open	alive
+game-db-pool.js	333	134	open	alive
+game-db-pool.js	334	135	open	alive
+game-db-pool.js	335	135	open	alive
+game-db-pool.js	336	135	open	alive
+game-db-pool.js	337	135	open	alive
+game-db-pool.js	338	135	open	alive
+game-db-pool.js	339	135	open	alive
+game-db-pool.js	340	135	open	alive
+game-db-pool.js	341	136	open	alive
+game-db-pool.js	342	136	open	alive
+game-db-pool.js	343	136	open	alive
+game-db-pool.js	344	144	killed	(throws) 0x0072cbf0 not ported
+game-db-pool.js	345	144	killed	(throws) memory access out of range: 0xfffffffc
+game-db-pool.js	346	145	killed	step:00749f1d
+game-db-pool.js	347	145	killed	cases:0071ec90#0
+game-db-pool.js	348	145	killed	cases:00772dd0#0
+game-db-pool.js	349	145	killed	(throws) 0x0079e771 not ported
+game-db-pool.js	350	145	open	alive
+game-db-pool.js	351	145	killed	(throws) 0x0079e76f not ported
+game-db-pool.js	352	146	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	353	146	killed	continent#73a6d0
+game-db-pool.js	354	146	killed	(throws) memory access out of range: 0x110
+game-db-pool.js	355	146	open	alive
+game-db-pool.js	356	147	killed	continent#73a6d0
+game-db-pool.js	357	147	killed	step:00749d29
+game-db-pool.js	358	147	open	alive
+game-db-pool.js	359	148	open	alive
+game-db-pool.js	360	148	killed	(throws) memory access out of range: 0x31a3ca60
+game-db-pool.js	361	148	killed	timeout in two fresh processes (an endless loop on a path the steps run)
+game-db-pool.js	362	148	killed	step:00749d29
+game-db-pool.js	363	148	killed	step:00749d29
+game-db-pool.js	364	148	killed	step:00749d29
+game-db-pool.js	365	148	killed	timeout in two fresh processes (an endless loop on a path the steps run)
+game-db-pool.js	366	149	killed	step:00749d29
+game-db-pool.js	367	149	killed	step:00749d29
+game-db-pool.js	368	149	killed	(throws) memory access out of range: 0xb123ca60
+game-db-pool.js	369	150	killed	continent#73a6d0
+game-db-pool.js	370	150	killed	(throws) memory access out of range: 0x71d420
+game-db-pool.js	371	150	killed	(throws) 0x00401051 not ported
+game-db-pool.js	372	150	open	alive
+game-db-pool.js	373	150	killed	step:00749d29
+game-db-pool.js	374	150	killed	(throws) 0x0040104f not ported
+game-db-pool.js	375	150	killed	continent#73a6d0
+game-db-pool.js	376	150	killed	(throws) memory access out of range: 0x71d420
+game-db-pool.js	377	151	killed	continent#73a6d0
+game-db-pool.js	378	151	killed	(throws) memory access out of range: 0xb123ca60
+game-db-pool.js	379	151	open	alive
+game-db-pool.js	380	152	killed	(throws) memory access out of range: 0xc58
+game-db-pool.js	381	152	killed	(throws) memory access out of range: 0x23ca6c58
+game-db-pool.js	382	152	killed	(throws) memory access out of range: 0x313022
+game-db-pool.js	383	153	open	alive
+game-db-pool.js	384	153	killed	step:00749d29
+game-db-pool.js	385	153	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	386	153	killed	step:00749df5
+game-db-pool.js	387	153	killed	(throws) memory access out of range: 0x1
+game-db-pool.js	388	153	open	alive
+game-db-pool.js	389	153	killed	(throws) memory access out of range: 0xffffffff
+game-db-pool.js	390	153	killed	(throws) memory access out of range: 0x30fffffc
+game-db-pool.js	391	155	killed	(throws) memory access out of range: 0xc58
+game-db-pool.js	392	155	killed	step:00749e19
+game-db-pool.js	393	155	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	394	155	killed	(throws) memory access out of range: 0x313022
+game-db-pool.js	395	155	killed	step:00749f6b
+game-db-pool.js	396	155	killed	(throws) memory access out of range: 0x23ca6c58
+game-db-pool.js	397	155	open	alive
+game-db-pool.js	398	156	killed	step:00749d29
+game-db-pool.js	399	156	killed	step:00749d29
+game-db-pool.js	400	156	killed	step:00749d29
+game-db-pool.js	401	156	killed	step:00749d29
+game-db-pool.js	402	156	killed	(throws) memory access out of range: 0x1723ca60
+game-db-pool.js	403	156	killed	step:00749d29
+game-db-pool.js	404	164	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	405	164	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	406	164	killed	(throws) memory access out of range: 0x0
+game-db-pool.js	407	165	open	alive
+game-db-pool.js	408	165	open	alive
+game-db-pool.js	409	165	open	alive
+game-db-pool.js	410	165	open	alive
+game-db-pool.js	411	166	open	alive
+game-db-pool.js	412	166	open	alive
+game-db-pool.js	413	171	killed	(throws) 0x00401050 not ported
+game-db-pool.js	414	171	killed	(throws) 0x00401050 not ported
+game-db-pool.js	415	172	killed	(throws) 0x0071d050 not ported
+game-db-pool.js	416	172	killed	(throws) 0x0071d050 not ported
+game-db-pool.js	417	173	killed	(throws) 0x0071d320 not ported
+game-db-pool.js	418	173	killed	(throws) 0x0071d320 not ported
+game-db-pool.js	419	174	killed	(throws) 0x0071d440 not ported
+game-db-pool.js	420	174	killed	(throws) 0x0071d440 not ported
+game-db-pool.js	421	175	killed	(throws) 0x0071d0b0 not ported
+game-db-pool.js	422	175	killed	(throws) 0x0071d0b0 not ported
+game-db-pool.js	423	176	killed	(throws) 0x0079e770 not ported
+game-db-pool.js	424	176	killed	(throws) 0x0079e770 not ported
+game-db-pool.js	425	177	killed	(throws) 0x0073a6d0 not ported
+game-db-pool.js	426	177	killed	(throws) 0x0073a6d0 not ported
+game-db-pool.js	427	178	killed	(throws) 0x0073d8b0 not ported
+game-db-pool.js	428	178	killed	(throws) 0x0073d8b0 not ported
+game-db-table.js	0	25	killed	(throws) Cannot convert undefined or null to object
+game-db-table.js	1	25	killed	(throws) Cannot convert undefined or null to object
+game-db-table.js	2	25	open	alive
+game-db-table.js	3	26	open	alive
+game-db-table.js	4	26	killed	(throws) memory access out of range: 0x18832c64
+game-db-table.js	5	26	killed	(throws) memory access out of range: 0x0
+game-db-table.js	6	32	open	alive
+game-db-table.js	7	32	open	alive
+game-db-table.js	8	32	open	alive
+game-db-table.js	9	32	open	alive
+game-db-table.js	10	32	open	alive
+game-db-table.js	11	32	open	alive
+game-db-table.js	12	33	open	alive
+game-db-table.js	13	33	open	alive
+game-db-table.js	14	33	open	alive
+game-db-table.js	15	33	open	alive
+game-db-table.js	16	33	open	alive
+game-db-table.js	17	33	open	alive
+game-db-table.js	18	34	open	alive
+game-db-table.js	19	34	open	alive
+game-db-table.js	20	34	open	alive
+game-db-table.js	21	34	open	alive
+game-db-table.js	22	34	open	alive
+game-db-table.js	23	34	open	alive
+game-db-table.js	24	35	open	alive
+game-db-table.js	25	35	open	alive
+game-db-table.js	26	35	open	alive
+game-db-table.js	27	35	open	alive
+game-db-table.js	28	35	open	alive
+game-db-table.js	29	35	open	alive
+game-db-table.js	30	36	open	alive
+game-db-table.js	31	36	open	alive
+game-db-table.js	32	36	open	alive
+game-db-table.js	33	36	open	alive
+game-db-table.js	34	37	open	alive
+game-db-table.js	35	37	open	alive
+game-db-table.js	36	37	open	alive
+game-db-table.js	37	37	open	alive
+game-db-table.js	38	37	open	alive
+game-db-table.js	39	37	open	alive
+game-db-table.js	40	38	open	alive
+game-db-table.js	41	38	open	alive
+game-db-table.js	42	38	open	alive
+game-db-table.js	43	38	open	alive
+game-db-table.js	44	38	open	alive
+game-db-table.js	45	38	open	alive
+game-db-table.js	46	39	open	alive
+game-db-table.js	47	39	open	alive
+game-db-table.js	48	39	open	alive
+game-db-table.js	49	39	open	alive
+game-db-table.js	50	39	open	alive
+game-db-table.js	51	39	open	alive
+game-db-table.js	52	40	open	alive
+game-db-table.js	53	40	open	alive
+game-db-table.js	54	40	open	alive
+game-db-table.js	55	40	open	alive
+game-db-table.js	56	40	open	alive
+game-db-table.js	57	40	open	alive
+game-db-table.js	58	41	open	alive
+game-db-table.js	59	41	open	alive
+game-db-table.js	60	41	open	alive
+game-db-table.js	61	41	open	alive
+game-db-table.js	62	42	open	alive
+game-db-table.js	63	42	open	alive
+game-db-table.js	64	42	open	alive
+game-db-table.js	65	42	open	alive
+game-db-table.js	66	43	open	alive
+game-db-table.js	67	43	open	alive
+game-db-table.js	68	43	open	alive
+game-db-table.js	69	43	open	alive
+game-db-table.js	70	47	killed	step:00749fc3
+game-db-table.js	71	48	open	alive
+game-db-table.js	72	49	killed	step:00749fc3
+game-db-table.js	73	55	killed	(throws) 0x00742600 not ported
+game-db-table.js	74	55	killed	step:00749d29
+game-db-table.js	75	55	killed	(throws) 0x0074c1e1 not ported
+game-db-table.js	76	55	killed	(throws) 0x00742600 not ported
+game-db-table.js	77	55	killed	step:00749d29
+game-db-table.js	78	55	killed	(throws) 0x0074c1df not ported
+game-db-table.js	79	56	killed	(throws) 0x00743a20 not ported
+game-db-table.js	80	56	killed	step:00749ddb
+game-db-table.js	81	56	killed	(throws) 0x00775d91 not ported
+game-db-table.js	82	56	killed	(throws) 0x00743a20 not ported
+game-db-table.js	83	56	killed	step:00749ddb
+game-db-table.js	84	56	killed	(throws) 0x00775d8f not ported
+game-db-table.js	85	57	killed	(throws) 0x00743e20 not ported
+game-db-table.js	86	57	killed	step:00749df5
+game-db-table.js	87	57	killed	(throws) 0x0042e2a1 not ported
+game-db-table.js	88	57	killed	(throws) 0x00743e20 not ported
+game-db-table.js	89	57	killed	step:00749df5
+game-db-table.js	90	57	killed	(throws) 0x0042e29f not ported
+game-db-table.js	91	58	killed	(throws) 0x00744220 not ported
+game-db-table.js	92	58	killed	step:00749e19
+game-db-table.js	93	58	killed	(throws) 0x00552221 not ported
+game-db-table.js	94	58	killed	(throws) 0x00744220 not ported
+game-db-table.js	95	58	killed	step:00749e19
+game-db-table.js	96	58	killed	(throws) 0x0055221f not ported
+game-db-table.js	97	59	killed	(throws) 0x00744620 not ported
+game-db-table.js	98	59	killed	step:00749e33
+game-db-table.js	99	59	killed	(throws) 0x00401371 not ported
+game-db-table.js	100	59	killed	(throws) 0x00744620 not ported
+game-db-table.js	101	59	killed	step:00749e33
+game-db-table.js	102	59	killed	(throws) 0x0040136f not ported
+game-db-table.js	103	60	killed	(throws) 0x00745230 not ported
+game-db-table.js	104	60	killed	step:00749fc3
+game-db-table.js	105	60	killed	(throws) memory access out of range: 0xadc7500d
+game-db-table.js	106	60	killed	(throws) 0xc000772d not ported
+game-db-table.js	107	60	open	alive
+game-db-table.js	108	60	killed	step:00749fc3
+game-db-table.js	109	60	open	alive
+game-db-table.js	110	60	killed	step:00749fc3
+game-db-table.js	111	60	open	alive
+game-db-table.js	112	60	killed	step:00749fc3
+game-db-table.js	113	60	killed	step:00749fc3
+game-db-table.js	114	60	killed	step:00749fc3
+game-db-table.js	115	60	killed	(throws) 0x00745230 not ported
+game-db-table.js	116	60	killed	step:00749fc3
+game-db-table.js	117	60	killed	(throws) memory access out of range: 0xadd3
+game-db-table.js	118	60	killed	(throws) 0x772dd000 not ported
+game-db-table.js	119	60	open	alive
+game-db-table.js	120	60	killed	step:00749fc3
+game-db-table.js	121	60	open	alive
+game-db-table.js	122	60	killed	step:00749fc3
+game-db-table.js	123	60	open	alive
+game-db-table.js	124	60	killed	step:00749fc3
+game-db-table.js	125	60	killed	step:00749fc3
+game-db-table.js	126	60	killed	step:00749fc3
+game-db-table.js	127	61	killed	(throws) 0x00745640 not ported
+game-db-table.js	128	61	killed	step:00749edc
+game-db-table.js	129	61	killed	(throws) 0x004e08a1 not ported
+game-db-table.js	130	61	killed	(throws) 0x00745640 not ported
+game-db-table.js	131	61	killed	step:00749edc
+game-db-table.js	132	61	killed	(throws) 0x004e089f not ported
+game-db-table.js	133	62	killed	(throws) 0x00745a40 not ported
+game-db-table.js	134	62	killed	step:00749f1d
+game-db-table.js	135	62	killed	(throws) 0x0072bd61 not ported
+game-db-table.js	136	62	killed	(throws) 0x00745a40 not ported
+game-db-table.js	137	62	killed	step:00749f1d
+game-db-table.js	138	62	killed	(throws) 0x0072bd5f not ported
+game-db-table.js	139	63	killed	(throws) 0x00746240 not ported
+game-db-table.js	140	63	killed	step:00749f6b
+game-db-table.js	141	63	killed	(throws) 0x00461441 not ported
+game-db-table.js	142	63	killed	(throws) 0x00746240 not ported
+game-db-table.js	143	63	killed	step:00749f6b
+game-db-table.js	144	63	killed	(throws) 0x0046143f not ported
+game-db-table.js	145	64	killed	(throws) 0x00746640 not ported
+game-db-table.js	146	64	killed	step:0074a06c
+game-db-table.js	147	64	open	alive
+game-db-table.js	148	64	open	alive
+game-db-table.js	149	64	killed	(throws) memory access out of range: 0xc0c5880d
+game-db-table.js	150	64	killed	(throws) 0x300079d0 not ported
+game-db-table.js	151	64	killed	step:0074a06c
+game-db-table.js	152	64	killed	step:0074a06c
+game-db-table.js	153	64	killed	(throws) 0x00746640 not ported
+game-db-table.js	154	64	killed	step:0074a06c
+game-db-table.js	155	64	open	alive
+game-db-table.js	156	64	open	alive
+game-db-table.js	157	64	killed	(throws) memory access out of range: 0xc0d1
+game-db-table.js	158	64	killed	(throws) 0x79d04000 not ported
+game-db-table.js	159	64	killed	step:0074a06c
+game-db-table.js	160	64	killed	step:0074a06c
+game-db-table.js	161	65	killed	(throws) 0x00746e40 not ported
+game-db-table.js	162	65	killed	step:0074a052
+game-db-table.js	163	65	killed	(throws) memory access out of range: 0xc0c6600d
+game-db-table.js	164	65	killed	(throws) 0xc000788a not ported
+game-db-table.js	165	65	killed	(throws) 0x00746e40 not ported
+game-db-table.js	166	65	killed	step:0074a052
+game-db-table.js	167	65	killed	(throws) memory access out of range: 0xc0d2
+game-db-table.js	168	65	killed	(throws) 0x788a7000 not ported
+game-db-table.js	169	66	killed	(throws) 0x00747230 not ported
+game-db-table.js	170	66	killed	step:0074a038
+game-db-table.js	171	66	killed	(throws) memory access out of range: 0xc02c440d
+game-db-table.js	172	66	killed	(throws) 0xc00071ec not ported
+game-db-table.js	173	66	open	alive
+game-db-table.js	174	66	open	alive
+game-db-table.js	175	66	killed	(throws) 0x00747230 not ported
+game-db-table.js	176	66	killed	step:0074a038
+game-db-table.js	177	66	killed	(throws) memory access out of range: 0xc038
+game-db-table.js	178	66	killed	(throws) 0x71ec9000 not ported
+game-db-table.js	179	66	open	alive
+game-db-table.js	180	66	open	alive
+game-db-table.js	181	67	killed	(throws) 0x00747630 not ported
+game-db-table.js	182	67	killed	step:0074a01e
+game-db-table.js	183	67	killed	(throws) memory access out of range: 0xbfcb100d
+game-db-table.js	184	67	killed	(throws) 0xc000798c not ported
+game-db-table.js	185	67	killed	step:0074a01e
+game-db-table.js	186	67	open	alive
+game-db-table.js	187	67	open	alive
+game-db-table.js	188	67	open	alive
+game-db-table.js	189	67	open	alive
+game-db-table.js	190	67	open	alive
+game-db-table.js	191	67	open	alive
+game-db-table.js	192	67	open	alive
+game-db-table.js	193	67	killed	(throws) 0x00747630 not ported
+game-db-table.js	194	67	killed	step:0074a01e
+game-db-table.js	195	67	killed	(throws) memory access out of range: 0xbfd7
+game-db-table.js	196	67	killed	(throws) 0x798c2000 not ported
+game-db-table.js	197	67	open	alive
+game-db-table.js	198	67	open	alive
+game-db-table.js	199	67	open	alive
+game-db-table.js	200	67	open	alive
+game-db-table.js	201	67	open	alive
+game-db-table.js	202	67	open	alive
+game-db-table.js	203	67	open	alive
+game-db-table.js	204	67	open	alive
+game-db-table.js	205	68	open	alive
+game-db-table.js	206	68	open	alive
+game-db-table.js	207	68	open	alive
+game-db-table.js	208	68	open	alive
+game-db-table.js	209	68	open	alive
+game-db-table.js	210	68	open	alive
+game-db-table.js	211	68	open	alive
+game-db-table.js	212	68	open	alive
+game-db-table.js	213	68	open	alive
+game-db-table.js	214	68	open	alive
+game-db-table.js	215	68	open	alive
+game-db-table.js	216	68	open	alive
+game-db-table.js	217	68	open	alive
+game-db-table.js	218	68	open	alive
+game-db-table.js	219	68	open	alive
+game-db-table.js	220	68	open	alive
+game-db-table.js	221	69	killed	(throws) 0x00747a40 not ported
+game-db-table.js	222	69	killed	step:00749f51
+game-db-table.js	223	69	killed	(throws) 0x007a1a41 not ported
+game-db-table.js	224	69	killed	(throws) 0x00747a40 not ported
+game-db-table.js	225	69	killed	step:00749f51
+game-db-table.js	226	69	killed	(throws) 0x007a1a3f not ported
+game-db-table.js	227	70	killed	(throws) 0x00747e40 not ported
+game-db-table.js	228	70	killed	step:00749f9f
+game-db-table.js	229	70	killed	(throws) 0x0072bcf1 not ported
+game-db-table.js	230	70	killed	(throws) 0x00747e40 not ported
+game-db-table.js	231	70	killed	step:00749f9f
+game-db-table.js	232	70	killed	(throws) 0x0072bcef not ported
+game-db-table.js	233	71	killed	(throws) 0x00748630 not ported
+game-db-table.js	234	71	open	alive
+game-db-table.js	235	71	open	alive
+game-db-table.js	236	71	killed	(throws) 0x00748630 not ported
+game-db-table.js	237	71	open	alive
+game-db-table.js	238	71	open	alive
+game-db-table.js	239	72	killed	(throws) 0x00748a20 not ported
+game-db-table.js	240	72	killed	step:0074a0d5
+game-db-table.js	241	72	killed	(throws) 0x0072cd61 not ported
+game-db-table.js	242	72	killed	(throws) 0x00748a20 not ported
+game-db-table.js	243	72	killed	step:0074a0d5
+game-db-table.js	244	72	killed	(throws) 0x0072cd5f not ported
+game-db-table.js	245	73	killed	(throws) 0x00748e10 not ported
+game-db-table.js	246	73	killed	step:0074a0f2
+game-db-table.js	247	73	killed	(throws) memory access out of range: 0xc0c6280d
+game-db-table.js	248	73	killed	(throws) 0x500079d6 not ported
+game-db-table.js	249	73	killed	(throws) 0x00748e10 not ported
+game-db-table.js	250	73	killed	step:0074a0f2
+game-db-table.js	251	73	killed	(throws) memory access out of range: 0xc0d2
+game-db-table.js	252	73	killed	(throws) 0x79d6e000 not ported
+game-db-table.js	253	74	killed	(throws) 0x00749200 not ported
+game-db-table.js	254	74	open	alive
+game-db-table.js	255	74	open	alive
+game-db-table.js	256	74	open	alive
+game-db-table.js	257	74	open	alive
+game-db-table.js	258	74	open	alive
+game-db-table.js	259	74	open	alive
+game-db-table.js	260	74	open	alive
+game-db-table.js	261	74	open	alive
+game-db-table.js	262	74	open	alive
+game-db-table.js	263	74	killed	(throws) 0x00749200 not ported
+game-db-table.js	264	74	open	alive
+game-db-table.js	265	74	open	alive
+game-db-table.js	266	74	open	alive
+game-db-table.js	267	74	open	alive
+game-db-table.js	268	74	open	alive
+game-db-table.js	269	74	open	alive
+game-db-table.js	270	74	open	alive
+game-db-table.js	271	74	open	alive
+game-db-table.js	272	74	open	alive
+game-db-table.js	273	75	killed	(throws) 0x00749610 not ported
+game-db-table.js	274	75	open	alive
+game-db-table.js	275	75	open	alive
+game-db-table.js	276	75	open	alive
+game-db-table.js	277	75	killed	(throws) 0x00749610 not ported
+game-db-table.js	278	75	open	alive
+game-db-table.js	279	75	open	alive
+game-db-table.js	280	75	open	alive
+game-db-table.js	281	81	open	alive
+game-db-table.js	282	81	open	alive
+game-db-table.js	283	81	open	alive
+game-db-table.js	284	81	open	alive
+game-db-table.js	285	81	open	alive
+game-db-table.js	286	81	open	alive
+game-db-table.js	287	81	open	alive
+game-db-table.js	288	81	open	alive
+game-db-table.js	289	81	open	alive
+game-db-table.js	290	81	open	alive
+game-db-table.js	291	91	killed	(throws) 0x00790a80 not ported
+game-db-table.js	292	91	open	alive
+game-db-table.js	293	91	open	alive
+game-db-table.js	294	91	open	alive
+game-db-table.js	295	91	open	alive
+game-db-table.js	296	92	killed	(throws) 0x0072cbf0 not ported
+game-db-table.js	297	92	killed	(throws) 0x0072cbf0 not ported
+game-db-table.js	298	94	killed	(throws) 0x00974211 not ported
+game-db-table.js	299	94	killed	(throws) 0x0097420f not ported
+game-db-table.js	300	96	open	alive
+game-db-table.js	301	96	open	alive
+game-db-table.js	302	96	open	alive
+game-db-table.js	303	96	open	alive
+game-db-table.js	304	96	killed	step:00749d29
+game-db-table.js	305	96	open	alive
+game-db-table.js	306	96	open	alive
+game-db-table.js	307	96	killed	(throws) 0x500073a6 not ported
+game-db-table.js	308	96	killed	(throws) memory access out of range: 0x1
+game-db-table.js	309	96	killed	(throws) memory access out of range: 0xfffffffc
+game-db-table.js	310	96	open	alive
+game-db-table.js	311	96	open	alive
+game-db-table.js	312	96	open	alive
+game-db-table.js	313	96	killed	(throws) 0x73a6d000 not ported
+game-db-table.js	314	96	killed	(throws) memory access out of range: 0xffffffff
+game-db-table.js	315	96	killed	step:00749d29
+game-db-table.js	316	96	open	alive
+game-db-table.js	317	97	killed	(throws) 0x00790a80 not ported
+game-db-table.js	318	97	killed	step:00749d29
+game-db-table.js	319	97	killed	step:00749d29
+game-db-table.js	320	97	killed	(throws) memory access out of range: 0x1
+game-db-table.js	321	98	killed	(throws) 0x0072cbf0 not ported
+game-db-table.js	322	98	open	alive
+game-db-table.js	323	98	open	alive
+game-db-table.js	324	100	open	alive
+game-db-table.js	325	100	open	alive
+game-db-table.js	326	100	open	alive
+game-db-table.js	327	100	open	alive
+game-db-table.js	328	100	open	alive
+game-db-table.js	329	100	open	alive
+game-db-table.js	330	100	open	alive
+game-db-table.js	331	100	open	alive
+game-db-table.js	332	100	open	alive
+game-db-table.js	333	100	open	alive
+game-db-table.js	334	101	open	alive
+game-db-table.js	335	101	open	alive
+game-db-table.js	336	101	open	alive
+game-db-table.js	337	101	open	alive
+game-db-table.js	338	101	open	alive
+game-db-table.js	339	101	open	alive
+game-db-table.js	340	102	open	alive
+game-db-table.js	341	102	open	alive
+game-db-table.js	342	103	open	alive
+game-db-table.js	343	103	open	alive
+game-db-table.js	344	105	killed	(throws) 0x009741a1 not ported
+game-db-table.js	345	105	killed	(throws) 0x0097419f not ported
+game-db-table.js	346	106	open	alive
+game-db-table.js	347	106	open	alive
+game-db-table.js	348	106	open	alive
+game-db-table.js	349	106	open	alive
+game-db-table.js	350	106	open	alive
+game-db-table.js	351	106	open	alive
+game-db-table.js	352	107	open	alive
+game-db-table.js	353	107	open	alive
+game-db-table.js	354	108	killed	step:00749d29
+game-db-table.js	355	108	killed	(throws) 0x00798010 not ported
+game-db-table.js	356	108	killed	(throws) 0x00798010 not ported
+game-db-table.js	357	109	killed	(throws) 0x0071d441 not ported
+game-db-table.js	358	109	open	alive
+game-db-table.js	359	109	killed	(throws) 0x0071d43f not ported
+game-db-table.js	360	109	open	alive
+game-db-table.js	361	110	killed	(throws) 0x00798010 not ported
+game-db-table.js	362	110	open	alive
+game-db-table.js	363	110	open	alive
+game-db-table.js	364	110	open	alive
+game-db-table.js	365	110	open	alive
+game-db-table.js	366	111	open	alive
+game-db-table.js	367	111	open	alive
+game-db-table.js	368	111	open	alive
+game-db-table.js	369	111	open	alive
+game-db-table.js	370	111	open	alive
+game-db-table.js	371	111	open	alive
+game-db-table.js	372	111	open	alive
+game-db-table.js	373	113	open	alive
+game-db-table.js	374	113	open	alive
+game-db-table.js	375	113	open	alive
+game-db-table.js	376	113	open	alive
+game-db-table.js	377	114	open	alive
+game-db-table.js	378	114	open	alive
+game-db-table.js	379	114	open	alive
+game-db-table.js	380	114	open	alive
+game-db-table.js	381	114	open	alive
+game-db-table.js	382	114	open	alive
+game-db-table.js	383	117	killed	(throws) 0x00798010 not ported
+game-db-table.js	384	117	open	alive
+game-db-table.js	385	117	open	alive
+game-db-table.js	386	119	open	alive
+game-db-table.js	387	119	killed	(throws) 0xf00074c2 not ported
+game-db-table.js	388	119	open	alive
+game-db-table.js	389	119	open	alive
+game-db-table.js	390	119	killed	(throws) 0x74c28000 not ported
+game-db-table.js	391	119	open	alive
+game-db-table.js	392	119	open	alive
+game-db-table.js	393	121	open	alive
+game-db-table.js	394	121	open	alive
+game-db-table.js	395	121	open	alive
+game-db-table.js	396	121	open	alive
+game-db-table.js	397	121	open	alive
+game-db-table.js	398	121	open	alive
+game-db-table.js	399	124	killed	step:00749d29
+game-db-table.js	400	124	killed	step:00749d29
+game-db-table.js	401	124	killed	step:00749d29

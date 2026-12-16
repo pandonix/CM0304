@@ -1,0 +1,164 @@
+# W1-E claims: the leg-E rows of tools/game-oracle/w1-ledger.tsv (first run under the DATABASE load 00749ae0
+# and its small-table steps). Addresses, names and sizes only. Target: cm0304.exe 4.1.5.
+# reason: what the function is part of; rows whose reason says "better owned by" are proposed for another leg.
+address	name	bytes	leg	reason
+00401050	FUN_00401050	60	E	realloc with new-handler retry (generic container helper; first run in E; shared)
+00401230	FUN_00401230	4	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1631 calls in 222): needs the legs F-H tables loaded; better owned by I (also steps 0074a292)
+00401370	FUN_00401370	90	E	LANGUAGE table
+00401680	FUN_00401680	152	E	post-load step 0072fec0 (0074a292; 76 calls in 222): needs the legs F-H tables loaded; better owned by I (also steps 0074a2b1)
+004023f0	VIRTUAL_PLAYER::vf4_off28_004023f0	64	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 6772 calls in 222): needs the legs F-H tables loaded; better owned by I
+00403f50	T_ARRAY_PAVPLAYER_F::vf8_00403f50	53	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 13381 calls in 222): needs the legs F-H tables loaded; better owned by I
+00404080	T_ARRAY_PAVCLUB_F::vf8_00404080	53	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 637 calls in 222): needs the legs F-H tables loaded; better owned by I
+004043e0	FUN_004043e0	423	E	find-by-id 004043e0 (step 0074a2b1; 1 calls in 222): bsearch + __RTDynamicCast lookup used by later legs; better owned by I (or shared)
+00418140	T_ARRAY_PAVTEAM_D::vf8_00418140	50	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2792 calls in 222): needs the legs F-H tables loaded; better owned by I
+00423200	T_ARRAY_PAVNON_PLAYER_D::vf8_00423200	50	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1659 calls in 222): needs the legs F-H tables loaded; better owned by I
+0042e2a0	FUN_0042e2a0	96	E	INJURY table
+00461440	FUN_00461440	109	E	STAGE_NAME table
+004d48e0	FUN_004d48e0	357	E	post-load step 0072fec0 (0074a292; 76 calls in 222): needs the legs F-H tables loaded; better owned by I
+004e08a0	FUN_004e08a0	99	E	REGION table
+004e55a0	FUN_004e55a0	5	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1535 calls in 222): needs the legs F-H tables loaded; better owned by I
+00552220	FUN_00552220	114	E	MEDIA_SOURCE table
+0071d050	FUN_0071d050	83	E	object pool by slot size (pool, page init, page list add)
+0071d0b0	DATABASE_RECORD::vf3_0071d0b0	58	E	database record base read / table array set / delete-and-clear helper (table template)
+0071d320	FUN_0071d320	67	E	object pool by slot size (pool, page init, page list add)
+0071d440	FUN_0071d440	253	E	object pool by slot size (pool, page init, page list add)
+0071ec90	PLAYING_DATA::vf3_0071ec90	281	E	PLAYING_DATA table
+00721a20	LANGUAGE::vf3_00721a20	168	E	LANGUAGE table
+007220b0	FUN_007220b0	24	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2213 calls in 222): needs the legs F-H tables loaded; better owned by I
+007220f0	FUN_007220f0	24	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 13473 calls in 222): needs the legs F-H tables loaded; better owned by I
+00726270	FUN_00726270	338	E	person holder step 00749b69: 00791550 builds its ACTUAL_PERSON part through it (also used by the person table, leg H)
+0072aa60	COMP::vf4_0072aa60	67	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 844 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072bcf0	FUN_0072bcf0	83	E	WEATHER table
+0072bd60	FUN_0072bd60	96	E	SPONSOR table
+0072bdc0	FUN_0072bdc0	5	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 30751 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072be60	FUN_0072be60	157	E	person-language link step 00749b82 / db header check
+0072ca20	FUN_0072ca20	108	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 31 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072cd60	FUN_0072cd60	46	E	STARTING_INJURY table
+0072eb50	FUN_0072eb50	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 28309 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072ebc0	FUN_0072ebc0	62	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 14825 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072ec00	FUN_0072ec00	62	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 5895 calls in 222): needs the legs F-H tables loaded; better owned by I
+0072f9d0	FUN_0072f9d0	35	E	person-language link step 00749b82 / db header check
+0072fec0	FUN_0072fec0	1267	E	post-load step 0072fec0 (0074a292; 1 calls in 222): needs the legs F-H tables loaded; better owned by I
+007316e0	FUN_007316e0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 20694 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731750	FUN_00731750	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 29577 calls in 222): needs the legs F-H tables loaded; better owned by I
+007317c0	FUN_007317c0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 18136 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731830	FUN_00731830	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1865 calls in 222): needs the legs F-H tables loaded; better owned by I
+007318a0	FUN_007318a0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1221 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731910	FUN_00731910	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 3666 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731980	FUN_00731980	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 239878 calls in 222): needs the legs F-H tables loaded; better owned by I
+007319f0	FUN_007319f0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 230 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731a60	FUN_00731a60	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 125 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731ad0	FUN_00731ad0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 14568 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731b40	FUN_00731b40	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 12 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731bb0	FUN_00731bb0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 28525 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731c20	FUN_00731c20	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 11351 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731c90	FUN_00731c90	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 8247 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731d00	FUN_00731d00	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 8247 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731d70	FUN_00731d70	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 8247 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731de0	FUN_00731de0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 844 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731e50	FUN_00731e50	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2326 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731ec0	FUN_00731ec0	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4861 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731f30	FUN_00731f30	107	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 8247 calls in 222): needs the legs F-H tables loaded; better owned by I
+00731fa0	FUN_00731fa0	43	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 28517 calls in 222): needs the legs F-H tables loaded; better owned by I
+007350f0	FUN_007350f0	421	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1 calls in 222): needs the legs F-H tables loaded; better owned by I
+00739430	FUN_00739430	169	E	person-language link step 00749b82 / db header check
+0073a6d0	FUN_0073a6d0	126	E	database record base read / table array set / delete-and-clear helper (table template)
+0073d250	FUN_0073d250	158	E	person-language link step 00749b82 / db header check
+0073d8b0	FUN_0073d8b0	27	E	database record base read / table array set / delete-and-clear helper (table template)
+0073f230	FUN_0073f230	158	E	person-language link step 00749b82 / db header check
+00740ef0	FUN_00740ef0	976	E	person-language link step 00749b82 / db header check
+00742600	FUN_00742600	972	E	table template instance (small table)
+00743a20	FUN_00743a20	972	E	table template instance (small table)
+00743e20	FUN_00743e20	972	E	table template instance (small table)
+00744220	FUN_00744220	972	E	table template instance (small table)
+00744620	FUN_00744620	972	E	table template instance (small table)
+00745230	FUN_00745230	977	E	table template instance (small table)
+00745640	FUN_00745640	972	E	table template instance (small table)
+00745a40	FUN_00745a40	972	E	table template instance (small table)
+00746240	FUN_00746240	543	E	table template instance (small table)
+00746640	FUN_00746640	969	E	table template instance (small table)
+00746e40	FUN_00746e40	955	E	table template instance (small table)
+00747230	FUN_00747230	959	E	table template instance (small table)
+00747630	FUN_00747630	987	E	table template instance (small table)
+00747a40	FUN_00747a40	972	E	table template instance (small table)
+00747e40	FUN_00747e40	972	E	table template instance (small table)
+00748630	FUN_00748630	956	E	table template instance (small table)
+00748a20	FUN_00748a20	956	E	table template instance (small table)
+00748e10	FUN_00748e10	955	E	table template instance (small table)
+00749200	FUN_00749200	974	E	table template instance (small table)
+00749610	FUN_00749610	955	E	table template instance (small table)
+00749ae0	FUN_00749ae0	2062	E	DATABASE load: own code (finished last, after legs F-I)
+0074b9f0	AWARD::vf4_0074b9f0	48	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 791 calls in 222): needs the legs F-H tables loaded; better owned by I
+0074c1e0	FUN_0074c1e0	147	E	AWARD table (ctor, read, helpers)
+0074c280	AWARD::vf3_0074c280	466	E	AWARD table (ctor, read, helpers)
+0074d240	TEAM_BASE::vf4_0074d240	35	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2792 calls in 222): needs the legs F-H tables loaded; better owned by I
+0074ff40	FUN_0074ff40	49	E	MEDIA_SOURCE table
+007508b0	TEAM::vf4_007508b0	666	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2792 calls in 222): needs the legs F-H tables loaded; better owned by I
+007527c0	TEAM_CONTAINER::vf4_007527c0	150	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1674 calls in 222): needs the legs F-H tables loaded; better owned by I
+00758080	T_ARRAY_PAVTRANSFER_INFO_F::vf8_00758080	53	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 196 calls in 222): needs the legs F-H tables loaded; better owned by I
+0075ac30	CLUB::vf4_0075ac30	591	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1444 calls in 222): needs the legs F-H tables loaded; better owned by I
+0075c850	NATION::vf4_0075c850	163	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 230 calls in 222): needs the legs F-H tables loaded; better owned by I
+0075d800	T_ARRAY_PAVLANGUAGE_E::vf8_0075d800	46	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 365 calls in 222): needs the legs F-H tables loaded; better owned by I
+0075eba0	ACTUAL_PERSON::vf0_0075eba0	60	E	person holder step 00749b69: clears the ACTUAL_PERSON fields (also used by the person table, leg H)
+0075fd90	FUN_0075fd90	293	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 8247 calls in 222): needs the legs F-H tables loaded; better owned by I
+00761600	FUN_00761600	202	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+00762690	CONTRACT::vf2_00762690	35	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 7051 calls in 222): needs the legs F-H tables loaded; better owned by I
+00768060	FUN_00768060	94	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4861 calls in 222): needs the legs F-H tables loaded; better owned by I
+0076d7d0	ACTUAL_PLAYER::vf4_off164_0076d7d0	8	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4827 calls in 222): needs the legs F-H tables loaded; better owned by I
+0076e8d0	ACTUAL_NON_PLAYER::vf45_0076e8d0	10	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+007714d0	HUMAN_NON_PLAYER::vf4_off476_007714d0	92	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1 calls in 222): needs the legs F-H tables loaded; better owned by I
+007720e0	FUN_007720e0	18	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 145 calls in 222): needs the legs F-H tables loaded; better owned by I
+00772b50	INJURY::vf3_00772b50	204	E	INJURY table
+00772dd0	PLAYER_TYPE::vf3_00772dd0	101	E	PLAYER_TYPE table
+00775080	FUN_00775080	48	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4 calls in 222): needs the legs F-H tables loaded; better owned by I
+00775af0	FUN_00775af0	38	E	AWARD table (ctor, read, helpers)
+00775b20	CONTINENT::vf3_00775b20	199	E	CONTINENT table
+00775d90	FUN_00775d90	154	E	CONTINENT table
+007762a0	STAGE_NAME::vf3_007762a0	134	E	STAGE_NAME table
+00781750	CITY::vf4_00781750	37	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 11351 calls in 222): needs the legs F-H tables loaded; better owned by I
+007827c0	FUN_007827c0	22	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 5 calls in 222): needs the legs F-H tables loaded; better owned by I
+007837f0	FUN_007837f0	46	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4 calls in 222): needs the legs F-H tables loaded; better owned by I
+007855a0	FUN_007855a0	65	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1 calls in 222): needs the legs F-H tables loaded; better owned by I
+00787960	FUN_00787960	150	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 12298 calls in 222): needs the legs F-H tables loaded; better owned by I
+00788a70	NON_PLAYING_DATA::vf3_00788a70	153	E	NON_PLAYING_DATA table
+0078a050	FUN_0078a050	61	E	person-language link step 00749b82 / db header check
+0078bfa0	REGION::vf3_0078bfa0	68	E	REGION table
+0078c4d0	NATIONAL_TEAM::vf4_0078c4d0	65	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 666 calls in 222): needs the legs F-H tables loaded; better owned by I
+0078fd10	CONTRACT_OFFER::vf1_0078fd10	24	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 93 calls in 222): needs the legs F-H tables loaded; better owned by I
+0078ffd0	FUN_0078ffd0	78	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2326 calls in 222): needs the legs F-H tables loaded; better owned by I
+00790a90	ACTUAL_NON_PLAYER::vf4_off56_00790a90	8	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 2291 calls in 222): needs the legs F-H tables loaded; better owned by I
+00790b10	FUN_00790b10	144	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+00791550	FUN_00791550	247	E	person holder step 00749b69: the database +0xcc holder built after the pool
+00793380	STADIUM::vf4_00793380	56	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 11123 calls in 222): needs the legs F-H tables loaded; better owned by I
+00793890	MEDIA_SOURCE::vf3_00793890	256	E	MEDIA_SOURCE table
+00796b80	PERSON_NAME::vf4_00796b80	18	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 215701 calls in 222): needs the legs F-H tables loaded; better owned by I
+00797410	FUN_00797410	183	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 4861 calls in 222): needs the legs F-H tables loaded; better owned by I
+00798140	OFFICIAL::vf4_off204_00798140	64	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1094 calls in 222): needs the legs F-H tables loaded; better owned by I
+00798c20	PERSON_DATA::vf3_00798c20	176	E	PERSON_DATA table
+0079a440	ACTUAL_PLAYER_AND_NON_PLAYER::vf4_off220_0079a440	110	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 34 calls in 222): needs the legs F-H tables loaded; better owned by I
+0079a780	FUN_0079a780	89	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 3274 calls in 222): needs the legs F-H tables loaded; better owned by I
+0079c1e0	WEATHER::vf3_0079c1e0	580	E	WEATHER table
+0079cb90	FUN_0079cb90	95	E	AWARD table (ctor, read, helpers)
+0079ce30	COMP_HISTORY::vf4_0079ce30	78	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 592 calls in 222): needs the legs F-H tables loaded; better owned by I
+0079d040	COMP_HISTORY::vf3_0079d040	140	E	COMP_HISTORY table
+0079d5b0	SPONSOR::vf3_0079d5b0	151	E	SPONSOR table
+0079d650	STARTING_CONFIDENCE::vf4_0079d650	18	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 155 calls in 222): needs the legs F-H tables loaded; better owned by I
+0079d6e0	STARTING_CONFIDENCE::vf3_0079d6e0	127	E	STARTING_CONFIDENCE table
+0079e770	FUN_0079e770	118	E	database record base read / table array set / delete-and-clear helper (table template)
+007a15b0	STARTING_INJURY::vf4_007a15b0	37	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1076 calls in 222): needs the legs F-H tables loaded; better owned by I
+007a16a0	STARTING_INJURY::vf3_007a16a0	182	E	STARTING_INJURY table
+007a1910	STADIUM_CHANGE::vf4_007a1910	67	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 55 calls in 222): needs the legs F-H tables loaded; better owned by I
+007a1a40	FUN_007a1a40	68	E	STADIUM_CHANGE table
+007a1ad0	STADIUM_CHANGE::vf3_007a1ad0	161	E	STADIUM_CHANGE table
+007a1ca0	LEAGUE_BODY_CLUB::vf4_007a1ca0	57	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 1 calls in 222): needs the legs F-H tables loaded; better owned by I
+007a5550	FUN_007a5550	15	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 125 calls in 222): needs the legs F-H tables loaded; better owned by I
+007c0020	FUN_007c0020	102	E	person-language link step 00749b82 / db header check
+007e5dc0	FUN_007e5dc0	68	E	MEDIA_SOURCE table
+0081b3d0	FUN_0081b3d0	30	E	post-load linking 007350f0 (step 0074a1fb, after the person table; 12298 calls in 222): needs the legs F-H tables loaded; better owned by I
+00982720	RANDOM::get	102	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+00982790	random_below	8	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+00995a30	SI_DATE::vf4_00995a30	32	E	00749ae0 tail after the person table: not reached by the counted steps 0074a1fb / 0074a292 / 0074a2b1 (another post-load step); better owned by I
+009ad9f0	FUN_009ad9f0	82	E	AWARD table (ctor, read, helpers)
+00a400a6	MSVCR71.DLL::bsearch	6	E	CRT code under the find-by-id lookup 004043e0 (step 0074a2b1) and the post-load linking (not counted: the count hooks skip the CRT range); better owned by I (or shared)
+00a40114	MSVCR71.DLL::__RTDynamicCast	6	E	CRT code under the find-by-id lookup 004043e0 (step 0074a2b1) and the post-load linking (not counted: the count hooks skip the CRT range); better owned by I (or shared)
+00a40530	__allmul	52	E	CRT code under the find-by-id lookup 004043e0 (step 0074a2b1) and the post-load linking (not counted: the count hooks skip the CRT range); better owned by I (or shared)
