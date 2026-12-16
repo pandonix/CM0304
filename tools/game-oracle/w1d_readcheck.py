@@ -97,6 +97,11 @@ def main():
         if name == 'cases2':
             import w1d_cases
             w1d_cases.extra(w1d_cases.Cases(name='cases2'))
+        elif name == 'cases3':
+            import w1d_cases
+            import w1d_cases3
+            c = w1d_cases.Cases(save='222', step=309, name='cases3')
+            w1d_cases3.run(c)
         elif name == 'cases':
             import w1d_cases
             c = w1d_cases.Cases()

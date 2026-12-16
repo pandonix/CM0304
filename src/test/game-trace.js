@@ -187,9 +187,10 @@ function check(path, spec, register, opts = {}) {
             if (extra) why.push('reads ' + extra);
           }
         }
-        // opts.tolerate(why): a reason that is not the port's fault (a
+        // opts.tolerate(why, rec): a reason that is not the port's fault (a
         // callee of another leg not ported yet): counted in r.foreign
-        if (why.length && opts.tolerate && why.every(opts.tolerate)) r.foreign = (r.foreign || 0) + 1;
+        // (tolerate gets the reason and the call's in record number)
+        if (why.length && opts.tolerate && why.every(w => opts.tolerate(w, job.rec))) r.foreign = (r.foreign || 0) + 1;
         else {
           if (why.length) { if (r.bad.length < 5) r.bad.push({ rec: job.rec, why }); } else r.ok++;
           if (why.length && opts.stop) return res;
