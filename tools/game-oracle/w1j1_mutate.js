@@ -18,6 +18,43 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const ROOT = path.resolve(__dirname, '../..');
+const OPS = [
+  [/ < /g, ' <= '], [/ <= /g, ' < '], [/ > /g, ' >= '], [/ >= /g, ' > '],
+  [/ === /g, ' !== '], [/ !== /g, ' === '], [/ && /g, ' || '], [/ \|\| /g, ' && '],
+  [/ \+ /g, ' - '], [/ - /g, ' + '], [/ \* /g, ' / '], [/ \/ /g, ' * '],
+  [/ & /g, ' | '], [/ \| /g, ' & '], [/ << /g, ' >> '], [/ >> /g, ' << '], [/ >>> /g, ' >> '],
+  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) + 1)],
+  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) - 1)],
+  [/!/g, ''], [/\+\+/g, '--'], [/\bbreak;/g, ';'], [/\bcontinue;/g, ';'],
+  [/\breturn 0;/g, 'return 1;'], [/\breturn 1;/g, 'return 0;'],
+];
+function mutantsOf(lines) {
+const mutants = [];
+for (let li = 0; li < lines.length; li++) {
+  const full = lines[li];
+  if (/^\s*(\/\/|$)/.test(full) || /require\(|module\.exports|root\.CM|'use strict'/.test(full)) continue;
+  // the def() header names the address and the call shape: its mutants
+  // change what is checked, not the port
+  if (/^\s*def\(0x/.test(full)) continue;
+  const cut = full.indexOf(' //');
+  const line = cut >= 0 ? full.slice(0, cut) : full;
+  const tail = cut >= 0 ? full.slice(cut) : '';
+  OPS.forEach(([re, rep]) => {
+    for (const mt of line.matchAll(new RegExp(re.source, 'g'))) {
+      if (re.source === '!' && line[mt.index + 1] === '=') continue;
+      const repl = typeof rep === 'function' ? rep(mt[0]) : rep;
+      const mutated = line.slice(0, mt.index) + repl + line.slice(mt.index + mt[0].length);
+      if (mutated !== line) mutants.push({ li, text: mutated + tail, show: `${li + 1}: ${mutated.trim().slice(0, 140)}` });
+    }
+  });
+}
+return mutants;
+}
+
+module.exports = { mutantsOf, OPS };
+if (require.main === module) main();
+
+function main() {
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const TARGET = path.resolve(ROOT, opt('--file', 'src/game/game-rules-base.js'));
@@ -58,36 +95,7 @@ function run(src) {
   } finally { override = null; }
 }
 
-const OPS = [
-  [/ < /g, ' <= '], [/ <= /g, ' < '], [/ > /g, ' >= '], [/ >= /g, ' > '],
-  [/ === /g, ' !== '], [/ !== /g, ' === '], [/ && /g, ' || '], [/ \|\| /g, ' && '],
-  [/ \+ /g, ' - '], [/ - /g, ' + '], [/ \* /g, ' / '], [/ \/ /g, ' * '],
-  [/ & /g, ' | '], [/ \| /g, ' & '], [/ << /g, ' >> '], [/ >> /g, ' << '], [/ >>> /g, ' >> '],
-  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) + 1)],
-  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) - 1)],
-  [/!/g, ''], [/\+\+/g, '--'], [/\bbreak;/g, ';'], [/\bcontinue;/g, ';'],
-  [/\breturn 0;/g, 'return 1;'], [/\breturn 1;/g, 'return 0;'],
-];
-const mutants = [];
-for (let li = 0; li < lines.length; li++) {
-  const full = lines[li];
-  if (/^\s*(\/\/|$)/.test(full) || /require\(|module\.exports|root\.CM|'use strict'/.test(full)) continue;
-  // the def() header names the address and the call shape: its mutants
-  // change what is checked, not the port
-  if (/^\s*def\(0x/.test(full)) continue;
-  const cut = full.indexOf(' //');
-  const line = cut >= 0 ? full.slice(0, cut) : full;
-  const tail = cut >= 0 ? full.slice(cut) : '';
-  OPS.forEach(([re, rep]) => {
-    for (const mt of line.matchAll(new RegExp(re.source, 'g'))) {
-      if (re.source === '!' && line[mt.index + 1] === '=') continue;
-      const repl = typeof rep === 'function' ? rep(mt[0]) : rep;
-      const mutated = line.slice(0, mt.index) + repl + line.slice(mt.index + mt[0].length);
-      if (mutated !== line) mutants.push({ li, text: mutated + tail, show: `${li + 1}: ${mutated.trim().slice(0, 140)}` });
-    }
-  });
-}
-
+const mutants = mutantsOf(lines);
 if (argv.includes('--count')) { console.log(`mutants ${mutants.length}`); process.exit(0); }
 if (only === null) {
   const base = run(original);
@@ -119,3 +127,4 @@ for (const i of pick) {
   console.log(`#${i} ${mu.show} => ${res}`);
 }
 console.log('summary ' + JSON.stringify(tally));
+}

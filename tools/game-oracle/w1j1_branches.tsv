@@ -1,0 +1,751 @@
+# W1-J1 branch directions (tools/game-oracle/w1j1_branches.py): address, function, instruction,
+# direction, times in the step trace, conclusion (step | case | unreachable | open), cases or reason
+addr	fn	ins	dir	step	conclusion	why
+00404293	00404230	je 0x4042cc	taken	326	step	
+00404293	00404230	je 0x4042cc	not	0	open	open: 00404230 is not ported (it needs the CRT's __RTDynamicCast and bsearch, W1-E2); replayed from the trace
+004042eb	00404230	je 0x404364	taken	0	open	open: 00404230 is not ported (see 00404293)
+004042eb	00404230	je 0x404364	not	326	step	
+00404304	00404230	je 0x404364	taken	24	step	
+00404304	00404230	je 0x404364	not	302	step	
+00420d90	00420d80	jbe 0x420d98	taken	19386	step	
+00420d90	00420d80	jbe 0x420d98	not	1429	step	
+00420d98	00420d80	jae 0x420da0	taken	19386	step	
+00420d98	00420d80	jae 0x420da0	not	0	case	b420d80-less
+00420dab	00420d80	setg cl	taken	12994	step	
+00420dab	00420d80	setg cl	not	6392	step	
+004613a0	00461390	jae 0x4613a8	taken	28072	step	
+004613a0	00461390	jae 0x4613a8	not	1763	step	
+004613a8	00461390	jbe 0x4613b0	taken	26643	step	
+004613a8	00461390	jbe 0x4613b0	not	1429	step	
+004613bb	00461390	setl cl	taken	7257	step	
+004613bb	00461390	setl cl	not	19386	step	
+004c70d8	004c70d0	jl 0x4c70ec	taken	0	open	no case yet
+004c70d8	004c70d0	jl 0x4c70ec	not	2047	step	
+004c70de	004c70d0	jge 0x4c70ec	taken	0	open	no case yet
+004c70de	004c70d0	jge 0x4c70ec	not	2047	step	
+0061a5bd	0061a5b0	jne 0x61a5de	taken	213	step	
+0061a5bd	0061a5b0	jne 0x61a5de	not	5	step	
+006c2b60	006c2b50	jne 0x6c2b6c	taken	29835	step	
+006c2b60	006c2b50	jne 0x6c2b6c	not	0	open	no case yet
+006c2b67	006c2b50	setne al	taken	0	open	no case yet
+006c2b67	006c2b50	setne al	not	0	open	no case yet
+006c2b6e	006c2b50	je 0x6c2b7c	taken	0	open	no case yet
+006c2b6e	006c2b50	je 0x6c2b7c	not	29835	step	
+006c2b7a	006c2b50	je 0x6c2b82	taken	20815	step	
+006c2b7a	006c2b50	je 0x6c2b82	not	9020	step	
+006cb62f	006cb590	jle 0x6cb65e	taken	7	step	
+006cb62f	006cb590	jle 0x6cb65e	not	41	step	
+006cb645	006cb590	jne 0x6cb657	taken	4270	step	
+006cb645	006cb590	jne 0x6cb657	not	0	open	no case yet
+006cb65c	006cb590	jl 0x6cb634	taken	4229	step	
+006cb65c	006cb590	jl 0x6cb634	not	41	step	
+006cb67c	006cb590	jge 0x6cb9fe	taken	0	open	no case yet
+006cb67c	006cb590	jge 0x6cb9fe	not	48	step	
+006cb698	006cb590	jle 0x6cb82c	taken	0	open	no case yet
+006cb698	006cb590	jle 0x6cb82c	not	144	step	
+006cb6bb	006cb590	je 0x6cb814	taken	147	step	
+006cb6bb	006cb590	je 0x6cb814	not	252	step	
+006cb6d2	006cb590	jne 0x6cb700	taken	286	step	
+006cb6d2	006cb590	jne 0x6cb700	not	218	step	
+006cb6e0	006cb590	je 0x6cb6f4	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+006cb6e0	006cb590	je 0x6cb6f4	not	218	step	
+006cb6fa	006cb590	je 0x6cbaa1	taken	0	open	no case yet
+006cb6fa	006cb590	je 0x6cbaa1	not	218	step	
+006cb70d	006cb590	jne 0x6cb726	taken	252	step	
+006cb70d	006cb590	jne 0x6cb726	not	252	step	
+006cb75d	006cb590	jb 0x6cb7fe	taken	168	step	
+006cb75d	006cb590	jb 0x6cb7fe	not	336	step	
+006cb763	006cb590	ja 0x6cb779	taken	168	step	
+006cb763	006cb590	ja 0x6cb779	not	168	step	
+006cb76e	006cb590	setl cl	taken	118	step	
+006cb76e	006cb590	setl cl	not	50	step	
+006cb773	006cb590	jne 0x6cb7fe	taken	118	step	
+006cb773	006cb590	jne 0x6cb7fe	not	50	step	
+006cb781	006cb590	jb 0x6cb799	taken	218	step	
+006cb781	006cb590	jb 0x6cb799	not	0	open	no case yet
+006cb783	006cb590	ja 0x6cb7fe	taken	0	open	no case yet
+006cb783	006cb590	ja 0x6cb7fe	not	0	open	no case yet
+006cb792	006cb590	setl al	taken	0	open	no case yet
+006cb792	006cb590	setl al	not	0	open	no case yet
+006cb797	006cb590	je 0x6cb7fe	taken	0	open	no case yet
+006cb797	006cb590	je 0x6cb7fe	not	0	open	no case yet
+006cb79f	006cb590	je 0x6cb7ee	taken	218	step	
+006cb79f	006cb590	je 0x6cb7ee	not	0	open	no case yet
+006cb7bd	006cb590	je 0x6cb7ee	taken	0	open	no case yet
+006cb7bd	006cb590	je 0x6cb7ee	not	0	open	no case yet
+006cb7cd	006cb590	js 0x6cb7ee	taken	0	open	no case yet
+006cb7cd	006cb590	js 0x6cb7ee	not	0	open	no case yet
+006cb7e3	006cb590	jne 0x6cb85f	taken	0	open	no case yet
+006cb7e3	006cb590	jne 0x6cb85f	not	0	open	no case yet
+006cb7ec	006cb590	jle 0x6cb7d0	taken	0	open	no case yet
+006cb7ec	006cb590	jle 0x6cb7d0	not	0	open	no case yet
+006cb80e	006cb590	jl 0x6cb6c8	taken	252	step	
+006cb80e	006cb590	jl 0x6cb6c8	not	252	step	
+006cb826	006cb590	jl 0x6cb6a0	taken	255	step	
+006cb826	006cb590	jl 0x6cb6a0	not	144	step	
+006cb839	006cb590	jle 0x6cb9d1	taken	144	step	
+006cb839	006cb590	jle 0x6cb9d1	not	0	open	no case yet
+006cb863	006cb590	je 0x6cb7ee	taken	0	open	no case yet
+006cb863	006cb590	je 0x6cb7ee	not	0	open	no case yet
+006cb884	006cb590	jne 0x6cb8b2	taken	0	open	no case yet
+006cb884	006cb590	jne 0x6cb8b2	not	0	open	no case yet
+006cb892	006cb590	je 0x6cb8a6	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+006cb892	006cb590	je 0x6cb8a6	not	0	open	no case yet
+006cb8ac	006cb590	je 0x6cbaa1	taken	0	open	no case yet
+006cb8ac	006cb590	je 0x6cbaa1	not	0	open	no case yet
+006cb8b5	006cb590	jne 0x6cb8c9	taken	0	open	no case yet
+006cb8b5	006cb590	jne 0x6cb8c9	not	0	open	no case yet
+006cb8f8	006cb590	jb 0x6cb9a2	taken	0	open	no case yet
+006cb8f8	006cb590	jb 0x6cb9a2	not	0	open	no case yet
+006cb8fe	006cb590	ja 0x6cb914	taken	0	open	no case yet
+006cb8fe	006cb590	ja 0x6cb914	not	0	open	no case yet
+006cb909	006cb590	setl cl	taken	0	open	no case yet
+006cb909	006cb590	setl cl	not	0	open	no case yet
+006cb90e	006cb590	jne 0x6cb9a2	taken	0	open	no case yet
+006cb90e	006cb590	jne 0x6cb9a2	not	0	open	no case yet
+006cb91c	006cb590	jb 0x6cb934	taken	0	open	no case yet
+006cb91c	006cb590	jb 0x6cb934	not	0	open	no case yet
+006cb91e	006cb590	ja 0x6cb9a2	taken	0	open	no case yet
+006cb91e	006cb590	ja 0x6cb9a2	not	0	open	no case yet
+006cb92d	006cb590	setl al	taken	0	open	no case yet
+006cb92d	006cb590	setl al	not	0	open	no case yet
+006cb932	006cb590	je 0x6cb9a2	taken	0	open	no case yet
+006cb932	006cb590	je 0x6cb9a2	not	0	open	no case yet
+006cb93a	006cb590	je 0x6cb992	taken	0	open	no case yet
+006cb93a	006cb590	je 0x6cb992	not	0	open	no case yet
+006cb958	006cb590	je 0x6cb992	taken	0	open	no case yet
+006cb958	006cb590	je 0x6cb992	not	0	open	no case yet
+006cb968	006cb590	js 0x6cb992	taken	0	open	no case yet
+006cb968	006cb590	js 0x6cb992	not	0	open	no case yet
+006cb983	006cb590	jne 0x6cba5d	taken	0	open	no case yet
+006cb983	006cb590	jne 0x6cba5d	not	0	open	no case yet
+006cb990	006cb590	jle 0x6cb970	taken	0	open	no case yet
+006cb990	006cb590	jle 0x6cb970	not	0	open	no case yet
+006cb9af	006cb590	jl 0x6cb87e	taken	0	open	no case yet
+006cb9af	006cb590	jl 0x6cb87e	not	0	open	no case yet
+006cb9c7	006cb590	jl 0x6cb840	taken	0	open	no case yet
+006cb9c7	006cb590	jl 0x6cb840	not	0	open	no case yet
+006cb9e5	006cb590	jl 0x6cb682	taken	96	step	
+006cb9e5	006cb590	jl 0x6cb682	not	48	step	
+006cb9ed	006cb590	je 0x6cb9fe	taken	48	step	
+006cb9ed	006cb590	je 0x6cb9fe	not	0	open	no case yet
+006cba0a	006cb590	je 0x6cba2a	taken	6	step	
+006cba0a	006cb590	je 0x6cba2a	not	42	step	
+006cba14	006cb590	jl 0x6cba2a	taken	0	open	no case yet
+006cba14	006cb590	jl 0x6cba2a	not	42	step	
+006cba35	006cb590	jl 0x6cbaa1	taken	6	step	
+006cba35	006cb590	jl 0x6cbaa1	not	42	step	
+006cba41	006cb590	jne 0x6cba83	taken	42	step	
+006cba41	006cb590	jne 0x6cba83	not	0	open	no case yet
+006cba47	006cb590	jge 0x6cba37	taken	0	open	no case yet
+006cba47	006cb590	jge 0x6cba37	not	0	open	no case yet
+006cba61	006cb590	je 0x6cb992	taken	0	open	no case yet
+006cba61	006cb590	je 0x6cb992	not	0	open	no case yet
+006cba92	006cb590	jge 0x6cbaa1	taken	42	step	
+006cba92	006cb590	jge 0x6cbaa1	not	0	open	no case yet
+0072f52f	0072f520	jge 0x72f548	taken	2	step	
+0072f52f	0072f520	jge 0x72f548	not	0	open	no case yet
+0072f56c	0072f520	je 0x72f578	taken	0	open	no case yet
+0072f56c	0072f520	je 0x72f578	not	2	step	
+00730706	007306d0	jle 0x7307fb	taken	0	open	no case yet
+00730706	007306d0	jle 0x7307fb	not	1	step	
+00730715	007306d0	jge 0x730723	taken	0	open	no case yet
+00730715	007306d0	jge 0x730723	not	8	step	
+00730736	007306d0	je 0x730813	taken	1	step	
+00730736	007306d0	je 0x730813	not	7	step	
+00730767	007306d0	jne 0x73079d	taken	7	step	
+00730767	007306d0	jne 0x73079d	not	0	open	no case yet
+0073079b	007306d0	je 0x7307a2	taken	0	open	no case yet
+0073079b	007306d0	je 0x7307a2	not	0	open	no case yet
+007307ad	007306d0	je 0x7307bf	taken	7	step	
+007307ad	007306d0	je 0x7307bf	not	0	open	no case yet
+007307ca	007306d0	je 0x7307d8	taken	0	open	no case yet
+007307ca	007306d0	je 0x7307d8	not	7	step	
+007307de	007306d0	jne 0x730837	taken	0	open	no case yet
+007307de	007306d0	jne 0x730837	not	7	step	
+007307ef	007306d0	jl 0x730710	taken	7	step	
+007307ef	007306d0	jl 0x730710	not	0	open	no case yet
+007307fe	007306d0	sete al	taken	0	open	no case yet
+007307fe	007306d0	sete al	not	0	open	no case yet
+00732247	00732240	jl 0x73226f	taken	0	case	b732240-m2
+00732247	00732240	jl 0x73226f	not	5584	step	
+00732249	00732240	je 0x73226f	taken	0	case	b732240-m1
+00732249	00732240	je 0x73226f	not	5584	step	
+00732251	00732240	jge 0x73225f	taken	5584	step	
+00732251	00732240	jge 0x73225f	not	0	open	no case yet
+00732264	00732240	jge 0x73226f	taken	0	case	b732240-big
+00732264	00732240	jge 0x73226f	not	5584	step	
+007412cf	007412c0	je 0x741317	taken	1	step	
+007412cf	007412c0	je 0x741317	not	0	open	no case yet
+007412e4	007412c0	je 0x7412ef	taken	0	open	no case yet
+007412e4	007412c0	je 0x7412ef	not	0	open	no case yet
+007412fe	007412c0	je 0x741309	taken	0	open	no case yet
+007412fe	007412c0	je 0x741309	not	0	open	no case yet
+00741329	007412c0	je 0x741348	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00741329	007412c0	je 0x741348	not	1	step	
+00741355	007412c0	je 0x74135e	taken	0	open	no case yet
+00741355	007412c0	je 0x74135e	not	1	step	
+0074d2f8	0074d2f0	jne 0x74d300	taken	98	step	
+0074d2f8	0074d2f0	jne 0x74d300	not	1635	step	
+007a1e48	007a1dc0	jle 0x7a1ec5	taken	0	open	no case yet
+007a1e48	007a1dc0	jle 0x7a1ec5	not	1	step	
+007a1e62	007a1dc0	je 0x7a1ea2	taken	1161	step	
+007a1e62	007a1dc0	je 0x7a1ea2	not	1631	step	
+007a1e6d	007a1dc0	je 0x7a1ea2	taken	2	step	
+007a1e6d	007a1dc0	je 0x7a1ea2	not	1629	step	
+007a1e7c	007a1dc0	jne 0x7a1e8c	taken	1527	step	
+007a1e7c	007a1dc0	jne 0x7a1e8c	not	102	step	
+007a1e9c	007a1dc0	je 0x7a1ea2	taken	0	open	no case yet
+007a1e9c	007a1dc0	je 0x7a1ea2	not	1629	step	
+007a1ea7	007a1dc0	je 0x7a1ebc	taken	2641	step	
+007a1ea7	007a1dc0	je 0x7a1ebc	not	151	step	
+007a1eb6	007a1dc0	je 0x7a1ebc	taken	0	open	no case yet
+007a1eb6	007a1dc0	je 0x7a1ebc	not	151	step	
+007a1ec3	007a1dc0	jl 0x7a1e50	taken	2791	step	
+007a1ec3	007a1dc0	jl 0x7a1e50	not	1	step	
+007a1ef1	007a1ee0	jne 0x7a1ef7	taken	102	step	
+007a1ef1	007a1ee0	jne 0x7a1ef7	not	165	step	
+007a1efb	007a1ee0	jne 0x7a1f00	taken	4	step	
+007a1efb	007a1ee0	jne 0x7a1f00	not	98	step	
+007a1f09	007a1ee0	je 0x7a1f21	taken	5	step	
+007a1f09	007a1ee0	je 0x7a1f21	not	262	step	
+007a1f19	007a1ee0	je 0x7a1f67	taken	0	case	b7a1ee0-nocomp
+007a1f19	007a1ee0	je 0x7a1f67	not	262	step	
+007a1f33	007a1ee0	je 0x7a1f67	taken	0	open	no case yet
+007a1f33	007a1ee0	je 0x7a1f67	not	5	step	
+007a1f4f	007a1ee0	jge 0x7a1f54	taken	11	step	
+007a1f4f	007a1ee0	jge 0x7a1f54	not	256	step	
+007a1f5c	007a1ee0	jle 0x7a1f67	taken	98	step	
+007a1f5c	007a1ee0	jle 0x7a1f67	not	169	step	
+007a1f62	007a1ee0	jle 0x7a1f67	taken	169	step	
+007a1f62	007a1ee0	jle 0x7a1f67	not	0	case	b7a1ee0-hi0
+007a60aa	007a6020	jne 0x7a60c0	taken	143	step	
+007a60aa	007a6020	jne 0x7a60c0	not	49	step	
+007a6526	007a6520	js 0x7a6540	taken	0	case	b7a6520-zero
+007a6526	007a6520	js 0x7a6540	not	46	step	
+007a653c	007a6520	jne 0x7a6532	taken	71	step	
+007a653c	007a6520	jne 0x7a6532	not	46	step	
+007a67e2	007a67b0	je 0x7a67f5	taken	9	step	
+007a67e2	007a67b0	je 0x7a67f5	not	42	step	
+007a67fa	007a67b0	je 0x7a6855	taken	3	step	
+007a67fa	007a67b0	je 0x7a6855	not	6	step	
+007a685a	007a67b0	jne 0x7a6863	taken	2	step	
+007a685a	007a67b0	jne 0x7a6863	not	1	step	
+007a6865	007a67b0	jne 0x7a686e	taken	1	step	
+007a6865	007a67b0	jne 0x7a686e	not	1	step	
+007a6870	007a67b0	jne 0x7a687f	taken	0	open	no case yet
+007a6870	007a67b0	jne 0x7a687f	not	1	step	
+007a688d	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nomodule bstep-notable
+007a688d	007a67b0	je 0x7a68bd	not	51	step	
+007a68a6	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nofunc
+007a68a6	007a67b0	je 0x7a68bd	not	51	step	
+007a68bb	007a67b0	jne 0x7a68e1	taken	48	step	
+007a68bb	007a67b0	jne 0x7a68e1	not	3	step	
+007a68f1	007a67b0	je 0x7a6906	taken	0	open	no case yet
+007a68f1	007a67b0	je 0x7a6906	not	48	step	
+007a6914	007a67b0	je 0x7a691e	taken	46	step	
+007a6914	007a67b0	je 0x7a691e	not	2	step	
+007a6923	007a67b0	je 0x7a692d	taken	6	step	
+007a6923	007a67b0	je 0x7a692d	not	42	step	
+007a6932	007a67b0	je 0x7a6937	taken	0	open	no case yet
+007a6932	007a67b0	je 0x7a6937	not	6	step	
+007a696c	007a6960	jne 0x7a6973	taken	42	step	
+007a696c	007a6960	jne 0x7a6973	not	0	case	b7a6960-nofunc
+007a711a	007a7110	je 0x7a7144	taken	28	step	
+007a711a	007a7110	je 0x7a7144	not	22	step	
+007a712e	007a7110	js 0x7a7143	taken	0	case	b7a7110-zero
+007a712e	007a7110	js 0x7a7143	not	22	step	
+007a7140	007a7110	jne 0x7a7136	taken	25	step	
+007a7140	007a7110	jne 0x7a7136	not	22	step	
+007a76a7	007a7680	jne 0x7a76cb	taken	9	step	
+007a76a7	007a7680	jne 0x7a76cb	not	0	open	no case yet
+007a76b2	007a7680	je 0x7a76cb	taken	0	open	no case yet
+007a76b2	007a7680	je 0x7a76cb	not	0	unreachable	unreachable: realloc (007a769e) of a nonzero size does not return 0 here (the stand-in does not fail); on a PC 00973fe0 runs and realloc is retried until it succeeds, where the port throws
+007a76c9	007a7680	je 0x7a76b0	taken	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
+007a76c9	007a7680	je 0x7a76b0	not	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
+007a76d8	007a7680	je 0x7a76fd	taken	9	step	
+007a76d8	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear b7a7680-same
+007a76e0	007a7680	je 0x7a76fd	taken	0	case	b7a7680-same
+007a76e0	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear
+007a7c08	007a7be0	jne 0x7a7c2b	taken	96	step	
+007a7c08	007a7be0	jne 0x7a7c2b	not	0	open	no case yet
+007a7c12	007a7be0	je 0x7a7c2b	taken	0	open	no case yet
+007a7c12	007a7be0	je 0x7a7c2b	not	0	unreachable	unreachable: as 007a76b2, for the 12-byte array (007a7be0)
+007a7c29	007a7be0	je 0x7a7c10	taken	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
+007a7c29	007a7be0	je 0x7a7c10	not	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
+007a7c38	007a7be0	je 0x7a7c5e	taken	96	step	
+007a7c38	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear b7a7be0-same
+007a7c40	007a7be0	je 0x7a7c5e	taken	0	case	b7a7be0-same
+007a7c40	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear
+007aa0bf	007aa020	je 0x7aa0d2	taken	0	open	no case yet
+007aa0bf	007aa020	je 0x7aa0d2	not	51	step	
+007aa0de	007aa020	je 0x7aa119	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007aa0de	007aa020	je 0x7aa119	not	51	step	
+007affb1	007aff50	je 0x7affbf	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007affb1	007aff50	je 0x7affbf	not	1	step	
+007affe3	007aff50	je 0x7afff2	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007affe3	007aff50	je 0x7afff2	not	1	step	
+007b0016	007aff50	je 0x7b0025	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b0016	007aff50	je 0x7b0025	not	1	step	
+007b004b	007aff50	je 0x7b0067	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b004b	007aff50	je 0x7b0067	not	1	step	
+007b008d	007aff50	je 0x7b00a9	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b008d	007aff50	je 0x7b00a9	not	1	step	
+007b00cf	007aff50	je 0x7b00eb	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b00cf	007aff50	je 0x7b00eb	not	1	step	
+007b0111	007aff50	je 0x7b012d	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b0111	007aff50	je 0x7b012d	not	1	step	
+007b0153	007aff50	je 0x7b016f	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b0153	007aff50	je 0x7b016f	not	1	step	
+007b0195	007aff50	je 0x7b01b1	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b0195	007aff50	je 0x7b01b1	not	1	step	
+007b01d5	007aff50	jle 0x7b01fa	taken	0	open	no case yet
+007b01d5	007aff50	jle 0x7b01fa	not	1	step	
+007b01f8	007aff50	jl 0x7b01d7	taken	8	step	
+007b01f8	007aff50	jl 0x7b01d7	not	1	step	
+007b020a	007aff50	jle 0x7b0304	taken	0	open	no case yet
+007b020a	007aff50	jle 0x7b0304	not	1	step	
+007b0212	007aff50	jge 0x7b021e	taken	0	open	no case yet
+007b0212	007aff50	jge 0x7b021e	not	1	step	
+007b0226	007aff50	je 0x7b0236	taken	0	open	no case yet
+007b0226	007aff50	je 0x7b0236	not	230	step	
+007b0230	007aff50	je 0x7b02f2	taken	188	step	
+007b0230	007aff50	je 0x7b02f2	not	42	step	
+007b0245	007aff50	je 0x7b02f2	taken	0	case	bstep-notable
+007b0245	007aff50	je 0x7b02f2	not	42	step	
+007b0260	007aff50	je 0x7b0277	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007b0260	007aff50	je 0x7b0277	not	42	step	
+007b0287	007aff50	jne 0x7b029f	taken	42	step	
+007b0287	007aff50	jne 0x7b029f	not	0	open	no case yet
+007b028b	007aff50	je 0x7b02f2	taken	0	open	no case yet
+007b028b	007aff50	je 0x7b02f2	not	0	open	no case yet
+007b02db	007aff50	jne 0x7b02e1	taken	42	step	
+007b02db	007aff50	jne 0x7b02e1	not	0	open	no case yet
+007b02ec	007aff50	je 0x7b02f2	taken	1	step	
+007b02ec	007aff50	je 0x7b02f2	not	41	step	
+007b02fe	007aff50	jl 0x7b0214	taken	229	step	
+007b02fe	007aff50	jl 0x7b0214	not	1	step	
+007ceed6	007cee40	jne 0x7ceee4	taken	132	step	
+007ceed6	007cee40	jne 0x7ceee4	not	144	step	
+007ceee2	007cee40	je 0x7cef38	taken	96	step	
+007ceee2	007cee40	je 0x7cef38	not	48	step	
+007cef0f	007cee40	jne 0x7cef2e	taken	132	step	
+007cef0f	007cee40	jne 0x7cef2e	not	48	step	
+007cef1b	007cee40	jne 0x7cef2e	taken	0	case	b7cee40-1900
+007cef1b	007cee40	jne 0x7cef2e	not	48	step	
+007cef28	007cee40	je 0x7cef2e	taken	48	step	
+007cef28	007cee40	je 0x7cef2e	not	0	open	no case yet
+007cef36	007cee40	je 0x7cef52	taken	180	step	
+007cef36	007cee40	je 0x7cef52	not	0	open	no case yet
+007fce09	007fce00	je 0x7fce1b	taken	22	step	
+007fce09	007fce00	je 0x7fce1b	not	0	open	no case yet
+007fe74d	007fe740	je 0x7fe75a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+007fe74d	007fe740	je 0x7fe75a	not	1	step	
+0080467c	00804670	je 0x804685	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0080467c	00804670	je 0x804685	not	1	step	
+008055bc	008055b0	je 0x8055c5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008055bc	008055b0	je 0x8055c5	not	1	step	
+0080612e	00806120	je 0x80615a	taken	1	step	
+0080612e	00806120	je 0x80615a	not	191	step	
+0080619f	00806190	je 0x8061bd	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0080619f	00806190	je 0x8061bd	not	22	step	
+008061df	008061d0	je 0x80620c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008061df	008061d0	je 0x80620c	not	27	step	
+008069c7	008069c0	je 0x8069e0	taken	72	step	
+008069c7	008069c0	je 0x8069e0	not	432	step	
+00806a53	00806a10	jne 0x806a6d	taken	122	step	
+00806a53	00806a10	jne 0x806a6d	not	144	step	
+00806aa2	00806a10	jle 0x806ad6	taken	72	step	
+00806aa2	00806a10	jle 0x806ad6	not	50	step	
+008088ea	008088a0	jle 0x808912	taken	0	case	b8088a0-noperiod
+008088ea	008088a0	jle 0x808912	not	48	step	
+00808903	008088a0	je 0x808943	taken	48	step	
+00808903	008088a0	je 0x808943	not	44	step	
+00808910	008088a0	jl 0x8088f0	taken	44	step	
+00808910	008088a0	jl 0x8088f0	not	0	open	no case yet
+0080894e	008088a0	je 0x808979	taken	0	case	b8088a0-cached
+0080894e	008088a0	je 0x808979	not	48	step	
+00808a1e	008089d0	jle 0x808a49	taken	0	case	b8089d0-noperiod
+00808a1e	008089d0	jle 0x808a49	not	48	step	
+00808a36	008089d0	je 0x808a7a	taken	48	step	
+00808a36	008089d0	je 0x808a7a	not	44	step	
+00808a47	008089d0	jl 0x808a23	taken	44	step	
+00808a47	008089d0	jl 0x808a23	not	0	open	no case yet
+00808a81	008089d0	jge 0x808a9a	taken	11	step	
+00808a81	008089d0	jge 0x808a9a	not	37	step	
+00808a8a	008089d0	je 0x808ad1	taken	0	open	no case yet
+00808a8a	008089d0	je 0x808ad1	not	37	step	
+00808aa5	008089d0	je 0x808ad1	taken	11	step	
+00808aa5	008089d0	je 0x808ad1	not	0	open	no case yet
+00808b82	00808b70	je 0x808baa	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00808b82	00808b70	je 0x808baa	not	1	step	
+00808bc2	00808bb0	je 0x808bf8	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00808bc2	00808bb0	je 0x808bf8	not	21	step	
+00808c12	00808c00	je 0x808c41	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00808c12	00808c00	je 0x808c41	not	41	step	
+00808c95	00808c50	je 0x808d2c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00808c95	00808c50	je 0x808d2c	not	133	step	
+00809914	008098e0	je 0x809934	taken	0	open	no case yet
+00809914	008098e0	je 0x809934	not	84	step	
+00809974	00809940	je 0x809983	taken	0	open	no case yet
+00809974	00809940	je 0x809983	not	49	step	
+008209b5	008209a0	je 0x8209fb	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008209b5	008209a0	je 0x8209fb	not	34	step	
+00820a55	00820a40	je 0x820a9b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00820a55	00820a40	je 0x820a9b	not	40	step	
+00820af5	00820ae0	je 0x820b3b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00820af5	00820ae0	je 0x820b3b	not	20	step	
+0082133e	00821330	je 0x82134b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082133e	00821330	je 0x82134b	not	1	step	
+0082304c	00823040	je 0x823055	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082304c	00823040	je 0x823055	not	1	step	
+0082354d	00823540	je 0x82355a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082354d	00823540	je 0x82355a	not	1	step	
+0082436c	00824360	je 0x824375	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082436c	00824360	je 0x824375	not	1	step	
+008246bd	008246b0	je 0x8246ca	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008246bd	008246b0	je 0x8246ca	not	1	step	
+00824d6c	00824d60	je 0x824d75	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00824d6c	00824d60	je 0x824d75	not	1	step	
+00824d8d	00824d80	je 0x824d9a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00824d8d	00824d80	je 0x824d9a	not	1	step	
+00825ccc	00825cc0	je 0x825cd5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00825ccc	00825cc0	je 0x825cd5	not	1	step	
+0082615f	00826150	je 0x82616c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082615f	00826150	je 0x82616c	not	1	step	
+008275fc	008275f0	je 0x827605	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008275fc	008275f0	je 0x827605	not	1	step	
+0082926d	00829260	je 0x82927a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082926d	00829260	je 0x82927a	not	1	step	
+0082af2c	0082af20	je 0x82af35	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082af2c	0082af20	je 0x82af35	not	1	step	
+0082bd5e	0082bd50	je 0x82bd6b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082bd5e	0082bd50	je 0x82bd6b	not	1	step	
+0082ca6c	0082ca60	je 0x82ca75	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082ca6c	0082ca60	je 0x82ca75	not	1	step	
+0082d0ed	0082d0e0	je 0x82d0fa	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082d0ed	0082d0e0	je 0x82d0fa	not	1	step	
+0082de7c	0082de70	je 0x82de85	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082de7c	0082de70	je 0x82de85	not	1	step	
+0082e5be	0082e5b0	je 0x82e5cb	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0082e5be	0082e5b0	je 0x82e5cb	not	1	step	
+0083016c	00830160	je 0x830175	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083016c	00830160	je 0x830175	not	1	step	
+00830d3d	00830d30	je 0x830d4a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00830d3d	00830d30	je 0x830d4a	not	1	step	
+008321ac	008321a0	je 0x8321b5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008321ac	008321a0	je 0x8321b5	not	1	step	
+00832acf	00832ac0	je 0x832adc	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00832acf	00832ac0	je 0x832adc	not	1	step	
+00834bcc	00834bc0	je 0x834bd5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00834bcc	00834bc0	je 0x834bd5	not	1	step	
+008363dd	008363d0	je 0x8363ea	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008363dd	008363d0	je 0x8363ea	not	1	step	
+008373fc	008373f0	je 0x837405	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008373fc	008373f0	je 0x837405	not	1	step	
+00837d1f	00837d10	je 0x837d2c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00837d1f	00837d10	je 0x837d2c	not	1	step	
+00838d3c	00838d30	je 0x838d45	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00838d3c	00838d30	je 0x838d45	not	1	step	
+00839780	00839770	je 0x83978d	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00839780	00839770	je 0x83978d	not	1	step	
+0083c4cc	0083c4c0	je 0x83c4d5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083c4cc	0083c4c0	je 0x83c4d5	not	1	step	
+0083cddf	0083cdd0	je 0x83cdec	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083cddf	0083cdd0	je 0x83cdec	not	1	step	
+0083e0ac	0083e0a0	je 0x83e0b5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083e0ac	0083e0a0	je 0x83e0b5	not	1	step	
+0083e45e	0083e450	je 0x83e46b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083e45e	0083e450	je 0x83e46b	not	1	step	
+0083fdbc	0083fdb0	je 0x83fdc5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0083fdbc	0083fdb0	je 0x83fdc5	not	1	step	
+008404cf	008404c0	je 0x8404dc	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008404cf	008404c0	je 0x8404dc	not	1	step	
+00840a22	008409b0	je 0x840a28	taken	1	step	
+00840a22	008409b0	je 0x840a28	not	0	case	b8409b0-leap
+008413ac	008413a0	je 0x8413b5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008413ac	008413a0	je 0x8413b5	not	1	step	
+008420cf	008420c0	je 0x8420dc	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008420cf	008420c0	je 0x8420dc	not	1	step	
+008441ec	008441e0	je 0x8441f5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008441ec	008441e0	je 0x8441f5	not	1	step	
+0084572e	00845720	je 0x84573b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0084572e	00845720	je 0x84573b	not	1	step	
+0084d6ec	0084d6e0	je 0x84d6f5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0084d6ec	0084d6e0	je 0x84d6f5	not	1	step	
+00852abe	00852ab0	je 0x852acb	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00852abe	00852ab0	je 0x852acb	not	1	step	
+0085436c	00854360	je 0x854375	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085436c	00854360	je 0x854375	not	1	step	
+00854f7f	00854f70	je 0x854f8c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00854f7f	00854f70	je 0x854f8c	not	1	step	
+0085544b	00855410	ja 0x855451	taken	0	case	y855410-2004 y855410-2005
+0085544b	00855410	ja 0x855451	not	1	step	
+00855455	00855410	jne 0x85545b	taken	0	case	y855410-2005
+00855455	00855410	jne 0x85545b	not	0	case	y855410-2004
+0085631c	00856310	je 0x856325	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085631c	00856310	je 0x856325	not	1	step	
+0085664f	00856640	je 0x85665c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085664f	00856640	je 0x85665c	not	1	step	
+00857ddc	00857dd0	je 0x857de5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00857ddc	00857dd0	je 0x857de5	not	1	step	
+0085922d	00859220	je 0x85923a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085922d	00859220	je 0x85923a	not	1	step	
+00859cdc	00859cd0	je 0x859ce5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00859cdc	00859cd0	je 0x859ce5	not	1	step	
+0085a930	0085a920	je 0x85a93d	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085a930	0085a920	je 0x85a93d	not	1	step	
+0085ceac	0085cea0	je 0x85ceb5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085ceac	0085cea0	je 0x85ceb5	not	1	step	
+0085ec5f	0085ec50	je 0x85ec6c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085ec5f	0085ec50	je 0x85ec6c	not	1	step	
+0085fd0c	0085fd00	je 0x85fd15	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0085fd0c	0085fd00	je 0x85fd15	not	1	step	
+00860aaf	00860aa0	je 0x860abc	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00860aaf	00860aa0	je 0x860abc	not	1	step	
+00862acc	00862ac0	je 0x862ad5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00862acc	00862ac0	je 0x862ad5	not	1	step	
+008636ce	008636c0	je 0x8636db	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008636ce	008636c0	je 0x8636db	not	1	step	
+0086373a	008636c0	jae 0x863752	taken	1	step	
+0086373a	008636c0	jae 0x863752	not	0	case	g8636c0-7
+00863b94	00863b40	jle 0x863bf5	taken	0	open	no case yet
+00863b94	00863b40	jle 0x863bf5	not	1	step	
+00863baf	00863b40	je 0x863be5	taken	0	open	no case yet
+00863baf	00863b40	je 0x863be5	not	2792	step	
+00863bb6	00863b40	je 0x863be5	taken	1161	step	
+00863bb6	00863b40	je 0x863be5	not	1631	step	
+00863bc2	00863b40	je 0x863be2	taken	0	open	no case yet
+00863bc2	00863b40	je 0x863be2	not	1631	step	
+00863bd1	00863b40	je 0x863be2	taken	0	open	no case yet
+00863bd1	00863b40	je 0x863be2	not	1631	step	
+00863be0	00863b40	jne 0x863be5	taken	1631	step	
+00863be0	00863b40	jne 0x863be5	not	0	open	no case yet
+00863bf2	00863b40	jl 0x863ba0	taken	2791	step	
+00863bf2	00863b40	jl 0x863ba0	not	1	step	
+0086474c	00864740	je 0x864755	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086474c	00864740	je 0x864755	not	1	step	
+00864c5e	00864c50	je 0x864c6b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00864c5e	00864c50	je 0x864c6b	not	1	step	
+00866e2c	00866e20	je 0x866e35	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00866e2c	00866e20	je 0x866e35	not	1	step	
+00867d3f	00867d30	je 0x867d4c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00867d3f	00867d30	je 0x867d4c	not	1	step	
+00867dae	00867d30	jae 0x867dc5	taken	1	step	
+00867dae	00867d30	jae 0x867dc5	not	0	case	g867d30-5
+0086990c	00869900	je 0x869915	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086990c	00869900	je 0x869915	not	1	step	
+00869e6d	00869e60	je 0x869e7a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00869e6d	00869e60	je 0x869e7a	not	1	step	
+0086caec	0086cae0	je 0x86caf5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086caec	0086cae0	je 0x86caf5	not	1	step	
+0086d54e	0086d540	je 0x86d55b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086d54e	0086d540	je 0x86d55b	not	1	step	
+0086f1ac	0086f1a0	je 0x86f1b5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086f1ac	0086f1a0	je 0x86f1b5	not	1	step	
+0086fbaf	0086fba0	je 0x86fbbc	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0086fbaf	0086fba0	je 0x86fbbc	not	1	step	
+008717fc	008717f0	je 0x871805	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008717fc	008717f0	je 0x871805	not	1	step	
+00871e4f	00871e40	je 0x871e5c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00871e4f	00871e40	je 0x871e5c	not	1	step	
+008733fc	008733f0	je 0x873405	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008733fc	008733f0	je 0x873405	not	1	step	
+008747bd	008747b0	je 0x8747ca	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008747bd	008747b0	je 0x8747ca	not	1	step	
+0087662c	00876620	je 0x876635	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087662c	00876620	je 0x876635	not	1	step	
+00876bed	00876be0	je 0x876bfa	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00876bed	00876be0	je 0x876bfa	not	1	step	
+0087890c	00878900	je 0x878915	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087890c	00878900	je 0x878915	not	1	step	
+0087975e	00879750	je 0x87976b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087975e	00879750	je 0x87976b	not	1	step	
+008797fb	00879750	ja 0x87982e	taken	1	step	
+008797fb	00879750	ja 0x87982e	not	0	case	g879750-10 g879750-9
+0087b37c	0087b370	je 0x87b385	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087b37c	0087b370	je 0x87b385	not	1	step	
+0087ba9f	0087ba90	je 0x87baac	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087ba9f	0087ba90	je 0x87baac	not	1	step	
+0087bb61	0087ba90	jbe 0x87bb67	taken	0	case	g87ba90-10 g87ba90-9
+0087bb61	0087ba90	jbe 0x87bb67	not	1	step	
+0087bbb0	0087ba90	jbe 0x87bbb6	taken	0	case	g87ba90-10 g87ba90-9
+0087bbb0	0087ba90	jbe 0x87bbb6	not	1	step	
+0087dabc	0087dab0	je 0x87dac5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087dabc	0087dab0	je 0x87dac5	not	1	step	
+0087e59d	0087e590	je 0x87e5aa	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087e59d	0087e590	je 0x87e5aa	not	1	step	
+0087f24c	0087f240	je 0x87f255	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087f24c	0087f240	je 0x87f255	not	1	step	
+0087ff4f	0087ff40	je 0x87ff5c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0087ff4f	0087ff40	je 0x87ff5c	not	1	step	
+0088214c	00882140	je 0x882155	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0088214c	00882140	je 0x882155	not	1	step	
+0088352e	00883520	je 0x88353b	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0088352e	00883520	je 0x88353b	not	1	step	
+0088490c	00884900	je 0x884915	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0088490c	00884900	je 0x884915	not	1	step	
+008851cd	008851c0	je 0x8851da	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008851cd	008851c0	je 0x8851da	not	1	step	
+00885aac	00885aa0	je 0x885ab5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00885aac	00885aa0	je 0x885ab5	not	1	step	
+00885ddd	00885dd0	je 0x885dea	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00885ddd	00885dd0	je 0x885dea	not	1	step	
+00888d2c	00888d20	je 0x888d35	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00888d2c	00888d20	je 0x888d35	not	1	step	
+00889e10	00889e00	je 0x889e1d	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+00889e10	00889e00	je 0x889e1d	not	1	step	
+0088d7cc	0088d7c0	je 0x88d7d5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0088d7cc	0088d7c0	je 0x88d7d5	not	1	step	
+0089056f	00890560	je 0x89057c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089056f	00890560	je 0x89057c	not	1	step	
+0089116e	008910e0	jae 0x89117b	taken	1	step	
+0089116e	008910e0	jae 0x89117b	not	0	case	y8910e0-2002
+0089298c	00892980	je 0x892995	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089298c	00892980	je 0x892995	not	1	step	
+0089506d	00895060	je 0x89507a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089506d	00895060	je 0x89507a	not	1	step	
+0089843c	00898430	je 0x898445	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089843c	00898430	je 0x898445	not	1	step	
+008990dd	008990d0	je 0x8990ea	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+008990dd	008990d0	je 0x8990ea	not	1	step	
+0089adec	0089ade0	je 0x89adf5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089adec	0089ade0	je 0x89adf5	not	1	step	
+0089ae4c	0089ae40	je 0x89ae55	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089ae4c	0089ae40	je 0x89ae55	not	1	step	
+0089bc2d	0089bc20	je 0x89bc3a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089bc2d	0089bc20	je 0x89bc3a	not	1	step	
+0089c7dc	0089c7d0	je 0x89c7e5	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089c7dc	0089c7d0	je 0x89c7e5	not	1	step	
+0089ccdd	0089ccd0	je 0x89ccea	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089ccdd	0089ccd0	je 0x89ccea	not	1	step	
+0089d32d	0089d320	je 0x89d33a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
+0089d32d	0089d320	je 0x89d33a	not	2	step	
+008b7ee2	008b7ea0	je 0x8b7ef0	taken	0	open	no case yet
+008b7ee2	008b7ea0	je 0x8b7ef0	not	2	step	
+00975ef4	00975ee0	jne 0x975f2c	taken	122	step	
+00975ef4	00975ee0	jne 0x975f2c	not	0	case	b975ee0-guard
+00975f3b	00975ee0	jb 0x975f5f	taken	0	case	b975ee0-before
+00975f3b	00975ee0	jb 0x975f5f	not	122	step	
+00975f3d	00975ee0	ja 0x975fea	taken	50	step	
+00975f3d	00975ee0	ja 0x975fea	not	72	step	
+00975f4b	00975ee0	setl dl	taken	0	case	b975ee0-sameday
+00975f4b	00975ee0	setl dl	not	72	step	
+00975f50	00975ee0	je 0x975fea	taken	72	step	
+00975f50	00975ee0	je 0x975fea	not	0	case	b975ee0-sameday
+00975f59	00975ee0	je 0x976079	taken	0	case	b975ee0-sameday
+00975f59	00975ee0	je 0x976079	not	0	open	no case yet
+00975f77	00975ee0	jae 0x976079	taken	0	open	no case yet
+00975f77	00975ee0	jae 0x976079	not	0	case	b975ee0-before
+00975f90	00975ee0	jns 0x975f97	taken	0	case	b975ee0-before
+00975f90	00975ee0	jns 0x975f97	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
+00975f9a	00975ee0	je 0x975fd0	taken	0	case	b975ee0-before
+00975f9a	00975ee0	je 0x975fd0	not	0	case	b975ee0-before
+00975fa3	00975ee0	jns 0x975faa	taken	0	case	b975ee0-before
+00975fa3	00975ee0	jns 0x975faa	not	0	open	no case yet
+00975faa	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before
+00975faa	00975ee0	jne 0x975fd0	not	0	case	b975ee0-before
+00975fb8	00975ee0	jne 0x975fc8	taken	0	case	b975ee0-before
+00975fb8	00975ee0	jne 0x975fc8	not	0	case	b975ee0-before
+00975fc6	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before
+00975fc6	00975ee0	jne 0x975fd0	not	0	case	b975ee0-before
+00975fe3	00975ee0	jb 0x975f80	taken	0	case	b975ee0-before
+00975fe3	00975ee0	jb 0x975f80	not	0	case	b975ee0-before
+00975fed	00975ee0	je 0x976079	taken	72	step	
+00975fed	00975ee0	je 0x976079	not	50	step	
+00976008	00975ee0	jbe 0x976079	taken	0	open	no case yet
+00976008	00975ee0	jbe 0x976079	not	50	step	
+00976020	00975ee0	jns 0x976027	taken	50	step	
+00976020	00975ee0	jns 0x976027	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
+0097602a	00975ee0	je 0x976060	taken	0	case	b975ee0-after
+0097602a	00975ee0	je 0x976060	not	50	step	
+00976033	00975ee0	jns 0x97603a	taken	50	step	
+00976033	00975ee0	jns 0x97603a	not	0	unreachable	unreachable: eax = ecx, zero-extended from 16 bits at 00976015 (movzx ecx, si), so the sign bit after `and 0x80000003` is 0
+0097603a	00975ee0	jne 0x976060	taken	0	case	b975ee0-after
+0097603a	00975ee0	jne 0x976060	not	50	step	
+00976048	00975ee0	jne 0x976058	taken	0	case	b975ee0-after
+00976048	00975ee0	jne 0x976058	not	50	step	
+00976056	00975ee0	jne 0x976060	taken	0	case	b975ee0-after
+00976056	00975ee0	jne 0x976060	not	50	step	
+00976073	00975ee0	ja 0x976010	taken	0	case	b975ee0-after
+00976073	00975ee0	ja 0x976010	not	50	step	
+009760ec	00976090	je 0x9760ef	taken	470	step	
+009760ec	00976090	je 0x9760ef	not	204	step	
+00976102	00976090	jle 0x976106	taken	674	step	
+00976102	00976090	jle 0x976106	not	0	unreachable	unreachable: edx is n % 7 after idiv by 7 (009760f7), so eax = edx + 1 is at most 7 and never above cx = 7
+009762da	009762d0	jne 0x976314	taken	746	step	
+009762da	009762d0	jne 0x976314	not	0	case	b9762d0-guard
+0097631b	009762d0	jge 0x97635f	taken	408	step	
+0097631b	009762d0	jge 0x97635f	not	338	step	
+0097638c	009762d0	jns 0x976393	taken	696	step	
+0097638c	009762d0	jns 0x976393	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
+00976396	009762d0	je 0x9763d8	taken	332	step	
+00976396	009762d0	je 0x9763d8	not	364	step	
+009763a0	009762d0	jns 0x9763a7	taken	364	step	
+009763a0	009762d0	jns 0x9763a7	not	0	unreachable	unreachable: edx = ecx, zero-extended from 16 bits at 00976382 (movzx ecx, di), so the sign bit after `and 0x80000003` is 0
+009763a7	009762d0	jne 0x9763d8	taken	155	step	
+009763a7	009762d0	jne 0x9763d8	not	209	step	
+009763b5	009762d0	jne 0x9763c5	taken	0	case	b9762d0-1900 b9762d0-2000
+009763b5	009762d0	jne 0x9763c5	not	209	step	
+009763c3	009762d0	jne 0x9763d8	taken	0	case	b9762d0-1900
+009763c3	009762d0	jne 0x9763d8	not	209	step	
+009763c8	009762d0	jge 0x9763eb	taken	161	step	
+009763c8	009762d0	jge 0x9763eb	not	48	step	
+009763db	009762d0	jge 0x9763eb	taken	247	step	
+009763db	009762d0	jge 0x9763eb	not	240	step	
+0097998f	00979980	ja 0x979a2d	taken	169	step	
+0097998f	00979980	ja 0x979a2d	not	0	case	b979980-c5 b979980-d7 b979980-dd
+0097bbc8	0097bba0	je 0x97bbcf	taken	0	open	no case yet
+0097bbc8	0097bba0	je 0x97bbcf	not	6	step	
+0097bc22	0097bba0	je 0x97bc36	taken	6	step	
+0097bc22	0097bba0	je 0x97bc36	not	0	open	no case yet
+0097bc4e	0097bba0	jae 0x97bc61	taken	0	open	no case yet
+0097bc4e	0097bba0	jae 0x97bc61	not	6	step	
+0097bc58	0097bba0	jne 0x97bc61	taken	6	step	
+0097bc58	0097bba0	jne 0x97bc61	not	0	open	no case yet
+0097bf89	0097bf70	jle 0x97bfbf	taken	51	step	
+0097bf89	0097bf70	jle 0x97bfbf	not	0	case	b97bf70-i0 b97bf70-ilen
+0097bf8d	0097bf70	jge 0x97c01b	taken	0	case	b97bf70-ilen
+0097bf8d	0097bf70	jge 0x97c01b	not	0	case	b97bf70-i0
+0097bf99	0097bf70	ja 0x97bfa4	taken	0	open	no case yet
+0097bf99	0097bf70	ja 0x97bfa4	not	0	case	b97bf70-i0
+0097bfc3	0097bf70	jle 0x97c01b	taken	0	case	b97bf70-empty
+0097bfc3	0097bf70	jle 0x97c01b	not	51	step	
+0097bfcf	0097bf70	ja 0x97bfda	taken	0	open	no case yet
+0097bfcf	0097bf70	ja 0x97bfda	not	169	step	
+0097bff0	0097bf70	jae 0x97c012	taken	0	open	no case yet
+0097bff0	0097bf70	jae 0x97c012	not	169	step	
+0097c018	0097bf70	jl 0x97bfc6	taken	118	step	
+0097c018	0097bf70	jl 0x97bfc6	not	51	step	
+009dcda7	009dcda0	je 0x9dcdb6	taken	1	step	
+009dcda7	009dcda0	je 0x9dcdb6	not	0	case	b9dcda0-loaded
+009dcdc6	009dcdc0	je 0x9dcddf	taken	192	step	
+009dcdc6	009dcdc0	je 0x9dcddf	not	0	case	b9dcdc0-loaded
+009dcde9	009dcdc0	jle 0x9dce15	taken	0	case	b7a67b0-nofunc b7a6960-nofunc b9dcdc0-notable
+009dcde9	009dcdc0	jle 0x9dce15	not	192	step	
+009dce09	009dcdc0	jne 0x9dce1c	taken	143	step	
+009dce09	009dcdc0	jne 0x9dce1c	not	36253	step	
+009dce13	009dcdc0	jl 0x9dcdf0	taken	36204	step	
+009dce13	009dcdc0	jl 0x9dcdf0	not	49	step	
+009dcf86	009dcf40	je 0x9dcf8d	taken	0	open	no case yet
+009dcf86	009dcf40	je 0x9dcf8d	not	51	step	
+009dcfaa	009dcf40	je 0x9dcfb5	taken	51	step	
+009dcfaa	009dcf40	je 0x9dcfb5	not	0	open	no case yet
+009dcfc7	009dcf40	jne 0x9dd02a	taken	0	open	no case yet
+009dcfc7	009dcf40	jne 0x9dd02a	not	51	step	
+009dcfd3	009dcf40	jle 0x9dd003	taken	0	case	b7a67b0-nomodule b9dcf40-notable bstep-notable
+009dcfd3	009dcf40	jle 0x9dd003	not	51	step	
+009dcff2	009dcf40	jne 0x9dd02a	taken	51	step	
+009dcff2	009dcf40	jne 0x9dd02a	not	1275	step	
+009dd001	009dcf40	jl 0x9dcfd5	taken	1275	step	
+009dd001	009dcf40	jl 0x9dcfd5	not	0	open	no case yet
+009dd09d	009dd060	jle 0x9dd0ce	taken	0	case	b9dd060-notable bstep-notable
+009dd09d	009dd060	jle 0x9dd0ce	not	42	step	
+009dd0bd	009dd060	jne 0x9dd11d	taken	42	step	
+009dd0bd	009dd060	jne 0x9dd11d	not	1235	step	
+009dd0cc	009dd060	jl 0x9dd0a0	taken	1235	step	
+009dd0cc	009dd060	jl 0x9dd0a0	not	0	open	no case yet
+009dd0e3	009dd060	je 0x9dd0ea	taken	0	open	no case yet
+009dd0e3	009dd060	je 0x9dd0ea	not	0	case	b9dd060-notable bstep-notable
+009dd114	009dd060	je 0x9dd143	taken	0	case	b9dd060-notable bstep-notable
+009dd114	009dd060	je 0x9dd143	not	0	open	no case yet

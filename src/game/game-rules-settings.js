@@ -43,10 +43,12 @@
     const S = E - 0x30;
     at(R, E - 0x3c, 0x0097ac30, S);
     m.w32(E - 4, 0);
-    const nat = m.u32(s + 0xc), comp = m.u32(s + 0x10);
+    const nat = m.u32(s + 0xc);
+    // +0x10 is read only when there is no nation (the read check)
+    let comp;
     if (nat) {
       at(R, E - 0x40, 0x0097ab00, s + 0x1c, nat + 0x70);
-    } else if (comp) {
+    } else if ((comp = m.u32(s + 0x10))) {
       const name = s + 0x1c;
       at(R, E - 0x40, 0x0097ab00, name, comp + 0x20);
       const t = at(R, E - 0x40, 0x0097cd70, E - 0x18, 0x00c1ee58);
@@ -182,7 +184,7 @@
     m.w32(E - 8, cnt);
     const bump = r => { if (r) m.w16(r + 4, m.u16(r + 4) + 1); };
     for (let k = 0; k < (cnt | 0); k++) {
-      const g = at(R, E - 0x1c, 0x00732240, 0x00d54ec8, k);
+      const g = at(R, E - 0x20, 0x00732240, 0x00d54ec8, k);
       if (m.u32(g + 0x30) && at(R, E - 0x1c, 0x0074d2f0, g)) {
         let x, tgt;
         if (vat(R, E - 0x1c, m.u32(g + 0x30), 8) === 0x13dbb8) {

@@ -1,0 +1,13 @@
+# W1-J1: reasons, by hand, for branch directions neither the step nor a case takes (w1j1_branches.py).
+# address	direction (taken|not)	reason (unreachable: ... / open: ...)
+00976102	not	unreachable: edx is n % 7 after idiv by 7 (009760f7), so eax = edx + 1 is at most 7 and never above cx = 7
+007a76b2	not	unreachable: realloc (007a769e) of a nonzero size does not return 0 here (the stand-in does not fail); on a PC 00973fe0 runs and realloc is retried until it succeeds, where the port throws
+007a76c9	taken	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
+007a76c9	not	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
+007a7c12	not	unreachable: as 007a76b2, for the 12-byte array (007a7be0)
+007a7c29	taken	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
+007a7c29	not	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
+00404293	not	open: 00404230 is not ported (it needs the CRT's __RTDynamicCast and bsearch, W1-E2); replayed from the trace
+004042eb	taken	open: 00404230 is not ported (see 00404293)
+00976033	not	unreachable: eax = ecx, zero-extended from 16 bits at 00976015 (movzx ecx, si), so the sign bit after `and 0x80000003` is 0
+009763a0	not	unreachable: edx = ecx, zero-extended from 16 bits at 00976382 (movzx ecx, di), so the sign bit after `and 0x80000003` is 0

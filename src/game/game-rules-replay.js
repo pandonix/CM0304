@@ -101,7 +101,14 @@ function rec(tr, k) {
 // Apply the original's effect between records i (exclusive) and j
 // (inclusive) to runtime R: memory ranges (the stack only where R maps
 // it), live blocks, free lists, brk, live bytes, counters.
-function applyEffect(tr, R, i, j) {
+// guard {lo, bytes}: the stack from `lo` up (the checked call's caller
+// frame, which the check compares) as the original had it at the checked
+// call's entry; there only the bytes the original changed are written. A
+// replayed call's exit record holds its whole frame and arguments, up to
+// 0x20 above its entry esp, which can reach into that caller frame:
+// written whole, it would put back the original's bytes over a wrong
+// write of the port's.
+function applyEffect(tr, R, i, j, guard) {
   const m = R.m, a = m.arena;
   let last = null;
   for (let k = i + 1; k <= j; k++) {
@@ -116,6 +123,15 @@ function applyEffect(tr, R, i, j) {
         const s = m.segments.find(g => g.base < at + n && at < g.end && g.base >= GM.STACK && g.base < GM.STACK + GM.STACK_SIZE);
         if (!s) continue;
         const lo = Math.max(at, s.base), hi = Math.min(at + n, s.end);
+        if (guard && hi > guard.lo) {
+          const g0 = Math.max(lo, guard.lo);
+          if (g0 > lo) m.write(lo, p.subarray(po + lo - at, po + g0 - at));
+          for (let x = g0; x < hi; x++) {
+            const v = p[po + x - at], q = x - guard.lo;
+            if (q >= guard.bytes.length || guard.bytes[q] !== v) m.w8(x, v);
+          }
+          continue;
+        }
         m.write(lo, p.subarray(po + lo - at, po + hi - at));
         continue;
       }
@@ -155,16 +171,52 @@ class Mismatch extends Error {}
 // Run port `addr` of `ports` ({addr: {fn, args, ret, thiscall}}) on R for
 // the call recorded at entry i. The callees go through the cursor.
 // opts.standIn: addresses to replay even when ported.
+// The exe's export table {name: address} (GetProcAddress on the exe's own
+// handle, game-rules-base.js), read from copy/CM0304-MC/cm0304.exe as the
+// oracle's stand-in reads it (gamevm.py _getprocaddress).
+let exportsCache = null;
+function exeExports() {
+  if (exportsCache) return exportsCache;
+  const d = GM.readExe();
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const pe = v.getUint32(0x3c, true), opt = pe + 24;
+  const base = v.getUint32(opt + 28, true);
+  const dirRva = v.getUint32(opt + 96, true);
+  const secs = GM.peSections(d);
+  const rd32 = rva => { const a = (base + rva) >>> 0; const sct = secs.find(x => a >= x.va && a < x.va + x.bytes.length); return sct.bytes[a - sct.va] | sct.bytes[a - sct.va + 1] << 8 | sct.bytes[a - sct.va + 2] << 16 | (sct.bytes[a - sct.va + 3] << 24 >>> 0); };
+  const rd16 = rva => rd32(rva) & 0xffff;
+  const str = rva => { let t = ''; for (let k = 0, c; (c = rd32(rva + k) & 0xff); k++) t += String.fromCharCode(c); return t; };
+  const out = new Map();
+  if (dirRva) {
+    const n = rd32(dirRva + 0x18), funcs = rd32(dirRva + 0x1c), names = rd32(dirRva + 0x20), ords = rd32(dirRva + 0x24);
+    for (let k = 0; k < n; k++) {
+      const name = str(rd32(names + 4 * k) >>> 0);
+      const ord = rd16(ords + 2 * k);
+      out.set(name, (base + rd32(funcs + 4 * ord)) >>> 0);
+    }
+  }
+  exportsCache = out;
+  return out;
+}
+
 function runCall(tr, R, ports, i, opts = {}) {
   const e = tr.ev[i];
+  if (!R.exeExports) R.exeExports = exeExports;
   const stack = [{ k: i, next: 0 }];
   const used = [];
   const standIn = opts.standIn || new Set();
   const calls = opts.calls || new Map();
+  let free = 0;
   R.port = addr => (Rr, ecx, ...args) => {
     // a DLL thunk the tracer cannot see return (qsort): no record of its
     // own, its callees belong to the caller's frame
-    if (ports[addr] && ports[addr].inline) return ports[addr].fn(Rr, ecx, ...args);
+    if (ports[addr] && ports[addr].inline) {
+      // the msvcr71 qsort's own frames are not laid out as the original's
+      // (src/core/qsort.js): the calls it makes are not held to its esp
+      if (!ports[addr].espFree) return ports[addr].fn(Rr, ecx, ...args);
+      free++;
+      try { return ports[addr].fn(Rr, ecx, ...args); } finally { free--; }
+    }
     const top = stack[stack.length - 1];
     const ks = tr.kids.get(top.k) || [];
     const k = ks[top.next++];
@@ -182,6 +234,12 @@ function runCall(tr, R, ports, i, opts = {}) {
       const mask = spec.argMask ? spec.argMask[q] : 0xffffffff;
       if (((want ^ got) & mask) !== 0) throw new Mismatch(`${hex(addr)}@${k}: arg ${q} ${hex(got)} != ${hex(want)}`);
     }
+    // the callee is entered at the original's esp (the ports place their
+    // frames where the original does); opts.noEsp leaves this out
+    if (!opts.noEsp && !free && (Rr.sp >>> 0) !== (c.esp >>> 0)) {
+      if (!opts.espLog) throw new Mismatch(`${hex(addr)}@${k}: esp ${hex(Rr.sp)} != ${hex(c.esp)}`);
+      opts.espLog.push([tr.ev[top.k].addr, addr, (Rr.sp - c.esp) | 0, k]);
+    }
     calls.set(addr, (calls.get(addr) || 0) + 1);
     if (p && !standIn.has(addr)) {
       stack.push({ k, next: 0 });
@@ -192,7 +250,7 @@ function runCall(tr, R, ports, i, opts = {}) {
       used.push(k);
       return r;
     }
-    applyEffect(tr, Rr, k, tr.pair[k]);
+    applyEffect(tr, Rr, k, tr.pair[k], opts.guard);
     Rr.edx = tr.ev[tr.pair[k]].edx;
     return tr.ev[tr.pair[k]].eax >>> 0;
   };
@@ -227,14 +285,25 @@ function selectCalls(tr, ports, opts = {}) {
 }
 
 // Check ports against the trace. Returns {addr: {calls, checked, ok, bad}}.
+// opts.sel: the entry records to check (default selectCalls); opts.state
+// and opts.from: start from this state, the one before record `from`
+// (tools/game-oracle/w1j1_fast.js keeps such states); the run stops once
+// the last selected call has returned.
 function check(tr, ports, opts = {}) {
-  const { sel, by } = selectCalls(tr, ports, opts);
+  let sel, by;
+  if (opts.sel) {
+    sel = [...opts.sel].sort((a, b) => a - b);
+    by = new Map();
+    for (const k of sel) { const a = tr.ev[k].addr; if (!by.has(a)) by.set(a, []); by.get(a).push(k); }
+  } else ({ sel, by } = selectCalls(tr, ports, opts));
   const res = {};
   for (const [a, ks] of by) res[a] = { calls: ks.length, checked: 0, ok: 0, bad: [] };
   const want = new Set(sel);
   const pending = new Map();       // exit record -> job
-  const st = GS.emptyState();
-  for (let k = 0; k < tr.blobs.length; k++) {
+  const st = opts.state || GS.emptyState();
+  const last = sel.length ? sel[sel.length - 1] : -1;
+  for (let k = opts.from || 0; k < tr.blobs.length; k++) {
+    if (k > last && !pending.size) break;
     applyRec(st, rec(tr, k));
     const e = tr.ev[k];
     if (e.ev === 'in' && want.has(k)) {
@@ -251,8 +320,18 @@ function check(tr, ports, opts = {}) {
       const log = opts.reads ? T.logReads(R) : null;
       let eax, err = null;
       try {
-        eax = runCall(tr, R, ports, k, { args: w.slice(1), standIn: opts.standIn, stand: opts.stand });
+        const argEnd = e.esp + 4 + 4 * (p.stackArgs !== undefined ? p.stackArgs : p.args);
+        const sg = st.regions.stack;
+        const guard = opts.noGuard ? null : { lo: argEnd, bytes: sg.buf.slice(argEnd - sg.lo, sg.len) };
+        eax = runCall(tr, R, ports, k, { args: w.slice(1), standIn: opts.standIn, stand: opts.stand, guard, noEsp: opts.noEsp, espLog: opts.espLog });
       } catch (x) { err = x; }
+      // stop: a call that already failed need not be replayed to its exit
+      if (err && opts.stop) {
+        const r = res[e.addr];
+        r.checked++;
+        r.bad.push({ rec: k, why: [err instanceof Mismatch ? err.message : String(err && err.stack || err)] });
+        return res;
+      }
       pending.set(tr.pair[k], { k, R, eax, err, log, argEnd: e.esp + 4 + 4 * (p.stackArgs !== undefined ? p.stackArgs : p.args) });
     } else if (e.ev === 'out' && pending.has(k)) {
       const job = pending.get(k);

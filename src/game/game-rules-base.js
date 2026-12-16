@@ -545,7 +545,12 @@
     m.w32(obj, 0x00ab53bc);
     m.w16(obj + 6, 0x76c);
     m.w16(obj + 4, 0);
-    at(R, sp, 0x00a40140, null, dtor);
+    // 00a40140 atexit: the exe's own table when it has one (00a405ca),
+    // else msvcr71 _onexit; the oracle's stand-ins keep nothing, so only
+    // the read of the table pointer (00a4011a) is left (as game-util.js).
+    // Not a traced call: it ends in a jump, so it has no exit record.
+    void sp; void dtor;
+    m.u32(0x00f94ea8);
   }
   // 00975ee0: days from `other` to this (the walk leaves its last year in
   // the static date at 00eecc7c)
@@ -785,6 +790,9 @@
     return u32(n - 1);
   });
   SPEC[0x004c70d0].inline = SPEC[0x0072f520].inline = SPEC[0x007a7640].inline = true;
+  // the calls the qsort port makes (the comparator's callees) are not
+  // entered at the original's esp: msvcr71's qsort frames are not modelled
+  SPEC[0x00a4010e].espFree = true;
 
   // -- exception frames -------------------------------------------------
   // The functions below open an SEH frame (state -1, handler, previous
