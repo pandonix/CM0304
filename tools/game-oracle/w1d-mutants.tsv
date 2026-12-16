@@ -1,0 +1,2163 @@
+# W1-D mutation verdicts: whole-file mutants of src/game/game-{cm4,files,rt,stream}.js (tools/game-oracle/w1d_mutate.js),
+# frozen copies, one fresh process per mutant. Kills name the trace#function that caught them; survivors carry a reason.
+file	mutant	line	verdict	by_or_reason
+game-cm4.js	0	19	killed	cm4-missing#99b350
+game-cm4.js	1	19	killed	cm4-missing#99b350
+game-cm4.js	2	19	equivalent	equivalent: module loader test, true in node either way; the browser path is tested by loading the modules as scripts
+game-cm4.js	3	23	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	4	23	equivalent	equivalent: vftable written to a dead local at exit
+game-cm4.js	5	23	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	6	23	equivalent	equivalent: vftable written to a dead local at exit
+game-cm4.js	7	24	killed	cm4-cut-type#99b4f0
+game-cm4.js	8	24	killed	cm4-cut-type#99b4f0
+game-cm4.js	9	25	killed	cm4-empty#99b4f0
+game-cm4.js	10	25	equivalent	equivalent: the initial FILE_TYPE is overwritten by the read before any use; the strlen reads the same bytes
+game-cm4.js	11	25	killed	cm4-empty#99b4f0
+game-cm4.js	12	25	killed	cm4-empty#99b4f0
+game-cm4.js	13	26	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	14	26	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	15	28	equivalent	equivalent: every value it is applied to (addresses, counts) is below 2^31
+game-cm4.js	16	28	killed	cm4-mem201#99b350
+game-cm4.js	17	28	killed	cm4-missing#99b350
+game-cm4.js	18	33	equivalent	equivalent: both outputs are written again below
+game-cm4.js	19	33	equivalent	equivalent: written again below
+game-cm4.js	20	33	equivalent	equivalent: written again below
+game-cm4.js	21	33	equivalent	equivalent: written again below
+game-cm4.js	22	35	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	23	35	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	24	37	killed	cm4-missing#99b350
+game-cm4.js	25	37	killed	cm4-mem4095#99b350
+game-cm4.js	26	37	killed	cm4-missing#99b350
+game-cm4.js	27	37	killed	cm4-missing#99b350
+game-cm4.js	28	37	killed	cm4-missing#99b350
+game-cm4.js	29	37	killed	cm4-missing#99b350
+game-cm4.js	30	38	killed	cm4-missing#99b350
+game-cm4.js	31	38	equivalent	equivalent: the virtual-memory output is never read (0099b350 drops it)
+game-cm4.js	32	38	killed	cm4-missing#99b350
+game-cm4.js	33	38	killed	cm4-missing#99b350
+game-cm4.js	34	38	killed	cm4-missing#99b350
+game-cm4.js	35	38	killed	cm4-missing#99b350
+game-cm4.js	36	40	killed	cm4-missing#99b350
+game-cm4.js	37	40	killed	cm4-missing#99b350
+game-cm4.js	38	40	killed	cm4-missing#99b350
+game-cm4.js	39	46	killed	cm4-missing#99b350
+game-cm4.js	40	46	killed	cm4-missing#99b350
+game-cm4.js	41	46	killed	cm4-missing#99b350
+game-cm4.js	42	48	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	43	48	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	44	48	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	45	48	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	46	50	killed	cm4-missing#99b350
+game-cm4.js	47	50	killed	cm4-missing#99b350
+game-cm4.js	48	50	killed	cm4-missing#99b350
+game-cm4.js	49	50	killed	cm4-missing#99b350
+game-cm4.js	50	50	killed	cm4-missing#99b350
+game-cm4.js	51	50	killed	cm4-missing#99b350
+game-cm4.js	52	50	killed	cm4-missing#99b350
+game-cm4.js	53	50	killed	cm4-missing#99b350
+game-cm4.js	54	50	killed	cm4-missing#99b350
+game-cm4.js	55	51	unreachable	unreachable: availPhys>>20 <= 4095, so size <= 2096640 < 0x200000 (0099b3a0)
+game-cm4.js	56	51	unreachable	unreachable: as 55
+game-cm4.js	57	51	unreachable	unreachable: as 55
+game-cm4.js	58	51	unreachable	unreachable: as 55
+game-cm4.js	59	51	unreachable	unreachable: as 55
+game-cm4.js	60	52	killed	cm4-missing#99b350
+game-cm4.js	61	52	killed	cm4-missing#99b350
+game-cm4.js	62	52	equivalent	equivalent: +4 is written again and +0..3 is set to the malloc result
+game-cm4.js	63	53	equivalent	equivalent: at size 0x19000 both keep 0x19000
+game-cm4.js	64	53	equivalent	equivalent: size is a multiple of 512; 102400 maps to the same value
+game-cm4.js	65	53	killed	cm4-mem100#99b350
+game-cm4.js	66	53	equivalent	equivalent: size is a multiple of 512, so 102399 never occurs
+game-cm4.js	67	53	killed	cm4-mem100#99b350
+game-cm4.js	68	54	killed	cm4-missing#99b350
+game-cm4.js	69	54	killed	cm4-missing#99b350
+game-cm4.js	70	54	killed	cm4-missing#99b350
+game-cm4.js	71	62	killed	cm4-cut-len0#99b450
+game-cm4.js	72	62	killed	cases#99b450
+game-cm4.js	73	62	killed	cases#99b450
+game-cm4.js	74	62	killed	cases#99b450
+game-cm4.js	75	62	killed	cases#99b450
+game-cm4.js	76	62	killed	cases#99b450
+game-cm4.js	77	64	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	78	64	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	79	68	killed	cm4-mem4095#99b450
+game-cm4.js	80	68	equivalent	equivalent in effect: after the count read fails at end of file the next read fails too, same exit 0 (cm4-cut-len0)
+game-cm4.js	81	68	killed	cm4-mem4095#99b450
+game-cm4.js	82	68	killed	cm4-mem4095#99b450
+game-cm4.js	83	68	killed	cm4-mem4095#99b450
+game-cm4.js	84	68	equivalent	equivalent in effect: as 80
+game-cm4.js	85	69	killed	cm4-mem4095#99b450
+game-cm4.js	86	69	killed	killed: hang, timeout confirmed in two fresh processes
+game-cm4.js	87	69	killed	killed: hang, as 86
+game-cm4.js	88	70	killed	cm4-mem0#99b450
+game-cm4.js	89	70	killed	cm4-mem0#99b450
+game-cm4.js	90	70	killed	cm4-mem0#99b450
+game-cm4.js	91	71	equivalent	equivalent: left == cap gives the same k
+game-cm4.js	92	72	killed	cm4-mem4095#99b450
+game-cm4.js	93	72	killed	cm4-mem4095#99b450
+game-cm4.js	94	72	killed	cm4-mem4095#99b450
+game-cm4.js	95	72	killed	cm4-mem4095#99b450
+game-cm4.js	96	72	killed	cm4-mem4095#99b450
+game-cm4.js	97	72	killed	cm4-mem4095#99b450
+game-cm4.js	98	72	killed	cm4-mem4095#99b450
+game-cm4.js	99	72	killed	cm4-mem4095#99b450
+game-cm4.js	100	72	killed	cm4-mem4095#99b450
+game-cm4.js	101	73	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-cm4.js	102	73	killed	cm4-mem4095#99b450
+game-cm4.js	103	73	killed	cm4-mem4095#99b450
+game-cm4.js	104	73	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-cm4.js	105	73	killed	cm4-mem4095#99b450
+game-cm4.js	106	73	killed	cm4-mem4095#99b450
+game-cm4.js	107	73	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-cm4.js	108	73	killed	cm4-mem4095#99b450
+game-cm4.js	109	73	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-cm4.js	110	74	killed	cm4-mem4095#99b450
+game-cm4.js	111	74	killed	cm4-mem0#99b450
+game-cm4.js	112	74	killed	cm4-mem4095#99b450
+game-cm4.js	113	74	killed	cm4-mem4095#99b450
+game-cm4.js	114	76	killed	cm4-mem4095#99b450
+game-cm4.js	115	76	killed	cm4-mem4095#99b450
+game-cm4.js	116	76	killed	cm4-mem4095#99b450
+game-cm4.js	117	84	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	118	84	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	119	84	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	120	84	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	121	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	122	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	123	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	124	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	125	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	126	85	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	127	98	killed	cm4-empty#99b4f0
+game-cm4.js	128	98	killed	cm4-empty#99b4f0
+game-cm4.js	129	98	killed	cm4#99b4f0
+game-cm4.js	130	98	killed	cm4-empty#99b4f0
+game-cm4.js	131	98	killed	cm4#99b4f0
+game-cm4.js	132	98	killed	cm4-empty#99b4f0
+game-cm4.js	133	99	killed	cm4-ver1#99b4f0
+game-cm4.js	134	99	killed	cm4-ver1#99b4f0
+game-cm4.js	135	99	killed	cm4-empty#99b4f0
+game-cm4.js	136	99	killed	cm4-cut-type#99b4f0
+game-cm4.js	137	99	killed	cm4-cut-type#99b4f0
+game-cm4.js	138	99	killed	cm4-empty#99b4f0
+game-cm4.js	139	99	equivalent	equivalent: v & 0xfffe > 1 iff v > 1
+game-cm4.js	140	99	killed	cm4-ver1#99b4f0
+game-cm4.js	141	100	killed	cm4-cut-type#99b4f0
+game-cm4.js	142	100	killed	cm4-magic#99b4f0
+game-cm4.js	143	100	equivalent	equivalent in effect: a failed magic read is at end of file; the type read then fails too
+game-cm4.js	144	100	killed	cm4-cut-type#99b4f0
+game-cm4.js	145	100	killed	cm4-empty#99b4f0
+game-cm4.js	146	100	killed	cm4-cut-type#99b4f0
+game-cm4.js	147	100	killed	cm4-empty#99b4f0
+game-cm4.js	148	100	killed	cm4-cut-type#99b4f0
+game-cm4.js	149	102	equivalent	equivalent in effect: a failed type read is at end of file; any stale type then fails its next read
+game-cm4.js	150	102	killed	cm4-cut-fold#99b4f0
+game-cm4.js	151	102	killed	cm4-cut-type#99b4f0
+game-cm4.js	152	102	killed	cm4-cut-fold#99b4f0
+game-cm4.js	153	102	killed	cm4-cut-type#99b4f0
+game-cm4.js	154	102	killed	cm4-cut-fold#99b4f0
+game-cm4.js	155	104	killed	cm4-cut-fold#99b4f0
+game-cm4.js	156	104	killed	cm4-cut-fold#99b4f0
+game-cm4.js	157	104	killed	cm4-cut-fold#99b4f0
+game-cm4.js	158	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	159	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	160	105	killed	cm4-cut-name#99b4f0
+game-cm4.js	161	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	162	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	163	105	killed	cm4-cut-name#99b4f0
+game-cm4.js	164	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	165	105	killed	cm4-cut-fold#99b4f0
+game-cm4.js	166	106	killed	cm4-foldfile#99b4f0
+game-cm4.js	167	106	equivalent	equivalent: the flag is only tested for nonzero
+game-cm4.js	168	106	killed	cm4-cut-name#99b4f0
+game-cm4.js	169	106	killed	cm4-foldfile#99b4f0
+game-cm4.js	170	106	killed	cm4-cut-name#99b4f0
+game-cm4.js	171	106	killed	cm4-cut-name#99b4f0
+game-cm4.js	172	106	killed	cm4-foldfile#99b4f0
+game-cm4.js	173	106	killed	cm4-cut-name#99b4f0
+game-cm4.js	174	107	killed	cm4-cut-name#99b4f0
+game-cm4.js	175	107	killed	cm4-cut-name#99b4f0
+game-cm4.js	176	107	killed	cm4-mem0#99b4f0
+game-cm4.js	177	108	unreachable	unreachable: the unpack folder and its ancestors exist, so going up never fails
+game-cm4.js	178	108	killed	cm4-mem0#99b4f0
+game-cm4.js	179	108	unreachable	unreachable: as 177
+game-cm4.js	180	108	killed	cm4-mem0#99b4f0
+game-cm4.js	181	108	unreachable	unreachable: as 177
+game-cm4.js	182	108	killed	cm4-mem0#99b4f0
+game-cm4.js	183	109	killed	cm4-cut-name#99b4f0
+game-cm4.js	184	109	killed	cm4-cut-name#99b4f0
+game-cm4.js	185	109	killed	cm4-cut-name#99b4f0
+game-cm4.js	186	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	187	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	188	110	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	189	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	190	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	191	110	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	192	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	193	110	killed	cm4-cut-name#99b4f0
+game-cm4.js	194	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	195	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	196	111	killed	cm4-cut-len0#99b4f0
+game-cm4.js	197	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	198	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	199	111	killed	cm4-cut-len0#99b4f0
+game-cm4.js	200	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	201	111	killed	cm4-cut-ftype#99b4f0
+game-cm4.js	202	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	203	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	204	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	205	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	206	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	207	114	killed	cm4-cut-len0#99b4f0
+game-cm4.js	208	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	209	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	210	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	211	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	212	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	213	115	killed	cm4-cut-len0#99b4f0
+game-cm4.js	214	116	killed	cm4-cut-len0#99b4f0
+game-cm4.js	215	116	killed	cm4-cut-len0#99b4f0
+game-cm4.js	216	116	killed	cm4-cut-len0#99b4f0
+game-cm4.js	217	116	killed	cm4-cut-len0#99b4f0
+game-cm4.js	218	116	killed	cm4-cut-len0#99b4f0
+game-cm4.js	219	116	equivalent	equivalent for FILE_TYPEs of at most 4 units (00401090 and the .cm4 types): bytes 11..12 are 0
+game-cm4.js	220	117	unreachable	unreachable: opening a file for writing in the overlay never fails
+game-cm4.js	221	117	equivalent	equivalent: the byte order only affects reads; the stream is write-only and a dead local
+game-cm4.js	222	117	equivalent	equivalent: r+b on a missing file falls back to w+b; same file contents, the stream is a dead local
+game-cm4.js	223	117	killed	cm4-cut-len0#99b4f0
+game-cm4.js	224	117	equivalent	equivalent: as 221
+game-cm4.js	225	117	killed	cm4-cut-len0#99b4f0
+game-cm4.js	226	117	killed	cm4-cut-len0#99b4f0
+game-cm4.js	227	118	killed	cm4-cut-len0#99b4f0
+game-cm4.js	228	118	killed	cm4-mem4095#99b4f0
+game-cm4.js	229	118	killed	cm4-cut-len0#99b4f0
+game-cm4.js	230	118	killed	cm4-mem4095#99b4f0
+game-cm4.js	231	118	killed	cm4-cut-len0#99b4f0
+game-cm4.js	232	118	killed	cm4-cut-len0#99b4f0
+game-cm4.js	233	121	killed	cm4-ver1#99b4f0
+game-cm4.js	234	121	killed	cm4-ver1#99b4f0
+game-cm4.js	235	123	killed	cm4#99b4f0
+game-cm4.js	236	123	killed	cm4#99b4f0
+game-cm4.js	237	131	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	238	131	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	239	135	killed	cm4-missing#99b730
+game-cm4.js	240	135	killed	cm4-missing#99b730
+game-cm4.js	241	135	killed	cm4-missing#99b730
+game-cm4.js	242	135	killed	cm4-missing#99b730
+game-cm4.js	243	135	killed	cm4-missing#99b730
+game-cm4.js	244	135	killed	cm4-missing#99b730
+game-cm4.js	245	136	killed	cm4-missing#99b730
+game-cm4.js	246	136	killed	cm4-missing#99b730
+game-cm4.js	247	136	killed	cm4-missing#99b730
+game-cm4.js	248	136	killed	cm4-missing#99b730
+game-cm4.js	249	136	killed	cm4-missing#99b730
+game-cm4.js	250	136	killed	cm4-missing#99b730
+game-cm4.js	251	137	killed	cm4-missing#99b730
+game-cm4.js	252	137	equivalent	equivalent for names under 22 units: both read a 0 unit
+game-cm4.js	253	137	killed	cm4-missing#99b730
+game-cm4.js	254	137	killed	cm4-missing#99b730
+game-cm4.js	255	137	killed	cm4-missing#99b730
+game-cm4.js	256	137	equivalent	equivalent: as 219
+game-cm4.js	257	138	killed	cm4-missing#99b730
+game-cm4.js	258	138	killed	cm4-missing#99b730
+game-cm4.js	259	138	killed	cm4-empty#99b730
+game-cm4.js	260	138	equivalent	equivalent: +0x42c is set from it and then overwritten by the header read (mode 3)
+game-cm4.js	261	138	killed	cm4-empty#99b730
+game-cm4.js	262	138	killed	cm4-missing#99b730
+game-cm4.js	263	138	killed	cm4-empty#99b730
+game-cm4.js	264	138	equivalent	equivalent: as 260
+game-cm4.js	265	138	killed	cm4-empty#99b730
+game-cm4.js	266	138	killed	cm4-missing#99b730
+game-cm4.js	267	142	killed	cm4-missing#99b730
+game-cm4.js	268	142	killed	cm4-missing#99b730
+game-cm4.js	269	142	killed	cm4-missing#99b730
+game-cm4.js	270	144	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	271	144	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-cm4.js	272	146	killed	cm4-empty#99b730
+game-cm4.js	273	146	killed	cm4#99b730
+game-cm4.js	274	146	killed	cm4#99b730
+game-cm4.js	275	148	killed	cm4-empty#99b730
+game-cm4.js	276	148	killed	cm4-empty#99b730
+game-cm4.js	277	156	killed	cm4-missing#99b350
+game-cm4.js	278	156	killed	cm4-missing#99b350
+game-cm4.js	279	157	killed	cm4-missing#99b350
+game-cm4.js	280	157	killed	cm4-missing#99b350
+game-cm4.js	281	158	killed	cm4-cut-len0#99b450
+game-cm4.js	282	158	killed	cm4-cut-len0#99b450
+game-cm4.js	283	159	killed	cm4-empty#99b4f0
+game-cm4.js	284	159	killed	cm4-empty#99b4f0
+game-cm4.js	285	160	killed	cm4-missing#99b730
+game-cm4.js	286	160	killed	cm4-missing#99b730
+game-files.js	0	17	killed	cm4-missing#9750a0
+game-files.js	1	17	killed	cm4-missing#9750a0
+game-files.js	2	17	equivalent	equivalent: module loader test, true in node either way; the browser path is tested by loading the modules as scripts
+game-files.js	3	19	killed	cm4-empty#980170
+game-files.js	4	19	killed	cm4-empty#980170
+game-files.js	5	19	killed	cm4-empty#981770
+game-files.js	6	19	killed	cm4-empty#980170
+game-files.js	7	19	killed	cm4-empty#980170
+game-files.js	8	19	killed	cm4-empty#981770
+game-files.js	9	20	killed	cm4-empty#81afc0
+game-files.js	10	20	killed	cm4-empty#81afc0
+game-files.js	11	21	killed	cm4-missing#9750a0
+game-files.js	12	21	killed	cm4-missing#9750a0
+game-files.js	13	22	killed	cm4-missing#9750a0
+game-files.js	14	22	killed	cm4-missing#9750a0
+game-files.js	15	23	equivalent	equivalent: the byte next to the empty narrow string is also 0 (read check passes: strlen reads it either way)
+game-files.js	16	23	killed	cm4-missing#9750a0
+game-files.js	17	23	equivalent	equivalent: as 15 for the wide empty string
+game-files.js	18	23	equivalent	equivalent: as 15
+game-files.js	19	23	killed	cm4-missing#9750a0
+game-files.js	20	23	equivalent	equivalent: as 17
+game-files.js	21	24	killed	cm4-cut-name#97f690
+game-files.js	22	24	killed	cm4-cut-name#97f690
+game-files.js	23	25	killed	cm4-missing#9750a0
+game-files.js	24	25	killed	cm4-missing#9750a0
+game-files.js	25	25	killed	cm4-missing#9750a0
+game-files.js	26	25	killed	cm4-missing#9750a0
+game-files.js	27	25	killed	cm4-missing#9750a0
+game-files.js	28	25	killed	cm4-missing#9750a0
+game-files.js	29	26	equivalent	equivalent: under the stat stand-in (modes 0x41ff / 0x81b6); a real .exe file mode has bit 0 set
+game-files.js	30	26	killed	cm4-foldfile#97f5d0
+game-files.js	31	28	equivalent	equivalent: every value it is applied to (addresses, counts) is below 2^31
+game-files.js	32	28	killed	cm4-missing#9750a0
+game-files.js	33	28	killed	cm4-missing#9750a0
+game-files.js	34	29	killed	cm4-empty#401090
+game-files.js	35	29	killed	cm4-empty#401090
+game-files.js	36	29	killed	cases#401090
+game-files.js	37	29	killed	cm4-empty#401090
+game-files.js	38	29	killed	cm4-empty#401090
+game-files.js	39	29	killed	cases#401090
+game-files.js	40	33	killed	cm4-empty#980170
+game-files.js	41	33	killed	cm4-empty#980170
+game-files.js	42	33	killed	cases#980170
+game-files.js	43	33	killed	cm4-empty#980170
+game-files.js	44	33	killed	cases#980170
+game-files.js	45	33	killed	cm4-empty#980170
+game-files.js	46	33	killed	cases#980170
+game-files.js	47	33	killed	cm4-empty#980170
+game-files.js	48	33	killed	cases#980170
+game-files.js	49	33	killed	cm4-empty#980170
+game-files.js	50	44	killed	cm4-empty#980170
+game-files.js	51	44	killed	cm4-empty#980170
+game-files.js	52	45	equivalent	equivalent: the oracle allocator zeroes reused blocks, and the slack past 1000 bytes is not compared as data
+game-files.js	53	45	killed	cm4-empty#980170
+game-files.js	54	45	equivalent	equivalent: as 52
+game-files.js	55	45	equivalent	equivalent: as 52
+game-files.js	56	45	equivalent	equivalent: as 52
+game-files.js	57	45	killed	cm4-empty#980170
+game-files.js	58	45	equivalent	equivalent: as 52
+game-files.js	59	45	equivalent	equivalent: the last dword write still covers bytes 996..999
+game-files.js	60	45	equivalent	equivalent: as 52
+game-files.js	61	45	killed	cm4-empty#980170
+game-files.js	62	46	killed	cm4-empty#980170
+game-files.js	63	46	killed	cm4-empty#980170
+game-files.js	64	46	killed	cm4-empty#980170
+game-files.js	65	47	killed	cases#980170
+game-files.js	66	47	killed	cases#980170
+game-files.js	67	47	killed	cm4-empty#980170
+game-files.js	68	47	killed	cm4-empty#980170
+game-files.js	69	47	killed	cm4-empty#980170
+game-files.js	70	48	killed	cases#980170
+game-files.js	71	48	killed	cm4-empty#980170
+game-files.js	72	48	killed	cm4-empty#980170
+game-files.js	73	48	equivalent	equivalent: a heap path pointer has a nonzero byte in either window; a null one gives 0 in both
+game-files.js	74	48	killed	cm4-empty#980170
+game-files.js	75	48	equivalent	equivalent: as 73
+game-files.js	76	48	killed	cm4-empty#980170
+game-files.js	77	55	killed	cm4-empty#97f700
+game-files.js	78	55	killed	cm4-empty#97f700
+game-files.js	79	55	killed	cm4-empty#97f700
+game-files.js	80	57	killed	cm4-empty#97f700
+game-files.js	81	57	killed	cm4-empty#97f700
+game-files.js	82	57	killed	cm4-empty#97f700
+game-files.js	83	57	killed	cm4-empty#97f700
+game-files.js	84	57	killed	cm4-empty#97f700
+game-files.js	85	64	killed	cases#97f9e0
+game-files.js	86	64	killed	cm4-cut-name#97f9e0
+game-files.js	87	64	killed	cases#97f9e0
+game-files.js	88	65	unreachable	unreachable: the stand-in malloc never fails
+game-files.js	89	65	unreachable	unreachable: as 88
+game-files.js	90	65	killed	cm4-cut-name#97f9e0
+game-files.js	91	66	killed	cm4-cut-name#97f9e0
+game-files.js	92	66	killed	cm4-cut-name#97f9e0
+game-files.js	93	67	killed	cm4-cut-name#97f9e0
+game-files.js	94	67	killed	cm4-cut-name#97f9e0
+game-files.js	95	67	killed	cm4-cut-name#97f9e0
+game-files.js	96	67	killed	cm4-cut-name#97f9e0
+game-files.js	97	67	killed	cm4-cut-name#97f9e0
+game-files.js	98	67	killed	cm4-cut-name#97f9e0
+game-files.js	99	67	killed	cm4-cut-name#97f9e0
+game-files.js	100	68	killed	cases#97f9e0
+game-files.js	101	68	killed	cm4-cut-name#97f9e0
+game-files.js	102	68	killed	cm4-cut-name#97f9e0
+game-files.js	103	69	killed	cases#97f9e0
+game-files.js	104	69	killed	cm4-cut-name#97f9e0
+game-files.js	105	69	killed	cm4-cut-name#97f9e0
+game-files.js	106	79	killed	cm4-foldfile#97f5d0
+game-files.js	107	79	killed	cases#97f5d0
+game-files.js	108	79	killed	cases#97f5d0
+game-files.js	109	79	killed	cases#97f5d0
+game-files.js	110	79	killed	cases#97f5d0
+game-files.js	111	79	killed	cases#97f5d0
+game-files.js	112	81	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	113	81	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	114	83	killed	cm4-cut-name#97f5d0
+game-files.js	115	83	killed	cm4-foldfile#97f5d0
+game-files.js	116	83	killed	cm4-cut-name#97f5d0
+game-files.js	117	83	killed	cm4-foldfile#97f5d0
+game-files.js	118	83	killed	cases#97f5d0
+game-files.js	119	83	killed	cm4-cut-name#97f5d0
+game-files.js	120	83	killed	cm4-cut-name#97f5d0
+game-files.js	121	83	equivalent	equivalent: under the stat stand-in (as 29)
+game-files.js	122	85	killed	cm4-cut-name#97f5d0
+game-files.js	123	85	killed	cm4-foldfile#97f5d0
+game-files.js	124	85	killed	cm4-cut-name#97f5d0
+game-files.js	125	85	killed	cm4-foldfile#97f5d0
+game-files.js	126	92	killed	cases#97f610
+game-files.js	127	92	killed	cases#97f610
+game-files.js	128	92	killed	cases#97f610
+game-files.js	129	93	killed	cases#97f610
+game-files.js	130	93	killed	cases#97f610
+game-files.js	131	93	killed	cases#97f610
+game-files.js	132	93	killed	cases#97f610
+game-files.js	133	93	killed	cases#97f610
+game-files.js	134	93	killed	cases#97f610
+game-files.js	135	93	killed	cases#97f610
+game-files.js	136	93	killed	cases#97f610
+game-files.js	137	93	killed	cases#97f610
+game-files.js	138	93	killed	cases#97f610
+game-files.js	139	93	killed	cases#97f610
+game-files.js	140	93	killed	cases#97f610
+game-files.js	141	93	killed	cases#97f610
+game-files.js	142	94	killed	cases#97f610
+game-files.js	143	94	killed	cases#97f610
+game-files.js	144	94	equivalent	equivalent: index wcslen points at the 0 terminator, never a backslash
+game-files.js	145	95	killed	cases#97f610
+game-files.js	146	95	killed	cases#97f610
+game-files.js	147	95	killed	cases2#97f610
+game-files.js	148	95	killed	cases#97f610
+game-files.js	149	95	killed	cases#97f610
+game-files.js	150	95	killed	cases#97f610
+game-files.js	151	95	killed	cases#97f610
+game-files.js	152	95	killed	cases#97f610
+game-files.js	153	95	killed	cases#97f610
+game-files.js	154	95	killed	cases#97f610
+game-files.js	155	95	equivalent	equivalent: i = -1 and i = -2 both take the final branch (w[0] = 0)
+game-files.js	156	95	killed	cases#97f610
+game-files.js	157	95	killed	cases#97f610
+game-files.js	158	95	killed	killed: hang, timeout confirmed in fresh processes
+game-files.js	159	96	killed	cases#97f610
+game-files.js	160	96	killed	cases#97f610
+game-files.js	161	96	killed	cases#97f610
+game-files.js	162	96	killed	cases#97f610
+game-files.js	163	96	killed	cases#97f610
+game-files.js	164	96	killed	cases#97f610
+game-files.js	165	96	killed	cases#97f610
+game-files.js	166	96	killed	cases#97f610
+game-files.js	167	96	killed	cases#97f610
+game-files.js	168	97	killed	cases#97f610
+game-files.js	169	97	killed	cases#97f610
+game-files.js	170	97	killed	cases#97f610
+game-files.js	171	97	killed	cases#97f610
+game-files.js	172	97	killed	cases#97f610
+game-files.js	173	97	killed	cases#97f610
+game-files.js	174	97	killed	cases#97f610
+game-files.js	175	97	killed	cases#97f610
+game-files.js	176	97	killed	cases#97f610
+game-files.js	177	97	killed	cases#97f610
+game-files.js	178	97	killed	cases#97f610
+game-files.js	179	97	killed	cases#97f610
+game-files.js	180	97	killed	cases#97f610
+game-files.js	181	97	killed	cases#97f610
+game-files.js	182	97	killed	cases#97f610
+game-files.js	183	97	killed	cases#97f610
+game-files.js	184	97	killed	cases2#97f610
+game-files.js	185	97	killed	cases#97f610
+game-files.js	186	98	killed	cases#97f610
+game-files.js	187	98	killed	cases#97f610
+game-files.js	188	105	killed	cases#97f690
+game-files.js	189	105	killed	cases#97f690
+game-files.js	190	105	killed	cases2#97f690
+game-files.js	191	106	killed	cases#97f690
+game-files.js	192	106	killed	cases#97f690
+game-files.js	193	106	killed	cases#97f690
+game-files.js	194	106	killed	cases#97f690
+game-files.js	195	106	killed	cases#97f690
+game-files.js	196	106	killed	cases#97f690
+game-files.js	197	106	killed	cases#97f690
+game-files.js	198	106	killed	cases#97f690
+game-files.js	199	106	killed	cases#97f690
+game-files.js	200	106	killed	cases#97f690
+game-files.js	201	107	killed	cm4-cut-name#97f690
+game-files.js	202	107	killed	cm4-cut-name#97f690
+game-files.js	203	107	killed	cases#97f690
+game-files.js	204	107	killed	cases#97f690
+game-files.js	205	107	killed	cases#97f690
+game-files.js	206	107	killed	cases#97f690
+game-files.js	207	107	killed	cases#97f690
+game-files.js	208	107	killed	cases#97f690
+game-files.js	209	107	killed	cases#97f690
+game-files.js	210	107	killed	cases#97f690
+game-files.js	211	107	killed	cases#97f690
+game-files.js	212	107	killed	cases#97f690
+game-files.js	213	107	killed	cases#97f690
+game-files.js	214	107	killed	cases#97f690
+game-files.js	215	108	killed	cm4-cut-name#97f690
+game-files.js	216	108	killed	cm4-cut-name#97f690
+game-files.js	217	108	killed	cm4-cut-name#97f690
+game-files.js	218	109	killed	cm4-cut-name#97f690
+game-files.js	219	109	killed	cm4-cut-name#97f690
+game-files.js	220	109	killed	cm4-cut-name#97f690
+game-files.js	221	118	killed	cases#97f8c0
+game-files.js	222	118	killed	cases#97f8c0
+game-files.js	223	118	killed	cases#97f8c0
+game-files.js	224	119	killed	cases#97f8c0
+game-files.js	225	119	killed	cases#97f8c0
+game-files.js	226	119	killed	cases#97f8c0
+game-files.js	227	119	killed	cases#97f8c0
+game-files.js	228	119	killed	cases#97f8c0
+game-files.js	229	119	killed	cases#97f8c0
+game-files.js	230	119	killed	cases#97f8c0
+game-files.js	231	119	killed	cases#97f8c0
+game-files.js	232	119	killed	cases#97f8c0
+game-files.js	233	119	killed	cases#97f8c0
+game-files.js	234	121	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	235	121	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	236	121	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	237	121	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	238	122	killed	cases#97f8c0
+game-files.js	239	122	equivalent	equivalent: the last byte is only the terminator of a 499-unit path, and cutting moves the terminator earlier
+game-files.js	240	125	killed	cases#97f8c0
+game-files.js	241	125	killed	cases#97f8c0
+game-files.js	242	125	killed	cases#97f8c0
+game-files.js	243	125	killed	cases#97f8c0
+game-files.js	244	125	killed	cases#97f8c0
+game-files.js	245	125	killed	cases#97f8c0
+game-files.js	246	125	killed	cases#97f8c0
+game-files.js	247	125	killed	cases#97f8c0
+game-files.js	248	125	killed	cases#97f8c0
+game-files.js	249	125	killed	cases#97f8c0
+game-files.js	250	125	equivalent	equivalent: under the stat stand-in (as 29)
+game-files.js	251	125	killed	cases#97f8c0
+game-files.js	252	125	killed	cases#97f8c0
+game-files.js	253	128	killed	cases#97f8c0
+game-files.js	254	128	killed	cases#97f8c0
+game-files.js	255	128	killed	cases#97f8c0
+game-files.js	256	128	killed	cases#97f8c0
+game-files.js	257	135	killed	cm4-cut-name#97f9e0
+game-files.js	258	135	killed	cm4-cut-name#97f9e0
+game-files.js	259	135	killed	cm4-cut-name#97f9e0
+game-files.js	260	136	killed	cm4-cut-name#97f9e0
+game-files.js	261	136	killed	cases#97f9e0
+game-files.js	262	136	killed	cases#97f9e0
+game-files.js	263	136	killed	cases#97f9e0
+game-files.js	264	136	killed	cases#97f9e0
+game-files.js	265	136	killed	cases#97f9e0
+game-files.js	266	138	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	267	138	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	268	138	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	269	138	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	270	140	killed	cases#97f9e0
+game-files.js	271	140	equivalent	equivalent under the stat stand-in: _stat("") gives the game folder there; on Windows it fails
+game-files.js	272	140	equivalent	equivalent under the stat stand-in: as 271
+game-files.js	273	141	killed	cm4-cut-name#97f9e0
+game-files.js	274	141	killed	cases#97f9e0
+game-files.js	275	141	killed	cm4-cut-name#97f9e0
+game-files.js	276	141	killed	cases#97f9e0
+game-files.js	277	141	killed	cases#97f9e0
+game-files.js	278	141	killed	cm4-cut-name#97f9e0
+game-files.js	279	141	killed	cases#97f9e0
+game-files.js	280	141	killed	cm4-cut-name#97f9e0
+game-files.js	281	141	equivalent	equivalent: under the stat stand-in (as 29)
+game-files.js	282	141	killed	cases#97f9e0
+game-files.js	283	141	killed	cm4-cut-name#97f9e0
+game-files.js	284	143	killed	cm4-cut-name#97f9e0
+game-files.js	285	143	equivalent	equivalent: as 239 (the append then fails on length either way)
+game-files.js	286	144	killed	cases#97f9e0
+game-files.js	287	144	killed	cases#97f9e0
+game-files.js	288	144	killed	cm4-cut-name#97f9e0
+game-files.js	289	146	killed	cm4-foldfile#97f9e0
+game-files.js	290	146	killed	cm4-foldfile#97f9e0
+game-files.js	291	146	killed	cm4-cut-name#97f9e0
+game-files.js	292	147	killed	cases#97f9e0
+game-files.js	293	147	killed	cm4-cut-name#97f9e0
+game-files.js	294	147	killed	cm4-cut-name#97f9e0
+game-files.js	295	148	killed	cm4-cut-name#97f9e0
+game-files.js	296	148	killed	cm4-cut-name#97f9e0
+game-files.js	297	154	killed	cases#981670
+game-files.js	298	154	killed	cases#981670
+game-files.js	299	154	killed	cases#981670
+game-files.js	300	156	killed	cases#981670
+game-files.js	301	156	equivalent	equivalent: the loop result for an empty type equals the final comparison
+game-files.js	302	156	equivalent	equivalent: as 301
+game-files.js	303	159	killed	cases#981670
+game-files.js	304	159	equivalent	equivalent: breaking or not at a 0 character both return 0 when the unit is nonzero
+game-files.js	305	159	equivalent	equivalent: as 304
+game-files.js	306	159	equivalent	equivalent: as 304
+game-files.js	307	161	killed	cases#981670
+game-files.js	308	161	killed	cases#981670
+game-files.js	309	161	killed	cases#9750a0
+game-files.js	310	161	killed	cases#981670
+game-files.js	311	161	killed	cases#981670
+game-files.js	312	161	killed	cases#9750a0
+game-files.js	313	162	killed	cases#981670
+game-files.js	314	162	killed	cases#981670
+game-files.js	315	162	killed	cases#981670
+game-files.js	316	162	killed	cases#981670
+game-files.js	317	162	killed	cases#981670
+game-files.js	318	162	killed	cases#981670
+game-files.js	319	163	killed	cm4-missing#9750a0
+game-files.js	320	163	killed	cm4-missing#9750a0
+game-files.js	321	163	killed	cm4-missing#9750a0
+game-files.js	322	163	killed	cm4-missing#9750a0
+game-files.js	323	165	killed	cases#981670
+game-files.js	324	165	equivalent	equivalent: as 304 for a 0 unit
+game-files.js	325	165	equivalent	equivalent: as 324
+game-files.js	326	165	equivalent	equivalent: as 324
+game-files.js	327	169	killed	cases#981670
+game-files.js	328	169	killed	cases#981670
+game-files.js	329	169	killed	cases#981670
+game-files.js	330	169	equivalent	equivalent: the final compare has one side 0; these shifts are nonzero exactly when the byte is
+game-files.js	331	169	equivalent	equivalent: as 330
+game-files.js	332	169	equivalent	equivalent: as 330
+game-files.js	333	170	killed	cases#981670
+game-files.js	334	170	killed	cases#981670
+game-files.js	335	170	killed	cases#981670
+game-files.js	336	170	killed	cases#981670
+game-files.js	337	170	killed	cases#981670
+game-files.js	338	178	killed	cm4-missing#9750a0
+game-files.js	339	178	killed	cm4-missing#9750a0
+game-files.js	340	178	killed	cm4-missing#9750a0
+game-files.js	341	179	killed	cm4-missing#9750a0
+game-files.js	342	179	killed	cases#97fc00
+game-files.js	343	179	killed	cases#97fc00
+game-files.js	344	179	killed	cases#97fc00
+game-files.js	345	179	killed	cases#97fc00
+game-files.js	346	181	killed	cm4-missing#9750a0
+game-files.js	347	181	killed	cm4-missing#9750a0
+game-files.js	348	181	killed	cm4-missing#9750a0
+game-files.js	349	181	killed	cm4-missing#9750a0
+game-files.js	350	183	killed	cm4-missing#9750a0
+game-files.js	351	183	killed	cm4-missing#9750a0
+game-files.js	352	183	killed	cm4-missing#9750a0
+game-files.js	353	183	killed	cm4-missing#9750a0
+game-files.js	354	183	killed	cm4-missing#9750a0
+game-files.js	355	183	killed	cases#97fc00
+game-files.js	356	183	killed	cases#97fc00
+game-files.js	357	183	killed	cases#97fc00
+game-files.js	358	183	killed	cases#97fc00
+game-files.js	359	183	killed	cases#97fc00
+game-files.js	360	184	killed	cm4-missing#9750a0
+game-files.js	361	184	killed	cm4-missing#9750a0
+game-files.js	362	184	killed	cm4-missing#9750a0
+game-files.js	363	192	killed	cases#9776f0
+game-files.js	364	192	killed	cases#9776f0
+game-files.js	365	192	killed	cases#9776f0
+game-files.js	366	192	killed	cases#9776f0
+game-files.js	367	192	killed	cases#9776f0
+game-files.js	368	192	killed	cases#9776f0
+game-files.js	369	193	killed	cases#9776f0
+game-files.js	370	193	killed	cm4-missing#9750a0
+game-files.js	371	193	killed	cm4-missing#9750a0
+game-files.js	372	193	killed	cases#9776f0
+game-files.js	373	194	killed	cases#9776f0
+game-files.js	374	194	killed	cases#9776f0
+game-files.js	375	194	killed	cases#9776f0
+game-files.js	376	196	killed	cases#9776f0
+game-files.js	377	196	killed	cases#9776f0
+game-files.js	378	196	killed	cases#9776f0
+game-files.js	379	197	killed	cases#9776f0
+game-files.js	380	197	killed	cases#9776f0
+game-files.js	381	197	killed	cases#9776f0
+game-files.js	382	199	killed	cm4-missing#9750a0
+game-files.js	383	199	killed	cases#9776f0
+game-files.js	384	199	killed	cm4-missing#9750a0
+game-files.js	385	199	killed	cm4-missing#9750a0
+game-files.js	386	199	killed	cm4-missing#9750a0
+game-files.js	387	199	killed	cm4-missing#9750a0
+game-files.js	388	199	killed	cm4-missing#9750a0
+game-files.js	389	204	killed	cases#9750a0
+game-files.js	390	204	killed	cm4-missing#9750a0
+game-files.js	391	205	killed	cases#9777c0
+game-files.js	392	206	equivalent	equivalent: the extra byte is overwritten by the terminator
+game-files.js	393	206	killed	cases#9777c0
+game-files.js	394	206	killed	cases#9777c0
+game-files.js	395	206	killed	cases#9777c0
+game-files.js	396	206	killed	cases#9777c0
+game-files.js	397	206	killed	cases#9777c0
+game-files.js	398	206	killed	cases#9777c0
+game-files.js	399	206	killed	cases#9777c0
+game-files.js	400	206	killed	cases#9777c0
+game-files.js	401	208	killed	cm4-missing#9750a0
+game-files.js	402	208	killed	cm4-missing#9750a0
+game-files.js	403	208	killed	cm4-missing#9750a0
+game-files.js	404	208	killed	cm4-missing#9750a0
+game-files.js	405	208	killed	cm4-missing#9750a0
+game-files.js	406	208	killed	cm4-missing#9750a0
+game-files.js	407	208	killed	cm4-missing#9750a0
+game-files.js	408	208	killed	cm4-missing#9750a0
+game-files.js	409	208	killed	cm4-missing#9750a0
+game-files.js	410	208	killed	cm4-missing#9750a0
+game-files.js	411	208	killed	cm4-missing#9750a0
+game-files.js	412	210	killed	cm4-head#9750a0
+game-files.js	413	210	killed	cm4-missing#9750a0
+game-files.js	414	210	killed	cm4-missing#9750a0
+game-files.js	415	215	killed	cm4-missing#9750a0
+game-files.js	416	215	killed	cm4-missing#9750a0
+game-files.js	417	215	killed	cases#9890e0
+game-files.js	418	215	equivalent	equivalent: +0 is written again at the end
+game-files.js	419	215	killed	cm4-missing#9750a0
+game-files.js	420	215	killed	cm4-missing#9750a0
+game-files.js	421	215	killed	cm4-missing#9750a0
+game-files.js	422	215	killed	cm4-missing#9750a0
+game-files.js	423	215	killed	cases#9890e0
+game-files.js	424	215	killed	cases#9890e0
+game-files.js	425	215	equivalent	equivalent: as 418
+game-files.js	426	215	killed	cm4-missing#9750a0
+game-files.js	427	215	killed	cm4-missing#9750a0
+game-files.js	428	215	killed	cm4-missing#9750a0
+game-files.js	429	215	killed	cm4-missing#9750a0
+game-files.js	430	215	killed	cases#9890e0
+game-files.js	431	215	killed	cases#9890e0
+game-files.js	432	216	killed	cases#9890e0
+game-files.js	433	216	killed	cm4-missing#9750a0
+game-files.js	434	217	killed	cm4-missing#9750a0
+game-files.js	435	217	killed	cm4-missing#9750a0
+game-files.js	436	217	killed	cm4-missing#9750a0
+game-files.js	437	217	killed	cm4-missing#9750a0
+game-files.js	438	217	killed	cm4-missing#9750a0
+game-files.js	439	219	equivalent	equivalent: n = 0xff gives 0xff both ways
+game-files.js	440	219	killed	cm4-missing#9750a0
+game-files.js	441	219	killed	cases#9890e0
+game-files.js	442	219	killed	cases#9890e0
+game-files.js	443	219	killed	cm4-missing#9750a0
+game-files.js	444	219	equivalent	equivalent: as 439
+game-files.js	445	219	killed	cases#9890e0
+game-files.js	446	219	killed	cm4-missing#9750a0
+game-files.js	447	220	killed	cm4-missing#9750a0
+game-files.js	448	220	killed	cm4-missing#9750a0
+game-files.js	449	220	killed	cm4-missing#9750a0
+game-files.js	450	227	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	451	227	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-files.js	452	230	killed	cm4-missing#9750a0
+game-files.js	453	230	killed	cm4-missing#9750a0
+game-files.js	454	230	killed	cm4-head#9750a0
+game-files.js	455	230	killed	cm4-missing#9750a0
+game-files.js	456	230	killed	cm4-head#9750a0
+game-files.js	457	230	killed	cm4-missing#9750a0
+game-files.js	458	230	killed	cm4-head#9750a0
+game-files.js	459	231	killed	cm4-head#9750a0
+game-files.js	460	231	killed	cm4-head#9750a0
+game-files.js	461	231	killed	cm4-head#9750a0
+game-files.js	462	232	killed	cm4-missing#9750a0
+game-files.js	463	232	killed	cm4-missing#9750a0
+game-files.js	464	232	killed	cm4-missing#9750a0
+game-files.js	465	242	killed	cm4-empty#981560
+game-files.js	466	242	killed	cm4-empty#981560
+game-files.js	467	242	killed	cm4-empty#981560
+game-files.js	468	243	killed	cases#981560
+game-files.js	469	243	killed	cases#981560
+game-files.js	470	243	killed	cases#981560
+game-files.js	471	243	killed	cases#981560
+game-files.js	472	243	killed	cases#981560
+game-files.js	473	244	killed	cases#981560
+game-files.js	474	244	killed	cm4-empty#981560
+game-files.js	475	245	killed	cases#981560
+game-files.js	476	245	killed	cases#981560
+game-files.js	477	245	killed	cm4-empty#981560
+game-files.js	478	245	killed	cases#981560
+game-files.js	479	245	killed	cases#981560
+game-files.js	480	245	killed	cases#981560
+game-files.js	481	245	killed	cases#981560
+game-files.js	482	245	killed	cases#981560
+game-files.js	483	245	killed	cases#981560
+game-files.js	484	245	killed	cases#981560
+game-files.js	485	245	killed	cases#981560
+game-files.js	486	245	killed	cases#981560
+game-files.js	487	245	killed	cases#981560
+game-files.js	488	245	killed	cases#981560
+game-files.js	489	245	killed	cases#981560
+game-files.js	490	245	killed	cases#981560
+game-files.js	491	245	killed	cases#981560
+game-files.js	492	245	killed	cases#981560
+game-files.js	493	245	killed	cases#981560
+game-files.js	494	245	killed	cases#981560
+game-files.js	495	246	killed	cases#981560
+game-files.js	496	246	killed	cm4-empty#981560
+game-files.js	497	246	killed	cases#981560
+game-files.js	498	246	killed	cm4-empty#981560
+game-files.js	499	246	killed	cases#981560
+game-files.js	500	246	killed	cm4-empty#981560
+game-files.js	501	247	killed	cases#981560
+game-files.js	502	247	killed	cases#981560
+game-files.js	503	247	killed	cases#981560
+game-files.js	504	248	killed	cases#981560
+game-files.js	505	248	killed	cases#981560
+game-files.js	506	248	killed	cases#981560
+game-files.js	507	248	killed	cases#981560
+game-files.js	508	248	killed	cases#981560
+game-files.js	509	248	killed	cases#981560
+game-files.js	510	248	killed	cases#981560
+game-files.js	511	248	killed	cases#981560
+game-files.js	512	248	equivalent	equivalent: the unit before the name is the vftable's high half (0x00ad), never a space
+game-files.js	513	248	killed	cases#981560
+game-files.js	514	248	killed	cases#981560
+game-files.js	515	249	killed	cases#981560
+game-files.js	516	249	killed	cases#981560
+game-files.js	517	249	killed	cases#981560
+game-files.js	518	249	killed	cases#981560
+game-files.js	519	249	killed	cases#981560
+game-files.js	520	249	killed	cases#981560
+game-files.js	521	250	killed	cases#981560
+game-files.js	522	250	killed	cases#981560
+game-files.js	523	250	killed	cases#981560
+game-files.js	524	264	killed	cm4-empty#401090
+game-files.js	525	264	killed	cm4-empty#401090
+game-files.js	526	264	killed	cm4-empty#401090
+game-files.js	527	265	killed	cm4-empty#401090
+game-files.js	528	265	killed	cm4-empty#401090
+game-files.js	529	266	killed	cases#401090
+game-files.js	530	266	killed	cm4-empty#401090
+game-files.js	531	266	killed	cases#401090
+game-files.js	532	267	killed	cases#401090
+game-files.js	533	267	killed	cases#401090
+game-files.js	534	267	killed	cases#401090
+game-files.js	535	268	killed	cases#401090
+game-files.js	536	269	killed	cm4-empty#401090
+game-files.js	537	269	killed	cases#401090
+game-files.js	538	269	killed	cm4-empty#401090
+game-files.js	539	269	killed	cm4-empty#401090
+game-files.js	540	269	killed	cm4-empty#401090
+game-files.js	541	269	killed	cm4-empty#401090
+game-files.js	542	269	killed	cases#401090
+game-files.js	543	269	killed	cases#401090
+game-files.js	544	269	killed	cases#401090
+game-files.js	545	269	killed	cm4-empty#401090
+game-files.js	546	269	killed	cm4-empty#401090
+game-files.js	547	269	killed	cm4-empty#401090
+game-files.js	548	269	killed	cases#401090
+game-files.js	549	269	killed	cases#401090
+game-files.js	550	269	killed	cases#401090
+game-files.js	551	269	killed	cm4-empty#401090
+game-files.js	552	269	killed	cm4-empty#401090
+game-files.js	553	269	killed	cases#401090
+game-files.js	554	270	killed	cm4-empty#401090
+game-files.js	555	271	killed	cases#401090
+game-files.js	556	271	killed	cm4-empty#401090
+game-files.js	557	271	killed	cm4-empty#401090
+game-files.js	558	274	killed	cm4-empty#401090
+game-files.js	559	274	killed	cases#401090
+game-files.js	560	274	killed	cases#401090
+game-files.js	561	274	killed	cm4-empty#401090
+game-files.js	562	274	killed	cases#401090
+game-files.js	563	274	killed	cm4-empty#401090
+game-files.js	564	278	killed	cm4-cut-ftype#4025f0
+game-files.js	565	278	killed	cm4-cut-ftype#4025f0
+game-files.js	566	278	killed	cm4-cut-ftype#4025f0
+game-files.js	567	278	killed	cm4-cut-len0#4025f0
+game-files.js	568	278	killed	cm4-cut-ftype#4025f0
+game-files.js	569	278	killed	cm4-cut-ftype#4025f0
+game-files.js	570	278	killed	cm4-cut-len0#4025f0
+game-files.js	571	279	killed	cm4-cut-fold#981750
+game-files.js	572	279	killed	cm4-cut-fold#981750
+game-files.js	573	279	killed	cm4-cut-fold#981750
+game-files.js	574	279	killed	cm4-cut-name#981750
+game-files.js	575	279	killed	cm4-cut-fold#981750
+game-files.js	576	279	killed	cm4-cut-fold#981750
+game-files.js	577	279	killed	cm4-cut-name#981750
+game-files.js	578	282	killed	cm4-empty#980170
+game-files.js	579	282	killed	cm4-empty#980170
+game-files.js	580	283	killed	cm4-empty#81afc0
+game-files.js	581	283	killed	cm4-empty#81afc0
+game-files.js	582	284	killed	cm4-empty#980170
+game-files.js	583	284	killed	cm4-empty#980170
+game-files.js	584	285	killed	cm4-empty#97f700
+game-files.js	585	285	killed	cm4-empty#97f700
+game-files.js	586	286	killed	cm4-cut-name#97f9e0
+game-files.js	587	286	killed	cm4-cut-name#97f9e0
+game-files.js	588	287	killed	cm4-cut-name#97f9e0
+game-files.js	589	287	killed	cm4-cut-name#97f9e0
+game-files.js	590	288	killed	cm4-cut-name#97f5d0
+game-files.js	591	288	killed	cm4-cut-name#97f5d0
+game-files.js	592	289	killed	cases#97f610
+game-files.js	593	289	killed	cases#97f610
+game-files.js	594	290	killed	cm4-cut-name#97f690
+game-files.js	595	290	killed	cm4-cut-name#97f690
+game-files.js	596	291	killed	cm4-cut-name#97f5b0
+game-files.js	597	291	killed	cm4-cut-name#97f5b0
+game-files.js	598	292	killed	cases#97f8c0
+game-files.js	599	292	killed	cases#97f8c0
+game-files.js	600	293	killed	cm4-cut-name#97f9e0
+game-files.js	601	293	killed	cm4-cut-name#97f9e0
+game-files.js	602	294	killed	cm4-missing#9750a0
+game-files.js	603	294	killed	cm4-missing#9750a0
+game-files.js	604	295	killed	cm4-missing#9750a0
+game-files.js	605	295	killed	cm4-missing#9750a0
+game-files.js	606	296	killed	cm4-missing#9750a0
+game-files.js	607	296	killed	cm4-missing#9750a0
+game-files.js	608	297	killed	cm4-missing#9750a0
+game-files.js	609	297	killed	cm4-missing#9750a0
+game-files.js	610	298	killed	cm4-missing#9750a0
+game-files.js	611	298	killed	cm4-missing#9750a0
+game-files.js	612	299	killed	cm4-missing#9750a0
+game-files.js	613	299	killed	cm4-missing#9750a0
+game-files.js	614	300	killed	cm4-empty#981560
+game-files.js	615	300	killed	cm4-empty#981560
+game-files.js	616	301	killed	cm4-empty#981770
+game-files.js	617	301	killed	cm4-empty#981770
+game-files.js	618	302	killed	cm4-empty#401090
+game-files.js	619	302	killed	cm4-empty#401090
+game-files.js	620	303	killed	cm4-cut-ftype#4025f0
+game-files.js	621	303	killed	cm4-cut-ftype#4025f0
+game-files.js	622	304	killed	cm4-cut-fold#981750
+game-files.js	623	304	killed	cm4-cut-fold#981750
+game-rt.js	0	25	killed	(throws) Runtime is not a constructor
+game-rt.js	1	25	killed	(throws) Runtime is not a constructor
+game-rt.js	2	25	equivalent	equivalent: module loader test, true in node either way; the browser path is tested by loading the modules as scripts
+game-rt.js	3	30	equivalent	equivalent: every value it is applied to (addresses, counts) is below 2^31
+game-rt.js	4	30	killed	cm4-missing#99b350
+game-rt.js	5	30	killed	cm4-missing#99b350
+game-rt.js	6	37	killed	cm4-missing#99b350
+game-rt.js	7	37	equivalent	equivalent: the default stack pointer is never used (every runtime is given one)
+game-rt.js	8	37	equivalent	equivalent: as 7
+game-rt.js	9	37	equivalent	equivalent: as 7
+game-rt.js	10	37	equivalent	equivalent: as 7
+game-rt.js	11	46	equivalent	equivalent: text of an error message
+game-rt.js	12	46	equivalent	equivalent: text of an error message
+game-rt.js	13	46	equivalent	equivalent: text of an error message
+game-rt.js	14	46	equivalent	equivalent: text of an error message
+game-rt.js	15	46	equivalent	equivalent: text of an error message
+game-rt.js	16	46	equivalent	equivalent: text of an error message
+game-rt.js	17	46	equivalent	equivalent: text of an error message
+game-rt.js	18	46	equivalent	equivalent: text of an error message
+game-rt.js	19	46	killed	cm4-missing#401110
+game-rt.js	20	53	killed	cm4-empty#974210
+game-rt.js	21	60	killed	cm4-missing#99b350
+game-rt.js	22	60	killed	cm4-missing#99b350
+game-rt.js	23	60	equivalent	equivalent: alignment of the port's own frames
+game-rt.js	24	60	equivalent	equivalent: as 23
+game-rt.js	25	61	equivalent	equivalent: stack limit guard, never reached
+game-rt.js	26	61	equivalent	equivalent: as 25
+game-rt.js	27	61	equivalent	equivalent: as 25
+game-rt.js	28	61	equivalent	equivalent: as 25
+game-rt.js	29	62	equivalent	equivalent: the 0xcd fill is a test aid for the port's frames
+game-rt.js	30	62	equivalent	equivalent: as 29
+game-rt.js	31	62	killed	cases#974400
+game-rt.js	32	62	equivalent	equivalent: as 29
+game-rt.js	33	62	equivalent	equivalent: as 29 (any nonzero fill)
+game-rt.js	34	62	equivalent	equivalent: as 29
+game-rt.js	35	62	killed	cases#974400
+game-rt.js	36	62	equivalent	equivalent: as 29
+game-rt.js	37	74	killed	cases#97f690
+game-rt.js	38	74	killed	cm4-missing#9750a0
+game-rt.js	39	75	killed	cm4-missing#9750a0
+game-rt.js	40	75	killed	cm4-missing#9750a0
+game-rt.js	41	75	killed	cm4-missing#9750a0
+game-rt.js	42	75	killed	cm4-missing#9750a0
+game-rt.js	43	75	killed	cm4-missing#9750a0
+game-rt.js	44	80	killed	cm4-empty#980170
+game-rt.js	45	80	killed	cm4-empty#980170
+game-rt.js	46	80	killed	cm4-empty#980170
+game-rt.js	47	81	killed	cm4-empty#980170
+game-rt.js	48	81	killed	cm4-empty#980170
+game-rt.js	49	81	killed	cm4-empty#980170
+game-rt.js	50	81	killed	cm4-empty#980170
+game-rt.js	51	82	killed	cm4-empty#980170
+game-rt.js	52	82	killed	cm4-empty#980170
+game-rt.js	53	82	killed	cm4-empty#980170
+game-rt.js	54	82	killed	cm4-empty#980170
+game-rt.js	55	83	killed	cm4-empty#980170
+game-rt.js	56	83	killed	cm4-empty#980170
+game-rt.js	57	87	killed	cm4-cut-name#97f690
+game-rt.js	58	87	killed	cm4-cut-name#97f690
+game-rt.js	59	87	killed	cm4-cut-name#97f690
+game-rt.js	60	87	killed	cm4-cut-name#97f690
+game-rt.js	61	90	killed	cases#9750a0
+game-rt.js	62	90	killed	cases#9750a0
+game-rt.js	63	91	equivalent	equivalent: the only caller (009750a0) copies a FILE_TYPE of at most 4 units and a 0, so the copy loop stops before n
+game-rt.js	64	91	killed	cm4-head#9750a0
+game-rt.js	65	92	killed	cm4-head#9750a0
+game-rt.js	66	92	killed	cm4-head#9750a0
+game-rt.js	67	92	killed	cm4-head#9750a0
+game-rt.js	68	92	killed	cm4-head#9750a0
+game-rt.js	69	93	killed	cm4-head#9750a0
+game-rt.js	70	93	killed	cases2#9750a0
+game-rt.js	71	94	killed	cm4-head#9750a0
+game-rt.js	72	94	killed	cm4-head#9750a0
+game-rt.js	73	94	killed	cm4-head#9750a0
+game-rt.js	74	94	killed	cm4-head#9750a0
+game-rt.js	75	96	killed	cases#9750a0
+game-rt.js	76	96	killed	cases#9750a0
+game-rt.js	77	96	killed	cases#9750a0
+game-rt.js	78	96	killed	cases#9750a0
+game-rt.js	79	96	killed	cases#9750a0
+game-rt.js	80	96	killed	cases#9750a0
+game-rt.js	81	96	killed	cases#9750a0
+game-rt.js	82	96	killed	cases#9750a0
+game-rt.js	83	101	killed	cm4-empty#9750a0
+game-rt.js	84	101	killed	cases2#9750a0
+game-rt.js	85	101	killed	cm4-empty#9750a0
+game-rt.js	86	101	killed	cm4-empty#9750a0
+game-rt.js	87	102	killed	cm4-empty#9750a0
+game-rt.js	88	102	killed	cm4-empty#9750a0
+game-rt.js	89	102	killed	cm4-empty#9750a0
+game-rt.js	90	102	killed	cm4-empty#9750a0
+game-rt.js	91	102	killed	cm4-empty#9750a0
+game-rt.js	92	102	killed	cm4-empty#9750a0
+game-rt.js	93	102	killed	cm4-empty#9750a0
+game-rt.js	94	102	killed	cm4-empty#9750a0
+game-rt.js	95	103	equivalent	equivalent: callers only test the result for 0
+game-rt.js	96	103	killed	cm4-empty#9750a0
+game-rt.js	97	103	equivalent	equivalent: as 95
+game-rt.js	98	103	equivalent	equivalent: as 95
+game-rt.js	99	103	equivalent	equivalent: as 95
+game-rt.js	100	103	killed	cm4-order1#9750a0
+game-rt.js	101	104	killed	cases#9750a0
+game-rt.js	102	104	killed	cases#9750a0
+game-rt.js	103	104	killed	cases2#9750a0
+game-rt.js	104	104	killed	cases#9750a0
+game-rt.js	105	106	killed	cm4-empty#9750a0
+game-rt.js	106	106	killed	cm4-empty#9750a0
+game-rt.js	107	106	killed	cm4-empty#9750a0
+game-rt.js	108	110	killed	cm4-empty#981560
+game-rt.js	109	110	killed	cm4-empty#981560
+game-rt.js	110	111	killed	cm4-empty#401090
+game-rt.js	111	111	killed	cm4-empty#401090
+game-rt.js	112	115	killed	cases#401090
+game-rt.js	113	115	killed	cases#401090
+game-rt.js	114	115	killed	cm4-empty#401090
+game-rt.js	115	115	killed	cases#401090
+game-rt.js	116	115	killed	cases#401090
+game-rt.js	117	115	killed	cases#401090
+game-rt.js	118	115	killed	cases#401090
+game-rt.js	119	115	killed	cases#401090
+game-rt.js	120	115	killed	cases#401090
+game-rt.js	121	115	killed	cases#401090
+game-rt.js	122	116	killed	cases#981670
+game-rt.js	123	116	killed	cases#981670
+game-rt.js	124	116	killed	cases#981670
+game-rt.js	125	116	killed	cases#981670
+game-rt.js	126	116	killed	cases#981670
+game-rt.js	127	116	killed	cases#981670
+game-rt.js	128	116	killed	cases#981670
+game-rt.js	129	116	killed	cases#981670
+game-rt.js	130	116	killed	cases#981670
+game-rt.js	131	116	killed	cases#981670
+game-rt.js	132	116	killed	cases#981670
+game-rt.js	133	116	killed	cases#981670
+game-rt.js	134	123	killed	cm4-missing#9750a0
+game-rt.js	135	123	killed	cm4-missing#9750a0
+game-rt.js	136	124	killed	cm4-missing#9750a0
+game-rt.js	137	124	killed	cm4-missing#9750a0
+game-rt.js	138	124	killed	cm4-missing#9750a0
+game-rt.js	139	124	killed	cm4-missing#9750a0
+game-rt.js	140	126	killed	cm4-missing#9750a0
+game-rt.js	141	126	equivalent	equivalent: the only format (0xc46390) has no literal characters
+game-rt.js	142	126	equivalent	equivalent: as 141
+game-rt.js	143	127	killed	cm4-missing#9750a0
+game-rt.js	144	127	killed	cm4-missing#9750a0
+game-rt.js	145	127	killed	cm4-missing#9750a0
+game-rt.js	146	127	killed	cm4-missing#9750a0
+game-rt.js	147	127	killed	cm4-missing#9750a0
+game-rt.js	148	127	killed	cm4-missing#9750a0
+game-rt.js	149	128	killed	cm4-missing#9750a0
+game-rt.js	150	129	killed	cm4-missing#9750a0
+game-rt.js	151	129	killed	cm4-missing#9750a0
+game-rt.js	152	129	killed	cm4-missing#9750a0
+game-rt.js	153	129	equivalent	equivalent for the two %hs arguments used (0xab6849, 0xc45c80): the byte before them is 0
+game-rt.js	154	129	equivalent	equivalent: as 11
+game-rt.js	155	129	killed	cm4-missing#9750a0
+game-rt.js	156	129	equivalent	equivalent: the %hs arguments are at most one character
+game-rt.js	157	129	killed	cm4-missing#9750a0
+game-rt.js	158	129	killed	killed: endless output array, crash confirmed in fresh processes
+game-rt.js	159	130	killed	cm4-missing#9750a0
+game-rt.js	160	130	killed	cm4-missing#9750a0
+game-rt.js	161	132	killed	cm4-missing#9750a0
+game-rt.js	162	132	killed	cm4-missing#9750a0
+game-rt.js	163	132	killed	cm4-missing#9750a0
+game-rt.js	164	132	killed	cm4-missing#9750a0
+game-rt.js	165	133	killed	cm4-missing#9750a0
+game-rt.js	166	133	killed	cm4-missing#9750a0
+game-rt.js	167	133	killed	cm4-missing#9750a0
+game-rt.js	168	133	killed	cm4-missing#9750a0
+game-rt.js	169	133	killed	cm4-missing#9750a0
+game-rt.js	170	133	killed	cm4-missing#9750a0
+game-stream.js	0	23	killed	(throws) Cannot destructure property 'Unported' of '(intermediate value)(intermediate val
+game-stream.js	1	23	killed	(throws) Cannot destructure property 'Unported' of '(intermediate value)(intermediate val
+game-stream.js	2	23	equivalent	equivalent: module loader test, true in node either way; the browser path is tested by loading the modules as scripts
+game-stream.js	3	26	killed	cm4-missing#401110
+game-stream.js	4	26	killed	cm4-empty#401170
+game-stream.js	5	26	killed	cm4-missing#401110
+game-stream.js	6	26	killed	cm4-empty#401170
+game-stream.js	7	28	killed	cases#9748e0
+game-stream.js	8	28	killed	cases#9748e0
+game-stream.js	9	28	killed	cases#9748e0
+game-stream.js	10	28	killed	cases#9748e0
+game-stream.js	11	28	killed	cm4-cut-len0#9748e0
+game-stream.js	12	28	killed	cases#9748e0
+game-stream.js	13	28	killed	cases#9748e0
+game-stream.js	14	28	killed	cases#9748e0
+game-stream.js	15	28	killed	cases#9748e0
+game-stream.js	16	28	killed	cases#9748e0
+game-stream.js	17	28	killed	cm4-cut-len0#9748e0
+game-stream.js	18	28	killed	cases#9748e0
+game-stream.js	19	29	killed	cases#9750a0
+game-stream.js	20	29	killed	cases#9750a0
+game-stream.js	21	29	killed	cases#9750a0
+game-stream.js	22	29	killed	cm4-missing#9750a0
+game-stream.js	23	29	killed	cases#9750a0
+game-stream.js	24	29	killed	cases#9750a0
+game-stream.js	25	29	killed	cases#9750a0
+game-stream.js	26	29	killed	cases#9750a0
+game-stream.js	27	29	killed	cases#9750a0
+game-stream.js	28	29	killed	cm4-missing#9750a0
+game-stream.js	29	29	killed	cases#9750a0
+game-stream.js	30	29	killed	cases#9750a0
+game-stream.js	31	30	killed	cases#9750a0
+game-stream.js	32	30	killed	cases#9750a0
+game-stream.js	33	31	killed	cases#9750a0
+game-stream.js	34	31	killed	cases#9750a0
+game-stream.js	35	32	killed	cm4-empty#401110
+game-stream.js	36	32	killed	cm4-cut-type#974210
+game-stream.js	37	32	killed	cm4-missing#975020
+game-stream.js	38	32	killed	cm4-head#9750a0
+game-stream.js	39	32	killed	cm4-empty#401110
+game-stream.js	40	32	killed	cm4-empty#401110
+game-stream.js	41	32	killed	cm4-cut-type#974210
+game-stream.js	42	32	killed	cm4-head#9750a0
+game-stream.js	43	34	equivalent	equivalent: every value it is applied to (addresses, counts) is below 2^31
+game-stream.js	44	34	killed	cm4-missing#9750a0
+game-stream.js	45	34	killed	cm4-head#9750a0
+game-stream.js	46	35	killed	cm4-empty#974210
+game-stream.js	47	35	killed	cm4-head#975020
+game-stream.js	48	35	killed	cm4-empty#974210
+game-stream.js	49	40	killed	cm4-missing#401110
+game-stream.js	50	40	killed	cm4-empty#401110
+game-stream.js	51	40	killed	cm4-empty#401110
+game-stream.js	52	40	killed	cm4-missing#401110
+game-stream.js	53	40	killed	cm4-missing#401110
+game-stream.js	54	40	killed	cm4-empty#401110
+game-stream.js	55	40	killed	cm4-missing#401110
+game-stream.js	56	40	killed	cm4-missing#401110
+game-stream.js	57	40	killed	cases#401110
+game-stream.js	58	40	killed	cm4-missing#401110
+game-stream.js	59	40	killed	cm4-empty#401110
+game-stream.js	60	40	killed	cm4-missing#401110
+game-stream.js	61	40	killed	cm4-missing#401110
+game-stream.js	62	41	killed	cm4-missing#401110
+game-stream.js	63	41	killed	cm4-cut-len0#99b4f0
+game-stream.js	64	41	killed	cm4-empty#401110
+game-stream.js	65	41	killed	cm4-missing#401110
+game-stream.js	66	41	killed	cm4-missing#401110
+game-stream.js	67	41	killed	cm4-cut-len0#99b4f0
+game-stream.js	68	41	killed	cm4-missing#401110
+game-stream.js	69	41	killed	cm4-empty#401110
+game-stream.js	70	41	killed	cm4-missing#401110
+game-stream.js	71	41	killed	cm4-missing#401110
+game-stream.js	72	41	killed	cm4-missing#401110
+game-stream.js	73	41	killed	cm4-cut-len0#99b4f0
+game-stream.js	74	41	killed	cm4-missing#401110
+game-stream.js	75	41	killed	cm4-empty#401110
+game-stream.js	76	41	killed	cm4-missing#401110
+game-stream.js	77	42	killed	cm4-head#99b730
+game-stream.js	78	42	killed	cases#401110
+game-stream.js	79	42	killed	cm4-missing#401110
+game-stream.js	80	42	killed	cm4-missing#401110
+game-stream.js	81	42	killed	cm4-missing#401110
+game-stream.js	82	42	killed	cm4-missing#401110
+game-stream.js	83	43	killed	cm4-empty#401110
+game-stream.js	84	43	killed	cm4-missing#401110
+game-stream.js	85	43	killed	cm4-missing#401110
+game-stream.js	86	43	killed	cm4-empty#401110
+game-stream.js	87	43	killed	cm4-empty#401110
+game-stream.js	88	43	killed	cm4-missing#401110
+game-stream.js	89	43	killed	cm4-missing#401110
+game-stream.js	90	43	killed	cm4-empty#401110
+game-stream.js	91	43	equivalent	equivalent: the last dword write still covers bytes 1020..1023
+game-stream.js	92	43	killed	cm4-empty#401110
+game-stream.js	93	43	killed	cm4-missing#401110
+game-stream.js	94	44	killed	cm4-missing#401110
+game-stream.js	95	44	killed	cm4-missing#401110
+game-stream.js	96	44	killed	cm4-missing#401110
+game-stream.js	97	44	killed	cm4-missing#401110
+game-stream.js	98	44	killed	cm4-missing#401110
+game-stream.js	99	45	killed	cm4-missing#401110
+game-stream.js	100	45	killed	cm4-missing#401110
+game-stream.js	101	45	killed	cm4-missing#401110
+game-stream.js	102	45	killed	cm4-missing#401110
+game-stream.js	103	45	killed	cm4-missing#401110
+game-stream.js	104	51	killed	cm4-missing#401110
+game-stream.js	105	51	killed	cm4-missing#401110
+game-stream.js	106	51	killed	cm4-missing#401110
+game-stream.js	107	51	killed	cm4-missing#401110
+game-stream.js	108	51	killed	cm4-missing#401110
+game-stream.js	109	53	killed	cm4-empty#401110
+game-stream.js	110	53	killed	cm4-empty#401110
+game-stream.js	111	53	killed	cm4-missing#401110
+game-stream.js	112	53	killed	cm4-empty#401110
+game-stream.js	113	53	killed	cm4-missing#401110
+game-stream.js	114	54	killed	cm4-empty#401110
+game-stream.js	115	54	killed	cm4-empty#401110
+game-stream.js	116	54	killed	cm4-missing#401110
+game-stream.js	117	54	killed	cm4-empty#401110
+game-stream.js	118	54	killed	cm4-missing#401110
+game-stream.js	119	67	killed	cm4-empty#4011c0
+game-stream.js	120	67	killed	cm4-empty#4011c0
+game-stream.js	121	67	killed	cm4-empty#4011c0
+game-stream.js	122	73	killed	cm4-foldfile#975020
+game-stream.js	123	74	killed	cm4-foldfile#975020
+game-stream.js	124	74	killed	cases#975020
+game-stream.js	125	74	killed	cm4-foldfile#975020
+game-stream.js	126	74	equivalent	equivalent: fwrite of a zero length changes nothing; both then clear POS/LEN
+game-stream.js	127	74	killed	cases#975020
+game-stream.js	128	74	equivalent	equivalent: as 126
+game-stream.js	129	74	killed	cm4-foldfile#975020
+game-stream.js	130	74	equivalent	equivalent: as 126
+game-stream.js	131	75	killed	cases#975020
+game-stream.js	132	75	killed	cases#975020
+game-stream.js	133	75	killed	cases#975020
+game-stream.js	134	75	killed	cases#975020
+game-stream.js	135	75	killed	cases#975020
+game-stream.js	136	75	killed	cases#975020
+game-stream.js	137	75	killed	cases#975020
+game-stream.js	138	76	killed	cases#975020
+game-stream.js	139	76	killed	cases#975020
+game-stream.js	140	76	killed	cases#975020
+game-stream.js	141	76	killed	cases#975020
+game-stream.js	142	76	killed	cases#975020
+game-stream.js	143	76	killed	cases#975020
+game-stream.js	144	79	killed	cm4-foldfile#975020
+game-stream.js	145	79	killed	cm4-foldfile#975020
+game-stream.js	146	79	killed	cm4-foldfile#975020
+game-stream.js	147	80	killed	cm4-foldfile#975020
+game-stream.js	148	80	killed	cm4-head#99b730
+game-stream.js	149	81	killed	cm4-head#975020
+game-stream.js	150	81	killed	cm4-foldfile#975020
+game-stream.js	151	81	killed	cm4#975020
+game-stream.js	152	81	killed	cm4-foldfile#975020
+game-stream.js	153	81	killed	cases2#975020
+game-stream.js	154	81	killed	cm4-foldfile#975020
+game-stream.js	155	81	killed	cm4-foldfile#975020
+game-stream.js	156	81	killed	cm4-head#975020
+game-stream.js	157	81	killed	cm4-foldfile#975020
+game-stream.js	158	81	killed	cm4-foldfile#975020
+game-stream.js	159	83	killed	cm4-foldfile#975020
+game-stream.js	160	83	killed	cm4-foldfile#975020
+game-stream.js	161	83	killed	cm4-missing#975020
+game-stream.js	162	83	killed	cm4-missing#975020
+game-stream.js	163	83	killed	cm4-missing#975020
+game-stream.js	164	83	killed	cm4-missing#975020
+game-stream.js	165	89	killed	cases#975390
+game-stream.js	166	89	killed	cases#975390
+game-stream.js	167	89	killed	cases#975390
+game-stream.js	168	89	killed	cases#975390
+game-stream.js	169	90	killed	cases#975390
+game-stream.js	170	90	killed	cases#975390
+game-stream.js	171	90	killed	cases#975390
+game-stream.js	172	91	killed	cm4-cut-len0#401170
+game-stream.js	173	91	killed	cm4-cut-len0#401170
+game-stream.js	174	91	killed	cm4-cut-len0#401170
+game-stream.js	175	92	killed	cases2#975390
+game-stream.js	176	92	killed	cases2#975390
+game-stream.js	177	92	killed	cases#975390
+game-stream.js	178	92	killed	cases2#975390
+game-stream.js	179	92	killed	cases2#975390
+game-stream.js	180	92	killed	cases#975390
+game-stream.js	181	92	killed	cases2#975390
+game-stream.js	182	92	killed	cases2#975390
+game-stream.js	183	92	killed	cases2#975390
+game-stream.js	184	92	killed	cases2#975390
+game-stream.js	185	92	killed	cases2#975390
+game-stream.js	186	92	killed	cases2#975390
+game-stream.js	187	92	killed	cases2#975390
+game-stream.js	188	93	killed	cases#975390
+game-stream.js	189	93	killed	cases#975390
+game-stream.js	190	94	killed	cases#975390
+game-stream.js	191	94	killed	cases2#975390
+game-stream.js	192	94	killed	cases#975390
+game-stream.js	193	97	killed	cases#975390
+game-stream.js	194	97	killed	cases#975390
+game-stream.js	195	97	killed	cases#975390
+game-stream.js	196	100	killed	cases#975390
+game-stream.js	197	100	killed	cases#975390
+game-stream.js	198	100	equivalent	equivalent: +0x11 is cleared again by the reset part of close
+game-stream.js	199	100	equivalent	equivalent: as 198
+game-stream.js	200	100	equivalent	equivalent: as 198
+game-stream.js	201	102	killed	cm4-empty#975390
+game-stream.js	202	102	killed	cm4-empty#975390
+game-stream.js	203	102	killed	cm4-empty#975390
+game-stream.js	204	104	killed	cm4-empty#975390
+game-stream.js	205	104	killed	cases#975390
+game-stream.js	206	104	killed	cm4-head#975390
+game-stream.js	207	104	killed	cm4-empty#975390
+game-stream.js	208	104	killed	cm4-missing#975390
+game-stream.js	209	104	killed	cm4-empty#401170
+game-stream.js	210	104	killed	cm4-missing#975390
+game-stream.js	211	104	killed	cm4-missing#975390
+game-stream.js	212	104	killed	cm4-empty#975390
+game-stream.js	213	104	killed	cm4-missing#975390
+game-stream.js	214	104	killed	cases#975390
+game-stream.js	215	104	killed	cm4-missing#975390
+game-stream.js	216	104	killed	cm4-missing#975390
+game-stream.js	217	105	killed	cases#975390
+game-stream.js	218	105	killed	cases#975390
+game-stream.js	219	105	killed	cases#975390
+game-stream.js	220	105	killed	cases#975390
+game-stream.js	221	105	killed	cm4-missing#975390
+game-stream.js	222	105	equivalent	equivalent: +0x11 was cleared just before; +0x12 is never set
+game-stream.js	223	105	killed	cm4-missing#975390
+game-stream.js	224	105	killed	cm4-empty#401170
+game-stream.js	225	105	killed	cm4-missing#975390
+game-stream.js	226	105	killed	cases#975390
+game-stream.js	227	105	killed	cm4-missing#975390
+game-stream.js	228	105	equivalent	equivalent: as 222
+game-stream.js	229	105	killed	cm4-missing#975390
+game-stream.js	230	105	killed	cases#975390
+game-stream.js	231	105	killed	cm4-missing#975390
+game-stream.js	232	106	killed	cases#975390
+game-stream.js	233	106	killed	cases#975390
+game-stream.js	234	106	killed	cm4-missing#975390
+game-stream.js	235	106	killed	cm4-missing#975390
+game-stream.js	236	106	killed	cm4-missing#975390
+game-stream.js	237	106	killed	cm4-missing#975390
+game-stream.js	238	107	killed	cm4-empty#401170
+game-stream.js	239	107	killed	cm4-missing#975390
+game-stream.js	240	107	killed	cm4-missing#975390
+game-stream.js	241	107	killed	cm4-empty#401170
+game-stream.js	242	107	killed	cm4-empty#401170
+game-stream.js	243	107	killed	cm4-cut-fold#975390
+game-stream.js	244	107	killed	cm4-missing#975390
+game-stream.js	245	107	killed	cm4-empty#401170
+game-stream.js	246	107	equivalent	equivalent: as 91
+game-stream.js	247	107	killed	cm4-empty#401170
+game-stream.js	248	107	killed	cm4-missing#975390
+game-stream.js	249	108	killed	cases#975390
+game-stream.js	250	108	killed	cm4-missing#975390
+game-stream.js	251	108	killed	cm4-missing#975390
+game-stream.js	252	108	killed	cm4-missing#975390
+game-stream.js	253	108	killed	cm4-missing#975390
+game-stream.js	254	109	killed	cases#975390
+game-stream.js	255	109	killed	cm4-missing#975390
+game-stream.js	256	109	killed	cm4-missing#975390
+game-stream.js	257	109	killed	cm4-missing#975390
+game-stream.js	258	109	killed	cm4-missing#975390
+game-stream.js	259	116	killed	cm4-empty#974730
+game-stream.js	260	116	killed	cm4-empty#974730
+game-stream.js	261	116	killed	cm4-empty#974730
+game-stream.js	262	117	killed	cm4-empty#974730
+game-stream.js	263	117	killed	cases2#974730
+game-stream.js	264	117	killed	cases2#974730
+game-stream.js	265	117	killed	cases2#974730
+game-stream.js	266	117	killed	cases2#974730
+game-stream.js	267	117	killed	cases2#974730
+game-stream.js	268	118	killed	cases#974730
+game-stream.js	269	118	killed	cases#974730
+game-stream.js	270	118	killed	cm4-cut-name#974730
+game-stream.js	271	118	killed	cm4-cut-name#974730
+game-stream.js	272	118	killed	cm4-cut-name#974730
+game-stream.js	273	118	killed	cm4-cut-name#974730
+game-stream.js	274	119	killed	cm4-empty#974730
+game-stream.js	275	119	killed	cm4-empty#974730
+game-stream.js	276	119	killed	cm4-empty#974730
+game-stream.js	277	119	equivalent	equivalent under the FILE stand-in: its flags carry only the eof bit (msvcr71 would also have _IOREAD)
+game-stream.js	278	119	killed	cases#974730
+game-stream.js	279	119	killed	cm4-empty#974730
+game-stream.js	280	119	killed	cm4-empty#974730
+game-stream.js	281	119	killed	cases#974730
+game-stream.js	282	119	killed	cases#974730
+game-stream.js	283	119	killed	cm4-empty#974730
+game-stream.js	284	123	killed	cm4-cut-type#9741a0
+game-stream.js	285	123	killed	cm4-cut-fold#9741a0
+game-stream.js	286	123	killed	cm4-cut-type#9741a0
+game-stream.js	287	123	killed	cm4-cut-type#9741a0
+game-stream.js	288	127	killed	cm4-empty#974210
+game-stream.js	289	127	killed	cm4-cut-type#974210
+game-stream.js	290	127	killed	cm4-empty#974210
+game-stream.js	291	127	killed	cm4-cut-type#974210
+game-stream.js	292	128	killed	cm4-cut-type#974210
+game-stream.js	293	128	killed	cm4-cut-type#974210
+game-stream.js	294	128	killed	cm4-cut-type#974210
+game-stream.js	295	128	killed	cm4-cut-type#974210
+game-stream.js	296	128	killed	cm4-cut-type#974210
+game-stream.js	297	128	killed	cm4-cut-type#974210
+game-stream.js	298	130	killed	cases#974210
+game-stream.js	299	130	killed	cases#974210
+game-stream.js	300	130	killed	cases#974210
+game-stream.js	301	130	killed	cases#974210
+game-stream.js	302	130	killed	cases#974210
+game-stream.js	303	130	killed	cases#974210
+game-stream.js	304	130	killed	cases2#974210
+game-stream.js	305	130	killed	cases#974210
+game-stream.js	306	130	equivalent	equivalent: the bits sign extension adds are masked off
+game-stream.js	307	130	killed	cases2#974210
+game-stream.js	308	130	killed	cases2#974210
+game-stream.js	309	130	killed	cases2#974210
+game-stream.js	310	130	killed	cases2#974210
+game-stream.js	311	130	killed	cases#974210
+game-stream.js	312	130	killed	cases#974210
+game-stream.js	313	130	killed	cases2#974210
+game-stream.js	314	130	killed	cases#974210
+game-stream.js	315	130	killed	cases2#974210
+game-stream.js	316	130	killed	cases2#974210
+game-stream.js	317	130	killed	cases#974210
+game-stream.js	318	130	killed	cases#974210
+game-stream.js	319	130	killed	cases#974210
+game-stream.js	320	130	killed	cases2#974210
+game-stream.js	321	130	killed	cases#974210
+game-stream.js	322	138	killed	cm4-cut-fold#9745f0
+game-stream.js	323	138	killed	cm4-cut-fold#9745f0
+game-stream.js	324	138	killed	cm4-cut-name#9745f0
+game-stream.js	325	138	killed	cm4-cut-fold#9745f0
+game-stream.js	326	138	killed	cm4-cut-name#9745f0
+game-stream.js	327	139	killed	cm4-cut-fold#9745f0
+game-stream.js	328	139	killed	cm4-cut-fold#9745f0
+game-stream.js	329	139	killed	cm4-cut-fold#9745f0
+game-stream.js	330	139	killed	cm4-cut-fold#9745f0
+game-stream.js	331	139	killed	cm4-cut-fold#9745f0
+game-stream.js	332	139	killed	cm4-cut-fold#9745f0
+game-stream.js	333	140	killed	cases2#9745f0
+game-stream.js	334	140	killed	cases#9745f0
+game-stream.js	335	140	killed	cases#9745f0
+game-stream.js	336	140	killed	cases#9745f0
+game-stream.js	337	141	killed	cases#9745f0
+game-stream.js	338	141	killed	cases#9745f0
+game-stream.js	339	141	killed	cases#9745f0
+game-stream.js	340	141	killed	cases#9745f0
+game-stream.js	341	143	killed	cases#9745f0
+game-stream.js	342	143	killed	cases#9745f0
+game-stream.js	343	143	killed	cases#9745f0
+game-stream.js	344	143	equivalent	equivalent: v is 16 bits
+game-stream.js	345	143	killed	cases#9745f0
+game-stream.js	346	143	killed	cases#9745f0
+game-stream.js	347	143	killed	cases#9745f0
+game-stream.js	348	143	killed	cases2#9745f0
+game-stream.js	349	143	killed	cases#9745f0
+game-stream.js	350	143	killed	cases#9745f0
+game-stream.js	351	151	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	352	151	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	353	152	killed	cases#974400
+game-stream.js	354	152	killed	cases#974400
+game-stream.js	355	152	killed	cases#974400
+game-stream.js	356	153	killed	cases#974400
+game-stream.js	357	153	killed	cases#974400
+game-stream.js	358	153	killed	cases#974400
+game-stream.js	359	153	killed	cases#974400
+game-stream.js	360	162	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	361	162	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	362	167	killed	cm4-cut-fold#9745f0
+game-stream.js	363	167	killed	cases2#9746d0
+game-stream.js	364	167	killed	cm4-cut-fold#9745f0
+game-stream.js	365	167	killed	cm4-cut-fold#9745f0
+game-stream.js	366	167	killed	cm4-cut-fold#9745f0
+game-stream.js	367	167	killed	cases2#9746d0
+game-stream.js	368	168	killed	cm4-cut-type#974210
+game-stream.js	369	168	killed	cm4-cut-type#974210
+game-stream.js	370	168	killed	cm4-cut-fold#9745f0
+game-stream.js	371	168	killed	cm4-cut-type#974210
+game-stream.js	372	168	killed	cm4-cut-fold#9745f0
+game-stream.js	373	170	killed	cm4-empty#974210
+game-stream.js	374	170	killed	cm4-empty#974210
+game-stream.js	375	171	killed	cases#974400
+game-stream.js	376	171	killed	cases#974400
+game-stream.js	377	176	killed	cm4-empty#974210
+game-stream.js	378	177	killed	cm4-empty#974210
+game-stream.js	379	177	killed	cases#974a30
+game-stream.js	380	177	killed	cm4-empty#974210
+game-stream.js	381	177	killed	cases2#974a30
+game-stream.js	382	177	killed	cm4-empty#974210
+game-stream.js	383	177	killed	cases#974a30
+game-stream.js	384	177	killed	cases2#974a30
+game-stream.js	385	177	killed	cm4-empty#974210
+game-stream.js	386	177	killed	cases#974a30
+game-stream.js	387	177	killed	cases2#974a30
+game-stream.js	388	179	killed	cm4-empty#974210
+game-stream.js	389	179	killed	cm4-cut-type#9741a0
+game-stream.js	390	179	killed	cases2#974a30
+game-stream.js	391	179	killed	cases2#974a30
+game-stream.js	392	179	killed	cases2#974a30
+game-stream.js	393	179	killed	cases2#974a30
+game-stream.js	394	180	killed	cm4-empty#974210
+game-stream.js	395	180	killed	cm4-empty#974210
+game-stream.js	396	180	killed	cm4-empty#974210
+game-stream.js	397	181	killed	cases#974a30
+game-stream.js	398	181	killed	cm4-cut-type#974210
+game-stream.js	399	181	killed	cases#974a30
+game-stream.js	400	181	killed	cases#974a30
+game-stream.js	401	181	killed	cm4-cut-type#974210
+game-stream.js	402	181	killed	cm4-cut-type#974210
+game-stream.js	403	181	killed	cases#974a30
+game-stream.js	404	181	killed	cases2#974a30
+game-stream.js	405	181	killed	cm4-cut-type#974210
+game-stream.js	406	181	equivalent	equivalent: mode 4 returned at the top of the function
+game-stream.js	407	181	killed	cases#974a30
+game-stream.js	408	183	killed	cm4-empty#974210
+game-stream.js	409	183	killed	cm4-empty#974210
+game-stream.js	410	184	equivalent	equivalent: n = 0 returned earlier
+game-stream.js	411	184	killed	cm4-cut-type#9741a0
+game-stream.js	412	184	killed	cases2#974a30
+game-stream.js	413	184	equivalent	equivalent: as 410
+game-stream.js	414	184	killed	cases2#974a30
+game-stream.js	415	184	killed	cases2#974a30
+game-stream.js	416	186	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	417	186	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	418	186	killed	cm4-cut-fold#9741a0
+game-stream.js	419	187	killed	cm4-cut-type#974210
+game-stream.js	420	187	killed	cm4-cut-type#974210
+game-stream.js	421	187	killed	cm4-foldfile#974210
+game-stream.js	422	187	killed	cm4-empty#974210
+game-stream.js	423	187	killed	cm4-foldfile#974210
+game-stream.js	424	188	killed	cm4-cut-type#974210
+game-stream.js	425	189	killed	cm4-cut-type#9741a0
+game-stream.js	426	189	killed	cm4-empty#974210
+game-stream.js	427	189	killed	cm4-empty#974210
+game-stream.js	428	190	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	429	190	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	430	190	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	431	191	killed	cm4-empty#974210
+game-stream.js	432	191	killed	cm4-empty#974210
+game-stream.js	433	191	killed	cm4-empty#974210
+game-stream.js	434	191	equivalent	equivalent under the VFS: fread returns 0 only at end of file, where the eof bit is set
+game-stream.js	435	191	killed	cm4-empty#974210
+game-stream.js	436	191	equivalent	equivalent: as 434
+game-stream.js	437	191	killed	cases2#974a30
+game-stream.js	438	191	killed	cm4-cut-fold#9745f0
+game-stream.js	439	191	killed	cm4-empty#974210
+game-stream.js	440	191	killed	cm4-cut-fold#9745f0
+game-stream.js	441	191	killed	cm4-empty#974210
+game-stream.js	442	191	killed	cm4-cut-fold#9745f0
+game-stream.js	443	191	killed	cm4-cut-fold#9745f0
+game-stream.js	444	192	killed	cm4-empty#974210
+game-stream.js	445	192	killed	cm4-empty#974210
+game-stream.js	446	192	killed	cm4-empty#974210
+game-stream.js	447	195	killed	cm4-cut-fold#9741a0
+game-stream.js	448	196	killed	killed: hang, timeout confirmed in fresh processes
+game-stream.js	449	196	killed	cm4-cut-fold#9745f0
+game-stream.js	450	197	equivalent	equivalent: k == rest gives the same k
+game-stream.js	451	198	killed	cm4-cut-type#974210
+game-stream.js	452	198	killed	cm4-cut-fold#9741a0
+game-stream.js	453	199	killed	cm4-cut-type#974210
+game-stream.js	454	199	killed	cm4-cut-type#974210
+game-stream.js	455	200	killed	cm4-cut-type#974210
+game-stream.js	456	202	killed	cm4-mem4095#9746d0
+game-stream.js	457	203	killed	cm4-mem4095#9746d0
+game-stream.js	458	204	killed	cm4-cut-type#974210
+game-stream.js	459	204	killed	cm4-cut-type#974210
+game-stream.js	460	204	killed	cm4-cut-type#974210
+game-stream.js	461	204	killed	cm4-cut-type#974210
+game-stream.js	462	207	killed	cases#974a30
+game-stream.js	463	207	killed	cases#974a30
+game-stream.js	464	208	killed	cases2#974a30
+game-stream.js	465	209	killed	cases#974a30
+game-stream.js	466	210	killed	cases#974a30
+game-stream.js	467	210	killed	cases#974a30
+game-stream.js	468	211	killed	cases#974a30
+game-stream.js	469	212	killed	cases#974a30
+game-stream.js	470	213	killed	cases#974a30
+game-stream.js	471	213	killed	cases#974a30
+game-stream.js	472	213	killed	cases#974a30
+game-stream.js	473	213	killed	cases#974a30
+game-stream.js	474	213	killed	cases#974a30
+game-stream.js	475	213	killed	cases#974a30
+game-stream.js	476	215	killed	cases#974a30
+game-stream.js	477	215	killed	cases#974a30
+game-stream.js	478	216	killed	cases#974a30
+game-stream.js	479	216	killed	cases#974a30
+game-stream.js	480	217	killed	cases#974a30
+game-stream.js	481	219	killed	cases#974a30
+game-stream.js	482	219	killed	cases2#974a30
+game-stream.js	483	219	killed	cases#974a30
+game-stream.js	484	219	killed	cases#974a30
+game-stream.js	485	219	killed	cases#974a30
+game-stream.js	486	219	killed	cases#974a30
+game-stream.js	487	219	killed	cases#974a30
+game-stream.js	488	225	killed	cases#974400
+game-stream.js	489	226	killed	cases#974400
+game-stream.js	490	226	killed	cases#974bf0
+game-stream.js	491	226	killed	cases#974400
+game-stream.js	492	226	killed	cases#974bf0
+game-stream.js	493	226	killed	cases#974400
+game-stream.js	494	226	killed	cases#974bf0
+game-stream.js	495	226	killed	cases#974bf0
+game-stream.js	496	226	killed	cases#974400
+game-stream.js	497	226	killed	cases#974bf0
+game-stream.js	498	226	killed	cases#974bf0
+game-stream.js	499	228	killed	cases#974700
+game-stream.js	500	228	killed	cases#974700
+game-stream.js	501	228	killed	cases#974700
+game-stream.js	502	229	killed	cases#974bf0
+game-stream.js	503	229	killed	cases#974bf0
+game-stream.js	504	229	killed	cases#974400
+game-stream.js	505	229	killed	cases#974700
+game-stream.js	506	229	killed	cases#974400
+game-stream.js	507	229	equivalent	equivalent: mode 3 returned at the top of the function
+game-stream.js	508	229	killed	cases#974400
+game-stream.js	509	229	killed	cases2#974bf0
+game-stream.js	510	229	equivalent	equivalent: as 507
+game-stream.js	511	229	killed	cases#974400
+game-stream.js	512	229	killed	cases#974bf0
+game-stream.js	513	230	equivalent	equivalent: LEN < 0x400 on entry (every write flushes at 0x400 before returning)
+game-stream.js	514	230	equivalent	equivalent: as 513
+game-stream.js	515	231	killed	cases#974700
+game-stream.js	516	232	equivalent	equivalent: as 513
+game-stream.js	517	232	equivalent	equivalent: as 513
+game-stream.js	518	232	killed	cases2#974bf0
+game-stream.js	519	233	killed	cases#974700
+game-stream.js	520	233	killed	cases#974700
+game-stream.js	521	233	killed	cases#974700
+game-stream.js	522	234	equivalent	equivalent: put == n gives the same put
+game-stream.js	523	235	killed	cases#974400
+game-stream.js	524	236	killed	cases#974400
+game-stream.js	525	236	killed	cases#974700
+game-stream.js	526	237	killed	cases#974400
+game-stream.js	527	237	killed	cases#974400
+game-stream.js	528	238	killed	cases#974400
+game-stream.js	529	238	killed	cases#974400
+game-stream.js	530	241	killed	cases#974700
+game-stream.js	531	241	killed	cases#974700
+game-stream.js	532	241	killed	cases#974700
+game-stream.js	533	241	killed	cases2#974bf0
+game-stream.js	534	242	killed	cases#974700
+game-stream.js	535	242	killed	cases#974700
+game-stream.js	536	242	killed	cases#974700
+game-stream.js	537	242	killed	cases#974700
+game-stream.js	538	242	killed	cases#974700
+game-stream.js	539	243	killed	cases#974700
+game-stream.js	540	243	killed	cases#974700
+game-stream.js	541	243	killed	cases#974700
+game-stream.js	542	243	killed	cases#974bf0
+game-stream.js	543	243	killed	cases#974700
+game-stream.js	544	243	killed	cases#974bf0
+game-stream.js	545	244	killed	cases#974700
+game-stream.js	546	244	killed	cases#974700
+game-stream.js	547	244	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	548	244	killed	cases#974700
+game-stream.js	549	244	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	550	244	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	551	246	killed	cases#974400
+game-stream.js	552	248	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	553	248	equivalent	equivalent: size of a local in the port's own frame (frames are not compared; locals are filled with 0xcd)
+game-stream.js	554	250	killed	cases#974700
+game-stream.js	555	250	killed	cases#974700
+game-stream.js	556	250	killed	cases#974700
+game-stream.js	557	250	killed	cases#974700
+game-stream.js	558	251	killed	cases#974700
+game-stream.js	559	251	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	560	251	killed	cases#974700
+game-stream.js	561	251	killed	cases#974700
+game-stream.js	562	255	killed	cases#974400
+game-stream.js	563	255	killed	cases#974400
+game-stream.js	564	255	killed	cases#974400
+game-stream.js	565	257	killed	cases#974700
+game-stream.js	566	258	killed	cases#974700
+game-stream.js	567	258	killed	cases2#974bf0
+game-stream.js	568	258	equivalent	equivalent: as 126
+game-stream.js	569	259	killed	cases#974700
+game-stream.js	570	259	killed	cases#974700
+game-stream.js	571	259	killed	cases#974700
+game-stream.js	572	260	killed	cases#974700
+game-stream.js	573	260	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	574	260	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	575	260	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	576	261	killed	cases#974700
+game-stream.js	577	261	killed	cases#974700
+game-stream.js	578	261	killed	cases#974700
+game-stream.js	579	261	killed	cases#974700
+game-stream.js	580	261	killed	cases#974700
+game-stream.js	581	261	killed	cases#974700
+game-stream.js	582	263	killed	cases#974700
+game-stream.js	583	263	killed	cases#974700
+game-stream.js	584	265	killed	cases#974700
+game-stream.js	585	265	killed	cases#974700
+game-stream.js	586	265	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	587	265	killed	cases#974700
+game-stream.js	588	265	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	589	273	killed	cases#974f90
+game-stream.js	590	273	killed	cases#974f90
+game-stream.js	591	273	killed	cases#974f90
+game-stream.js	592	273	killed	cases#974f90
+game-stream.js	593	273	killed	cases#974f90
+game-stream.js	594	274	killed	cases#974f90
+game-stream.js	595	274	killed	cases#974f90
+game-stream.js	596	274	killed	cases#974f90
+game-stream.js	597	274	killed	cases#974f90
+game-stream.js	598	274	killed	cases#974f90
+game-stream.js	599	274	killed	cases#974f90
+game-stream.js	600	274	killed	cases#974f90
+game-stream.js	601	274	killed	cases#974f90
+game-stream.js	602	274	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	603	274	killed	cases#974f90
+game-stream.js	604	274	killed	cases#974f90
+game-stream.js	605	274	killed	cases#974f90
+game-stream.js	606	274	killed	cases#974f90
+game-stream.js	607	274	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	608	274	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	609	274	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	610	275	killed	cases#974f90
+game-stream.js	611	275	killed	cases#974f90
+game-stream.js	612	275	killed	cases#974f90
+game-stream.js	613	275	killed	cases#974f90
+game-stream.js	614	275	killed	cases#974f90
+game-stream.js	615	275	killed	cases#974f90
+game-stream.js	616	275	killed	cases#974f90
+game-stream.js	617	275	killed	cases#974f90
+game-stream.js	618	275	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	619	275	killed	cases#974f90
+game-stream.js	620	275	killed	cases#974f90
+game-stream.js	621	275	killed	cases#974f90
+game-stream.js	622	275	killed	cases#974f90
+game-stream.js	623	275	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	624	275	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	625	275	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	626	276	killed	cases#974f90
+game-stream.js	627	276	killed	cases#974f90
+game-stream.js	628	276	killed	cases#974f90
+game-stream.js	629	276	killed	cases#974f90
+game-stream.js	630	276	killed	cases#974f90
+game-stream.js	631	276	killed	cases#974f90
+game-stream.js	632	276	killed	cases#974f90
+game-stream.js	633	276	killed	cases#974f90
+game-stream.js	634	276	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	635	276	killed	cases#974f90
+game-stream.js	636	276	killed	cases#974f90
+game-stream.js	637	276	killed	cases#974f90
+game-stream.js	638	276	killed	cases#974f90
+game-stream.js	639	276	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	640	276	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	641	276	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	642	277	killed	cases#974f90
+game-stream.js	643	277	killed	cases#974f90
+game-stream.js	644	277	killed	cases#974f90
+game-stream.js	645	277	killed	cases#974f90
+game-stream.js	646	277	killed	cases#974f90
+game-stream.js	647	277	killed	cases#974f90
+game-stream.js	648	277	killed	cases#974f90
+game-stream.js	649	277	killed	cases#974f90
+game-stream.js	650	277	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	651	277	killed	cases#974f90
+game-stream.js	652	277	killed	cases#974f90
+game-stream.js	653	277	killed	cases#974f90
+game-stream.js	654	277	killed	cases#974f90
+game-stream.js	655	277	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	656	277	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	657	277	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	658	278	killed	cases#974f90
+game-stream.js	659	278	killed	cases#974f90
+game-stream.js	660	278	equivalent	equivalent: +0x420 was just set to 0, so the flag is 1; the neighbour bytes read are 0 or poison, never 1
+game-stream.js	661	278	killed	cases#974f90
+game-stream.js	662	278	equivalent	equivalent: as 660
+game-stream.js	663	278	equivalent	equivalent: as 660
+game-stream.js	664	278	killed	cases#974f90
+game-stream.js	665	278	equivalent	equivalent: as 660
+game-stream.js	666	278	killed	cases#974f90
+game-stream.js	667	278	equivalent	equivalent: as 660
+game-stream.js	668	278	killed	cases#974f90
+game-stream.js	669	278	killed	cases#974f90
+game-stream.js	670	278	equivalent	equivalent: as 660
+game-stream.js	671	279	killed	cases#974f90
+game-stream.js	672	279	killed	cases#974f90
+game-stream.js	673	279	killed	cases#974f90
+game-stream.js	674	283	killed	cm4-head#974e90
+game-stream.js	675	283	killed	cm4-head#974e90
+game-stream.js	676	283	killed	cm4-head#974e90
+game-stream.js	677	284	killed	cm4-head#974e90
+game-stream.js	678	284	equivalent	equivalent: the header read follows fopen, at position 0
+game-stream.js	679	284	equivalent	equivalent: the stand-in refuses a negative seek; position stays 0
+game-stream.js	680	284	killed	cm4-head#974e90
+game-stream.js	681	285	killed	cm4-head#974e90
+game-stream.js	682	285	killed	cases#974e90
+game-stream.js	683	285	killed	cm4-head#974e90
+game-stream.js	684	285	killed	cases#974e90
+game-stream.js	685	285	killed	cm4-head#974e90
+game-stream.js	686	285	killed	cm4-head#974e90
+game-stream.js	687	285	killed	cm4-head#974e90
+game-stream.js	688	285	killed	cm4-head#974e90
+game-stream.js	689	285	killed	cases2#974e90
+game-stream.js	690	285	killed	cm4-head#974e90
+game-stream.js	691	285	killed	cm4-head#974e90
+game-stream.js	692	285	killed	cm4-head#974e90
+game-stream.js	693	285	killed	cm4-head#974e90
+game-stream.js	694	285	equivalent	equivalent in effect: a failed header read is at end of file; the next fread fails too (header cut cases)
+game-stream.js	695	285	killed	cases2#974e90
+game-stream.js	696	285	killed	cases2#974e90
+game-stream.js	697	286	killed	cm4-head#974e90
+game-stream.js	698	286	killed	cm4-head#974e90
+game-stream.js	699	286	killed	cm4-order1#974e90
+game-stream.js	700	286	killed	cm4-head#974e90
+game-stream.js	701	286	killed	cm4-order1#974e90
+game-stream.js	702	286	killed	cm4-order1#974e90
+game-stream.js	703	286	killed	cm4-head#974e90
+game-stream.js	704	286	killed	cm4-order1#974e90
+game-stream.js	705	286	killed	cm4-head#974e90
+game-stream.js	706	286	killed	cm4-order1#974e90
+game-stream.js	707	286	killed	cm4-head#974e90
+game-stream.js	708	286	killed	cm4-head#974e90
+game-stream.js	709	286	killed	cm4-order1#974e90
+game-stream.js	710	287	killed	cm4-empty#974e90
+game-stream.js	711	287	killed	cases#974e90
+game-stream.js	712	287	killed	cm4-head#974e90
+game-stream.js	713	287	killed	cm4-head#974e90
+game-stream.js	714	287	killed	cm4-empty#974e90
+game-stream.js	715	287	killed	cm4-empty#974e90
+game-stream.js	716	287	killed	cm4-head#974e90
+game-stream.js	717	287	killed	cm4-empty#974e90
+game-stream.js	718	287	killed	cm4-head#974e90
+game-stream.js	719	287	killed	cm4-head#974e90
+game-stream.js	720	287	killed	cm4-empty#974e90
+game-stream.js	721	287	killed	cm4-head#974e90
+game-stream.js	722	287	killed	cm4-head#974e90
+game-stream.js	723	287	equivalent	equivalent in effect: as 694
+game-stream.js	724	287	killed	cm4-head#974e90
+game-stream.js	725	287	killed	cm4-head#974e90
+game-stream.js	726	288	killed	cm4-empty#974e90
+game-stream.js	727	288	killed	cm4-empty#974e90
+game-stream.js	728	288	killed	cm4-empty#974e90
+game-stream.js	729	288	killed	cm4-empty#974e90
+game-stream.js	730	288	killed	cm4-empty#974e90
+game-stream.js	731	288	killed	cm4-empty#974e90
+game-stream.js	732	288	killed	cm4-empty#974e90
+game-stream.js	733	288	killed	cm4-empty#974e90
+game-stream.js	734	288	killed	cases2#974e90
+game-stream.js	735	288	killed	cm4-empty#974e90
+game-stream.js	736	288	killed	cm4-empty#974e90
+game-stream.js	737	288	killed	cm4-empty#974e90
+game-stream.js	738	288	killed	cm4-empty#974e90
+game-stream.js	739	288	equivalent	equivalent in effect: as 694
+game-stream.js	740	288	killed	cases2#974e90
+game-stream.js	741	288	killed	cases2#974e90
+game-stream.js	742	289	killed	cm4-empty#974e90
+game-stream.js	743	289	killed	cases#974e90
+game-stream.js	744	289	killed	cm4-empty#974e90
+game-stream.js	745	289	killed	cases#974e90
+game-stream.js	746	289	killed	cm4-empty#974e90
+game-stream.js	747	289	killed	cm4-empty#974e90
+game-stream.js	748	289	killed	cm4-empty#974e90
+game-stream.js	749	289	killed	cm4-empty#974e90
+game-stream.js	750	289	killed	cases2#974e90
+game-stream.js	751	289	killed	cases#974e90
+game-stream.js	752	289	killed	cm4-empty#974e90
+game-stream.js	753	289	killed	cm4-empty#974e90
+game-stream.js	754	289	killed	cm4-empty#974e90
+game-stream.js	755	289	killed	cases2#974e90
+game-stream.js	756	289	killed	cases2#974e90
+game-stream.js	757	289	killed	cases2#974e90
+game-stream.js	758	290	killed	cm4-empty#974e90
+game-stream.js	759	290	killed	cm4-empty#974e90
+game-stream.js	760	290	killed	cm4-empty#974e90
+game-stream.js	761	290	killed	cm4-empty#974e90
+game-stream.js	762	290	killed	cm4-empty#974e90
+game-stream.js	763	290	killed	cm4-empty#974e90
+game-stream.js	764	291	killed	cases2#974e90
+game-stream.js	765	291	killed	cm4-order1#974e90
+game-stream.js	766	291	killed	cm4-order1#974e90
+game-stream.js	767	291	killed	cm4-order1#974e90
+game-stream.js	768	291	killed	cases2#974e90
+game-stream.js	769	291	killed	cm4-order1#974e90
+game-stream.js	770	291	killed	cm4-order1#974e90
+game-stream.js	771	291	equivalent	equivalent: the loop runs for the same addresses
+game-stream.js	772	291	killed	cm4-order1#974e90
+game-stream.js	773	293	killed	cm4-order1#974e90
+game-stream.js	774	293	killed	cm4-order1#974e90
+game-stream.js	775	293	killed	cm4-order1#974e90
+game-stream.js	776	293	equivalent	equivalent: v is 16 bits
+game-stream.js	777	293	killed	cm4-order1#974e90
+game-stream.js	778	293	killed	cm4-order1#974e90
+game-stream.js	779	293	killed	cases2#974e90
+game-stream.js	780	293	killed	cm4-order1#974e90
+game-stream.js	781	293	killed	cm4-order1#974e90
+game-stream.js	782	293	killed	cases2#974e90
+game-stream.js	783	296	killed	cm4-empty#974e90
+game-stream.js	784	296	killed	cm4-empty#974e90
+game-stream.js	785	296	killed	cm4-empty#974e90
+game-stream.js	786	302	killed	cm4-missing#9750a0
+game-stream.js	787	302	killed	cm4-missing#9750a0
+game-stream.js	788	302	killed	cases#9750a0
+game-stream.js	789	302	killed	cm4-missing#9750a0
+game-stream.js	790	302	killed	cases#9750a0
+game-stream.js	791	302	equivalent	equivalent under the VFS: a "w"/"wb" open fails only when the folder is missing, and then w+b fails too
+game-stream.js	792	302	killed	cases#9750a0
+game-stream.js	793	303	killed	cm4-missing#9750a0
+game-stream.js	794	303	equivalent	equivalent: ecx is unused by the cdecl 009891b0
+game-stream.js	795	303	killed	cm4-missing#9750a0
+game-stream.js	796	303	equivalent	equivalent: as 794
+game-stream.js	797	304	killed	cm4-head#9750a0
+game-stream.js	798	304	killed	cm4-head#9750a0
+game-stream.js	799	304	killed	cm4-head#9750a0
+game-stream.js	800	306	killed	cm4-missing#9750a0
+game-stream.js	801	306	killed	cm4-missing#9750a0
+game-stream.js	802	306	killed	cm4-missing#9750a0
+game-stream.js	803	307	killed	cases#9750a0
+game-stream.js	804	307	equivalent	equivalent: as 794
+game-stream.js	805	307	killed	cases#9750a0
+game-stream.js	806	307	equivalent	equivalent: as 794
+game-stream.js	807	308	killed	cases#9750a0
+game-stream.js	808	308	killed	cases#9750a0
+game-stream.js	809	308	killed	cases#9750a0
+game-stream.js	810	317	killed	cases#9748e0
+game-stream.js	811	317	killed	cases2#9748e0
+game-stream.js	812	317	killed	cases#9748e0
+game-stream.js	813	317	killed	cases#9748e0
+game-stream.js	814	317	killed	cases#9748e0
+game-stream.js	815	317	killed	cases#9748e0
+game-stream.js	816	318	killed	cases2#9748e0
+game-stream.js	817	318	killed	cm4-cut-len0#9748e0
+game-stream.js	818	318	killed	cm4-cut-len0#9748e0
+game-stream.js	819	318	killed	cases2#9748e0
+game-stream.js	820	318	killed	cm4-cut-len0#9748e0
+game-stream.js	821	320	killed	cases#9748e0
+game-stream.js	822	320	killed	cases#9748e0
+game-stream.js	823	320	killed	cm4-cut-len0#9748e0
+game-stream.js	824	320	killed	cases#9748e0
+game-stream.js	825	321	killed	cases#9748e0
+game-stream.js	826	321	killed	cases#9748e0
+game-stream.js	827	322	killed	cm4-cut-len0#9748e0
+game-stream.js	828	323	killed	cm4-cut-len0#9748e0
+game-stream.js	829	323	killed	cm4-cut-len0#9748e0
+game-stream.js	830	323	killed	cm4-cut-len0#9748e0
+game-stream.js	831	323	killed	cm4-cut-len0#9748e0
+game-stream.js	832	323	killed	cm4-cut-len0#9748e0
+game-stream.js	833	324	killed	cases#9748e0
+game-stream.js	834	324	killed	cm4-cut-len0#9748e0
+game-stream.js	835	324	killed	cm4-cut-len0#9748e0
+game-stream.js	836	325	killed	cm4-cut-len0#9748e0
+game-stream.js	837	325	killed	cm4-cut-len0#9748e0
+game-stream.js	838	325	killed	cm4-cut-len0#9748e0
+game-stream.js	839	325	killed	cases#9748e0
+game-stream.js	840	325	killed	cm4-cut-len0#9748e0
+game-stream.js	841	325	killed	cases#9748e0
+game-stream.js	842	325	killed	cm4-cut-len0#9748e0
+game-stream.js	843	325	killed	cm4-cut-len0#9748e0
+game-stream.js	844	325	killed	cm4-cut-len0#9748e0
+game-stream.js	845	325	killed	cases#9748e0
+game-stream.js	846	326	killed	cases#9748e0
+game-stream.js	847	326	killed	cases#9748e0
+game-stream.js	848	326	killed	cases#9748e0
+game-stream.js	849	326	killed	cases#9748e0
+game-stream.js	850	326	killed	cases#9748e0
+game-stream.js	851	326	killed	cases#9748e0
+game-stream.js	852	326	killed	cases#9748e0
+game-stream.js	853	327	killed	cases#9748e0
+game-stream.js	854	327	killed	cases#9748e0
+game-stream.js	855	327	killed	cases#9748e0
+game-stream.js	856	328	killed	cases#9748e0
+game-stream.js	857	328	killed	cases#9748e0
+game-stream.js	858	328	killed	cases#9748e0
+game-stream.js	859	328	killed	cases#9748e0
+game-stream.js	860	328	killed	cases#9748e0
+game-stream.js	861	329	killed	cases#9748e0
+game-stream.js	862	329	killed	cases#9748e0
+game-stream.js	863	329	killed	cases#9748e0
+game-stream.js	864	331	killed	cases#9748e0
+game-stream.js	865	331	killed	cases#9748e0
+game-stream.js	866	331	killed	cm4-cut-len0#9748e0
+game-stream.js	867	331	killed	cm4-cut-len0#9748e0
+game-stream.js	868	331	killed	cm4-cut-len0#9748e0
+game-stream.js	869	331	killed	cm4-cut-len0#9748e0
+game-stream.js	870	332	killed	cm4-cut-len0#9748e0
+game-stream.js	871	332	killed	cm4-cut-len0#9748e0
+game-stream.js	872	332	killed	cm4-cut-len0#9748e0
+game-stream.js	873	341	killed	cases#9750a0
+game-stream.js	874	341	killed	cases#9750a0
+game-stream.js	875	341	killed	cases#9750a0
+game-stream.js	876	341	killed	cases#9750a0
+game-stream.js	877	341	killed	cases#9750a0
+game-stream.js	878	341	killed	cases#9750a0
+game-stream.js	879	343	killed	cm4-missing#9750a0
+game-stream.js	880	343	killed	cm4-missing#9750a0
+game-stream.js	881	343	killed	cm4-missing#9750a0
+game-stream.js	882	343	killed	cm4-missing#9750a0
+game-stream.js	883	344	killed	cases#9750a0
+game-stream.js	884	344	killed	cases#9750a0
+game-stream.js	885	345	killed	cases#9750a0
+game-stream.js	886	345	killed	cases#9750a0
+game-stream.js	887	345	killed	cases#9750a0
+game-stream.js	888	345	killed	cases#9750a0
+game-stream.js	889	345	killed	cases#9750a0
+game-stream.js	890	345	killed	cases#9750a0
+game-stream.js	891	346	killed	cm4-head#9750a0
+game-stream.js	892	347	killed	cases#9750a0
+game-stream.js	893	347	killed	cases#9750a0
+game-stream.js	894	347	killed	cm4-head#9750a0
+game-stream.js	895	347	killed	cases#9750a0
+game-stream.js	896	347	killed	cm4-head#9750a0
+game-stream.js	897	348	killed	cases#9750a0
+game-stream.js	898	348	killed	cases#9750a0
+game-stream.js	899	348	killed	cases#9750a0
+game-stream.js	900	349	killed	cases#9750a0
+game-stream.js	901	349	killed	cm4-head#9750a0
+game-stream.js	902	349	killed	cases#9750a0
+game-stream.js	903	349	killed	cases#9750a0
+game-stream.js	904	349	killed	cases#9750a0
+game-stream.js	905	349	killed	cases#9750a0
+game-stream.js	906	349	killed	cases#9750a0
+game-stream.js	907	349	killed	cases#9750a0
+game-stream.js	908	350	killed	cm4-head#9750a0
+game-stream.js	909	350	killed	cm4-head#9750a0
+game-stream.js	910	350	killed	cm4-head#9750a0
+game-stream.js	911	351	killed	cm4-head#9750a0
+game-stream.js	912	351	killed	cm4-head#9750a0
+game-stream.js	913	351	killed	cases#9750a0
+game-stream.js	914	351	killed	cm4-head#9750a0
+game-stream.js	915	351	killed	cm4-head#9750a0
+game-stream.js	916	352	killed	cm4-head#9750a0
+game-stream.js	917	352	killed	cm4-head#9750a0
+game-stream.js	918	352	killed	cm4-head#9750a0
+game-stream.js	919	352	killed	cm4-head#9750a0
+game-stream.js	920	352	killed	cm4-head#9750a0
+game-stream.js	921	352	killed	cm4-head#9750a0
+game-stream.js	922	352	killed	cm4-head#9750a0
+game-stream.js	923	352	killed	cm4-head#9750a0
+game-stream.js	924	352	killed	cm4-head#9750a0
+game-stream.js	925	352	killed	cm4-head#9750a0
+game-stream.js	926	352	killed	cm4-head#9750a0
+game-stream.js	927	353	killed	cm4-head#9750a0
+game-stream.js	928	354	killed	cm4-head#9750a0
+game-stream.js	929	354	killed	cases#9750a0
+game-stream.js	930	354	killed	cases#9750a0
+game-stream.js	931	354	killed	cm4-head#9750a0
+game-stream.js	932	355	unreachable	unreachable: fwrite to the file overlay never writes short (stand-in); the original's branch is the same
+game-stream.js	933	355	killed	cases#9750a0
+game-stream.js	934	355	killed	cases#9750a0
+game-stream.js	935	355	killed	cases#9750a0
+game-stream.js	936	356	killed	cm4-head#9750a0
+game-stream.js	937	356	killed	cm4-head#9750a0
+game-stream.js	938	356	killed	cm4-head#9750a0
+game-stream.js	939	357	killed	cm4-head#9750a0
+game-stream.js	940	357	killed	cm4-empty#9750a0
+game-stream.js	941	357	killed	cm4-empty#9750a0
+game-stream.js	942	357	killed	cm4-head#9750a0
+game-stream.js	943	358	killed	cm4-empty#9750a0
+game-stream.js	944	358	killed	cases#9750a0
+game-stream.js	945	358	killed	cm4-empty#9750a0
+game-stream.js	946	358	killed	cases#9750a0
+game-stream.js	947	358	killed	cm4-empty#9750a0
+game-stream.js	948	358	killed	cases#9750a0
+game-stream.js	949	358	killed	cm4-empty#9750a0
+game-stream.js	950	358	killed	cases#9750a0
+game-stream.js	951	359	killed	cases#9750a0
+game-stream.js	952	359	killed	cases#9750a0
+game-stream.js	953	359	killed	cases#9750a0
+game-stream.js	954	360	killed	cases2#9750a0
+game-stream.js	955	360	killed	cases#9750a0
+game-stream.js	956	360	killed	cases#9750a0
+game-stream.js	957	360	killed	cases#9750a0
+game-stream.js	958	361	killed	cases#9750a0
+game-stream.js	959	361	killed	cases#9750a0
+game-stream.js	960	361	killed	cases#9750a0
+game-stream.js	961	361	killed	cases#9750a0
+game-stream.js	962	361	killed	cases#9750a0
+game-stream.js	963	361	killed	cases#9750a0
+game-stream.js	964	361	killed	cases#9750a0
+game-stream.js	965	363	killed	cm4-empty#9750a0
+game-stream.js	966	363	killed	cm4-empty#9750a0
+game-stream.js	967	363	killed	cm4-empty#9750a0
+game-stream.js	968	363	killed	cm4-empty#9750a0
+game-stream.js	969	363	killed	cm4-empty#9750a0
+game-stream.js	970	363	killed	cm4-empty#9750a0
+game-stream.js	971	363	killed	cases2#9750a0
+game-stream.js	972	363	killed	cm4-empty#9750a0
+game-stream.js	973	364	killed	cases#9750a0
+game-stream.js	974	365	killed	cm4-empty#9750a0
+game-stream.js	975	365	killed	cases#9750a0
+game-stream.js	976	365	killed	cases#9750a0
+game-stream.js	977	366	killed	cm4-empty#9750a0
+game-stream.js	978	366	killed	cases#9750a0
+game-stream.js	979	366	killed	cases#9750a0
+game-stream.js	980	366	killed	cases#9750a0
+game-stream.js	981	366	killed	cases#9750a0
+game-stream.js	982	366	killed	cases#9750a0
+game-stream.js	983	366	killed	cases#9750a0
+game-stream.js	984	366	killed	cases#9750a0
+game-stream.js	985	367	killed	cases#9750a0
+game-stream.js	986	367	killed	cases#9750a0
+game-stream.js	987	367	killed	cm4-empty#9750a0
+game-stream.js	988	367	killed	cm4-empty#9750a0
+game-stream.js	989	367	killed	cm4-empty#9750a0
+game-stream.js	990	367	killed	cm4-empty#9750a0
+game-stream.js	991	368	killed	cm4-empty#9750a0
+game-stream.js	992	368	killed	cm4-empty#9750a0
+game-stream.js	993	368	killed	cm4-empty#9750a0
+game-stream.js	994	370	killed	cases#9750a0
+game-stream.js	995	370	killed	cases#9750a0
+game-stream.js	996	370	killed	cases#9750a0
+game-stream.js	997	370	killed	cases#9750a0
+game-stream.js	998	370	killed	cases#9750a0
+game-stream.js	999	370	killed	cases#9750a0
+game-stream.js	1000	371	killed	cases#9750a0
+game-stream.js	1001	371	killed	cases#9750a0
+game-stream.js	1002	371	killed	cases#9750a0
+game-stream.js	1003	371	killed	cases#9750a0
+game-stream.js	1004	371	killed	cases#9750a0
+game-stream.js	1005	371	killed	cases#9750a0
+game-stream.js	1006	371	killed	cases#9750a0
+game-stream.js	1007	371	killed	cases#9750a0
+game-stream.js	1008	372	killed	cases#9750a0
+game-stream.js	1009	372	killed	cases#9750a0
+game-stream.js	1010	372	killed	cases#9750a0
+game-stream.js	1011	372	killed	cases#9750a0
+game-stream.js	1012	372	killed	cases#9750a0
+game-stream.js	1013	372	killed	cases#9750a0
+game-stream.js	1014	372	equivalent	equivalent: +3 is the vftable's top byte, 0
+game-stream.js	1015	372	killed	cases#9750a0
+game-stream.js	1016	374	killed	cases#9750a0
+game-stream.js	1017	374	killed	cases#9750a0
+game-stream.js	1018	374	killed	cases#9750a0
+game-stream.js	1019	375	killed	cases#9750a0
+game-stream.js	1020	375	killed	cases#9750a0
+game-stream.js	1021	375	killed	cases#9750a0
+game-stream.js	1022	375	equivalent	equivalent: as 794
+game-stream.js	1023	375	killed	cases#9750a0
+game-stream.js	1024	375	killed	cases#9750a0
+game-stream.js	1025	375	equivalent	equivalent: as 794
+game-stream.js	1026	376	killed	cases#9750a0
+game-stream.js	1027	376	killed	cases#9750a0
+game-stream.js	1028	376	killed	cases#9750a0
+game-stream.js	1029	376	killed	cases#9750a0
+game-stream.js	1030	376	killed	cases#9750a0
+game-stream.js	1031	378	killed	cases#9750a0
+game-stream.js	1032	378	killed	cases#9750a0
+game-stream.js	1033	378	killed	cases#9750a0
+game-stream.js	1034	378	killed	cases#9750a0
+game-stream.js	1035	378	killed	cases#9750a0
+game-stream.js	1036	378	killed	cases#9750a0
+game-stream.js	1037	379	killed	cases#9750a0
+game-stream.js	1038	379	killed	cases#9750a0
+game-stream.js	1039	379	killed	cases#9750a0
+game-stream.js	1040	384	killed	cases#974f90
+game-stream.js	1041	384	killed	cases#974f90
+game-stream.js	1042	385	killed	cm4-missing#401110
+game-stream.js	1043	385	killed	cm4-missing#401110
+game-stream.js	1044	386	killed	cm4-missing#401110
+game-stream.js	1045	386	killed	cm4-missing#401110
+game-stream.js	1046	387	killed	cm4-empty#401170
+game-stream.js	1047	387	killed	cm4-empty#401170
+game-stream.js	1048	388	killed	cm4-empty#4011c0
+game-stream.js	1049	388	killed	cm4-empty#4011c0
+game-stream.js	1050	389	killed	cm4-missing#975020
+game-stream.js	1051	389	killed	cm4-missing#975020
+game-stream.js	1052	390	killed	cm4-missing#975390
+game-stream.js	1053	390	killed	cm4-missing#975390
+game-stream.js	1054	391	killed	cm4-empty#974730
+game-stream.js	1055	391	killed	cm4-empty#974730
+game-stream.js	1056	392	killed	cm4-cut-type#9741a0
+game-stream.js	1057	392	killed	cm4-cut-type#9741a0
+game-stream.js	1058	393	killed	cm4-empty#974210
+game-stream.js	1059	393	killed	cm4-empty#974210
+game-stream.js	1060	394	killed	cm4-cut-fold#9745f0
+game-stream.js	1061	394	killed	cm4-cut-fold#9745f0
+game-stream.js	1062	395	killed	cases#974400
+game-stream.js	1063	395	killed	cases#974400
+game-stream.js	1064	396	killed	cm4-empty#974210
+game-stream.js	1065	396	killed	cm4-empty#974210
+game-stream.js	1066	397	killed	cases#974400
+game-stream.js	1067	397	killed	cases#974400
+game-stream.js	1068	398	killed	cm4-empty#974210
+game-stream.js	1069	398	killed	cm4-empty#974210
+game-stream.js	1070	399	killed	cases#974400
+game-stream.js	1071	399	killed	cases#974400
+game-stream.js	1072	400	killed	cm4-head#974e90
+game-stream.js	1073	400	killed	cm4-head#974e90
+game-stream.js	1074	401	killed	cm4-cut-len0#9748e0
+game-stream.js	1075	401	killed	cm4-cut-len0#9748e0
+game-stream.js	1076	402	killed	cm4-missing#9750a0
+game-stream.js	1077	402	killed	cm4-missing#9750a0

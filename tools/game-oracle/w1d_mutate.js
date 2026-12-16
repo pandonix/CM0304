@@ -1,0 +1,122 @@
+// W1-D: whole-file mutation of the W1-D ports (src/game/game-stream.js,
+// game-files.js, game-cm4.js, game-rt.js), each kill with the trace and
+// function that caught it.
+//
+//   node tools/game-oracle/w1d_mutate.js --file <src/game/x.js> [--from N --to M] [--ids f] [--only N]
+//
+// Run it in a frozen copy of the tree (CLAUDE.md): the source is read once
+// and each mutant is compiled in its place in its own node process (no
+// cascade between mutants; a hang is "timeout", unresolved until re-run).
+// Cases: every trace in copy/game-oracle/w1d/ (tools/game-oracle/
+// w1d_trace.py, w1d_variants.py), smallest first, through
+// src/test/game-trace.js as src/test/game-w1d.test.js runs them; stop at
+// the first call that differs (state, return value, or a byte read that
+// the original did not read: w1d_readcheck.py). Printed per mutant: "killed <trace>#<fn>",
+// "alive", "timeout" or "error <message>".
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const ROOT = path.resolve(__dirname, '../..');
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const TARGET = path.resolve(ROOT, opt('--file', 'src/game/game-cm4.js'));
+const only = opt('--only', null);
+const FROM = Number(opt('--from', 0)), TO = Number(opt('--to', 1e9));
+const W1D = path.join(ROOT, 'copy/game-oracle/w1d');
+
+const original = fs.readFileSync(TARGET, 'utf8');
+const lines = original.split('\n');
+let override = null;
+const comp = Module.prototype._compile;
+Module.prototype._compile = function (content, filename) {
+  return comp.call(this, override !== null && filename === TARGET ? override : content, filename);
+};
+
+function check() {
+  const T = require(path.join(ROOT, 'src/test/game-trace.js'));
+  const { MEMORY_STATUS } = require(path.join(ROOT, 'src/game/game-env.js'));
+  const P = Object.assign({ 0x009740c0: (R, _, n) => R.newMem(n) }, ...['game-stream', 'game-files', 'game-cm4'].map(n => require(path.join(ROOT, 'src/game', n + '.js')).PORTS));
+  const SPEC = require(path.join(ROOT, 'src/test/game-w1d-spec.js')).spec;
+  const traces = fs.readdirSync(W1D).filter(f => f.endsWith('.trace'))
+    .sort((a, b) => fs.statSync(path.join(W1D, a)).size - fs.statSync(path.join(W1D, b)).size);
+  for (const f of traces) {
+    const file = path.join(W1D, f);
+    const v = JSON.parse(fs.readFileSync(file.replace(/\.trace$/, '.json'), 'utf8')).variant || {};
+    const hook = v.availPhysMb === undefined ? null : R => {
+      R.globalMemoryStatus = p => MEMORY_STATUS.forEach((x, i) => R.m.w32(p + 4 * i, i === 3 ? v.availPhysMb * 2 ** 20 : x));
+    };
+    const rf = file.replace(/\.trace$/, '.reads.json');
+    const reads = fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : null;
+    const res = T.check(file, SPEC, R => R.register(P), { hook, stop: true, reads });
+    for (const [a, r] of Object.entries(res)) if (r.ok !== r.calls) return `${f.slice(0, -6)}#${(+a).toString(16)}`;
+  }
+  return null;
+}
+
+function run(src) {
+  override = src;
+  try {
+    const k = check();
+    return k ? 'killed ' + k : 'alive';
+  } catch (e) {
+    return 'killed (throws) ' + String(e && e.message || e).slice(0, 80);
+  } finally { override = null; }
+}
+
+const OPS = [
+  [/ < /g, ' <= '], [/ <= /g, ' < '], [/ > /g, ' >= '], [/ >= /g, ' > '],
+  [/ === /g, ' !== '], [/ !== /g, ' === '], [/ && /g, ' || '], [/ \|\| /g, ' && '],
+  [/ \+ /g, ' - '], [/ - /g, ' + '], [/ \* /g, ' / '], [/ \/ /g, ' * '],
+  [/ & /g, ' | '], [/ \| /g, ' & '], [/ << /g, ' >> '], [/ >> /g, ' << '], [/ >>> /g, ' >> '],
+  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) + 1)],
+  [/\b(0x[0-9a-f]+|\d+)\b/g, n => String(Number(n) - 1)],
+  [/!/g, ''], [/\+\+/g, '--'], [/\bbreak;/g, ';'], [/\breturn 0;/g, 'return 1;'], [/\breturn 1;/g, 'return 0;'],
+];
+const mutants = [];
+for (let li = 0; li < lines.length; li++) {
+  const full = lines[li];
+  if (/^\s*(\/\/|$)/.test(full) || /require\(|module\.exports|root\.CM|'use strict'/.test(full)) continue;
+  const cut = full.indexOf(' //');
+  const line = cut >= 0 ? full.slice(0, cut) : full;
+  const tail = cut >= 0 ? full.slice(cut) : '';
+  OPS.forEach(([re, rep]) => {
+    for (const mt of line.matchAll(new RegExp(re.source, 'g'))) {
+      if (re.source === '!' && line[mt.index + 1] === '=') continue;
+      const repl = typeof rep === 'function' ? rep(mt[0]) : rep;
+      const mutated = line.slice(0, mt.index) + repl + line.slice(mt.index + mt[0].length);
+      if (mutated !== line) mutants.push({ li, text: mutated + tail, show: `${li + 1}: ${mutated.trim().slice(0, process.env.W1D_SHOW ? 400 : 140)}` });
+    }
+  });
+}
+
+if (argv.includes('--count')) { console.log(`mutants ${mutants.length}`); process.exit(0); }
+if (only === null) {
+  const base = run(original);
+  if (base !== 'alive') { console.log('UNMUTATED SOURCE FAILS: ' + base); process.exit(1); }
+  console.log(`${path.relative(ROOT, TARGET)} mutants ${mutants.length}`);
+}
+const ids = opt('--ids', null);
+const pick = only !== null ? [Number(only)]
+  : ids ? fs.readFileSync(ids, 'utf8').split(/\s+/).filter(Boolean).map(Number)
+  : mutants.map((_, i) => i).filter(i => i >= FROM && i <= TO);
+const tally = {};
+const { spawnSync } = require('node:child_process');
+for (const i of pick) {
+  const mu = mutants[i];
+  let res;
+  if (only !== null) {
+    const src = lines.slice(); src[mu.li] = mu.text;
+    res = run(src.join('\n'));
+    if (argv.includes('--child')) { process.stdout.write('RESULT ' + res + '\n'); process.exit(0); }
+  } else {
+    const r = spawnSync(process.execPath, ['--max-old-space-size=1500', __filename, '--file', TARGET, '--only', String(i), '--child'],
+      { encoding: 'utf8', timeout: 120000 });
+    const m = /RESULT (.*)/.exec(r.stdout || '');
+    res = m ? m[1] : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : 'error ' + String(r.stderr || '').split('\n').filter(Boolean).pop();
+  }
+  const kind = res.split(' ')[0];
+  tally[kind] = (tally[kind] || 0) + 1;
+  console.log(`#${i} ${mu.show} => ${res}`);
+}
+console.log('summary ' + JSON.stringify(tally));

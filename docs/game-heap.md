@@ -535,3 +535,69 @@ node tools/game-oracle/w1c_report.js 222
 cp src/game/game-text.js /tmp/frozen.js
 $H node tools/game-oracle/w1c_mutate.js --frozen /tmp/frozen.js --target src/game/game-text.js --from 0 --to 430
 ```
+
+## 11. W1-D：流、文件和 .cm4 解包（D 路）
+
+### 11.1 分工
+
+`tools/game-oracle/w1cd-claims.tsv`：读档步（GAME:load）首次执行的 231 个函数，加上 `0099b730`（.cm4 解包）和 `00435ec0` 两步的函数，分给 C 路 47 个（字符串、文本堆、字典、GC 堆、宽字符工具、语言文本），D 路 184 个（流、FOLDER/FILE_NAME/FILE_TYPE、.cm4 解包、临时目录命名、容器、日期和其余，包括 GAME:load 本体；共用的归 D）。
+
+### 11.2 移植（`src/game/`）
+
+- `game-rt.js`：运行时。按地址登记移植函数，`call` / `vcall`（按内存里的虚表槽找函数），`alloca`（栈上局部，填 0xcd），CRT 和外部函数接到 `game-env.js` 的替身。浏览器全局名 `CMGameRt`。
+- `game-stream.js`：FILE_STREAM（`00401110` 构造、`00401170` 析构、`00974e40` 清空、`00975020` 冲刷、`00975390` 关闭、`00974730` 结尾、读写字节/u32/UTF-16 单元、`00974a30` / `00974bf0` 带 0x400 缓冲的读写、`00974e90` / `00974f90` 读写文件头、`009748e0` 无头打开、`009750a0` 带头打开）。`CMGameStream`。
+- `game-files.js`：FOLDER（拷贝构造、析构、上一级、建子目录并进入）、路径工具（去掉最后一段、追加名字、是否目录、`_stat` / `_mkdir` 的宽字符包装）、FILE_NAME / FILE_TYPE（由窄串设置、从流读、类型比较）、文件全路径 `0097fc00`、窄路径 `009890e0` 和 `009891b0`（在目录里 fopen）。`CMGameFiles`。
+- `game-cm4.js`：`009b06d0` 空闲内存、`0099b350` 拷贝缓冲（空闲物理内存 KB 数的一半，100 KB 到 2 MB）、`0099b450` 按长度拷贝、`0099b4f0` 逐条解包、`0099b730` 解包入口。`CMGameCm4`。
+
+共 47 个函数，加上运行时的 `009740c0`（operator new）。
+
+.cm4 的格式（从代码看）：文件头（字节序、签名、版本、标志），然后若干条目：版本 > 1 时先有 u32 魔数，然后类型字节；0 = 目录（FILE_NAME，建立并进入），1 = 回上一级，2 = 文件（FILE_NAME、FILE_TYPE、u32 长度、内容）。FILE_TYPE 原样接在名字后面（不加点）。
+
+### 11.3 对照方法
+
+- **调用级轨迹** `tools/game-oracle/w1d_trace.py`：在 Unicorn 里重跑一步，在每个 D 函数的入口和每个 `ret` 处记一条 CMGS 增量（栈只记 esp 以上 64 KB；只追加的文件只记尾部）。`--step 5`（.cm4 步）的重跑与该步的 post 快照一致（`rerun_differs` 为空）。
+- **测试** `src/test/game-w1d.test.js`（辅助 `game-trace.js`、`game-w1d-spec.js`）：对每条轨迹，在每个已移植函数的每次入口，从当时的状态起跑 JS 移植，在对应出口比较：`.data`、堆、分配器（块、空闲表顺序、brk、live）、替身计数、打开的文件（路径、模式、位置、内容）、find 句柄、文件覆盖层、调用者的栈帧（参数之上），以及返回值（按调用方使用的宽度）。被调函数自己的栈帧和 TEB 不比。esp 以下的死栈填 0xcd。
+- **读检查** `tools/game-oracle/w1d_readcheck.py`：带内存读钩子重跑同样的调用，记下每次调用原版读过的字节（栈和 TEB 除外）；测试要求移植版读的字节（替身内部除外）都在其中。它查出一处：`00974745` 只测 FILE 标志的一个字节，移植版原来读了 4 个字节，已改。
+- **整步**：`0043bf63` 步（`0099b730`）从 pre 快照（记录 5）起跑 JS，结果与 post 快照（记录 6）用 `game-cmp.js` 比较为 0 差异，`sameState` 除栈和 TEB 外全同，解包出的文件覆盖层逐字节相同。
+- **轨迹**（`copy/game-oracle/w1d/`，不进 git）：真实一步 `cm4`；变体 `w1d_variants.py`（版本 1/2/3、字节序、坏魔数、未知类型、文件头截断、只有文件头、文件缺失、各条目中途截断、目录名与已有文件同名、空闲内存 0/100/199/200/201/4095 MB）；其他读档步 `step9`、`step11`、`step22`（`009750a0`）；定向调用 `w1d_cases.py`（`cases`、`cases2`：写模式、缓冲边界、文本 BOM、无头打开、字节序、目录边界、长路径、非 ASCII 单元）。定向调用的对象放在调用者栈区，先填 0xcd，名字和内容是自编的。
+
+### 11.4 变异
+
+`tools/game-oracle/w1d_mutate.js`，在冻结副本里逐个变异体开新进程跑，按轨迹从小到大，报第一个不一致的轨迹和函数。每个变异体的结论记在 `tools/game-oracle/w1d-mutants.tsv`（杀死的写明是哪条轨迹的哪个函数；存活的写明理由）。共 2160 个：
+
+| 文件 | 变异体 | 杀死 | 等价 | 不可达 |
+| --- | --- | --- | --- | --- |
+| `game-stream.js` | 1078 | 996 | 56 | 26 |
+| `game-files.js` | 624 | 568 | 54 | 2 |
+| `game-cm4.js` | 287 | 221 | 53 | 13 |
+| `game-rt.js` | 171 | 135 | 36 | 0 |
+
+- “杀死”里有 10 个是死循环或崩溃，都在新进程里复跑确认过。
+- “不可达”多是 fwrite 失败、malloc 失败、打开写文件失败和拷贝缓冲上限（可用物理内存右移 20 位后不超过 4095，缓冲不会到 2 MB），在替身和真实数据下都走不到。
+- “等价”多是移植版自己栈帧里局部变量的大小、随后被覆盖的写，以及只比较是否为 0 的返回值。
+- 有几条只在替身下等价，换到真实 Windows 会有区别，见 11.6。
+- 依赖 `cases2` 的击杀在最后一次重新生成用例后都复跑过。
+
+### 11.5 命令
+
+```sh
+H=/private/tmp/claude-501/s/899991667832/heavy.sh
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1d_trace.py --step 5 --name cm4      # 约 10 s
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1d_variants.py [name ...]
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1d_cases.py [cases2]
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1d_readcheck.py <name ...>
+cd src && node --test test/game-w1d.test.js
+node tools/game-oracle/w1d_mutate.js --file src/game/game-stream.js [--from N --to M | --ids f]   # 在冻结副本里
+```
+
+### 11.6 未完成
+
+- **替身语义：** 有几条变异只在替身下等价，换到真实 Windows 会有区别：
+  - `_stat("")` 在替身里返回游戏目录，在 Windows 上返回失败；
+  - stat 的 mode 里没有执行位（真实的 .exe 有）；
+  - FILE 标志里只有 eof 位（msvcr71 还有 _IOREAD）。
+
+  移植版与原版的读法一致，所以只影响变异是否等价，不影响对照结果。
+- **只在定向用例里跑过：** `00974400`（写一个字节）和 `00974f90`（写文件头）在真实读档里不执行，只有定向用例覆盖，账本记为 ported。
+
+D 路 184 个函数中，本棒只做了 .cm4 步和流/文件部分；GAME:load 本体 `0043bb30`、经理重置、容器、日期、RANDOM、MESSAGE、属性表等仍是 todo（`tools/game-oracle/ledger-w1d.tsv`）。
