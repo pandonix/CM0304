@@ -62,7 +62,7 @@ function apply(st, rec) {
 }
 
 // A runtime on a copy of state st, the port's stack pointer at esp.
-function runtimeAt(st, esp, base) {
+function runtimeAt(st, esp, base, keepDead) {
   const heap = st.regions.heap;
   const m = new GM.GameMem({ heapBytes: heap.len + (8 << 20) });
   m.heap.bytes.set(heap.buf.subarray(0, heap.len));
@@ -77,7 +77,7 @@ function runtimeAt(st, esp, base) {
   const below = sg.buf.slice(lo, sg.len);
   // below esp is dead in the original: 0xcd there, so that a port reading
   // a local of its own it never wrote does not find the original's bytes
-  below.fill(0xcd, 0, esp - sg.lo - lo);
+  if (!keepDead) below.fill(0xcd, 0, esp - sg.lo - lo);
   m.addSegment(sg.lo + lo, below);
   m.addSegment(GM.RDATA_LO, rdata());
   const env = new GE.GameEnv(m, new GE.VFS(base));
@@ -162,7 +162,7 @@ function check(path, spec, register, opts = {}) {
         const sg = st.regions.stack, so = e.esp - sg.lo;
         e.w = Array.from({ length: 24 }, (_, i) => (sg.buf[so + 4 * i] | sg.buf[so + 4 * i + 1] << 8 |
           sg.buf[so + 4 * i + 2] << 16 | sg.buf[so + 4 * i + 3] << 24) >>> 0);
-        const R = runtimeAt(st, e.esp, opts.base);
+        const R = runtimeAt(st, e.esp, opts.base, sp.keepDead);
         register(R);
         if (opts.hook) opts.hook(R);
         const log = opts.reads ? logReads(R) : null;
@@ -187,8 +187,13 @@ function check(path, spec, register, opts = {}) {
             if (extra) why.push('reads ' + extra);
           }
         }
-        if (why.length) { if (r.bad.length < 5) r.bad.push({ rec: job.rec, why }); } else r.ok++;
-        if (why.length && opts.stop) return res;
+        // opts.tolerate(why): a reason that is not the port's fault (a
+        // callee of another leg not ported yet): counted in r.foreign
+        if (why.length && opts.tolerate && why.every(opts.tolerate)) r.foreign = (r.foreign || 0) + 1;
+        else {
+          if (why.length) { if (r.bad.length < 5) r.bad.push({ rec: job.rec, why }); } else r.ok++;
+          if (why.length && opts.stop) return res;
+        }
       }
     }
     k++;
@@ -200,8 +205,10 @@ function check(path, spec, register, opts = {}) {
 // block, and outside the stand-ins (the original's are Python, unseen by
 // tools/game-oracle/w1d_readcheck.py); the CRT's string functions are the
 // real msvcr71 code there, so their reads count on both sides.
-const STAND_INS = ['malloc', 'free', 'newMem', 'swprintf', 'tolower', 'towlower', 'fopen', 'fclose', 'fread', 'fwrite',
-  'fseek', 'fgetwc', 'fputwc', 'stat', 'mkdir', 'globalMemoryStatus'];
+const STAND_INS = ['malloc', 'free', 'realloc', 'newMem', 'atexit', 'swprintf', 'tolower', 'towlower', 'fopen', 'fclose', 'fread', 'fwrite',
+  'fseek', 'fgetwc', 'fputwc', 'stat', 'mkdir', 'globalMemoryStatus',
+  // W1-D2: the file-system stand-ins of the folder functions
+  'remove', 'rename', 'wrmdir', 'findfirst', 'findnext', 'findclose', 'localtime', 'getModuleFileName'];
 function logReads(R) {
   const m = R.m, set = new Set();
   let off = 0;

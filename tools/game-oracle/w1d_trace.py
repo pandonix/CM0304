@@ -90,12 +90,21 @@ def ret_sites(mc, funcs):
         if not ins or (ins[0].mnemonic == 'jmp' and '[' in ins[0].op_str) or a >= 0x00a3ff00:
             skipped.append(a)
             continue
-        for i in ins:
-            if i.mnemonic == 'int3':
-                break
-            if i.mnemonic in ('ret', 'retn'):
-                rets[i.address] = a
+        own = [i.address for i in ins_upto_int3(ins) if i.mnemonic in ('ret', 'retn')]
+        if not own:
+            # the export has a false entry inside this function (006c5910,
+            # 006dcc10): its ret lies past it; read on to the padding
+            own = [i.address for i in ins_upto_int3(cs.disasm(mc.read(a, 0x1000), a)) if i.mnemonic in ('ret', 'retn')]
+        for r in own:
+            rets.setdefault(r, a)
     return rets, skipped
+
+
+def ins_upto_int3(ins):
+    for i in ins:
+        if i.mnemonic == 'int3':
+            return
+        yield i
 
 
 def load_pre(save, k):
@@ -221,22 +230,31 @@ class Tracer:
 class Hooks:
     """Entry and exit records of every W1-D function, into one tracer."""
 
-    def __init__(self, mc, tracer):
-        funcs = d_functions()
+    def __init__(self, mc, tracer, funcs=None, want=None):
+        """funcs: the functions to hook (default: every leg-D function);
+        want(addr, n): record the n-th call (from 1) of addr (default: all).
+        A call that is not recorded is not on the open-call stack, so its
+        ret closes nothing (its frame is below every recorded one)."""
+        funcs = d_functions() if funcs is None else set(funcs)
         self.rets, self.skipped = ret_sites(mc, funcs)
         self.tr = tracer
         self.stack = []                      # [(func, entry esp)]
         self.calls = collections.Counter()
         self.closed_by = collections.Counter()      # (function, ret of) when not its own ret
+        self.seen = collections.Counter()           # calls made, recorded or not
         uc = mc.uc
 
         def on_entry(uc_, addr, size, _):
+            self.seen[addr] += 1
+            if want is not None and not want(addr, self.seen[addr]):
+                return
             e = uc.reg_read(UC_X86_REG_ESP)
             words = list(struct.unpack('<8I', mc.read(e, 32)))
             self.stack.append((addr, e))
             self.calls[addr] += 1
             tracer.record({'ev': 'in', 'f': f'{addr:08x}', 'ecx': uc.reg_read(UC_X86_REG_ECX),
-                           'edx': uc.reg_read(UC_X86_REG_EDX), 'esp': e, 'w': words, 'depth': len(self.stack)})
+                           'edx': uc.reg_read(UC_X86_REG_EDX), 'esi': uc.reg_read(UC_X86_REG_ESI),
+                           'edi': uc.reg_read(UC_X86_REG_EDI), 'esp': e, 'w': words, 'depth': len(self.stack)})
 
         def on_ret(uc_, addr, size, _):
             e = uc.reg_read(UC_X86_REG_ESP)
@@ -262,7 +280,8 @@ class Hooks:
                     open_at_end=[f'{a:08x}' for a, _ in self.stack],
                     skipped_no_ret_hook=[f'{a:08x}' for a in self.skipped],
                     closed_by_other_ret={f'{g:08x}<{f:08x}': n for (g, f), n in sorted(self.closed_by.items())},
-                    calls={f'{a:08x}': n for a, n in sorted(self.calls.items())})
+                    calls={f'{a:08x}': n for a, n in sorted(self.calls.items())},
+                    calls_made={f'{a:08x}': n for a, n in sorted(self.seen.items())})
 
 
 def invoke(mc, callee, ecx, esp, edx=0):

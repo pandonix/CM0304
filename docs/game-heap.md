@@ -601,3 +601,31 @@ node tools/game-oracle/w1d_mutate.js --file src/game/game-stream.js [--from N --
 - **只在定向用例里跑过：** `00974400`（写一个字节）和 `00974f90`（写文件头）在真实读档里不执行，只有定向用例覆盖，账本记为 ported。
 
 D 路 184 个函数中，本棒只做了 .cm4 步和流/文件部分；GAME:load 本体 `0043bb30`、经理重置、容器、日期、RANDOM、MESSAGE、属性表等仍是 todo（`tools/game-oracle/ledger-w1d.tsv`）。
+
+## 12. W1-D2：GAME:load 的其余部分（D 路第二棒）
+
+### 12.1 范围
+
+第一棒剩下的 137 个 D 行（`tools/game-oracle/ledger-w1d.tsv`）：GAME:load（`0043bb30`）各步之间自己的代码、经理重置、容器、日期、RANDOM、MESSAGE、属性表、CRT 辅助函数、`00435ec0` 一步和其余。
+
+### 12.2 移植（`src/game/`，新文件）
+
+- `game-util.js`（`CMGameUtil`）：数组取元素（8/16/32 位下标）和清空/重置、单链表释放、日期（闰年、月天数、设日期含星期、加天数含静态缓存、短日期读和赋值）、RANDOM（梅森旋转的 twist/seed/设种子）、MESSAGE（构造、按 0x400 扩容、写、析构）、属性表（注册表查找、按键查值、持有者）。另有 `00984f30`（属性类型 vf +0x34，取指针值；导出里没有它的函数入口，所以不在账本里）。
+- `game-folders.js`（`CMGameFolders`）：FOLDER 的虚函数（进入、列目录 `00980200`、删文件、删子目录、改名、写注册表）、宽字符的 remove/rename/_findfirst/_findnext、exe 目录（寄存器参数 esi）、FILE_DESC 和它的列表、`00981d60`（递归清空目录）。
+- `game-load.js`（`CMGameLoad`）：读档摘要（`00435ec0` 读、`00435110` 清空、构造和析构）、进度通知（`00437d30` / `00437ba0` / `00437c90`）、临时目录清理（`0043ac70`）、经理重置（`004364a0` 和它调的 20 多个 vf2）、注册表写（`00994b90` / `00994f90`）、赛程查找（`007d6480` / `007d7150` / `007d9b40` / `0061c430`）、比赛日初始化（`0061c970`）、编译器的向量构造/析构迭代器和几个 CRT 跳板。`textPorts(GT)` 把 W1-C 的文本移植接成运行时的调用形式。
+- `game-stream.js` 增加读写 u16/u32 的几个；`game-rt.js` 增加 realloc、remove、rename、_wrmdir、_findfirst/_findnext/_findclose、localtime、wcscmp、GetModuleFileNameA 的替身（只增不改）。
+
+### 12.3 原版的怪行为（照搬）
+
+- `009868b0` / `00986980`：查找失败时仍把自己栈上未初始化的 `_finddata` 的名字扩成宽字符。规格标 `keepDead`，测试时保留死栈不填 0xcd。
+- `007d6480`：循环下标是一个 dword 局部里的一个字节，高 3 字节从未写过，整个 dword 传给数组的 vf9。数组 `009c9640` 只用低字节，所以结果不受影响。也标 `keepDead`。
+- `00994f90`：在 Unicorn 里 `[00eef0f0]`（产品信息）为 0，`00994b90` 直接返回 0，注册表写入走不到；替身里也没有 RegCreateKeyExA。移植版走到写入就抛 Unported。
+- `00996260`（局域网广播）在 oracle 里被跳过（`gamevm.SKIP`），未移植。
+
+### 12.4 对照方法
+
+- **整次读档的抽样轨迹** `tools/game-oracle/w1d_load.py`：在整个 w0 读档（两次 GAME:load）里挂钩所有未验证的 D 函数，每个函数记前 25 次调用，再均匀抽约 25 次。轨迹 170 MB，约 32 分钟。
+- **单步轨迹** `w1d_trace.py --step N`：3（`00437d30`）、7（`0043ac70`）、13（`00435ec0`）、309（`0061c970`）、313（`00994f90`）；临时目录变体 `w1d_variants.py tmp-one|tmp-three|tmp-other`（第 7 步前在临时目录里放 .cmt 文件，真实存档里没有）。
+- **整步**（`src/test/game-w1d.test.js`）：第 3、7、13、309、313 步从 pre 快照跑 JS，与 post 快照比较：`game-cmp` 0 差异、`sameState` 除栈和 TEB 外全同，另外比较调用者的栈帧（参数之上，摘要和字符串都在 GAME:load 的栈帧里；原来的 .cm4 整步测试不比这一块）。反向对照：在第 3、7、13、309 步各植入一处错误，测试都报出。
+- **W1-C 替身换成真实移植**：`src/game/game-text-fixtures.js` 里流函数的替身改为先跑 W1-D 的移植，再与原版记录比较字节和返回值；只有缓冲区要从文件补读（这里没有文件）或定向用例里的流不在记录里时，才按记录回放。存档 222 的 2577 次文本调用全部通过，122 次流调用用真实移植，1 次回放。植入错误（读 u16 的值、读 u32 的返回值）会被报出。
+

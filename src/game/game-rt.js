@@ -66,6 +66,7 @@
     // -- C runtime ---------------------------------------------------------------
     malloc(n) { return this.m.alloc(u32(n)); }
     free(p) { if (p) this.m.free(p); }
+    realloc(p, n) { return this.m.realloc(u32(p), u32(n)); }
     // 009740c0: operator new (retries malloc while it fails and n != 0; the
     // stand-in never fails)
     newMem(n) { return this.malloc(n); }
@@ -142,6 +143,28 @@
     fgetwc(f) { return this.env.fgetwc(f); }
     fputwc(c, f) { return this.env.fputwc(c, f); }
     stat(path, buf) { return this.env.stat(this.env.cstr(path), buf); }
+    // W1-D2: more of the oracle's stand-ins (gamevm.py)
+    remove(path) { return u32(this.env.remove(this.env.cstr(path))); }
+    rename(a, b) { return u32(this.env.rename(this.env.cstr(a), this.env.cstr(b))); }
+    wrmdir(path) { return u32(this.env.rmdir(this.env.wstr(path))); }
+    findfirst(spec, buf) { return u32(this.env.findfirst(this.env.cstr(spec), buf)); }
+    findnext(h, buf) { return u32(this.env.findnext(h, buf)); }
+    findclose(h) { return u32(this.env.findclose(h)); }
+    localtime(p) { return this.env.localtime(p); }
+    wcscmp(a, b) {
+      const m = this.m;
+      for (let i = 0; ; i++) {
+        const x = m.u16(u32(a + 2 * i)), y = m.u16(u32(b + 2 * i));
+        if (x !== y) return x < y ? -1 : 1;
+        if (!x) return 0;
+      }
+    }
+    // GetModuleFileNameA (wholematch_probe.py): the game's exe path
+    getModuleFileName(buf, n) {
+      const b = Array.from('C:\\CM0304\\cm0304.exe', c => c.charCodeAt(0)).concat([0]);
+      b.slice(0, n).forEach((x, i) => this.m.w8(u32(buf + i), x));
+      return b.length - 1;
+    }
     mkdir(path) { return this.env.mkdir(this.env.cstr(path)); }
     globalMemoryStatus(p) { this.env.globalMemoryStatus(p); }
   }

@@ -145,6 +145,40 @@
     }
     return r;
   }
+  // 009741b0 / 009741e0: read a u16 (two copies of the same code, one
+  // swapping with a byte move, the other with a word move), swapped unless
+  // the stream is in stored order
+  function readU16(R, s, p) {
+    const m = R.m;
+    const r = R.vcall(s, 0x18, p, 2);
+    if (m.u32(s + 4) !== 1) {
+      const v = m.u16(p);
+      m.w16(p, ((v & 0xff) << 8) | (v >>> 8));
+    }
+    return r;
+  }
+  // 00974440: write a u32 / 00974410: write a u16 unit, from the argument's
+  // own slot (swapped there first unless in stored order)
+  function writeU32(R, s, v) {
+    v = u32(v);
+    if (R.m.u32(s + 4) !== 1) v = u32(((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >>> 8) & 0xff00) | (v >>> 24));
+    const sp = R.sp;
+    const p = R.alloca(4);
+    R.m.w32(p, v);
+    const r = R.vcall(s, 0x20, p, 4);
+    R.sp = sp;
+    return r;
+  }
+  function writeU16(R, s, v) {
+    v &= 0xffff;
+    if (R.m.u32(s + 4) !== 1) v = ((v & 0xff) << 8) | (v >>> 8);
+    const sp = R.sp;
+    const p = R.alloca(4);
+    R.m.w32(p, v);
+    const r = R.vcall(s, 0x20, p, 2);
+    R.sp = sp;
+    return r;
+  }
   // 00974400: write a byte
   function writeU8(R, s, b) {
     const sp = R.sp;
@@ -391,6 +425,10 @@
     0x00974730: (R, s) => eof(R, s),
     0x009741a0: (R, s, p) => readU8(R, s, p),
     0x00974210: (R, s, p) => readU32(R, s, p),
+    0x009741b0: (R, s, p) => readU16(R, s, p),
+    0x009741e0: (R, s, p) => readU16(R, s, p),
+    0x00974440: (R, s, v) => writeU32(R, s, v),
+    0x00974410: (R, s, v) => writeU16(R, s, v),
     0x009745f0: (R, s, p, n) => readUnits(R, s, p, n),
     0x00974400: (R, s, b) => writeU8(R, s, b),
     0x009746d0: (R, s, p, n) => read(R, s, p, n),
@@ -402,7 +440,7 @@
     0x009750a0: (R, s, folder, name, ftype, mode, ver, extra) => open(R, s, folder, name, ftype, mode, ver, extra),
   };
 
-  const api = { PORTS, reset, construct, destruct, version, flush, close, eof, readU8, readU32, readUnits, writeU8,
+  const api = { PORTS, reset, construct, destruct, version, flush, close, eof, readU8, readU16, readU32, readUnits, writeU8, writeU16, writeU32,
     read, write, rawRead, rawWrite, readHeader, writeHeader, openPlain, open, VT_FILE_STREAM, VT_DATA_STREAM, Unported };
   if (node && module.exports) module.exports = api;
   else root.CMGameStream = api;

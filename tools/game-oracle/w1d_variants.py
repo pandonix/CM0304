@@ -120,11 +120,31 @@ VARIANTS.update({
 })
 
 
+# W1-D2: the temp folder clean-up (step 7, 0043ac70) with files to delete:
+# the real save leaves none. Files of the cleared type (.cmt) and one of
+# another type (kept); the folder is the one the step lists.
+TEMP = 'c:\\cm0304\\temp\\3fca8480-00018700'
+
+
+def temp_files(*names):
+    def prep(mc):
+        for n in names:
+            mc.vfs.write(TEMP + '\\' + n, b'temp')
+    return prep
+
+
+# name -> step, when not the .cm4 step
+STEP_OF = {}
+for _n, _f in [('tmp-one', ('a.cmt',)), ('tmp-three', ('a.cmt', 'b.cmt', 'c.cmt')), ('tmp-other', ('a.cmt', 'k.dat'))]:
+    VARIANTS[_n] = (temp_files(*_f), {})
+    STEP_OF[_n] = 7
+
+
 def main():
     names = sys.argv[1:] or list(VARIANTS)
     for n in names:
         prep, info = VARIANTS[n]
-        r = w1d_trace.run('222', STEP, n, prepare=prep)
+        r = w1d_trace.run('222', STEP_OF.get(n, STEP), n, prepare=prep)
         r['variant'] = info
         w1d_trace.save_result(n, r)
         print(n, 'eax', r['eax'], 'events', r['events'], 'functions', len(r['calls']), 'open', r['open_at_end'])

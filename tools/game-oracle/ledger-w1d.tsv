@@ -8,79 +8,79 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 00401170	FUN_00401170	70	src/game/game-stream.js	fn-verified	4.1.5	20	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 004011c0	FILE_STREAM::vf4_004011c0	8	src/game/game-stream.js	fn-verified	4.1.5	524	traces pass at every call (143 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 004025f0	FILE_TYPE::vf2_004025f0	18	src/game/game-files.js	fn-verified	4.1.5	501	traces pass at every call (140 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-004045d0	FUN_004045d0	58		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-00428120	FUN_00428120	24		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00429b40	MATCH_SERVER_GAME::vf11_00429b40	5		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-004336e0	FUN_004336e0	102		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-00435110	FUN_00435110	87		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00435170	FUN_00435170	84		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-004351d0	FUN_004351d0	76		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00435340	FUN_00435340	29		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00435ec0	FUN_00435ec0	115		todo	4.1.5		step 0043c2fa: SAVE_GAME_SUMMARY-like read (calls string reads; C owns callees)	
-004364a0	FUN_004364a0	687		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00436750	FUN_00436750	119		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00436990	FUN_00436990	163		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00436a40	FUN_00436a40	116		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00436be0	FUN_00436be0	26		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00437ba0	FUN_00437ba0	195		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00437c90	FUN_00437c90	149		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00437d30	FUN_00437d30	319		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00439a40	FUN_00439a40	167		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043a280	T_BASE_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf1_0043a280	107		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043a3e0	FUN_0043a3e0	157		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043a640	T_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf10_0043a640	39		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043a670	FUN_0043a670	81		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043ab80	FUN_0043ab80	157		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0043ac70	FUN_0043ac70	269		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-0043bb30	FUN_0043bb30	4716		todo	4.1.5		GAME:load body (load-game)	
-0047b200	FUN_0047b200	60		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-004a30b0	FUN_004a30b0	50		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-005989e0	FUN_005989e0	34		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-005abab0	MATCH_SERVER::vf11_005abab0	29		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-005d2f30	FUN_005d2f30	103		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-005d3f00	FUN_005d3f00	106		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-005df650	DISPUTE_MANAGER::vf2_005df650	25		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-005e4330	FUN_005e4330	101		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-005e43a0	FUN_005e43a0	35		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-00610620	FUN_00610620	102		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-0061c430	FUN_0061c430	1258		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-0061c970	FUN_0061c970	619		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00621ae0	MEDIA_MANAGER::vf2_00621ae0	14		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00649c10	FUN_00649c10	14		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006506f0	NOTES_MANAGER::vf2_006506f0	14		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00651930	FUN_00651930	133		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00657780	FUN_00657780	219		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-0065e820	FUN_0065e820	79		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-0066dce0	FUN_0066dce0	76		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006771b0	FUN_006771b0	88		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-00679a20	FUN_00679a20	62		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006a3f60	FUN_006a3f60	41		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006a60b0	TACTICS_MANAGER::vf2_006a60b0	31		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006b3870	FUN_006b3870	478		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006b6130	FUN_006b6130	47		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006c5910	FUN_006c5910	9		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-006cbac0	FUN_006cbac0	217		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006dc560	FUN_006dc560	6		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-006dcc10	FUN_006dcc10	9		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-00758100	FUN_00758100	103		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-0079e100	FUN_0079e100	44		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-007b0af0	FUN_007b0af0	97		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-007b0b80	RULE_GROUP_MANAGER::vf2_007b0b80	76		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-007caf60	FUN_007caf60	16		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-007ce5c0	DATABASE_RECORD::vf1_007ce5c0	3		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-007d6480	FUN_007d6480	737		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-007d7150	FUN_007d7150	96		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-007d9b40	FUN_007d9b40	680		todo	4.1.5		GAME:load helpers: GAME/SAVE_GAME_SUMMARY/manager resets	
-007e9370	FUN_007e9370	82		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
+004045d0	FUN_004045d0	58	src/game/game-util.js	ported	4.1.5	6	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+00428120	FUN_00428120	24	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00429b40	MATCH_SERVER_GAME::vf11_00429b40	5	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+004336e0	FUN_004336e0	102	src/game/game-util.js	ported	4.1.5	50	W1-D2: traces pass at every call (load), except 3 that stop at another leg's unported callee (0x00964700 not ported); mutation not run yet	
+00435110	FUN_00435110	87	src/game/game-load.js	ported	4.1.5	3	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00435170	FUN_00435170	84	src/game/game-load.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+004351d0	FUN_004351d0	76	src/game/game-load.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00435340	FUN_00435340	29	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00435ec0	FUN_00435ec0	115	src/game/game-load.js	fn-verified	4.1.5	2	W1-D2: traces pass at every call (step13, load) and the whole step 13 (pre to post, 0 differences, caller frame included); no branches; mutants all killed (47, tools/game-oracle/w1d-mutants.tsv); read check (step13)	
+004364a0	FUN_004364a0	687	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load), except 1 that stop at another leg's unported callee (0x0053e370 not ported); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00436750	FUN_00436750	119	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00436990	FUN_00436990	163	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00436a40	FUN_00436a40	116	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00436be0	FUN_00436be0	26	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00437ba0	FUN_00437ba0	195	src/game/game-load.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00437c90	FUN_00437c90	149	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00437d30	FUN_00437d30	319	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00439a40	FUN_00439a40	167	src/game/game-folders.js	ported	4.1.5	10	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043a280	T_BASE_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf1_0043a280	107	src/game/game-folders.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043a3e0	FUN_0043a3e0	157	src/game/game-folders.js	ported	4.1.5	10	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043a640	T_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf10_0043a640	39	src/game/game-folders.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043a670	FUN_0043a670	81	src/game/game-folders.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043ab80	FUN_0043ab80	157	src/game/game-folders.js	ported	4.1.5	10	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+0043ac70	FUN_0043ac70	269	src/game/game-load.js	ported	4.1.5	5	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+0043bb30	FUN_0043bb30	4716		todo	4.1.5		GAME:load body (4716 bytes, 205 calls): not ported in W1-D2; its steps 3, 7, 13, 309, 313 are ported and reproduced whole	
+0047b200	FUN_0047b200	60	src/game/game-util.js	ported	4.1.5	49	W1-D2: traces pass at every call (load); mutation not run yet	
+004a30b0	FUN_004a30b0	50	src/game/game-util.js	ported	4.1.5	54	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+005989e0	FUN_005989e0	34	src/game/game-util.js	ported	4.1.5	51	W1-D2: traces pass at every call (step309,load), except 1 that stop at another leg's unported callee (0x0073d8b0 not ported); read check on the step traces; mutation not run yet	
+005abab0	MATCH_SERVER::vf11_005abab0	29	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+005d2f30	FUN_005d2f30	103	src/game/game-util.js	ported	4.1.5	51	W1-D2: traces pass at every call (step309,load), except 1 that stop at another leg's unported callee (0x0073d8b0 not ported); read check on the step traces; mutation not run yet	
+005d3f00	FUN_005d3f00	106	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+005df650	DISPUTE_MANAGER::vf2_005df650	25	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+005e4330	FUN_005e4330	101	src/game/game-util.js	ported	4.1.5	42	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load), except 6 that stop at another leg's unported callee (0x0073d8b0 not ported); read check on the step traces; mutation not run yet	
+005e43a0	FUN_005e43a0	35	src/game/game-util.js	ported	4.1.5	42	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load), except 6 that stop at another leg's unported callee (0x0073d8b0 not ported); read check on the step traces; mutation not run yet	
+00610620	FUN_00610620	102	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+0061c430	FUN_0061c430	1258	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+0061c970	FUN_0061c970	619	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00621ae0	MEDIA_MANAGER::vf2_00621ae0	14	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00649c10	FUN_00649c10	14	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006506f0	NOTES_MANAGER::vf2_006506f0	14	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00651930	FUN_00651930	133	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00657780	FUN_00657780	219	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load), except 1 that stop at another leg's unported callee (0x00722010 not ported); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+0065e820	FUN_0065e820	79	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+0066dce0	FUN_0066dce0	76	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load), except 1 that stop at another leg's unported callee (0x0053e370 not ported); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006771b0	FUN_006771b0	88	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00679a20	FUN_00679a20	62	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006a3f60	FUN_006a3f60	41	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006a60b0	TACTICS_MANAGER::vf2_006a60b0	31	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006b3870	FUN_006b3870	478	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006b6130	FUN_006b6130	47	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006c5910	FUN_006c5910	9	src/game/game-util.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutation not run yet	
+006cbac0	FUN_006cbac0	217	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006dc560	FUN_006dc560	6	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+006dcc10	FUN_006dcc10	9	src/game/game-util.js	ported	4.1.5	50	W1-D2: traces pass at every call (load); mutation not run yet	
+00758100	FUN_00758100	103	src/game/game-util.js	ported	4.1.5	44	W1-D2: traces pass at every call (load), except 9 that stop at another leg's unported callee (0x007fce00 not ported); mutation not run yet	
+0079e100	FUN_0079e100	44	src/game/game-util.js	ported	4.1.5	63	W1-D2: traces pass at every call (step3,step309,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+007b0af0	FUN_007b0af0	97	src/game/game-util.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutation not run yet	
+007b0b80	RULE_GROUP_MANAGER::vf2_007b0b80	76	src/game/game-load.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+007caf60	FUN_007caf60	16	src/game/game-util.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutation not run yet	
+007ce5c0	DATABASE_RECORD::vf1_007ce5c0	3	src/game/game-util.js	ported	4.1.5	7	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+007d6480	FUN_007d6480	737	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+007d7150	FUN_007d7150	96	src/game/game-load.js	ported	4.1.5	8	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+007d9b40	FUN_007d9b40	680	src/game/game-load.js	ported	4.1.5	2	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+007e9370	FUN_007e9370	82	src/game/game-util.js	ported	4.1.5	44	W1-D2: traces pass at every call (load); mutation not run yet	
 0081afc0	FUN_0081afc0	7	src/game/game-files.js	fn-verified	4.1.5	29	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009740b0	MSVCR71.DLL::free	6		todo	4.1.5		CRT allocation thunks/new (shared; C reuses)	
+009740b0	MSVCR71.DLL::free	6	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
 009740c0	FUN_009740c0	45	src/game/game-rt.js newMem	fn-verified	4.1.5	200	traces pass at every call (6 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009741a0	DATA_STREAM::read_u8	15	src/game/game-stream.js	fn-verified	4.1.5	526	traces pass at every call (143 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009741b0	DATA_STREAM::read_u16	39		todo	4.1.5		FILE_STREAM/DATA_STREAM	
-009741e0	FUN_009741e0	37		todo	4.1.5		FILE_STREAM/DATA_STREAM	
+009741b0	DATA_STREAM::read_u16	39	src/game/game-stream.js	ported	4.1.5	78	W1-D2: traces pass at every call (step13,load); read check on the step traces; mutation not run yet	
+009741e0	FUN_009741e0	37	src/game/game-stream.js	ported	4.1.5	51	W1-D2: traces pass at every call (step13,load); read check on the step traces; mutation not run yet	
 00974210	DATA_STREAM::read_u32	62	src/game/game-stream.js	fn-verified	4.1.5	1033	traces pass at every call (283 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00974400	FUN_00974400	15	src/game/game-stream.js	ported	4.1.5	9	targeted cases only (cases/cases2); not executed in the real load	
-00974440	FUN_00974440	67		todo	4.1.5		FILE_STREAM/DATA_STREAM	
+00974440	FUN_00974440	67	src/game/game-stream.js	ported	4.1.5	52	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
 009745f0	FUN_009745f0	62	src/game/game-stream.js	fn-verified	4.1.5	1024	traces pass at every call (281 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009746d0	DATA_STREAM::vf6_009746d0	44	src/game/game-stream.js	fn-verified	4.1.5	3131	traces pass at every call (892 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00974700	DATA_STREAM::vf8_00974700	44	src/game/game-stream.js	fn-verified	4.1.5	555	traces pass at every call (185 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
@@ -93,98 +93,98 @@ address	name	bytes	js	status	exe	cases	note	addr_410
 00975020	FUN_00975020	120	src/game/game-stream.js	fn-verified	4.1.5	614	traces pass at every call (143 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009750a0	FUN_009750a0	715	src/game/game-stream.js	fn-verified	4.1.5	74	traces pass at every call (4 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00975390	FUN_00975390	167	src/game/game-stream.js	fn-verified	4.1.5	608	traces pass at every call (143 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009757f0	SI_SHORT_DATE::vf4_009757f0	37		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-00975bd0	FUN_00975bd0	77		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-009761a0	FUN_009761a0	300		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-009770e0	FUN_009770e0	115		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-009773e0	FUN_009773e0	209		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
+009757f0	SI_SHORT_DATE::vf4_009757f0	37	src/game/game-util.js	ported	4.1.5	51	W1-D2: traces pass at every call (step13,load); read check on the step traces; mutation not run yet	
+00975bd0	FUN_00975bd0	77	src/game/game-util.js	ported	4.1.5	60	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009761a0	FUN_009761a0	300	src/game/game-util.js	ported	4.1.5	51	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+009770e0	FUN_009770e0	115	src/game/game-util.js	ported	4.1.5	55	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009773e0	FUN_009773e0	209	src/game/game-util.js	ported	4.1.5	55	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load), except 6 that stop at another leg's unported callee (0x00976090 not ported); read check on the step traces; mutation not run yet	
 009776f0	FUN_009776f0	79	src/game/game-files.js	fn-verified	4.1.5	599	traces pass at every call (144 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009777c0	FUN_009777c0	67	src/game/game-files.js	fn-verified	4.1.5	601	traces pass at every call (144 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0097f180	FUN_0097f180	55		todo	4.1.5		MESSAGE/SIOS_MSG memory stream	
-0097f1f0	MESSAGE::unpack	136		todo	4.1.5		MESSAGE/SIOS_MSG memory stream	
-0097f3d0	MESSAGE::vf7_0097f3d0	83		todo	4.1.5		MESSAGE/SIOS_MSG memory stream	
-0097f4b0	MESSAGE::unpack	181		todo	4.1.5		MESSAGE/SIOS_MSG memory stream	
-0097f590	FUN_0097f590	29		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+0097f180	FUN_0097f180	55	src/game/game-util.js	ported	4.1.5	26	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+0097f1f0	MESSAGE::unpack	136	src/game/game-util.js	ported	4.1.5	10	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+0097f3d0	MESSAGE::vf7_0097f3d0	83	src/game/game-util.js	ported	4.1.5	10	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+0097f4b0	MESSAGE::unpack	181	src/game/game-util.js	ported	4.1.5	26	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+0097f590	FUN_0097f590	29	src/game/game-folders.js	ported	4.1.5	43	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 0097f5b0	FUN_0097f5b0	24	src/game/game-files.js	fn-verified	4.1.5	36	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0097f5d0	FUN_0097f5d0	51	src/game/game-files.js	fn-verified	4.1.5	45	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0097f610	FUN_0097f610	115	src/game/game-files.js	fn-verified	4.1.5	36	traces pass at every call (2 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0097f690	FUN_0097f690	111	src/game/game-files.js	fn-verified	4.1.5	60	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0097f700	FUN_0097f700	97	src/game/game-files.js	fn-verified	4.1.5	29	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0097f770	FUN_0097f770	38		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-0097f7a0	FOLDER::vf8_0097f7a0	32		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+0097f770	FUN_0097f770	38	src/game/game-folders.js	ported	4.1.5	13	W1-D2: traces pass at every call (load); mutation not run yet	
+0097f7a0	FOLDER::vf8_0097f7a0	32	src/game/game-folders.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 0097f8c0	FOLDER::vf3_0097f8c0	123	src/game/game-files.js	fn-verified	4.1.5	15	traces pass at every call (2 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0097f940	FOLDER::vf4_0097f940	159		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+0097f940	FOLDER::vf4_0097f940	159	src/game/game-folders.js	ported	4.1.5	3	W1-D2: traces pass at every call (load); mutation not run yet	
 0097f9e0	FUN_0097f9e0	153	src/game/game-files.js	fn-verified	4.1.5	56	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0097fa80	FUN_0097fa80	107		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-0097fb60	FOLDER::vf7_0097fb60	146		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+0097fa80	FUN_0097fa80	107	src/game/game-folders.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
+0097fb60	FOLDER::vf7_0097fb60	146	src/game/game-folders.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
 0097fc00	FUN_0097fc00	155	src/game/game-files.js	fn-verified	4.1.5	599	traces pass at every call (144 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0097ff20	FUN_0097ff20	163		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-009800e0	FUN_009800e0	144		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+0097ff20	FUN_0097ff20	163	src/game/game-folders.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009800e0	FUN_009800e0	144	src/game/game-folders.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 00980170	FUN_00980170	135	src/game/game-files.js	fn-verified	4.1.5	46	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-00980200	FOLDER::vf5_00980200	1028		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00980720	FOLDER::vf6_00980720	32		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00980740	FUN_00980740	167		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00980a70	FUN_00980a70	194		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00980d00	FUN_00980d00	117		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+00980200	FOLDER::vf5_00980200	1028	src/game/game-folders.js	ported	4.1.5	15	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00980720	FOLDER::vf6_00980720	32	src/game/game-folders.js	ported	4.1.5	47	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00980740	FUN_00980740	167	src/game/game-folders.js	ported	4.1.5	38	W1-D2: traces pass at every call (load); mutation not run yet	
+00980a70	FUN_00980a70	194	src/game/game-folders.js	ported	4.1.5	51	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00980d00	FUN_00980d00	117	src/game/game-folders.js	ported	4.1.5	51	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 00981560	FUN_00981560	158	src/game/game-files.js	fn-verified	4.1.5	124	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-00981600	FUN_00981600	93		todo	4.1.5		FILE_TYPE/FILE_NAME	
-00981660	FUN_00981660	16		todo	4.1.5		FILE_TYPE/FILE_NAME	
+00981600	FUN_00981600	93	src/game/game-folders.js	ported	4.1.5	53	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00981660	FUN_00981660	16	src/game/game-folders.js	ported	4.1.5	25	W1-D2: traces pass at every call (load); mutation not run yet	
 00981670	FUN_00981670	126	src/game/game-files.js	fn-verified	4.1.5	1844	traces pass at every call (432 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00981750	FILE_NAME::vf2_00981750	18	src/game/game-files.js	fn-verified	4.1.5	517	traces pass at every call (141 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00981770	FUN_00981770	25	src/game/game-files.js	fn-verified	4.1.5	122	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009817b0	FUN_009817b0	19		todo	4.1.5		FILE_TYPE/FILE_NAME	
+009817b0	FUN_009817b0	19	src/game/game-folders.js	ported	4.1.5	52	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 00981880	FUN_00981880	17	src/game/game-files.js	fn-verified	4.1.5	47	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-00981a50	FUN_00981a50	225		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00981d00	FUN_00981d00	86		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00981d60	FUN_00981d60	330		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00981eb0	FUN_00981eb0	105		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00981f20	FUN_00981f20	27		todo	4.1.5		MESSAGE/SIOS_MSG memory stream	
-009824d0	FUN_009824d0	25		todo	4.1.5		property tables / registry objects	
-00982670	RANDOM::mt_twist	168		todo	4.1.5		RANDOM seeding	
-009827c0	RANDOM::mt_seed	67		todo	4.1.5		RANDOM seeding	
-00982810	RANDOM::set_seeds	92		todo	4.1.5		RANDOM seeding	
-00982980	FUN_00982980	18		todo	4.1.5		RANDOM seeding	
-00983190	FUN_00983190	14		todo	4.1.5		property tables / registry objects	
-00983b80	FUN_00983b80	6		todo	4.1.5		property tables / registry objects	
-00985740	T_ARRAY_PAVPROPERTY_VALUE_F::vf8_00985740	53		todo	4.1.5		property tables / registry objects	
-009857f0	FUN_009857f0	69		todo	4.1.5		property tables / registry objects	
-00985840	FUN_00985840	22		todo	4.1.5		property tables / registry objects	
-009858a0	FUN_009858a0	19		todo	4.1.5		property tables / registry objects	
-00986450	FUN_00986450	131		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+00981a50	FUN_00981a50	225	src/game/game-folders.js	ported	4.1.5	52	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00981d00	FUN_00981d00	86	src/game/game-folders.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00981d60	FUN_00981d60	330	src/game/game-folders.js	ported	4.1.5	3	W1-D2: traces pass at every call (load); mutation not run yet	
+00981eb0	FUN_00981eb0	105	src/game/game-folders.js	ported	4.1.5	2	W1-D2: traces pass at every call (load); mutation not run yet	
+00981f20	FUN_00981f20	27	src/game/game-util.js	ported	4.1.5	26	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+009824d0	FUN_009824d0	25	src/game/game-util.js	ported	4.1.5	56	W1-D2: traces pass at every call (step3,step309,load); read check on the step traces; mutation not run yet	
+00982670	RANDOM::mt_twist	168	src/game/game-util.js	ported	4.1.5	45	W1-D2: traces pass at every call (load); mutation not run yet	
+009827c0	RANDOM::mt_seed	67	src/game/game-util.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
+00982810	RANDOM::set_seeds	92	src/game/game-util.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
+00982980	FUN_00982980	18	src/game/game-util.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
+00983190	FUN_00983190	14	src/game/game-util.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00983b80	FUN_00983b80	6	src/game/game-util.js	ported	4.1.5	26	W1-D2: traces pass at every call (step3,load); read check on the step traces; mutation not run yet	
+00985740	T_ARRAY_PAVPROPERTY_VALUE_F::vf8_00985740	53	src/game/game-util.js	ported	4.1.5	61	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009857f0	FUN_009857f0	69	src/game/game-util.js	ported	4.1.5	46	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00985840	FUN_00985840	22	src/game/game-util.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009858a0	FUN_009858a0	19	src/game/game-util.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00986450	FUN_00986450	131	src/game/game-folders.js	ported	4.1.5	43	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
 009865c0	FUN_009865c0	98	src/game/game-files.js	fn-verified	4.1.5	43	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 00986630	FUN_00986630	103	src/game/game-files.js	fn-verified	4.1.5	109	traces pass at every call (4 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009866a0	FUN_009866a0	98		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00986710	FUN_00986710	201		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-009868b0	FUN_009868b0	194		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-00986980	FUN_00986980	102		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
-009869f0	FUN_009869f0	6		todo	4.1.5		FOLDER/paths/file system wrappers (temp folder naming, find, stat)	
+009866a0	FUN_009866a0	98	src/game/game-folders.js	ported	4.1.5	47	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00986710	FUN_00986710	201	src/game/game-folders.js	ported	4.1.5	38	W1-D2: traces pass at every call (load); mutation not run yet	
+009868b0	FUN_009868b0	194	src/game/game-folders.js	ported	4.1.5	15	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00986980	FUN_00986980	102	src/game/game-folders.js	ported	4.1.5	53	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009869f0	FUN_009869f0	6	src/game/game-folders.js	ported	4.1.5	3	W1-D2: traces pass at every call (step313,load); read check on the step traces; mutation not run yet	
 009890e0	FUN_009890e0	94	src/game/game-files.js	fn-verified	4.1.5	597	traces pass at every call (144 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009891b0	FUN_009891b0	105	src/game/game-files.js	fn-verified	4.1.5	589	traces pass at every call (144 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-00992c00	FUN_00992c00	53		todo	4.1.5		property tables / registry objects	
-00992c40	FUN_00992c40	39		todo	4.1.5		property tables / registry objects	
-00994b90	FUN_00994b90	222		todo	4.1.5		system: tick, registry, game clock	
-00994c90	KERNEL32.DLL::GetTickCount	6		todo	4.1.5		system: tick, registry, game clock	
-00994f90	FUN_00994f90	509		todo	4.1.5		system: tick, registry, game clock	
-00995770	FUN_00995770	94		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-009957d0	FUN_009957d0	29		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-00995c20	FUN_00995c20	156		todo	4.1.5		dates (SI_DATE/SI_SHORT_DATE)	
-00996260	FUN_00996260	489		todo	4.1.5		system: tick, registry, game clock	
+00992c00	FUN_00992c00	53	src/game/game-util.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00992c40	FUN_00992c40	39	src/game/game-util.js	ported	4.1.5	29	W1-D2: traces pass at every call (step7,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00994b90	FUN_00994b90	222	src/game/game-load.js	ported	4.1.5	3	W1-D2: traces pass at every call (step313,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00994c90	KERNEL32.DLL::GetTickCount	6	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00994f90	FUN_00994f90	509	src/game/game-load.js	ported	4.1.5	3	W1-D2: traces pass at every call (step313,load); read check on the step traces; mutants not all resolved (tools/game-oracle/w1d-mutants.tsv)	
+00995770	FUN_00995770	94	src/game/game-util.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009957d0	FUN_009957d0	29	src/game/game-util.js	ported	4.1.5	56	W1-D2: traces pass at every call (step309,tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+00995c20	FUN_00995c20	156	src/game/game-util.js	ported	4.1.5	43	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+00996260	FUN_00996260	489		todo	4.1.5		LAN announce; skipped in the oracle (gamevm.SKIP: the kernel object is not built), so there is no original run to compare; not ported	
 0099b350	FUN_0099b350	117	src/game/game-cm4.js	fn-verified	4.1.5	24	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0099b450	FUN_0099b450	124	src/game/game-cm4.js	fn-verified	4.1.5	501	traces pass at every call (140 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-0099b4d0	FUN_0099b4d0	27		todo	4.1.5		.cm4 unpack 0099b730->0099b350 (buffer from memory status)	
+0099b4d0	FUN_0099b4d0	27	src/game/game-folders.js	ported	4.1.5	1	W1-D2: traces pass at every call (load); mutation not run yet	
 0099b4f0	FUN_0099b4f0	570	src/game/game-cm4.js	fn-verified	4.1.5	19	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 0099b730	FUN_0099b730	304	src/game/game-cm4.js	step-verified	4.1.5	22	load step 0043bf63 from its pre snapshot equals the post snapshot (game-cmp 0 differences, file overlay equal); traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
 009b06d0	FUN_009b06d0	62	src/game/game-cm4.js	fn-verified	4.1.5	23	traces pass at every call (1 in the real load steps); branches covered or argued; mutants resolved (tools/game-oracle/w1d-mutants.tsv); read check	
-009c7630	FUN_009c7630	157		todo	4.1.5		FILE_TYPE/FILE_NAME	
-009c9640	FUN_009c9640	47		todo	4.1.5		containers (T_ARRAY/T_DEL_STEP_ARRAY/lists)	
-00a3ff4c	MSVCR71.DLL::realloc	6		todo	4.1.5		CRT allocation thunks/new (shared; C reuses)	
-00a3ff52	MSVCR71.DLL::free	6		todo	4.1.5		CRT allocation thunks/new (shared; C reuses)	
-00a3ff58	MSVCR71.DLL::tolower	6		todo	4.1.5		FILE_TYPE/FILE_NAME	
-00a3ffce	`eh_vector_destructor_iterator'	72		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a40016	FUN_00a40016	24		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a400ac	`eh_vector_constructor_iterator'	74		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a400f6	FUN_00a400f6	24		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a40180	__chkstk	61		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a40578	__SEH_prolog	59		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
-00a405b3	__SEH_epilog	17		todo	4.1.5		CRT/compiler helpers (EH iterators, SEH, chkstk)	
+009c7630	FUN_009c7630	157	src/game/game-folders.js	ported	4.1.5	50	W1-D2: traces pass at every call (tmp-one,tmp-other,tmp-three,load); read check on the step traces; mutation not run yet	
+009c9640	FUN_009c9640	47	src/game/game-util.js	ported	4.1.5	101	W1-D2: traces pass at every call (step309,load); read check on the step traces; mutation not run yet	
+00a3ff4c	MSVCR71.DLL::realloc	6	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00a3ff52	MSVCR71.DLL::free	6	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00a3ff58	MSVCR71.DLL::tolower	6	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00a3ffce	`eh_vector_destructor_iterator'	72	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00a40016	FUN_00a40016	24		todo	4.1.5		unwind helper of the vector destructor iterator: calls __ArrayUnwind only after an exception (never in the load); folded into 00a3ffce	
+00a400ac	`eh_vector_constructor_iterator'	74	src/game/game-load.js	ported	4.1.5		W1-D2: ported; not called in any trace (not hooked: thunk or compiler helper, or not run in the load)	
+00a400f6	FUN_00a400f6	24		todo	4.1.5		unwind helper of the vector constructor iterator: calls __ArrayUnwind only after an exception; folded into 00a400ac	
+00a40180	__chkstk	61		todo	4.1.5		__chkstk: stack probe only (touches the callee's own frame); folded into its callers' ports (00994f90), not a port of its own	
+00a40578	__SEH_prolog	59		todo	4.1.5		__SEH_prolog: frame and SEH link only (callee frame and TEB, not compared); folded into its callers' ports	
+00a405b3	__SEH_epilog	17		todo	4.1.5		__SEH_epilog: frame and SEH link only; folded into its callers' ports	
 00974f90			src/game/game-stream.js	ported	4.1.5	12	targeted cases only (cases/cases2); not executed in the real load	

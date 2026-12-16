@@ -18,7 +18,11 @@
 // Then the memory is set to the original's post state again, so one wrong
 // port does not spoil the next call. The stream calls are stood in by the
 // original's own record: the call's arguments are checked, its changes
-// written (only memory; it must not allocate) and its al returned.
+// written (only memory; it must not allocate) and its al returned. W1-D2:
+// the stream calls run W1-D's ports first and are checked against that
+// record; replayed from the record only where the port cannot run here (a
+// buffer refill needs the file; a targeted case's stream is not in its
+// record). opts.recordedStreams: the record only, as before.
 //
 // Reads: with opts.reads the port's reads are logged (byte addresses,
 // stand-in reads excluded) for the read check.
@@ -28,6 +32,22 @@ const path = require('path');
 const GS = require('./game-state.js');
 const { GameMem, HEAP_BASE } = require('./game-mem.js');
 const GT = require('./game-text.js');
+const Rt = require('./game-rt.js');
+// the streams' ports: game-stream.js, with MESSAGE (game-util.js) for the
+// writes into a message
+const STREAM_PORTS = Object.assign({ 0x009740c0: (R, _, n) => R.newMem(n) }, require('./game-stream.js').PORTS,
+  require('./game-util.js').PORTS);
+// FILE_STREAM, DATA_STREAM and the two MESSAGE vftables
+const STREAM_VTS = new Set([require('./game-stream.js').VT_FILE_STREAM, require('./game-stream.js').VT_DATA_STREAM, 0x00c462b8, 0x00c46558]);
+// no files behind the streams here: a stream port that needs one stops
+class NoFile extends Error {}
+const noFile = () => { throw new NoFile('no file'); };
+const NO_FILES = new Proxy({}, { get: () => noFile });
+// a record's ranges as [addr, n, bytes]
+function rangesOf(rec) {
+  const pay = rec.payload;
+  return rec.header.ranges.map(([r, off, n, po]) => [(BASE[r] + off) >>> 0, n, pay.subarray(po, po + n)]);
+}
 
 const ROOT = path.resolve(__dirname, '../..');
 const dirOf = save => path.join(ROOT, 'copy/game-oracle/w1c', save);
@@ -188,6 +208,11 @@ function runCall(m, pre, inner, post, opts = {}) {
   const st = instrument(m, opts);
   const recs = [];          // the records inside the call, in order, with their ranges written
   let k = 0;
+  // The stream calls run W1-D's ports (src/game/game-stream.js) on m, at
+  // the original's esp; their arguments, writes and al must match the
+  // original's record of the call. A call that would reach the file itself
+  // (a buffer refill) has no file here: it is replayed from the record
+  // (res.replayed counts them).
   const standIn = (callee, check) => (mm, stream, v) => {
     const dpre = inner[k], dpost = inner[k + 1];
     k += 2;
@@ -200,7 +225,46 @@ function runCall(m, pre, inner, post, opts = {}) {
     if (allocChanges(dpost) || dpost.header.brk !== dpre.header.brk) throw new Error('stand-in: the stream call allocated');
     recs.push(dpre);
     st.quiet++;
-    // the stream call's changes: written as the original made them
+    let al = null;
+    // (the targeted cases' streams are not in their records: no stream
+    // vftable there)
+    if (!opts.recordedStreams && STREAM_VTS.has(P.u32.call(m, stream >>> 0))) {
+      // the port, on a copy of its effect: undone if it needs the file
+      const mark = new Map();
+      const w8 = m.w8, w16 = m.w16, w32 = m.w32, write = m.write;
+      const note = (a, n) => { for (let i = 0; i < n; i++) { const x = (a + i) >>> 0; if (!mark.has(x)) mark.set(x, raw.u8(m, x)); } };
+      m.w8 = (a, x) => { note(a, 1); w8(a, x); };
+      m.w16 = (a, x) => { note(a, 2); w16(a, x); };
+      m.w32 = (a, x) => { note(a, 4); w32(a, x); };
+      m.write = (a, b) => { note(a, b.length); write(a, b); };
+      try {
+        const R = new Rt.Runtime(m, NO_FILES, dm.esp >>> 0).register(STREAM_PORTS);
+        al = R.call(callee, stream >>> 0, v >>> 0) & 0xff;
+      } catch (e) {
+        if (!(e instanceof NoFile)) throw e;
+        for (const [x, b] of mark) raw.w8(m, x, b);
+        al = null;
+      } finally {
+        m.w8 = w8; m.w16 = w16; m.w32 = w32; m.write = write;
+      }
+      if (al !== null) {
+        res.real = (res.real || 0) + 1;
+        // the port's bytes against the original's; the stack below the text
+        // call's arguments is the text call's frame, compared no more here
+        // than for the text call itself
+        const lo = (E + 4 + (ARG_BYTES[func] || 0)) >>> 0;
+        const want = new Map();
+        for (const [a, n0, b] of rangesOf(dpost)) for (let i = 0; i < n0; i++) want.set((a + i) >>> 0, b[i]);
+        for (const x of mark.keys()) if (!want.has(x)) want.set(x, mark.get(x));
+        for (const [x, b] of want) {
+          if (x >= STACK_LO && x < lo) continue;
+          if (raw.u8(m, x) !== b) { res.problems.push(`stream ${hex(callee)}: byte ${hex(x)} ${raw.u8(m, x).toString(16)} != ${b.toString(16)}`); break; }
+        }
+        if (al !== (dpost.header.meta.eax & 0xff)) res.problems.push(`stream ${hex(callee)}: al ${al} != ${dpost.header.meta.eax & 0xff}`);
+      } else res.replayed = (res.replayed || 0) + 1;
+    } else if (!opts.recordedStreams) res.replayed = (res.replayed || 0) + 1;
+    // the original's changes, as the record has them (also after the port,
+    // so a difference reported above does not spoil the rest of the call)
     for (const [a, b] of writeRanges(m, dpost)) for (let i = 0; i < b.length; i++) {
       const x = (a + i) >>> 0;
       if (!st.undo.has(x)) st.undo.set(x, b[i]);

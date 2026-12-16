@@ -3,6 +3,7 @@
 // function that caught it.
 //
 //   node tools/game-oracle/w1d_mutate.js --file <src/game/x.js> [--from N --to M] [--ids f] [--only N]
+//        [--own] [--traces name,name] [--timeout seconds (default 120)]
 //
 // Run it in a frozen copy of the tree (CLAUDE.md): the source is read once
 // and each mutant is compiled in its place in its own node process (no
@@ -36,9 +37,18 @@ Module.prototype._compile = function (content, filename) {
 function check() {
   const T = require(path.join(ROOT, 'src/test/game-trace.js'));
   const { MEMORY_STATUS } = require(path.join(ROOT, 'src/game/game-env.js'));
-  const P = Object.assign({ 0x009740c0: (R, _, n) => R.newMem(n) }, ...['game-stream', 'game-files', 'game-cm4'].map(n => require(path.join(ROOT, 'src/game', n + '.js')).PORTS));
+  const G = n => require(path.join(ROOT, 'src/game', n + '.js'));
+  // every port, as src/test/game-w1d.test.js registers them (W1-C's text
+  // ports through game-load.js's bridge)
+  const P = Object.assign({ 0x009740c0: (R, _, n) => R.newMem(n) }, G('game-load').textPorts(G('game-text')),
+    ...['game-stream', 'game-files', 'game-cm4', 'game-util', 'game-folders', 'game-load'].map(n => G(n).PORTS));
   const SPEC = require(path.join(ROOT, 'src/test/game-w1d-spec.js')).spec;
+  // --own: check only the calls of the target file's own ports (a callee's
+  // mutant is caught at its own calls); --traces a,b: only these traces
+  const own = argv.includes('--own') ? Object.keys(require(TARGET).PORTS).map(Number) : null;
+  const pickT = opt('--traces', null);
   const traces = fs.readdirSync(W1D).filter(f => f.endsWith('.trace'))
+    .filter(f => !pickT || pickT.split(',').includes(f.slice(0, -6)))
     .sort((a, b) => fs.statSync(path.join(W1D, a)).size - fs.statSync(path.join(W1D, b)).size);
   for (const f of traces) {
     const file = path.join(W1D, f);
@@ -48,7 +58,7 @@ function check() {
     };
     const rf = file.replace(/\.trace$/, '.reads.json');
     const reads = fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : null;
-    const res = T.check(file, SPEC, R => R.register(P), { hook, stop: true, reads });
+    const res = T.check(file, SPEC, R => R.register(P), { hook, stop: true, reads, only: own });
     for (const [a, r] of Object.entries(res)) if (r.ok !== r.calls) return `${f.slice(0, -6)}#${(+a).toString(16)}`;
   }
   return null;
@@ -91,6 +101,12 @@ for (let li = 0; li < lines.length; li++) {
 }
 
 if (argv.includes('--count')) { console.log(`mutants ${mutants.length}`); process.exit(0); }
+// --lines a-b,c-d: print the ids of the mutants on those lines (for --ids)
+if (opt('--lines', null)) {
+  const rs = opt('--lines', null).split(',').map(r => r.split('-').map(Number));
+  console.log(mutants.map((mu, i) => [i, mu.li + 1]).filter(([, l]) => rs.some(([a, b]) => l >= a && l <= b)).map(([i]) => i).join('\n'));
+  process.exit(0);
+}
 if (only === null) {
   const base = run(original);
   if (base !== 'alive') { console.log('UNMUTATED SOURCE FAILS: ' + base); process.exit(1); }
@@ -110,8 +126,9 @@ for (const i of pick) {
     res = run(src.join('\n'));
     if (argv.includes('--child')) { process.stdout.write('RESULT ' + res + '\n'); process.exit(0); }
   } else {
-    const r = spawnSync(process.execPath, ['--max-old-space-size=1500', __filename, '--file', TARGET, '--only', String(i), '--child'],
-      { encoding: 'utf8', timeout: 120000 });
+    const pass = ['--own', '--traces'].flatMap(k => (k === '--own' ? (argv.includes(k) ? [k] : []) : (opt(k, null) ? [k, opt(k, null)] : [])));
+    const r = spawnSync(process.execPath, ['--max-old-space-size=2500', __filename, '--file', TARGET, '--only', String(i), '--child', ...pass],
+      { encoding: 'utf8', timeout: Number(opt('--timeout', 120)) * 1000 });
     const m = /RESULT (.*)/.exec(r.stdout || '');
     res = m ? m[1] : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : 'error ' + String(r.stderr || '').split('\n').filter(Boolean).pop();
   }

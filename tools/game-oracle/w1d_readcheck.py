@@ -103,9 +103,9 @@ def main():
             w1d_cases.streams(c)
             w1d_cases.folders(c)
             w1d_cases.cm4(c)
-        elif name.startswith('cm4-'):
+        elif name.startswith('cm4-') or name.startswith('tmp-'):
             import w1d_variants
-            wt.run('222', 5, name, prepare=w1d_variants.VARIANTS[name][0])
+            wt.run('222', w1d_variants.STEP_OF.get(name, 5), name, prepare=w1d_variants.VARIANTS[name][0])
         else:
             wt.run(meta['save'], meta['pre'], name, check_post=False)
         h = ReadHooks.last

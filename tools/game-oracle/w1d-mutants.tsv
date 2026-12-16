@@ -2161,3 +2161,1192 @@ game-stream.js	1074	401	killed	cm4-cut-len0#9748e0
 game-stream.js	1075	401	killed	cm4-cut-len0#9748e0
 game-stream.js	1076	402	killed	cm4-missing#9750a0
 game-stream.js	1077	402	killed	cm4-missing#9750a0
+# W1-D2: game-load.js mutants 0-1187 of 2083 (frozen copy, one fresh process each, --own, traces step3/7/13/309/313, tmp-*, cases, cases2, step9/11/22; the whole-load trace not used: 25 s a mutant). 'open' = not resolved yet, with the group's reason; mutants 1188-2082 and game-util.js / game-folders.js not run in W1-D2.
+game-load.js	0	13	killed	(throws) G(...).textPorts is not a function
+game-load.js	1	13	killed	(throws) G(...).textPorts is not a function
+game-load.js	2	13	open	alive: not reached by the small traces (node)
+game-load.js	3	15	open	alive: not reached by the small traces (u32)
+game-load.js	4	15	killed	step3#437d30
+game-load.js	5	15	killed	step3#437d30
+game-load.js	6	16	open	alive: not reached by the small traces (i32)
+game-load.js	7	16	open	alive: not reached by the small traces (i32)
+game-load.js	8	16	open	alive: not reached by the small traces (i32)
+game-load.js	9	24	open	alive: the scratch frame of the W1-C bridge (callee frame, not compared)
+game-load.js	10	24	open	alive: the scratch frame of the W1-C bridge (callee frame, not compared)
+game-load.js	11	32	open	alive: the scratch frame of the W1-C bridge (callee frame, not compared)
+game-load.js	12	32	open	alive: the scratch frame of the W1-C bridge (callee frame, not compared)
+game-load.js	13	32	open	alive: the scratch frame of the W1-C bridge (callee frame, not compared)
+game-load.js	14	43	killed	step13#435ec0
+game-load.js	15	43	killed	step13#435ec0
+game-load.js	16	43	killed	step13#435ec0
+game-load.js	17	43	killed	step13#435ec0
+game-load.js	18	43	killed	step13#435ec0
+game-load.js	19	44	killed	step13#435ec0
+game-load.js	20	44	killed	step13#435ec0
+game-load.js	21	44	killed	step13#435ec0
+game-load.js	22	44	killed	step13#435ec0
+game-load.js	23	44	killed	step13#435ec0
+game-load.js	24	45	killed	step13#435ec0
+game-load.js	25	45	killed	step13#435ec0
+game-load.js	26	45	killed	step13#435ec0
+game-load.js	27	45	killed	step13#435ec0
+game-load.js	28	45	killed	step13#435ec0
+game-load.js	29	45	killed	step13#435ec0
+game-load.js	30	45	killed	step13#435ec0
+game-load.js	31	45	killed	step13#435ec0
+game-load.js	32	45	killed	step13#435ec0
+game-load.js	33	45	killed	step13#435ec0
+game-load.js	34	45	killed	step13#435ec0
+game-load.js	35	45	killed	step13#435ec0
+game-load.js	36	46	killed	step13#435ec0
+game-load.js	37	46	killed	step13#435ec0
+game-load.js	38	46	killed	step13#435ec0
+game-load.js	39	46	killed	step13#435ec0
+game-load.js	40	46	killed	step13#435ec0
+game-load.js	41	47	killed	step13#435ec0
+game-load.js	42	47	killed	step13#435ec0
+game-load.js	43	49	killed	step13#435ec0
+game-load.js	44	49	killed	step13#435ec0
+game-load.js	45	49	killed	step13#435ec0
+game-load.js	46	49	killed	step13#435ec0
+game-load.js	47	49	killed	step13#435ec0
+game-load.js	48	50	killed	step13#435ec0
+game-load.js	49	50	killed	step13#435ec0
+game-load.js	50	50	killed	step13#435ec0
+game-load.js	51	50	killed	step13#435ec0
+game-load.js	52	50	killed	step13#435ec0
+game-load.js	53	51	killed	step13#435ec0
+game-load.js	54	51	killed	step13#435ec0
+game-load.js	55	51	killed	step13#435ec0
+game-load.js	56	51	killed	step13#435ec0
+game-load.js	57	51	killed	step13#435ec0
+game-load.js	58	52	killed	step13#435ec0
+game-load.js	59	52	killed	step13#435ec0
+game-load.js	60	52	killed	step13#435ec0
+game-load.js	61	62	killed	step3#437d30
+game-load.js	62	62	killed	step3#437d30
+game-load.js	63	62	killed	step3#437d30
+game-load.js	64	62	open	alive: the guard's first-time branch (bit already set) and the ignored ecx of cdecl 009824d0
+game-load.js	65	62	open	alive: the guard's first-time branch (bit already set) and the ignored ecx of cdecl 009824d0
+game-load.js	66	62	killed	step3#437d30
+game-load.js	67	62	killed	step3#437d30
+game-load.js	68	62	open	alive: the guard's first-time branch (bit already set) and the ignored ecx of cdecl 009824d0
+game-load.js	69	62	killed	step3#437d30
+game-load.js	70	63	killed	step3#437d30
+game-load.js	71	63	killed	step3#437d30
+game-load.js	72	63	killed	step3#437d30
+game-load.js	73	63	killed	step3#437d30
+game-load.js	74	63	killed	step3#437d30
+game-load.js	75	63	killed	step3#437d30
+game-load.js	76	63	killed	step3#437d30
+game-load.js	77	63	killed	step3#437d30
+game-load.js	78	63	killed	step3#437d30
+game-load.js	79	64	killed	step3#437d30
+game-load.js	80	64	open	alive: the guard's first-time branch (bit already set) and the ignored ecx of cdecl 009824d0
+game-load.js	81	64	killed	step3#437d30
+game-load.js	82	64	killed	step3#437d30
+game-load.js	83	64	open	alive: the guard's first-time branch (bit already set) and the ignored ecx of cdecl 009824d0
+game-load.js	84	64	killed	step3#437d30
+game-load.js	85	69	killed	step3#437d30
+game-load.js	86	69	killed	step3#437d30
+game-load.js	87	69	killed	step3#437d30
+game-load.js	88	69	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	89	69	killed	step3#437d30
+game-load.js	90	69	killed	step3#437d30
+game-load.js	91	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	92	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	93	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	94	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	95	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	96	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	97	70	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	98	71	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	99	71	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	100	71	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	101	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	102	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	103	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	104	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	105	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	106	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	107	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	108	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	109	72	open	alive: the send branch: no network clients in the single-player load (net +0x2c <= 1); no trace reaches it
+game-load.js	110	81	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	111	81	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	112	81	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	113	81	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	114	82	killed	step3#437d30
+game-load.js	115	82	killed	step3#437d30
+game-load.js	116	83	killed	step3#437d30
+game-load.js	117	83	killed	step3#437d30
+game-load.js	118	84	killed	step3#437d30
+game-load.js	119	84	killed	step3#437d30
+game-load.js	120	85	killed	step3#437d30
+game-load.js	121	85	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	122	85	killed	step3#437d30
+game-load.js	123	85	killed	step3#437d30
+game-load.js	124	85	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	125	85	killed	step3#437d30
+game-load.js	126	86	killed	step3#437d30
+game-load.js	127	86	killed	step3#437d30
+game-load.js	128	87	killed	step3#437d30
+game-load.js	129	87	killed	step3#437d30
+game-load.js	130	88	killed	step3#437d30
+game-load.js	131	88	killed	step3#437d30
+game-load.js	132	89	killed	step3#437d30
+game-load.js	133	89	killed	step3#437d30
+game-load.js	134	90	killed	step3#437d30
+game-load.js	135	90	killed	step3#437d30
+game-load.js	136	90	killed	step3#437d30
+game-load.js	137	90	killed	step3#437d30
+game-load.js	138	90	killed	step3#437d30
+game-load.js	139	91	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	140	91	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	141	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	142	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	143	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	144	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	145	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	146	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	147	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	148	92	open	alive: argument/ecx of the not-reached send closures, or the ignored ecx of a cdecl port (009824d0)
+game-load.js	149	93	killed	step3#437d30
+game-load.js	150	93	killed	step3#437d30
+game-load.js	151	94	killed	step3#437d30
+game-load.js	152	94	killed	step3#437d30
+game-load.js	153	101	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	154	101	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	155	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	156	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	157	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	158	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	159	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	160	102	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	161	104	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	162	104	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	163	105	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	164	105	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	165	106	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	166	106	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	167	106	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	168	106	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	169	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	170	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	171	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	172	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	173	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	174	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	175	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	176	107	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	177	108	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	178	108	open	alive: 00437ba0 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	179	114	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	180	114	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	181	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	182	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	183	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	184	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	185	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	186	115	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	187	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	188	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	189	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	190	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	191	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	192	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	193	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	194	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	195	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	196	116	open	alive: 00437c90 is not called in the traced steps (only in the load trace; load-only mutants not run)
+game-load.js	197	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	198	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	199	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	200	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	201	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	202	124	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	203	125	killed	step7#43ac70
+game-load.js	204	125	killed	step7#43ac70
+game-load.js	205	125	killed	step7#43ac70
+game-load.js	206	125	killed	step7#43ac70
+game-load.js	207	126	killed	step7#43ac70
+game-load.js	208	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	209	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	210	126	killed	step7#43ac70
+game-load.js	211	126	killed	step7#43ac70
+game-load.js	212	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	213	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	214	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	215	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	216	126	killed	step7#43ac70
+game-load.js	217	126	killed	step7#43ac70
+game-load.js	218	126	killed	step7#43ac70
+game-load.js	219	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	220	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	221	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	222	126	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	223	126	killed	step7#43ac70
+game-load.js	224	127	killed	step7#43ac70
+game-load.js	225	127	killed	step7#43ac70
+game-load.js	226	127	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	227	127	killed	step7#43ac70
+game-load.js	228	127	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	229	128	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	230	128	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	231	129	killed	step7#43ac70
+game-load.js	232	129	killed	step7#43ac70
+game-load.js	233	129	killed	step7#43ac70
+game-load.js	234	129	killed	step7#43ac70
+game-load.js	235	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	236	130	killed	tmp-one#43ac70
+game-load.js	237	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	238	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	239	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	240	130	killed	step7#43ac70
+game-load.js	241	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	242	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	243	130	killed	tmp-one#43ac70
+game-load.js	244	130	killed	tmp-one#43ac70
+game-load.js	245	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	246	130	killed	tmp-one#43ac70
+game-load.js	247	130	killed	step7#43ac70
+game-load.js	248	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	249	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	250	130	killed	tmp-one#43ac70
+game-load.js	251	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	252	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	253	130	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	254	131	killed	tmp-one#43ac70
+game-load.js	255	131	killed	tmp-one#43ac70
+game-load.js	256	133	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	257	133	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	258	134	killed	tmp-one#43ac70
+game-load.js	259	134	killed	tmp-one#43ac70
+game-load.js	260	134	killed	tmp-one#43ac70
+game-load.js	261	134	killed	tmp-one#43ac70
+game-load.js	262	135	killed	tmp-one#43ac70
+game-load.js	263	135	killed	tmp-one#43ac70
+game-load.js	264	136	killed	tmp-one#43ac70
+game-load.js	265	136	killed	tmp-one#43ac70
+game-load.js	266	136	killed	tmp-one#43ac70
+game-load.js	267	136	killed	tmp-one#43ac70
+game-load.js	268	136	killed	tmp-one#43ac70
+game-load.js	269	137	killed	tmp-one#43ac70
+game-load.js	270	138	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	271	138	open	alive: callee-frame locals (alloca sizes, the FILE_TYPE local's vftable never dispatched), list fields reset by the list's own clear, or flags (keep, hidden) with no effect on a new list and no hidden files under the stand-in; to argue one by one
+game-load.js	272	139	killed	tmp-one#43ac70
+game-load.js	273	139	killed	tmp-one#43ac70
+game-load.js	274	139	killed	tmp-one#43ac70
+game-load.js	275	139	killed	tmp-one#43ac70
+game-load.js	276	141	killed	step7#43ac70
+game-load.js	277	141	killed	step7#43ac70
+game-load.js	278	142	killed	step7#43ac70
+game-load.js	279	142	killed	step7#43ac70
+game-load.js	280	148	killed	step309#61c970
+game-load.js	281	148	open	alive: not reached by the small traces (clr)
+game-load.js	282	148	open	alive: not reached by the small traces (clr)
+game-load.js	283	148	killed	step309#61c970
+game-load.js	284	148	open	alive: not reached by the small traces (clr)
+game-load.js	285	148	open	alive: not reached by the small traces (clr)
+game-load.js	286	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	287	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	288	150	killed	step309#429b40
+game-load.js	289	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	290	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	291	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	292	150	killed	step309#429b40
+game-load.js	293	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	294	150	open	alive: not reached by the small traces (clrPtr)
+game-load.js	295	155	open	alive: not reached by the small traces (dropOwned)
+game-load.js	296	155	open	alive: not reached by the small traces (dropOwned)
+game-load.js	297	155	open	alive: not reached by the small traces (dropOwned)
+game-load.js	298	158	open	alive: not reached by the small traces (dropOwned)
+game-load.js	299	158	open	alive: not reached by the small traces (dropOwned)
+game-load.js	300	164	open	alive: not reached by the small traces (resetA)
+game-load.js	301	164	open	alive: not reached by the small traces (resetA)
+game-load.js	302	164	open	alive: not reached by the small traces (resetA)
+game-load.js	303	164	open	alive: not reached by the small traces (resetA)
+game-load.js	304	164	open	alive: not reached by the small traces (resetA)
+game-load.js	305	165	open	alive: not reached by the small traces (resetA)
+game-load.js	306	165	open	alive: not reached by the small traces (resetA)
+game-load.js	307	165	open	alive: not reached by the small traces (resetA)
+game-load.js	308	165	open	alive: not reached by the small traces (resetA)
+game-load.js	309	165	open	alive: not reached by the small traces (resetA)
+game-load.js	310	166	open	alive: not reached by the small traces (resetA)
+game-load.js	311	166	open	alive: not reached by the small traces (resetA)
+game-load.js	312	166	open	alive: not reached by the small traces (resetA)
+game-load.js	313	166	open	alive: not reached by the small traces (resetA)
+game-load.js	314	166	open	alive: not reached by the small traces (resetA)
+game-load.js	315	166	open	alive: not reached by the small traces (resetA)
+game-load.js	316	166	open	alive: not reached by the small traces (resetA)
+game-load.js	317	166	open	alive: not reached by the small traces (resetA)
+game-load.js	318	166	open	alive: not reached by the small traces (resetA)
+game-load.js	319	166	open	alive: not reached by the small traces (resetA)
+game-load.js	320	166	open	alive: not reached by the small traces (resetA)
+game-load.js	321	170	open	alive: not reached by the small traces (resetB)
+game-load.js	322	170	open	alive: not reached by the small traces (resetB)
+game-load.js	323	170	open	alive: not reached by the small traces (resetB)
+game-load.js	324	170	open	alive: not reached by the small traces (resetB)
+game-load.js	325	170	open	alive: not reached by the small traces (resetB)
+game-load.js	326	170	open	alive: not reached by the small traces (resetB)
+game-load.js	327	170	open	alive: not reached by the small traces (resetB)
+game-load.js	328	171	open	alive: not reached by the small traces (resetB)
+game-load.js	329	171	open	alive: not reached by the small traces (resetB)
+game-load.js	330	171	open	alive: not reached by the small traces (resetB)
+game-load.js	331	171	open	alive: not reached by the small traces (resetB)
+game-load.js	332	171	open	alive: not reached by the small traces (resetB)
+game-load.js	333	172	open	alive: not reached by the small traces (resetB)
+game-load.js	334	172	open	alive: not reached by the small traces (resetB)
+game-load.js	335	172	open	alive: not reached by the small traces (resetB)
+game-load.js	336	172	open	alive: not reached by the small traces (resetB)
+game-load.js	337	172	open	alive: not reached by the small traces (resetB)
+game-load.js	338	177	open	alive: not reached by the small traces (resetRules)
+game-load.js	339	177	open	alive: not reached by the small traces (resetRules)
+game-load.js	340	177	open	alive: not reached by the small traces (resetRules)
+game-load.js	341	177	open	alive: not reached by the small traces (resetRules)
+game-load.js	342	177	open	alive: not reached by the small traces (resetRules)
+game-load.js	343	178	open	alive: not reached by the small traces (resetRules)
+game-load.js	344	178	open	alive: not reached by the small traces (resetRules)
+game-load.js	345	178	open	alive: not reached by the small traces (resetRules)
+game-load.js	346	179	open	alive: not reached by the small traces (resetRules)
+game-load.js	347	179	open	alive: not reached by the small traces (resetRules)
+game-load.js	348	179	open	alive: not reached by the small traces (resetRules)
+game-load.js	349	179	open	alive: not reached by the small traces (resetRules)
+game-load.js	350	179	open	alive: not reached by the small traces (resetRules)
+game-load.js	351	180	open	alive: not reached by the small traces (resetRules)
+game-load.js	352	180	open	alive: not reached by the small traces (resetRules)
+game-load.js	353	180	open	alive: not reached by the small traces (resetRules)
+game-load.js	354	180	open	alive: not reached by the small traces (resetRules)
+game-load.js	355	181	open	alive: not reached by the small traces (resetRules)
+game-load.js	356	181	open	alive: not reached by the small traces (resetRules)
+game-load.js	357	181	open	alive: not reached by the small traces (resetRules)
+game-load.js	358	181	open	alive: not reached by the small traces (resetRules)
+game-load.js	359	181	open	alive: not reached by the small traces (resetRules)
+game-load.js	360	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	361	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	362	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	363	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	364	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	365	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	366	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	367	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	368	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	369	182	open	alive: not reached by the small traces (resetRules)
+game-load.js	370	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	371	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	372	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	373	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	374	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	375	188	open	alive: not reached by the small traces (freeEntries)
+game-load.js	376	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	377	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	378	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	379	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	380	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	381	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	382	189	open	alive: not reached by the small traces (freeEntries)
+game-load.js	383	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	384	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	385	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	386	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	387	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	388	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	389	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	390	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	391	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	392	190	open	alive: not reached by the small traces (freeEntries)
+game-load.js	393	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	394	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	395	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	396	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	397	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	398	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	399	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	400	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	401	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	402	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	403	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	404	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	405	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	406	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	407	192	open	alive: not reached by the small traces (freeEntries)
+game-load.js	408	194	open	alive: not reached by the small traces (freeEntries)
+game-load.js	409	194	open	alive: not reached by the small traces (freeEntries)
+game-load.js	410	194	open	alive: not reached by the small traces (freeEntries)
+game-load.js	411	195	open	alive: not reached by the small traces (freeEntries)
+game-load.js	412	195	open	alive: not reached by the small traces (freeEntries)
+game-load.js	413	195	open	alive: not reached by the small traces (freeEntries)
+game-load.js	414	195	open	alive: not reached by the small traces (freeEntries)
+game-load.js	415	195	open	alive: not reached by the small traces (freeEntries)
+game-load.js	416	200	open	alive: not reached by the small traces (resetC)
+game-load.js	417	200	open	alive: not reached by the small traces (resetC)
+game-load.js	418	200	open	alive: not reached by the small traces (resetC)
+game-load.js	419	201	open	alive: not reached by the small traces (resetC)
+game-load.js	420	201	open	alive: not reached by the small traces (resetC)
+game-load.js	421	201	open	alive: not reached by the small traces (resetC)
+game-load.js	422	201	open	alive: not reached by the small traces (resetC)
+game-load.js	423	201	open	alive: not reached by the small traces (resetC)
+game-load.js	424	201	open	alive: not reached by the small traces (resetC)
+game-load.js	425	201	open	alive: not reached by the small traces (resetC)
+game-load.js	426	201	open	alive: not reached by the small traces (resetC)
+game-load.js	427	203	open	alive: not reached by the small traces (resetC)
+game-load.js	428	203	open	alive: not reached by the small traces (resetC)
+game-load.js	429	203	open	alive: not reached by the small traces (resetC)
+game-load.js	430	203	open	alive: not reached by the small traces (resetC)
+game-load.js	431	203	open	alive: not reached by the small traces (resetC)
+game-load.js	432	204	open	alive: not reached by the small traces (resetC)
+game-load.js	433	204	open	alive: not reached by the small traces (resetC)
+game-load.js	434	204	open	alive: not reached by the small traces (resetC)
+game-load.js	435	205	open	alive: not reached by the small traces (resetC)
+game-load.js	436	205	open	alive: not reached by the small traces (resetC)
+game-load.js	437	205	open	alive: not reached by the small traces (resetC)
+game-load.js	438	205	open	alive: not reached by the small traces (resetC)
+game-load.js	439	205	open	alive: not reached by the small traces (resetC)
+game-load.js	440	205	open	alive: not reached by the small traces (resetC)
+game-load.js	441	205	open	alive: not reached by the small traces (resetC)
+game-load.js	442	205	open	alive: not reached by the small traces (resetC)
+game-load.js	443	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	444	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	445	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	446	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	447	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	448	211	open	alive: not reached by the small traces (VT_SUMMARY)
+game-load.js	449	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	450	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	451	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	452	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	453	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	454	215	open	alive: not reached by the small traces (vecCtor)
+game-load.js	455	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	456	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	457	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	458	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	459	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	460	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	461	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	462	216	open	alive: not reached by the small traces (vecDtor)
+game-load.js	463	220	open	alive: not reached by the small traces (summaryClear)
+game-load.js	464	220	open	alive: not reached by the small traces (summaryClear)
+game-load.js	465	220	open	alive: not reached by the small traces (summaryClear)
+game-load.js	466	220	open	alive: not reached by the small traces (summaryClear)
+game-load.js	467	220	open	alive: not reached by the small traces (summaryClear)
+game-load.js	468	221	open	alive: not reached by the small traces (summaryClear)
+game-load.js	469	221	open	alive: not reached by the small traces (summaryClear)
+game-load.js	470	221	open	alive: not reached by the small traces (summaryClear)
+game-load.js	471	221	open	alive: not reached by the small traces (summaryClear)
+game-load.js	472	221	open	alive: not reached by the small traces (summaryClear)
+game-load.js	473	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	474	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	475	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	476	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	477	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	478	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	479	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	480	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	481	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	482	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	483	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	484	222	open	alive: not reached by the small traces (summaryClear)
+game-load.js	485	223	open	alive: not reached by the small traces (summaryClear)
+game-load.js	486	223	open	alive: not reached by the small traces (summaryClear)
+game-load.js	487	223	open	alive: not reached by the small traces (summaryClear)
+game-load.js	488	223	open	alive: not reached by the small traces (summaryClear)
+game-load.js	489	223	open	alive: not reached by the small traces (summaryClear)
+game-load.js	490	224	open	alive: not reached by the small traces (summaryClear)
+game-load.js	491	224	open	alive: not reached by the small traces (summaryClear)
+game-load.js	492	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	493	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	494	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	495	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	496	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	497	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	498	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	499	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	500	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	501	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	502	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	503	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	504	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	505	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	506	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	507	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	508	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	509	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	510	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	511	226	open	alive: not reached by the small traces (summaryClear)
+game-load.js	512	230	open	alive: not reached by the small traces (pairNew)
+game-load.js	513	230	open	alive: not reached by the small traces (pairNew)
+game-load.js	514	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	515	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	516	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	517	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	518	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	519	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	520	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	521	231	open	alive: not reached by the small traces (pairNew)
+game-load.js	522	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	523	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	524	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	525	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	526	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	527	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	528	234	open	alive: not reached by the small traces (pairFree)
+game-load.js	529	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	530	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	531	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	532	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	533	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	534	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	535	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	536	239	open	alive: not reached by the small traces (summaryNew)
+game-load.js	537	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	538	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	539	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	540	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	541	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	542	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	543	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	544	240	open	alive: not reached by the small traces (summaryNew)
+game-load.js	545	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	546	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	547	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	548	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	549	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	550	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	551	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	552	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	553	241	open	alive: not reached by the small traces (summaryNew)
+game-load.js	554	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	555	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	556	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	557	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	558	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	559	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	560	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	561	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	562	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	563	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	564	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	565	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	566	242	open	alive: not reached by the small traces (summaryNew)
+game-load.js	567	250	open	alive: not reached by the small traces (summaryFree)
+game-load.js	568	250	open	alive: not reached by the small traces (summaryFree)
+game-load.js	569	250	open	alive: not reached by the small traces (summaryFree)
+game-load.js	570	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	571	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	572	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	573	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	574	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	575	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	576	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	577	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	578	251	open	alive: not reached by the small traces (summaryFree)
+game-load.js	579	252	open	alive: not reached by the small traces (summaryFree)
+game-load.js	580	252	open	alive: not reached by the small traces (summaryFree)
+game-load.js	581	252	open	alive: not reached by the small traces (summaryFree)
+game-load.js	582	252	open	alive: not reached by the small traces (summaryFree)
+game-load.js	583	252	open	alive: not reached by the small traces (summaryFree)
+game-load.js	584	253	open	alive: not reached by the small traces (summaryFree)
+game-load.js	585	253	open	alive: not reached by the small traces (summaryFree)
+game-load.js	586	253	open	alive: not reached by the small traces (summaryFree)
+game-load.js	587	253	open	alive: not reached by the small traces (summaryFree)
+game-load.js	588	253	open	alive: not reached by the small traces (summaryFree)
+game-load.js	589	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	590	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	591	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	592	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	593	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	594	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	595	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	596	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	597	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	598	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	599	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	600	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	601	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	602	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	603	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	604	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	605	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	606	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	607	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	608	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	609	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	610	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	611	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	612	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	613	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	614	259	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	615	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	616	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	617	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	618	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	619	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	620	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	621	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	622	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	623	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	624	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	625	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	626	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	627	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	628	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	629	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	630	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	631	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	632	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	633	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	634	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	635	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	636	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	637	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	638	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	639	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	640	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	641	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	642	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	643	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	644	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	645	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	646	260	open	alive: not reached by the small traces (RESET_KEYS)
+game-load.js	647	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	648	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	649	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	650	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	651	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	652	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	653	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	654	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	655	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	656	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	657	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	658	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	659	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	660	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	661	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	662	261	open	alive: not reached by the small traces (RESETS)
+game-load.js	663	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	664	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	665	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	666	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	667	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	668	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	669	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	670	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	671	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	672	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	673	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	674	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	675	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	676	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	677	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	678	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	679	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	680	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	681	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	682	262	open	alive: not reached by the small traces (RESETS)
+game-load.js	683	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	684	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	685	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	686	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	687	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	688	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	689	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	690	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	691	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	692	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	693	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	694	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	695	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	696	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	697	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	698	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	699	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	700	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	701	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	702	263	open	alive: not reached by the small traces (RESETS)
+game-load.js	703	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	704	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	705	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	706	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	707	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	708	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	709	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	710	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	711	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	712	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	713	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	714	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	715	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	716	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	717	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	718	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	719	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	720	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	721	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	722	264	open	alive: not reached by the small traces (RESETS)
+game-load.js	723	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	724	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	725	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	726	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	727	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	728	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	729	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	730	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	731	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	732	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	733	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	734	265	open	alive: not reached by the small traces (RESETS)
+game-load.js	735	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	736	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	737	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	738	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	739	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	740	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	741	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	742	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	743	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	744	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	745	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	746	269	open	alive: not reached by the small traces (resetAll)
+game-load.js	747	270	open	alive: not reached by the small traces (resetAll)
+game-load.js	748	270	open	alive: not reached by the small traces (resetAll)
+game-load.js	749	270	open	alive: not reached by the small traces (resetAll)
+game-load.js	750	270	open	alive: not reached by the small traces (resetAll)
+game-load.js	751	270	open	alive: not reached by the small traces (resetAll)
+game-load.js	752	271	open	alive: not reached by the small traces (resetAll)
+game-load.js	753	271	open	alive: not reached by the small traces (resetAll)
+game-load.js	754	271	open	alive: not reached by the small traces (resetAll)
+game-load.js	755	271	open	alive: not reached by the small traces (resetAll)
+game-load.js	756	271	open	alive: not reached by the small traces (resetAll)
+game-load.js	757	277	open	alive: not reached by the small traces (periodEnd)
+game-load.js	758	277	open	alive: not reached by the small traces (periodEnd)
+game-load.js	759	277	open	alive: not reached by the small traces (periodEnd)
+game-load.js	760	278	open	alive: not reached by the small traces (periodEnd)
+game-load.js	761	278	open	alive: not reached by the small traces (periodEnd)
+game-load.js	762	278	open	alive: not reached by the small traces (periodEnd)
+game-load.js	763	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	764	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	765	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	766	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	767	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	768	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	769	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	770	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	771	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	772	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	773	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	774	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	775	279	open	alive: not reached by the small traces (periodEnd)
+game-load.js	776	281	open	alive: not reached by the small traces (periodEnd)
+game-load.js	777	281	open	alive: not reached by the small traces (periodEnd)
+game-load.js	778	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	779	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	780	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	781	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	782	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	783	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	784	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	785	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	786	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	787	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	788	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	789	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	790	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	791	282	open	alive: not reached by the small traces (periodEnd)
+game-load.js	792	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	793	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	794	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	795	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	796	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	797	283	open	alive: not reached by the small traces (periodEnd)
+game-load.js	798	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	799	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	800	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	801	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	802	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	803	284	open	alive: not reached by the small traces (periodEnd)
+game-load.js	804	294	open	alive: not reached by the small traces (eachRecord)
+game-load.js	805	294	open	alive: not reached by the small traces (eachRecord)
+game-load.js	806	294	open	alive: not reached by the small traces (eachRecord)
+game-load.js	807	295	open	alive: not reached by the small traces (eachRecord)
+game-load.js	808	295	open	alive: not reached by the small traces (eachRecord)
+game-load.js	809	295	open	alive: not reached by the small traces (eachRecord)
+game-load.js	810	296	open	alive: not reached by the small traces (eachRecord)
+game-load.js	811	296	open	alive: not reached by the small traces (eachRecord)
+game-load.js	812	296	open	alive: not reached by the small traces (eachRecord)
+game-load.js	813	296	open	alive: not reached by the small traces (eachRecord)
+game-load.js	814	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	815	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	816	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	817	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	818	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	819	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	820	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	821	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	822	298	open	alive: not reached by the small traces (eachRecord)
+game-load.js	823	299	open	alive: not reached by the small traces (eachRecord)
+game-load.js	824	299	open	alive: not reached by the small traces (eachRecord)
+game-load.js	825	299	open	alive: not reached by the small traces (eachRecord)
+game-load.js	826	300	open	alive: not reached by the small traces (eachRecord)
+game-load.js	827	300	open	alive: not reached by the small traces (eachRecord)
+game-load.js	828	301	open	alive: not reached by the small traces (eachRecord)
+game-load.js	829	301	open	alive: not reached by the small traces (eachRecord)
+game-load.js	830	301	open	alive: not reached by the small traces (eachRecord)
+game-load.js	831	303	open	alive: not reached by the small traces (eachRecord)
+game-load.js	832	303	open	alive: not reached by the small traces (eachRecord)
+game-load.js	833	303	open	alive: not reached by the small traces (eachRecord)
+game-load.js	834	312	open	alive: not reached by the small traces (resetTeams)
+game-load.js	835	312	open	alive: not reached by the small traces (resetTeams)
+game-load.js	836	312	open	alive: not reached by the small traces (resetTeams)
+game-load.js	837	312	open	alive: not reached by the small traces (resetTeams)
+game-load.js	838	312	open	alive: not reached by the small traces (resetTeams)
+game-load.js	839	313	open	alive: not reached by the small traces (resetTeams)
+game-load.js	840	313	open	alive: not reached by the small traces (resetTeams)
+game-load.js	841	313	open	alive: not reached by the small traces (resetTeams)
+game-load.js	842	313	open	alive: not reached by the small traces (resetTeams)
+game-load.js	843	313	open	alive: not reached by the small traces (resetTeams)
+game-load.js	844	314	open	alive: not reached by the small traces (resetTeams)
+game-load.js	845	314	open	alive: not reached by the small traces (resetTeams)
+game-load.js	846	314	open	alive: not reached by the small traces (resetTeams)
+game-load.js	847	314	open	alive: not reached by the small traces (resetTeams)
+game-load.js	848	314	open	alive: not reached by the small traces (resetTeams)
+game-load.js	849	316	open	alive: not reached by the small traces (resetTeams)
+game-load.js	850	316	open	alive: not reached by the small traces (resetTeams)
+game-load.js	851	317	open	alive: not reached by the small traces (resetTeams)
+game-load.js	852	317	open	alive: not reached by the small traces (resetTeams)
+game-load.js	853	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	854	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	855	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	856	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	857	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	858	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	859	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	860	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	861	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	862	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	863	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	864	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	865	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	866	318	open	alive: not reached by the small traces (resetTeams)
+game-load.js	867	325	open	alive: not reached by the small traces (resetPeople)
+game-load.js	868	325	open	alive: not reached by the small traces (resetPeople)
+game-load.js	869	326	open	alive: not reached by the small traces (resetPeople)
+game-load.js	870	326	open	alive: not reached by the small traces (resetPeople)
+game-load.js	871	326	open	alive: not reached by the small traces (resetPeople)
+game-load.js	872	326	open	alive: not reached by the small traces (resetPeople)
+game-load.js	873	326	open	alive: not reached by the small traces (resetPeople)
+game-load.js	874	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	875	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	876	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	877	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	878	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	879	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	880	327	open	alive: not reached by the small traces (resetPeople)
+game-load.js	881	328	open	alive: not reached by the small traces (resetPeople)
+game-load.js	882	328	open	alive: not reached by the small traces (resetPeople)
+game-load.js	883	328	open	alive: not reached by the small traces (resetPeople)
+game-load.js	884	328	open	alive: not reached by the small traces (resetPeople)
+game-load.js	885	329	open	alive: not reached by the small traces (resetPeople)
+game-load.js	886	329	open	alive: not reached by the small traces (resetPeople)
+game-load.js	887	329	open	alive: not reached by the small traces (resetPeople)
+game-load.js	888	329	open	alive: not reached by the small traces (resetPeople)
+game-load.js	889	329	open	alive: not reached by the small traces (resetPeople)
+game-load.js	890	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	891	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	892	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	893	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	894	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	895	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	896	330	open	alive: not reached by the small traces (resetPeople)
+game-load.js	897	332	open	alive: not reached by the small traces (resetPeople)
+game-load.js	898	332	open	alive: not reached by the small traces (resetPeople)
+game-load.js	899	332	open	alive: not reached by the small traces (resetPeople)
+game-load.js	900	332	open	alive: not reached by the small traces (resetPeople)
+game-load.js	901	332	open	alive: not reached by the small traces (resetPeople)
+game-load.js	902	341	killed	step313#994b90
+game-load.js	903	341	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	904	341	killed	step313#994b90
+game-load.js	905	341	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	906	342	killed	step313#994b90
+game-load.js	907	342	killed	step313#994b90
+game-load.js	908	342	killed	step313#994b90
+game-load.js	909	342	killed	step313#994b90
+game-load.js	910	342	killed	step313#994b90
+game-load.js	911	342	killed	step313#994b90
+game-load.js	912	344	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	913	344	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	914	345	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	915	345	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	916	345	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	917	345	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	918	346	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	919	346	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	920	346	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	921	346	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	922	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	923	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	924	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	925	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	926	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	927	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	928	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	929	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	930	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	931	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	932	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	933	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	934	347	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	935	348	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	936	348	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	937	348	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	938	348	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	939	349	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	940	349	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	941	349	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	942	350	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	943	350	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	944	350	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	945	350	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	946	350	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	947	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	948	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	949	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	950	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	951	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	952	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	953	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	954	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	955	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	956	351	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	957	352	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	958	352	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	959	353	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	960	353	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	961	353	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	962	353	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	963	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	964	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	965	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	966	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	967	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	968	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	969	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	970	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	971	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	972	354	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	973	356	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	974	356	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	975	356	open	alive: past the oracle's early return ([00eef0f0] = 0: no product record); unreachable in the oracle
+game-load.js	976	365	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	977	365	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	978	366	killed	step313#994f90
+game-load.js	979	366	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	980	366	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	981	367	killed	step313#994f90
+game-load.js	982	367	killed	step313#994f90
+game-load.js	983	368	killed	step313#994f90
+game-load.js	984	368	killed	step313#994f90
+game-load.js	985	368	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	986	368	killed	step313#994f90
+game-load.js	987	368	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	988	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	989	369	killed	step313#994f90
+game-load.js	990	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	991	369	killed	step313#994f90
+game-load.js	992	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	993	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	994	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	995	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	996	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	997	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	998	369	killed	step313#994f90
+game-load.js	999	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1000	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1001	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1002	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1003	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1004	369	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1005	370	killed	step313#994f90
+game-load.js	1006	370	killed	step313#994f90
+game-load.js	1007	370	killed	step313#994f90
+game-load.js	1008	370	killed	step313#994f90
+game-load.js	1009	370	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1010	370	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1011	370	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1012	370	killed	step313#994f90
+game-load.js	1013	370	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1014	370	open	alive: past the oracle's early return (registry write has no stand-in), or the callee frame's local size
+game-load.js	1015	371	killed	step313#994f90
+game-load.js	1016	371	killed	step313#994f90
+game-load.js	1017	371	killed	step313#994f90
+game-load.js	1018	372	killed	step313#994f90
+game-load.js	1019	372	killed	step313#994f90
+game-load.js	1020	374	killed	step313#994f90
+game-load.js	1021	374	killed	step313#994f90
+game-load.js	1022	374	killed	step313#994f90
+game-load.js	1023	385	killed	step309#61c430
+game-load.js	1024	385	killed	step309#61c430
+game-load.js	1025	385	killed	step309#61c430
+game-load.js	1026	386	killed	step309#61c430
+game-load.js	1027	386	killed	step309#61c430
+game-load.js	1028	386	killed	step309#61c430
+game-load.js	1029	386	killed	step309#61c430
+game-load.js	1030	387	open	alive: not reached by the small traces (dayList)
+game-load.js	1031	387	open	alive: not reached by the small traces (dayList)
+game-load.js	1032	387	open	alive: not reached by the small traces (dayList)
+game-load.js	1033	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1034	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1035	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1036	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1037	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1038	388	open	alive: not reached by the small traces (dayList)
+game-load.js	1039	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1040	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1041	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1042	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1043	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1044	389	open	alive: not reached by the small traces (dayList)
+game-load.js	1045	390	open	alive: not reached by the small traces (dayList)
+game-load.js	1046	390	open	alive: not reached by the small traces (dayList)
+game-load.js	1047	390	open	alive: not reached by the small traces (dayList)
+game-load.js	1048	391	open	alive: not reached by the small traces (dayList)
+game-load.js	1049	391	open	alive: not reached by the small traces (dayList)
+game-load.js	1050	391	open	alive: not reached by the small traces (dayList)
+game-load.js	1051	393	killed	step309#61c430
+game-load.js	1052	393	killed	step309#61c430
+game-load.js	1053	393	killed	step309#61c430
+game-load.js	1054	393	killed	step309#61c430
+game-load.js	1055	393	killed	step309#61c430
+game-load.js	1056	393	killed	step309#61c430
+game-load.js	1057	393	killed	step309#61c430
+game-load.js	1058	393	killed	step309#61c430
+game-load.js	1059	393	killed	step309#61c430
+game-load.js	1060	393	killed	step309#61c430
+game-load.js	1061	393	killed	step309#61c430
+game-load.js	1062	393	killed	step309#61c430
+game-load.js	1063	393	killed	step309#61c430
+game-load.js	1064	393	killed	step309#61c430
+game-load.js	1065	393	killed	step309#61c430
+game-load.js	1066	393	killed	step309#61c430
+game-load.js	1067	393	killed	step309#61c430
+game-load.js	1068	397	killed	step309#61c430
+game-load.js	1069	397	killed	step309#61c430
+game-load.js	1070	397	killed	step309#61c430
+game-load.js	1071	397	killed	step309#61c430
+game-load.js	1072	397	killed	step309#61c430
+game-load.js	1073	397	killed	step309#61c430
+game-load.js	1074	398	killed	step309#61c430
+game-load.js	1075	398	killed	step309#61c430
+game-load.js	1076	398	open	alive: not reached by the small traces (s16)
+game-load.js	1077	398	killed	step309#61c430
+game-load.js	1078	398	killed	step309#61c430
+game-load.js	1079	398	open	alive: not reached by the small traces (s16)
+game-load.js	1080	401	killed	step309#61c430
+game-load.js	1081	401	killed	step309#61c430
+game-load.js	1082	401	killed	step309#61c430
+game-load.js	1083	401	killed	step309#61c430
+game-load.js	1084	401	killed	step309#61c430
+game-load.js	1085	401	killed	step309#61c430
+game-load.js	1086	402	open	alive: not reached by the small traces (dateBefore)
+game-load.js	1087	402	killed	step309#61c430
+game-load.js	1088	403	killed	step309#61c430
+game-load.js	1089	403	killed	step309#61c430
+game-load.js	1090	403	killed	step309#61c430
+game-load.js	1091	403	killed	step309#61c430
+game-load.js	1092	403	killed	step309#61c430
+game-load.js	1093	403	killed	step309#61c430
+game-load.js	1094	404	open	alive: not reached by the small traces (dateBefore)
+game-load.js	1095	404	killed	step309#61c430
+game-load.js	1096	405	killed	step309#61c430
+game-load.js	1097	405	killed	step309#61c430
+game-load.js	1098	405	killed	step309#61c430
+game-load.js	1099	405	killed	step309#61c430
+game-load.js	1100	405	killed	step309#61c430
+game-load.js	1101	405	killed	step309#61c430
+game-load.js	1102	405	killed	step309#61c430
+game-load.js	1103	418	open	alive: not reached by the small traces (compIds)
+game-load.js	1104	418	open	alive: not reached by the small traces (compIds)
+game-load.js	1105	418	open	alive: not reached by the small traces (compIds)
+game-load.js	1106	419	killed	step309#61c430
+game-load.js	1107	419	open	alive: not reached by the small traces (compIds)
+game-load.js	1108	420	killed	step309#61c430
+game-load.js	1109	420	open	alive: not reached by the small traces (compIds)
+game-load.js	1110	420	killed	step309#61c430
+game-load.js	1111	420	killed	step309#61c430
+game-load.js	1112	420	open	alive: not reached by the small traces (compIds)
+game-load.js	1113	420	killed	step309#61c430
+game-load.js	1114	421	killed	step309#61c430
+game-load.js	1115	421	killed	step309#61c430
+game-load.js	1116	421	killed	step309#61c430
+game-load.js	1117	422	open	alive: not reached by the small traces (compIds)
+game-load.js	1118	422	open	alive: not reached by the small traces (compIds)
+game-load.js	1119	422	open	alive: not reached by the small traces (compIds)
+game-load.js	1120	422	open	alive: not reached by the small traces (compIds)
+game-load.js	1121	422	open	alive: not reached by the small traces (compIds)
+game-load.js	1122	425	open	alive: not reached by the small traces (compIds)
+game-load.js	1123	425	open	alive: not reached by the small traces (compIds)
+game-load.js	1124	425	open	alive: not reached by the small traces (compIds)
+game-load.js	1125	426	killed	step309#61c430
+game-load.js	1126	426	killed	step309#61c430
+game-load.js	1127	426	open	alive: not reached by the small traces (compIds)
+game-load.js	1128	427	open	alive: not reached by the small traces (compIds)
+game-load.js	1129	427	killed	step309#61c430
+game-load.js	1130	428	open	alive: not reached by the small traces (compIds)
+game-load.js	1131	428	open	alive: not reached by the small traces (compIds)
+game-load.js	1132	428	open	alive: not reached by the small traces (compIds)
+game-load.js	1133	430	killed	step309#61c430
+game-load.js	1134	430	killed	step309#61c430
+game-load.js	1135	430	killed	step309#61c430
+game-load.js	1136	430	killed	step309#61c430
+game-load.js	1137	430	killed	step309#61c430
+game-load.js	1138	431	killed	step309#61c430
+game-load.js	1139	431	killed	step309#61c430
+game-load.js	1140	431	killed	step309#61c430
+game-load.js	1141	431	killed	step309#61c430
+game-load.js	1142	431	killed	step309#61c430
+game-load.js	1143	431	killed	step309#61c430
+game-load.js	1144	433	killed	step309#61c430
+game-load.js	1145	433	killed	step309#61c430
+game-load.js	1146	433	killed	step309#61c430
+game-load.js	1147	433	open	alive: not reached by the small traces (compIds)
+game-load.js	1148	433	open	alive: not reached by the small traces (compIds)
+game-load.js	1149	433	killed	step309#61c430
+game-load.js	1150	433	killed	step309#61c430
+game-load.js	1151	433	killed	step309#61c430
+game-load.js	1152	433	killed	step309#61c430
+game-load.js	1153	433	killed	step309#61c430
+game-load.js	1154	433	killed	step309#61c430
+game-load.js	1155	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1156	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1157	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1158	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1159	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1160	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1161	434	open	alive: not reached by the small traces (compIds)
+game-load.js	1162	437	killed	step309#61c430
+game-load.js	1163	437	killed	step309#61c430
+game-load.js	1164	437	killed	step309#61c430
+game-load.js	1165	438	killed	step309#61c430
+game-load.js	1166	438	killed	step309#61c430
+game-load.js	1167	439	killed	step309#61c430
+game-load.js	1168	439	killed	step309#61c430
+game-load.js	1169	439	open	alive: not reached by the small traces (compIds)
+game-load.js	1170	439	open	alive: not reached by the small traces (compIds)
+game-load.js	1171	439	killed	step309#007d6480 hangs (timeout, confirmed in a fresh process; the original returns)
+game-load.js	1172	439	open	alive: not reached by the small traces (compIds)
+game-load.js	1173	439	killed	step309#007d6480 hangs (timeout, confirmed in a fresh process; the original returns)
+game-load.js	1174	439	killed	step309#007d6480 hangs (timeout, confirmed in a fresh process; the original returns)
+game-load.js	1175	439	killed	step309#007d6480 hangs (timeout, confirmed in a fresh process; the original returns)
+game-load.js	1176	439	open	alive: not reached by the small traces (compIds)
+game-load.js	1177	440	killed	step309#61c430
+game-load.js	1178	440	killed	step309#61c430
+game-load.js	1179	440	killed	step309#61c430
+game-load.js	1180	440	killed	step309#61c430
+game-load.js	1181	440	killed	step309#61c430
+game-load.js	1182	440	killed	step309#61c430
+game-load.js	1183	440	killed	step309#61c430
+game-load.js	1184	440	killed	step309#61c430
+game-load.js	1185	443	killed	step309#61c430
+game-load.js	1186	443	killed	step309#61c430
+game-load.js	1187	443	killed	step309#61c430
