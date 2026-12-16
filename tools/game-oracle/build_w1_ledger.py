@@ -95,6 +95,7 @@ def main():
                            'status': 'todo', 'source': 'boot'}
 
     notes = collections.Counter()
+    outside = collections.defaultdict(list)
     for p in sorted(glob.glob(os.path.join(HERE, 'w1*-claims.tsv'))):
         for r in tsv(p):
             ad = addr(r)
@@ -109,8 +110,8 @@ def main():
         for r in tsv(p):
             st = r.get('status', '').strip()
             ad = addr(r)
-            if ad not in led:
-                notes[f'{os.path.basename(p)}: function not in load set'] += 1
+            if ad not in led:   # e.g. start-up only: W1-B's scope once it is measured (--boot)
+                outside[os.path.basename(p)].append(f'{ad:08x}')
                 continue
             if st not in RANK:
                 notes[f'{os.path.basename(p)}: unknown status {st!r}'] += 1
@@ -128,6 +129,8 @@ def main():
             r = led[ad]
             f.write(f"{ad:08x}\t{r['name']}\t{r['bytes']}\t{r['leg']}\t{r['status']}\t{r['source']}\n")
     print(f'{len(led)} functions -> {os.path.relpath(a.out, ROOT)}')
+    for k, v in outside.items():
+        print(f'note: {k}: {len(v)} outside the load set, not counted (start-up only; W1-B --boot): {" ".join(v)}')
     for k, v in notes.items():
         print(f'warning: {k}: {v}')
     return 1 if notes else 0
