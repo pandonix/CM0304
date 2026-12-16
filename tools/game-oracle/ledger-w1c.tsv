@@ -1,0 +1,59 @@
+# W1-C ledger: leg C (text and strings) of tools/game-oracle/w1cd-claims.tsv, plus the callees no leg claims.
+# Addresses, names and status only. Target: cm0304.exe 4.1.5 (copy/CM0304-MC).
+# status: todo | ported | fn-verified (the five criteria on the whole-game heap; see docs/game-heap.md section 10).
+# calls: real/case = top-level calls replayed from copy/game-oracle/w1c/222 / 222-cases(+b); 0/0 = reached only inside callers whose calls are replayed.
+# match_status: the row in tools/match-oracle/port-ledger.tsv (- = not there); heap: re-verified on the game heap here.
+address	name	bytes	js	status	exe	calls	match_status	heap	note
+00401290	FUN_00401290	79	src/core/outer-strings.js destroyCopy	fn-verified	4.1.5	75/0	fn-verified	yes: replay ok	STRING destructor (STRING vtable, release text node)
+0047a710	FUN_0047a710	76	src/core/string-alloc.js copyUnits	fn-verified	4.1.5	23/3	fn-verified	yes: replay ok	STRING copy_units (u16 memmove)
+0047aff0	FUN_0047aff0	77	src/core/string-alloc.js initNode	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	STRING text node init from heap allocator
+0047b040	FUN_0047b040	96	src/core/string-alloc.js moveNode	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	STRING text node move between heaps
+0047f480	FUN_0047f480	83	src/core/string-pool.js releaseNode	fn-verified	4.1.5	9/2	fn-verified	yes: replay ok	TEXT_NODE release
+00480da0	FUN_00480da0	102	src/core/string-alloc.js newNode	fn-verified	4.1.5	0/2	fn-verified	yes: replay ok	STRING new text node (node pool)
+0048c9c0	FUN_0048c9c0	109	src/game/game-text.js lowerCode	fn-verified	4.1.5	360/8	-	yes: replay ok	wide-string helper: lowercase 5-unit code copy
+004b1710	FUN_004b1710	296	src/core/string-alloc.js writable	fn-verified	4.1.5	24/1	fn-verified	yes: replay ok	STRING make text writable
+00979f90	FUN_00979f90	79	src/core/string-alloc.js arena	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	interned-heap arena page alloc
+0097a030	RAW_STRING::vf1_0097a030	105	src/game/game-text.js rawWrite	fn-verified	4.1.5	1/5	-	yes: replay ok	RAW_STRING write (serialise text)
+0097a690	FUN_0097a690	15	src/game/game-text.js isEmpty	fn-verified	4.1.5	7/4	-	yes: replay ok	RAW_STRING is-empty
+0097a6f0	FUN_0097a6f0	239	src/core/string-alloc.js intern	fn-verified	4.1.5	14/3	fn-verified	yes: replay ok	interned-heap text intern
+0097aa40	FUN_0097aa40	77	src/game/game-text.js share	fn-verified	4.1.5	0/3	-	yes: replay ok	interned text share/refcount
+0097ab00	FUN_0097ab00	84	src/core/string-alloc.js assign	fn-verified	4.1.5	234/1	fn-verified	yes: replay ok	STRING assign
+0097abc0	FUN_0097abc0	108	src/game/game-text.js initEmpty (string-alloc.js initEmpty)	fn-verified	4.1.5	10/0	fn-verified	yes: replay ok	STRING init empty
+0097ac30	FUN_0097ac30	28	src/game/game-text.js rawNew	fn-verified	4.1.5	100/12	-	yes: replay ok	RAW_STRING default ctor
+0097ac50	FUN_0097ac50	90	src/core/outer-strings.js copy	fn-verified	4.1.5	12/4	fn-verified	yes: replay ok	RAW_STRING copy ctor
+0097acb0	FUN_0097acb0	71	src/core/string-pool.js destroy	fn-verified	4.1.5	680/1	fn-verified	yes: replay ok	STRING destroy
+0097b030	FUN_0097b030	210	src/game/game-text.js resize	fn-verified	4.1.5	13/9	-	yes: replay ok	STRING resize text
+0097b290	FUN_0097b290	184	src/game/game-text.js append	fn-verified	4.1.5	19/4	-	yes: replay ok	STRING append units
+0097b4b0	FUN_0097b4b0	193	src/core/string-alloc.js setChars	fn-verified	4.1.5	14/0	fn-verified	yes: replay ok	STRING set chars
+0097b580	FUN_0097b580	193	src/core/outer-strings.js setUnits	fn-verified	4.1.5	9/0	fn-verified	yes: replay ok	STRING set units
+0097c910	FUN_0097c910	116	src/core/outer-strings.js fromUnits	fn-verified	4.1.5	0/2	fn-verified	yes: replay ok	RAW_STRING from units
+0097cb50	FUN_0097cb50	96	src/core/outer-strings.js substring	fn-verified	4.1.5	231/4	fn-verified	yes: replay ok	STRING substring
+0097cbb0	FUN_0097cbb0	93	src/core/string-alloc.js setText	fn-verified	4.1.5	22/0	fn-verified	yes: replay ok	STRING set from narrow text
+0097cc10	FUN_0097cc10	100	src/game/game-text.js setWide	fn-verified	4.1.5	6/4	-	yes: replay ok	STRING set from wide text
+0097cd70	FUN_0097cd70	90	src/core/string-alloc.js construct	fn-verified	4.1.5	26/0	fn-verified	yes: replay ok	RAW_STRING ctor from narrow text
+0097cdd0	FUN_0097cdd0	90	src/game/game-text.js fromWide	fn-verified	4.1.5	226/15	-	yes: replay ok	RAW_STRING ctor from wide text
+0097ce90	FUN_0097ce90	93	src/game/game-text.js fromWideAt4	fn-verified	4.1.5	4/1	-	yes: replay ok	RAW_STRING ctor (variant)
+0097cf10	FUN_0097cf10	19	src/game/game-text.js assignWide	fn-verified	4.1.5	20/1	-	yes: replay ok	STRING assign wide text wrapper
+0097d810	FUN_0097d810	46	src/core/outer-strings.js left	fn-verified	4.1.5	217/1	fn-verified	yes: replay ok	STRING left
+0097efa0	FUN_0097efa0	41	src/game/game-text.js rawReset	fn-verified	4.1.5	102/1	-	yes: replay ok	RAW_STRING reset to empty text
+0097f010	RAW_STRING::vf2_0097f010	355	src/game/game-text.js rawRead	fn-verified	4.1.5	26/12	-	yes: replay ok	RAW_STRING read (from DATA_STREAM)
+009be490	FUN_009be490	78	src/core/string-alloc.js takeNode	fn-verified	4.1.5	11/0	fn-verified	yes: replay ok	string node pool take
+009be530	FUN_009be530	36	src/core/string-pool.js freeNode	fn-verified	4.1.5	9/0	fn-verified	yes: replay ok	string node pool free
+009c58d0	FUN_009c58d0	1	src/core/string-alloc.js TIDY (nop)	fn-verified	4.1.5	18/0	fn-verified	yes: replay ok	STRING nop
+009c60e0	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_GROUP_G::vf2_009c60e0	319	src/core/string-alloc.js TIDY	fn-verified	4.1.5	11/0	fn-verified	yes: replay ok	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_GROUP tidy
+009c63a0	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_G::vf4_009c63a0	100	src/core/string-alloc.js ALLOC	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP block alloc
+009c6410	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_GROUP_G::vf4_009c6410	169	src/core/string-alloc.js ALLOC	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_GROUP alloc
+009c6560	T_COMMON_STRING_SCRATCH_HEAP_G::vf4_009c6560	131	src/core/string-alloc.js ALLOC	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	T_COMMON_STRING_SCRATCH_HEAP alloc
+009c65f0	T_COMMON_STRING_SCRATCH_HEAP_G::vf6_009c65f0	42	src/core/string-alloc.js GIVE_BACK / string-pool.js	fn-verified	4.1.5	1/0	-	yes: replay ok	T_COMMON_STRING_SCRATCH_HEAP release
+009c68a0	T_COMMON_STRING_INTERRED_HEAP_G::vf4_009c68a0	43	src/core/string-alloc.js ALLOC	fn-verified	4.1.5	0/1	fn-verified	yes: replay ok	T_COMMON_STRING_INTERRED_HEAP alloc
+009c68d0	T_COMMON_STRING_SCRATCH_HEAP_G::vf2_009c68d0	48	src/core/string-alloc.js TIDY	fn-verified	4.1.5	23/0	fn-verified	yes: replay ok	T_COMMON_STRING_SCRATCH_HEAP tidy
+009c6b20	FUN_009c6b20	541	src/game/game-text.js setup	fn-verified	4.1.5	14/1	-	yes: replay ok	string heaps/dictionary lazy setup
+00a401be	MSVCR71.DLL::towlower	6	src/game/game-text.js towlower	fn-verified	4.1.5	0/0	-	inside 0048c9c0	CRT towlower thunk (wide-string helper 0048c9c0)
+00a401c4	MSVCR71.DLL::wcslen	6	src/game/game-text.js wcslen	fn-verified	4.1.5	0/0	-	inside 0048c9c0	CRT wcslen thunk (wide-string helper 0048c9c0)
+00a401ca	MSVCR71.DLL::wcsncpy	6	src/game/game-text.js wcsncpy	fn-verified	4.1.5	0/0	-	inside 0048c9c0	CRT wcsncpy thunk (wide-string helper 0048c9c0)
+0047bd50	FUN_0047bd50	85	src/game/game-text.js makeRoom	fn-verified	4.1.5	5/0	-	yes: replay ok	STRING make room (callee of 0097b030; extra, unclaimed)
+00979f40	FUN_00979f40	76	src/game/game-text.js nodeInit	fn-verified	4.1.5	0/1	-	yes: replay ok	text node init count+1 (callee of 0097b030/009c6b20; extra)
+009c5fc0	FUN_009c5fc0	124	src/game/game-text.js internPoolNew	fn-verified	4.1.5	0/2	-	yes: replay ok	interned pool ctor (callee of 009c6b20; extra)
+009c64c0	FUN_009c64c0	74	src/game/game-text.js smallPoolNew	fn-verified	4.1.5	0/1	-	yes: replay ok	scratch heap ctor (callee of 009c6b20; extra)
+009c54b0	FUN_009c54b0	60	src/game/game-text.js internReset	fn-verified	4.1.5	1/1	-	yes: replay ok	interned pool arena reset (callee of 009c5fc0; extra)
+009be4e0	FUN_009be4e0		-	todo	4.1.5	0/0	-	-	node pool: add a block when emptied (callee of 009be490; not reached in the run; throws Unported)

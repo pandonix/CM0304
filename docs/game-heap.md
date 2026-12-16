@@ -465,3 +465,73 @@ cd src && node --test test/game-*.test.js
 ```
 
 `copy/game-oracle/heapmap/` 下的数据：`blocks.tsv`（每块地址、大小、归属、分配处、当时打开的文件、阶段）、`labels.tsv`、`objects.tsv`、`edges.tsv`、`roots.tsv`、`sites.tsv`、`files.tsv`、`steps.tsv`、`opens.tsv`、`outside.tsv`、`perturbed-diff.json`、`summary.json`、`boot.state`、`sites-*.pkl`、`run-perturbed/loaded.state`、`cm4-222/`（存档成员）。
+
+## 10. W1-C 文本和字符串
+
+W1-C 把认领表 `tools/game-oracle/w1cd-claims.tsv` 里 C 棒的 47 个函数放到整局内存（`GameMem`）上，以原版在真实启动 + 读档里的调用为标准答案逐个比对。台账：`tools/game-oracle/ledger-w1c.tsv`。
+
+### 10.1 代码
+
+- 比赛模块已移植的 STRING 部分（`src/core/string-alloc.js`、`string-pool.js`、`outer-strings.js`）不改行为，直接在 `GameMem` 上运行：它们的内存来自 `m.malloc` / `m.free`，在整局内存上就是 4.2 的分配器替身。文本池用的是存档的真实状态（7 个池、真实大小和计数），不是比赛引擎的缩减版。
+- `src/core/string-alloc.js` 只加了一处（向后兼容）：`initEmpty`（`0097abc0`）在文本池还没建时，若 `api.stringSetup` 已设就调用它，否则照旧报“未移植”。`src/game/game-text.js` 加载时把它设为 `009c6b20` 的移植。比赛引擎不加载 `game-text.js`，行为不变。
+- 新移植在 `src/game/game-text.js`：`009c6b20`（建 7 个文本池和共享空节点，含 `009c5fc0`、`009c64c0`、`009c54b0`、`00979f40`）、`0048c9c0`（5 单元小写代码，含 CRT 的 `towlower` / `wcslen` / `wcsncpy`）、`0097ac30`、`0097a690`、`0097aa40`、`0047bd50`、`0097b030`、`0097b290`、`0097cc10`、`0097cf10`、`0097cdd0`、`0097ce90`、`0097efa0`、`0097f010`（RAW_STRING 读）、`0097a030`（RAW_STRING 写）。`PORTS` 按地址列出 C 棒全部函数（含复用的）。
+- W1-D 的函数不在本棒移植：流读写 `00974210`、`009741b0`、`00974440`、`00974410` 以参数 `io`（以这四个地址为键的对象）传入；operator new `009740c0` 按 `string-alloc.js` 原有做法即 `malloc`（它的 new-handler 循环只在 malloc 失败时运行，分配器替身不会失败）。
+
+### 10.2 标准答案：真实运行里截下的调用
+
+`tools/game-oracle/w1c_trace.py`（经 `heavy.sh`，每次约 43 分钟）在真实启动 + 读档（存档 222，`w0.load`）里给 C 棒函数的入口和每条 `ret` 挂钩。没有别的文本函数在运行时进入的调用记为“顶层调用”并编号（两次运行编号相同）。
+
+1. `--select`：在文本函数的代码范围挂块钩子，记每条条件跳转走过的方向和第一次走它的调用。保留：每个函数的前 3 次和第 2^k 次顶层调用、走出新方向的调用、以及 GAME:load 本身（不在 `w1a_steps` 的任何一步之内）的全部顶层调用。
+2. `--record`：再跑一次，在保留的调用入口（`pre`：ecx、esp、寄存器、8 个栈字）和返回（`post`：eax、edx）各存一条 CMGS 记录；它调用流函数时在调用指令和返回处各存一条（`dpre`/`dpost`）。输出 `copy/game-oracle/w1c/222/`。
+
+注意两处 Ghidra 导出的函数大小不准：`0047a710` 末尾的第二条 `ret` 和 `009c5fc0` 的结尾都在导出大小之外；`009c58d0` 只有一条 `ret`（入口即返回）。挂钩按反汇编读到 int3 填充为止。第一次运行漏了这些，导致顶层判定和 `post` 时刻错误，已改正后重跑。
+
+`tools/game-oracle/w1c_cases.py`：真实运行没走到的方向，在 `loaded.state` 上用 Unicorn 调用原版函数、给定输入（暂存块里的文本和 STRING、少数人工节点和驻留项、按脚本返回的流函数替身）补出，同样格式记在 `copy/game-oracle/w1c/222-cases/`。
+
+### 10.3 比较（`src/game/game-text-fixtures.js`）
+
+一个 `GameMem` 逐条跟随记录。到一次 `pre` 时，在它上面运行 JS 移植（写入全部记录旧值），流调用由原版的 `dpre`/`dpost` 记录替代（核对流对象和参数，写入它的改动，返回它的 al，不许分配）。到 `post` 时比较：
+
+- 原版在调用内改过的每个字节、JS 写过的每个字节，最终都等于原版的值；
+- 被调函数自己的帧（入口 esp 以下、返回地址和参数槽，`0097a6f0` 把参数槽当局部变量用）和线程块（SEH 链，返回时复原）不比；
+- 返回值（u32，或只比 al）；
+- 分配器：存活块表、空闲表（含顺序）、brk、live。
+
+然后把内存设回原版的 `post` 状态，一个移植错了不会连累下一个。
+
+
+### 10.4 结果（存档 222）
+
+- **真实运行：** 9,790,242 次顶层调用中保留 2577 次（启动 272、GAME:load 2130、分步 175），JS 全部一致：2577/2577。GAME:load 本身的全部顶层文本调用 2130/2130 一致。证据：`copy/game-oracle/w1c/222/report.json`（`node tools/game-oracle/w1c_report.js 222`）。
+- **补充用例：** `222-cases` 112/112、`222-cases-b` 4/4 一致。
+- **分支方向：** 文本函数里 260 个条件跳转方向，真实运行走到 170 个，加上用例 223 个。其余 37 个的不可达理由：
+  - 分配失败分支（operator new 不返回 0）：`009c6b20` 7 处、`00480dd6`、`004b17e8`、`0097b0a9`、`009c6448`/`009c646a`、`009be4c3`；
+  - `0097a05b` 取（长度 movzx 后 ≥0）、`0097a069` 取（写的过程中文本不会变短）、`0097b0d7` 不取（共享路径上引用数 ≥1）、`0097f0d7` 取（k = min(剩余, 0x400) > 0）；
+  - 复用的比赛模块函数（`0097a6f0`、`0097ab00`、`0097b4b0`/`b580`/`cbb0` 的“源在自身文本内”、`009c60e0` 整理路径、`004b1817`、`009be530`）：由比赛模块用例覆盖，见 `tools/match-oracle/port-ledger.tsv`；`009be4e0`（节点池用尽时加块）未移植，运行中没走到。
+- **读检查：** 抽 198 次调用，在新的 GameVM 里从 `pre` 状态重跑原版并记录读到的地址；194 次重跑到达原版的 `post`，移植版多读 0 次（`copy/game-oracle/w1c/222/reads.json`，`src/test/game-text-read.test.js`）。4 次重跑的堆与原版不同而未纳入（`0097cd70`、`009be490`、`0097a6f0`、`0097f010` 各一次），是待查项。
+- **变异（`src/game/game-text.js` 整文件，冻结副本）：** 861 个变异体，每个在独立进程中运行。788 个被用例、真实调用或结构检查抓到（每个记有抓到它的用例，`copy/game-oracle/w1c/mutate-*.log`）；7 个超时（死循环），在两个独立进程中各超时一次，记为抓到；66 个等价或不可达，逐条理由见 `copy/game-oracle/w1c/mutate-verdicts.tsv`。用例重新生成后，靠用例抓到的 462 个重跑，仍全部抓到（`mutate-d.log`）。
+  - 结构检查（`w1c_mutate.js` 先于回放运行）：`PORTS` 的地址等于认领表 C 棒（去掉 3 个 CRT 导入）加 5 个未认领的被调函数；`RET` 的键都是移植；作为浏览器脚本加载后全局名正确；`rawRead` 不给帧时使用自己的暂存帧。
+  - `src/core/string-alloc.js` 中 `009c65f0` 和新增的 `initEmpty` 分支：27 个变异体全部抓到（`mutate-sa.log`）。
+  - 复用的比赛模块文件没有在整局内存上重做变异，沿用比赛模块账本的结论。
+
+### 10.5 替身和待办
+
+- 替身（只在测试工具里）：流函数 `00974210`、`009741b0`、`00974440`、`00974410` 由原版记录的 `dpre`/`dpost` 代替（W1-D 移植后换掉）；operator new `009740c0` 即 `malloc`；`towlower` 是 oracle 的 “C” 区域替身（只转 A–Z），与真实 msvcr71 在非 ASCII 字符上可能不同。
+- 待办：`009be4e0` 未移植；读检查有 4 次重跑不一致；真实运行只比了一个存档、2577 次调用的样本（GAME:load 部分是全量）；`0048c9c0` 等函数只在 4.1.5 上验证，本棒函数没有版本门。
+
+### 10.6 文件和命令
+
+- 代码：`src/game/game-text.js`；测试工具 `src/game/game-text-fixtures.js`；测试 `src/test/game-text.test.js`、`src/test/game-text-read.test.js`（无 `copy/` 数据时跳过）。
+- 工具：`tools/game-oracle/w1c_trace.py`（`--select` / `--record`）、`w1c_cases.py`（`--part a|b`）、`w1c_readcheck.py`、`w1c_report.js`、`w1c_mutate.js`。
+- 台账：`tools/game-oracle/ledger-w1c.tsv`。
+
+```sh
+H=/path/to/heavy.sh   # Unicorn 和全量测试都经它排队
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1c_trace.py --select --save-name 222
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1c_trace.py --record --save-name 222
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1c_cases.py --save-name 222 --part a   # 再 --part b
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w1c_readcheck.py --save-name 222
+node tools/game-oracle/w1c_report.js 222
+cp src/game/game-text.js /tmp/frozen.js
+$H node tools/game-oracle/w1c_mutate.js --frozen /tmp/frozen.js --target src/game/game-text.js --from 0 --to 430
+```

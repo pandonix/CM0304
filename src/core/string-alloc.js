@@ -577,8 +577,13 @@
 
   // 0097abc0: the node slot at `at` takes the shared empty node. The pools
   // and the empty node are made on first use (009c6b20), long before a match.
+  // (W1-C: src/game/game-text.js ports 009c6b20 and sets api.stringSetup;
+  // without it, as in the match engine, a world without the pools throws.)
   function initEmpty(m, at) {
-    if (m.u32(EMPTY) === 0) throw new Unported('009c6b20: STRING pools not made yet (not ported)');
+    if (m.u32(EMPTY) === 0) {
+      if (!api.stringSetup) throw new Unported('009c6b20: STRING pools not made yet (not ported)');
+      api.stringSetup(m);
+    }
     addRef(m, m.u32(EMPTY));
     m.w32(at, m.u32(EMPTY));
     return at;
@@ -598,6 +603,7 @@
     addNodeBlock, nodePoolNew, nodePoolInit, initNode, moveNode, poolBase, reallocOr, newBlock,
     copyUnits, widen, link, arena, intern, blockFull, compact, blockGiveBack,
     ALLOC, LINK, KEEP, TIDY, FULL, COMPACT, GIVE_BACK, FORGET, unlink,
+    stringSetup: null,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMStringAlloc = api;
