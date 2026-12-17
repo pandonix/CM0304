@@ -53,4 +53,5 @@ Day-to-day progress does not go here. It goes into the plans' progress tables (�
 
 - Chinese, the same register as the match-module report.
 - Tables for numbers. Plain words; every number has a source.
+- **Always give tokens next to cost** (user request 12-16): wherever the summary states a cost (§1, §7, each §10 entry), also give the token total and its split (uncached input, cache write, cache read, output) and the call count.
 - State honestly what failed or was reworked. The lessons section is for future sessions, so write each lesson as a rule to follow.
