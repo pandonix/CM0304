@@ -1,0 +1,9 @@
+# W1-G port ledger (leg G: the PERSON_NAME tables).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1g-claims.tsv. Built by w1g_ledger.py --leg g.
+# status: todo | ported | fn-verified (traces + targeted cases match, branches covered or argued,
+#   mutants resolved, read check) | step-verified (a whole load step from its snapshot: 0 differences, game-cmp)
+address	name	bytes	js	status	note
+00606830	FUN_00606830	82	yes	fn-verified	traces/cases match; branches covered or argued (w1g-directions.tsv); 31 mutants resolved; read check
+0072c3a0	FUN_0072c3a0	33	yes	fn-verified	traces/cases match; branches covered or argued (w1g-directions.tsv); 34 mutants resolved; read check
+00744e30	FUN_00744e30	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 60 open directions (00744e6c:1 00744e97:0 00744e9e:0 00744e9e:1 ...); 162 open mutants (game-db-names.js#75 line 60: alive)
+00796c00	PERSON_NAME::vf3_00796c00	109	yes	fn-verified	traces/cases match; branches covered or argued (w1g-directions.tsv); 50 mutants resolved; read check

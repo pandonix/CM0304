@@ -1,0 +1,290 @@
+# W1-G mutation verdicts: whole-file mutants of src/game/game-db-names.js
+# (tools/game-oracle/w1g_mutate.js), frozen copies, one fresh process per mutant. Kills name what caught
+# them (step:<call>, cases:<function>#<case>, <trace>#<function>); survivors carry a reason
+# (RULES in tools/game-oracle/w1g_mutants.py).
+file	mutant	line	verdict	by_or_reason
+game-db-names.js	0	17	killed	(throws) 0x00744e30 not ported
+game-db-names.js	1	17	killed	(throws) 0x00744e30 not ported
+game-db-names.js	2	17	equivalent	the module test: under node both operands are true, as a browser script (no require/module) both are false, so && and || agree (the browser load is tested in game-dbg.test.js / game-dbk.test.js)
+game-db-names.js	3	18	equivalent	u32 as v >> 0: every result goes to an address or value of the memory accessors (src/core/mem.js: a >>>= 0, v >>> 0), to R.sp (stack addresses below 2^31), to a === 0 test, or to a return compared as (eax ^ expected) & 0xffffffff; the one signed compare (the check flag, 00744e30) is written with | 0
+game-db-names.js	4	18	killed	(throws) memory access out of range: 0x18832d84
+game-db-names.js	5	18	killed	(throws) memory access out of range: 0x0
+game-db-names.js	6	20	killed	(throws) 0x8000796c not ported
+game-db-names.js	7	20	killed	(throws) 0x796c0000 not ported
+game-db-names.js	8	26	killed	(throws) memory access out of range: 0x8
+game-db-names.js	9	26	killed	(throws) 0x0097ac31 not ported
+game-db-names.js	10	26	killed	(throws) memory access out of range: 0xc45cd408
+game-db-names.js	11	26	killed	(throws) 0x0097ac2f not ported
+game-db-names.js	12	26	killed	(throws) memory access out of range: 0x7000c464
+game-db-names.js	13	27	killed	step:00749e8e
+game-db-names.js	14	27	killed	cases:00606830-d#1
+game-db-names.js	15	27	killed	cases:00606830-d#0
+game-db-names.js	16	27	killed	cases:00606830-d#1
+game-db-names.js	17	27	killed	cases:00606830-d#0
+game-db-names.js	18	28	killed	(throws) memory access out of range: 0x170022
+game-db-names.js	19	28	killed	cases:00606830-d#1
+game-db-names.js	20	28	killed	cases:00606830-d#0
+game-db-names.js	21	28	killed	cases:00606830-d#1
+game-db-names.js	22	28	killed	cases:00606830-d#0
+game-db-names.js	23	35	killed	(throws) 0x00606b20 not ported
+game-db-names.js	24	35	killed	(throws) 0x00606b20 not ported
+game-db-names.js	25	35	killed	step:00749e8e
+game-db-names.js	26	36	killed	step:00749e8e
+game-db-names.js	27	36	killed	(throws) memory access out of range: 0x0
+game-db-names.js	28	36	killed	(throws) 0x00606b20 not ported
+game-db-names.js	29	36	killed	(throws) memory access out of range: 0x4031065b
+game-db-names.js	30	36	killed	step:00749e8e
+game-db-names.js	31	36	killed	(throws) memory access out of range: 0x65b1031
+game-db-names.js	32	37	killed	step:00749e8e
+game-db-names.js	33	37	killed	(throws) memory access out of range: 0x0
+game-db-names.js	34	37	killed	(throws) 0x00606b20 not ported
+game-db-names.js	35	37	killed	(throws) memory access out of range: 0x7031065b
+game-db-names.js	36	37	killed	(throws) 0x00606b20 not ported
+game-db-names.js	37	37	killed	(throws) memory access out of range: 0x65b4031
+game-db-names.js	38	38	killed	(throws) memory access out of range: 0x0
+game-db-names.js	39	38	killed	(throws) memory access out of range: 0x1031065a
+game-db-names.js	40	38	killed	(throws) memory access out of range: 0x65ae031
+game-db-names.js	41	47	killed	(throws) memory access out of range: 0x8
+game-db-names.js	42	47	killed	(throws) memory access out of range: 0x7000c464
+game-db-names.js	43	47	killed	(throws) 0x200097f0 not ported
+game-db-names.js	44	47	killed	(throws) memory access out of range: 0xc45cd408
+game-db-names.js	45	47	killed	(throws) 0x97f01000 not ported
+game-db-names.js	46	48	killed	(throws) memory access out of range: 0x1010105
+game-db-names.js	47	48	killed	(throws) 0x009741b1 not ported
+game-db-names.js	48	48	killed	step:00749e8e
+game-db-names.js	49	48	killed	(throws) 0x009741af not ported
+game-db-names.js	50	48	killed	step:00749e8e
+game-db-names.js	51	49	killed	(throws) memory access out of range: 0x3
+game-db-names.js	52	49	killed	(throws) 0x00974211 not ported
+game-db-names.js	53	49	killed	step:00749e8e
+game-db-names.js	54	49	killed	(throws) 0x0097420f not ported
+game-db-names.js	55	49	killed	step:00749e8e
+game-db-names.js	56	50	killed	(throws) 0x0071d0b1 not ported
+game-db-names.js	57	50	equivalent	0071d0b0 never reads its second stack argument: with esi and edi pushed it reads [esp+0xc] (the stream, 0071d0b4) and [esp+0x14] (the DATABASE, 0071d0ce) only
+game-db-names.js	58	50	killed	(throws) 0x0071d0af not ported
+game-db-names.js	59	50	equivalent	0071d0b0 never reads its second stack argument: with esi and edi pushed it reads [esp+0xc] (the stream, 0071d0b4) and [esp+0x14] (the DATABASE, 0071d0ce) only
+game-db-names.js	60	51	killed	(throws) 0x0072c3a1 not ported
+game-db-names.js	61	51	killed	(throws) 0x0072c39f not ported
+game-db-names.js	62	52	killed	(throws) 0x500073a6 not ported
+game-db-names.js	63	52	equivalent	the put 0079e770 tests the drop flag as a byte (mov al, [esp+0x14] at 0079e77d; port setAt: drop & 0xff): 2 and 1 are both non-zero
+game-db-names.js	64	52	killed	(throws) 0x73a6d000 not ported
+game-db-names.js	65	52	killed	cases:00796c00-o#1
+game-db-names.js	66	53	killed	cases:00796c00-o#1
+game-db-names.js	67	53	killed	step:00749e8e
+game-db-names.js	68	53	equivalent	o is the object the template just took from the pool and constructed (a heap address, never 1 or -1; the original tests it for 0 at 00796c5d)
+game-db-names.js	69	53	killed	step:00749e8e
+game-db-names.js	70	53	equivalent	o is the object the template just took from the pool and constructed (a heap address, never 1 or -1; the original tests it for 0 at 00796c5d)
+game-db-names.js	71	53	killed	step:00749e8e
+game-db-names.js	72	54	killed	cases:00796c00-o#0
+game-db-names.js	73	54	killed	cases:00796c00-o#0
+game-db-names.js	74	54	killed	cases:00796c00-o#0
+game-db-names.js	75	60	open	alive
+game-db-names.js	76	60	open	alive
+game-db-names.js	77	60	open	alive
+game-db-names.js	78	60	open	alive
+game-db-names.js	79	60	open	alive
+game-db-names.js	80	60	open	alive
+game-db-names.js	81	64	open	alive
+game-db-names.js	82	64	open	alive
+game-db-names.js	83	64	open	alive
+game-db-names.js	84	64	open	alive
+game-db-names.js	85	64	open	alive
+game-db-names.js	86	64	open	alive
+game-db-names.js	87	64	open	alive
+game-db-names.js	88	64	open	alive
+game-db-names.js	89	64	open	alive
+game-db-names.js	90	64	open	alive
+game-db-names.js	91	64	open	alive
+game-db-names.js	92	64	open	alive
+game-db-names.js	93	64	open	alive
+game-db-names.js	94	64	open	alive
+game-db-names.js	95	64	open	alive
+game-db-names.js	96	64	open	alive
+game-db-names.js	97	64	open	alive
+game-db-names.js	98	64	open	alive
+game-db-names.js	99	65	open	alive
+game-db-names.js	100	65	open	alive
+game-db-names.js	101	65	open	alive
+game-db-names.js	102	65	open	alive
+game-db-names.js	103	65	open	alive
+game-db-names.js	104	65	open	alive
+game-db-names.js	105	65	open	alive
+game-db-names.js	106	65	open	alive
+game-db-names.js	107	65	open	alive
+game-db-names.js	108	65	open	alive
+game-db-names.js	109	65	open	alive
+game-db-names.js	110	65	open	alive
+game-db-names.js	111	65	open	alive
+game-db-names.js	112	65	open	alive
+game-db-names.js	113	65	open	alive
+game-db-names.js	114	65	open	alive
+game-db-names.js	115	66	open	alive
+game-db-names.js	116	66	open	alive
+game-db-names.js	117	66	open	alive
+game-db-names.js	118	66	open	alive
+game-db-names.js	119	66	open	alive
+game-db-names.js	120	66	open	alive
+game-db-names.js	121	66	open	alive
+game-db-names.js	122	66	open	alive
+game-db-names.js	123	66	open	alive
+game-db-names.js	124	66	open	alive
+game-db-names.js	125	66	open	alive
+game-db-names.js	126	66	open	alive
+game-db-names.js	127	66	open	alive
+game-db-names.js	128	66	open	alive
+game-db-names.js	129	66	open	alive
+game-db-names.js	130	66	open	alive
+game-db-names.js	131	66	open	alive
+game-db-names.js	132	66	open	alive
+game-db-names.js	133	67	open	alive
+game-db-names.js	134	67	open	alive
+game-db-names.js	135	67	open	alive
+game-db-names.js	136	67	open	alive
+game-db-names.js	137	67	open	alive
+game-db-names.js	138	67	open	alive
+game-db-names.js	139	67	open	alive
+game-db-names.js	140	67	open	alive
+game-db-names.js	141	67	open	alive
+game-db-names.js	142	67	open	alive
+game-db-names.js	143	67	open	alive
+game-db-names.js	144	67	open	alive
+game-db-names.js	145	68	open	alive
+game-db-names.js	146	68	open	alive
+game-db-names.js	147	68	open	alive
+game-db-names.js	148	68	open	alive
+game-db-names.js	149	68	open	alive
+game-db-names.js	150	68	open	alive
+game-db-names.js	151	68	open	alive
+game-db-names.js	152	68	open	alive
+game-db-names.js	153	68	open	alive
+game-db-names.js	154	68	open	alive
+game-db-names.js	155	71	killed	(throws) 0x00790a80 not ported
+game-db-names.js	156	71	open	alive
+game-db-names.js	157	71	open	alive
+game-db-names.js	158	71	open	alive
+game-db-names.js	159	71	open	alive
+game-db-names.js	160	73	killed	step:00749e8e
+game-db-names.js	161	74	killed	(throws) 0x00606b20 not ported
+game-db-names.js	162	74	killed	(throws) 0x00606b20 not ported
+game-db-names.js	163	76	killed	(throws) 0x00974211 not ported
+game-db-names.js	164	76	killed	(throws) 0x0097420f not ported
+game-db-names.js	165	78	open	alive
+game-db-names.js	166	78	open	alive
+game-db-names.js	167	78	open	alive
+game-db-names.js	168	78	killed	names1#744e30
+game-db-names.js	169	78	killed	step:00749e8e
+game-db-names.js	170	78	open	alive
+game-db-names.js	171	78	open	alive
+game-db-names.js	172	78	killed	(throws) 0x500073a6 not ported
+game-db-names.js	173	78	killed	(throws) memory access out of range: 0x1
+game-db-names.js	174	78	open	alive
+game-db-names.js	175	78	open	alive
+game-db-names.js	176	78	open	alive
+game-db-names.js	177	78	open	alive
+game-db-names.js	178	78	killed	(throws) 0x73a6d000 not ported
+game-db-names.js	179	78	killed	(throws) memory access out of range: 0xffffffff
+game-db-names.js	180	78	killed	step:00749e8e
+game-db-names.js	181	78	open	alive
+game-db-names.js	182	79	killed	cases:00744e30#0
+game-db-names.js	183	79	killed	step:00749e8e
+game-db-names.js	184	79	killed	step:00749e8e
+game-db-names.js	185	79	killed	(throws) memory access out of range: 0xae7
+game-db-names.js	186	80	killed	(throws) 0x00606b20 not ported
+game-db-names.js	187	80	killed	cases:00744e30#1
+game-db-names.js	188	80	open	alive
+game-db-names.js	189	82	open	alive
+game-db-names.js	190	82	open	alive
+game-db-names.js	191	82	open	alive
+game-db-names.js	192	82	open	alive
+game-db-names.js	193	82	open	alive
+game-db-names.js	194	82	open	alive
+game-db-names.js	195	82	open	alive
+game-db-names.js	196	82	open	alive
+game-db-names.js	197	82	open	alive
+game-db-names.js	198	82	open	alive
+game-db-names.js	199	82	open	alive
+game-db-names.js	200	82	open	alive
+game-db-names.js	201	82	open	alive
+game-db-names.js	202	83	open	alive
+game-db-names.js	203	83	open	alive
+game-db-names.js	204	83	open	alive
+game-db-names.js	205	83	open	alive
+game-db-names.js	206	83	open	alive
+game-db-names.js	207	83	open	alive
+game-db-names.js	208	84	open	alive
+game-db-names.js	209	84	open	alive
+game-db-names.js	210	85	open	alive
+game-db-names.js	211	85	open	alive
+game-db-names.js	212	87	killed	(throws) 0x009741a1 not ported
+game-db-names.js	213	87	killed	(throws) 0x0097419f not ported
+game-db-names.js	214	89	open	alive
+game-db-names.js	215	89	open	alive
+game-db-names.js	216	90	killed	step:00749e8e
+game-db-names.js	217	90	killed	(throws) 0x0079a2f0 not ported
+game-db-names.js	218	90	killed	(throws) 0x0079a2f0 not ported
+game-db-names.js	219	91	killed	(throws) 0x0071d441 not ported
+game-db-names.js	220	91	open	alive
+game-db-names.js	221	91	killed	step:00749e8e
+game-db-names.js	222	91	killed	(throws) 0x0071d43f not ported
+game-db-names.js	223	91	open	alive
+game-db-names.js	224	91	killed	step:00749e8e
+game-db-names.js	225	92	killed	(throws) 0x0079a2f0 not ported
+game-db-names.js	226	92	open	alive
+game-db-names.js	227	92	open	alive
+game-db-names.js	228	92	open	alive
+game-db-names.js	229	92	killed	(throws) 0x00606831 not ported
+game-db-names.js	230	92	open	alive
+game-db-names.js	231	92	open	alive
+game-db-names.js	232	92	open	alive
+game-db-names.js	233	92	killed	(throws) 0x0060682f not ported
+game-db-names.js	234	93	open	alive
+game-db-names.js	235	93	open	alive
+game-db-names.js	236	93	open	alive
+game-db-names.js	237	93	open	alive
+game-db-names.js	238	93	open	alive
+game-db-names.js	239	93	open	alive
+game-db-names.js	240	93	open	alive
+game-db-names.js	241	95	open	alive
+game-db-names.js	242	95	open	alive
+game-db-names.js	243	95	open	alive
+game-db-names.js	244	95	open	alive
+game-db-names.js	245	96	open	alive
+game-db-names.js	246	96	open	alive
+game-db-names.js	247	96	open	alive
+game-db-names.js	248	96	open	alive
+game-db-names.js	249	96	open	alive
+game-db-names.js	250	96	open	alive
+game-db-names.js	251	96	open	alive
+game-db-names.js	252	96	open	alive
+game-db-names.js	253	96	open	alive
+game-db-names.js	254	96	open	alive
+game-db-names.js	255	96	open	alive
+game-db-names.js	256	99	killed	(throws) 0x0079a2f0 not ported
+game-db-names.js	257	99	open	alive
+game-db-names.js	258	99	open	alive
+game-db-names.js	259	101	killed	(throws) 0x00606b20 not ported
+game-db-names.js	260	101	open	alive
+game-db-names.js	261	101	killed	(throws) 0x8000796c not ported
+game-db-names.js	262	101	open	alive
+game-db-names.js	263	101	killed	(throws) 0x00606b20 not ported
+game-db-names.js	264	101	open	alive
+game-db-names.js	265	101	killed	(throws) 0x796c0000 not ported
+game-db-names.js	266	101	open	alive
+game-db-names.js	267	101	killed	(throws) 0x00606b20 not ported
+game-db-names.js	268	103	open	alive
+game-db-names.js	269	103	open	alive
+game-db-names.js	270	103	open	alive
+game-db-names.js	271	103	open	alive
+game-db-names.js	272	103	open	alive
+game-db-names.js	273	103	open	alive
+game-db-names.js	274	106	killed	step:00749e8e
+game-db-names.js	275	106	killed	step:00749e8e
+game-db-names.js	276	106	killed	step:00749e8e
+game-db-names.js	277	110	killed	(throws) 0x00744e30 not ported
+game-db-names.js	278	110	killed	(throws) 0x00744e30 not ported
+game-db-names.js	279	111	killed	(throws) 0x00606830 not ported
+game-db-names.js	280	111	killed	(throws) 0x00606830 not ported
+game-db-names.js	281	112	killed	(throws) 0x0072c3a0 not ported
+game-db-names.js	282	112	killed	(throws) 0x0072c3a0 not ported
+game-db-names.js	283	113	killed	(throws) 0x00796c00 not ported
+game-db-names.js	284	113	killed	(throws) 0x00796c00 not ported

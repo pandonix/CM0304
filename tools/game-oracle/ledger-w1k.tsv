@@ -1,0 +1,22 @@
+# W1-K port ledger (leg K: the match-event config (events.cfg)).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1k-claims.tsv. Built by w1g_ledger.py --leg k.
+# status: todo | ported | fn-verified (traces + targeted cases match, branches covered or argued,
+#   mutants resolved, read check) | step-verified (a whole load step from its snapshot: 0 differences, game-cmp)
+address	name	bytes	js	status	note
+00458d10	FUN_00458d10	160	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+004f94a0	FUN_004f94a0	68	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+0050b1d0	FUN_0050b1d0	29	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+008ea0c0	FUN_008ea0c0	110	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+008ef400	T_DEL_ARRAY_PAVEVENT_TEXT_F::vf10_008ef400	31	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+008ef420	FUN_008ef420	90	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+008ef6d0	FUN_008ef6d0	111	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+008ef780	FUN_008ef780	269	yes	ported	traces/cases match; fn-verified pending: 2 open directions (008ef7a2:1 008ef7c4:1)
+008ef950	MATCH_EVENT_HANDLER::load_config	6218	yes	step-verified	whole load step 0 differences; fn-verified pending: 128 open directions (008efa68:1 008efa7a:1 008efc46:1 008efc90:1 ...)
+009747d0	FUN_009747d0	100	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+009754e0	FUN_009754e0	273	yes	ported	traces/cases match; fn-verified pending: 1 open directions (00975528:1); 1 open mutants (game-events-cfg.js: not mutated)
+00979ab0	FUN_00979ab0	38	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+0097a0f0	FUN_0097a0f0	379	yes	ported	traces/cases match; fn-verified pending: 3 open directions (0097a110:1 0097a149:1 0097a1ae:1); 1 open mutants (game-events-cfg.js: not mutated)
+0097bde0	FUN_0097bde0	41	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+009c5710	FUN_009c5710	94	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+009c6220	FUN_009c6220	130	yes	ported	traces/cases match; fn-verified pending: 1 open mutants (game-events-cfg.js: not mutated)
+009c6690	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_G::vf2_009c6690	59	yes	ported	traces/cases match; fn-verified pending: 2 open directions (009c6699:1 009c66a0:1); 1 open mutants (game-events-cfg.js: not mutated)

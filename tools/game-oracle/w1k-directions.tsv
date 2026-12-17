@@ -1,0 +1,4 @@
+# W1-K: branch directions of the leg-K functions that no trace or targeted case takes, each argued from the
+# disassembly (copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py <addr> <len>). Addresses only.
+# verdict: unreachable (no input reaches it) | not-code (bytes the disassembler read past the function end).
+function	direction	verdict	why

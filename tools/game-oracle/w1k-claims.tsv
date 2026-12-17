@@ -1,0 +1,29 @@
+# W1-K claims: the leg-K rows of w1-ledger.tsv (first run in the match-event config step 0043c3b1 ->
+# MATCH_EVENT_HANDLER::load_config 008ef950, which reads data/match events/events.cfg). Address, name, leg, reason.
+# Leg '+': callees of the K step that belong to another leg (column 4 of w1-ledger.tsv names it) and have no
+# port yet; ported in src/game/game-events-cfg.js and traced with the K step so that the tests check them.
+# The owning leg may move them to its own file; they are not K ledger rows.
+address	name	leg	reason
+00458d10	FUN_00458d10	K	event-text array vf4 (remove element i; called through the array's vftable +0x10)
+004f94a0	FUN_004f94a0	K	event-text array resize (called by the append 004f93f0)
+0050b1d0	FUN_0050b1d0	K	character i of a string, 0 past the end
+008ea0c0	FUN_008ea0c0	K	event text constructor (0x28 bytes, three strings)
+008ef400	T_DEL_ARRAY_PAVEVENT_TEXT_F::vf10_008ef400	K	event-text array: delete one element
+008ef420	FUN_008ef420	K	event text destructor body (three strings)
+008ef6d0	FUN_008ef6d0	K	event constructor (0x30 bytes)
+008ef780	FUN_008ef780	K	event table reset (728 events created once, then cleared)
+008ef950	MATCH_EVENT_HANDLER::load_config	K	the step 0043c3b1: parse events.cfg
+009747d0	FUN_009747d0	K	file stream: next character (text mode)
+009754e0	FUN_009754e0	K	file stream: read a line into a string
+00979ab0	FUN_00979ab0	K	is white space (space, tab, LF, CR)
+0097a0f0	FUN_0097a0f0	K	string to number (hex, decimal, or up to four characters packed)
+0097bde0	FUN_0097bde0	K	string assign from a wide C string
+009c5710	FUN_009c5710	K	string heap base constructor (registers the heap)
+009c6220	FUN_009c6220	K	garbage-collected string heap constructor
+009c6690	T_COMMON_STRING_GARBAGE_COLLECTED_HEAP_G::vf2_009c6690	K	garbage-collected string heap: collect when over the mark
+00401230	FUN_00401230	+	E: language object vf2 (returns +4); called by load_config
+007ffc20	FUN_007ffc20	+	J3: pointer array clear (event-text array vftable +0x18)
+009797b0	FUN_009797b0	+	I: widen bytes to wide characters
+0097a7e0	FUN_0097a7e0	+	I: string equality through the wide compare import
+0097ba10	FUN_0097ba10	+	J3: string append one character (inner)
+0097bb50	FUN_0097bb50	+	J3: string append one character

@@ -1,0 +1,5 @@
+# W1-G: branch directions of the leg-G functions that no trace or targeted case takes, each argued from the
+# disassembly (copy/venv-oracle/bin/python -I tools/match-oracle/disasm.py <addr> <len>). Addresses only.
+# verdict: unreachable (no input reaches it) | not-code (bytes the disassembler read past the function end).
+function	direction	verdict	why
+00796c00	00796c61:1	unreachable	esi is this; the method already read through it (vf2 of the STRING at esi+0xc at its start, 0071d0b0 with ecx = esi at 00796c41), so esi = 0 faults before 00796c5d; the template calls the read only on a non-null object (its je after the constructor)

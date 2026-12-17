@@ -1,0 +1,7 @@
+# W1-G claims: the leg-G rows of w1-ledger.tsv (first run in the three PERSON_NAME table steps of 00749ae0:
+# 00749e8e, 00749ea8, 00749ec2). Address, name, leg, reason.
+address	name	leg	reason
+00606830	FUN_00606830	G	PERSON_NAME constructor (type 0 of 00744e30)
+0072c3a0	FUN_0072c3a0	G	database name holder for a table's +8 value (called by the PERSON_NAME read)
+00744e30	FUN_00744e30	G	PERSON_NAME table steps 00749e8e / 00749ea8 / 00749ec2 (template instance)
+00796c00	PERSON_NAME::vf3_00796c00	G	PERSON_NAME read method
