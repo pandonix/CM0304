@@ -1,0 +1,60 @@
+# W1-F claims: the leg-F rows of w1-ledger.tsv (first run in the CITY / CLUB / COMP / NATION / STADIUM steps of 00749ae0).
+# Address, name, leg, reason. Callees the export has no entry for (0075e630, 00795e90, 00752b10) are ported and traced too
+# (tools/game-oracle/w1f_trace.py EXTRA), but have no ledger row.
+address	name	leg	reason
+00401760	FUN_00401760	F	COMP constructor
+00402380	FUN_00402380	F	ring u16 resize
+004b32c0	FUN_004b32c0	F	CITY constructor (type 0 of 00743220)
+004b7620	FUN_004b7620	F	byte-counted u32 array append (CLUB +0xb8/+0xc4, TEAM_CONTAINER +0x58)
+006c5840	FUN_006c5840	F	CLUB +0x114 list add
+006f83f0	FUN_006f83f0	F	its resize
+0072aa40	FUN_0072aa40	F	COMP constructor helper
+0072af80	COMP::vf3_0072af80	F	COMP read method
+00742e10	FUN_00742e10	F	CLUB table step 00749d80 (template instance)
+00743220	FUN_00743220	F	CITY table step 00749d43 (template instance)
+00743620	FUN_00743620	F	COMP table step 00749dc1 (template instance)
+00744a20	FUN_00744a20	F	NATION table step 00749e74 (template instance)
+00745e40	FUN_00745e40	F	STADIUM table step 00749f37 (template instance)
+00752470	TEAM_CONTAINER::vf3_00752470	F	TEAM_CONTAINER read (CLUB, NATION, LEAGUE_BODY_CLUB)
+00755360	FUN_00755360	F	CLUB_FINANCE constructor
+00757a10	T_ARRAY_VDB_COLOUR_PAIR_D::vf1_00757a10	F	TEAM_CONTAINER colour-pair array append
+00757a60	FUN_00757a60	F	its resize
+00757e60	T_ARRAY_VRELATIONSHIP_D::vf1_00757e60	F	TEAM_CONTAINER pair array append
+00757ea0	FUN_00757ea0	F	its resize
+007581e0	CLUB::vf3_007581e0	F	CLUB read method
+00759a40	FUN_00759a40	F	TEAM_CONTAINER constructor (CLUB, NATION)
+0075b320	FUN_0075b320	F	CLUB constructor
+0075b780	FUN_0075b780	F	NATION +0xe4 entries read
+0075c250	NATION::vf3_0075c250	F	NATION read method
+0075d620	T_ARRAY_PAVLANGUAGE_E::vf1_0075d620	F	NATION +0x94 array append
+0075d660	FUN_0075d660	F	its resize (also 0075d930)
+0075d860	FUN_0075d860	F	byte-counted array append (CLUB +0xe8, NATION +0xe4)
+0075d930	T_ARRAY_ME::vf1_0075d930	F	NATION +0xfc float array append
+0075e0e0	FUN_0075e0e0	F	NATION +0x14c arrays append
+0075e290	T_LOOP_ARRAY_FD_07::vf1_0075e290	F	NATION +0xd4 ring append
+0075e720	FUN_0075e720	F	NATION constructor
+00776640	CLUB_FINANCE_BASE::vf2_00776640	F	CLUB_FINANCE_BASE read (vf2), also the end of 0077cfb0
+0077a930	FUN_0077a930	F	CLUB_FINANCE inner table read
+0077cfb0	CLUB_FINANCE::vf2_0077cfb0	F	CLUB_FINANCE read (vf2)
+007819d0	CITY::vf3_007819d0	F	CITY read method
+00787900	FUN_00787900	F	TEAM_CONTAINER pair read
+00793310	FUN_00793310	F	STADIUM constructor
+00793620	STADIUM::vf3_00793620	F	STADIUM read method
+00795ef0	FUN_00795ef0	F	factory type 9 constructor
+007962c0	NEXT_SALE_PERCENTAGE_INFO::vf1_007962c0	F	factory type 5 read
+007965c0	STARTING_PLAYER_RECORD_INFO::vf1_007965c0	F	factory type 9 read
+00796830	FUN_00796830	F	info-object factory (CLUB +0xdc, NATION +0xf0)
+00799140	FUN_00799140	F	CLUB +0xf4 three ints read
+007995a0	FUN_007995a0	F	CLUB constructor helper (+0xf4)
+007a1b80	FUN_007a1b80	F	LEAGUE_BODY_CLUB constructor (CLUB table type 12)
+007a1c10	LEAGUE_BODY_CLUB::vf3_007a1c10	F	LEAGUE_BODY_CLUB read method
+007a5500	FUN_007a5500	F	CLUB +0xd4 dated record read
+007a78a0	FUN_007a78a0	F	its resize
+007ced80	FUN_007ced80	F	list node constructor
+00974250	FUN_00974250	F	u32 read used by 00799140
+009742a0	FUN_009742a0	F	swapped u32 read; first run by CITY read 007819d0
+009742f0	FUN_009742f0	F	double read (CLUB_FINANCE +0x88)
+0099bee0	FUN_0099bee0	F	word-counted array append (CLUB +0xdc, NATION +0xf0)
+0099bf90	FUN_0099bf90	F	array append with word capacity (CLUB +0x100)
+009be450	FUN_009be450	F	string-pool node block; first run in the CITY step (RAW_STRING reads)
+009cddf0	FUN_009cddf0	F	its resize

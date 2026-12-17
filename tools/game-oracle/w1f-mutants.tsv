@@ -1,0 +1,617 @@
+# W1-F mutation verdicts: whole-file mutants of src/game/game-db-{club,geo}.js
+# (tools/game-oracle/w1f_mutate.js), frozen copies, one fresh process per mutant. Kills name what caught
+# them (step:<call>, cases:<function>#<case>, <trace>#<function>); survivors carry a reason
+# (RULES in tools/game-oracle/w1f_mutants.py).
+file	mutant	line	verdict	by_or_reason
+game-db-club.js	0	19	killed	(throws) 0x00743220 not ported
+game-db-club.js	1	19	killed	(throws) 0x00743220 not ported
+game-db-club.js	2	19	equivalent	the module test: under node both operands are true, as a browser script (no require/module) both are false, so && and || agree (the browser load is tested in game-dbf.test.js)
+game-db-club.js	3	21	killed	cases:00742e10-t2#8
+game-db-club.js	4	21	killed	(throws) memory access out of range: 0x18832c7c
+game-db-club.js	5	21	killed	(throws) memory access out of range: 0x0
+game-db-club.js	6	22	killed	step:00749d80
+game-db-club.js	7	22	killed	step:00749d80
+game-db-club.js	8	22	killed	step:00749d80
+game-db-club.js	9	22	killed	step:00749d80
+game-db-club.js	10	22	killed	step:00749d80
+game-db-club.js	11	22	killed	step:00749d80
+game-db-club.js	12	23	killed	step:00749d80
+game-db-club.js	13	23	killed	step:00749d80
+game-db-club.js	14	23	killed	step:00749d80
+game-db-club.js	15	23	killed	step:00749d80
+game-db-club.js	16	23	killed	step:00749d80
+game-db-club.js	17	23	killed	step:00749d80
+game-db-club.js	18	25	killed	cases:0077a930#1
+game-db-club.js	19	25	killed	cases:0077a930#1
+game-db-club.js	20	26	equivalent	VT_STRING_CLIENT is used once, by teamNew (00759a40), and that store to +0xc is overwritten by the next statement (0x00c127ac)
+game-db-club.js	21	26	killed	(throws) 0x20009757 not ported
+game-db-club.js	22	26	equivalent	VT_STRING_CLIENT is used once, by teamNew (00759a40), and that store to +0xc is overwritten by the next statement (0x00c127ac)
+game-db-club.js	23	26	killed	(throws) 0x9757f000 not ported
+game-db-club.js	24	27	unreachable	NEW_HANDLER_THIS is only passed to the new handler inside the realloc retry loop (reallocRetry), which never runs: the stand-in realloc never returns 0 for a non-zero size
+game-db-club.js	25	27	unreachable	NEW_HANDLER_THIS is only passed to the new handler inside the realloc retry loop (reallocRetry), which never runs: the stand-in realloc never returns 0 for a non-zero size
+game-db-club.js	26	30	killed	cases:00752470#35
+game-db-club.js	27	30	killed	(throws) 0x009741a1 not ported
+game-db-club.js	28	30	killed	(throws) 0x00790a80 not ported
+game-db-club.js	29	30	killed	(throws) 0x0097419f not ported
+game-db-club.js	30	30	killed	(throws) 0x00790a80 not ported
+game-db-club.js	31	31	killed	cases:00799140#16
+game-db-club.js	32	31	killed	(throws) 0x009741b1 not ported
+game-db-club.js	33	31	killed	step:00749d80
+game-db-club.js	34	31	killed	(throws) 0x009741af not ported
+game-db-club.js	35	31	killed	step:00749d80
+game-db-club.js	36	32	killed	cases:0075b780#3
+game-db-club.js	37	32	killed	(throws) 0x009741e1 not ported
+game-db-club.js	38	32	killed	(throws) 0x00723220 not ported
+game-db-club.js	39	32	killed	(throws) 0x009741df not ported
+game-db-club.js	40	32	killed	(throws) 0x00723220 not ported
+game-db-club.js	41	33	killed	cases:00752470#37
+game-db-club.js	42	33	killed	(throws) 0x00974211 not ported
+game-db-club.js	43	33	killed	step:00749d80
+game-db-club.js	44	33	killed	(throws) 0x0097420f not ported
+game-db-club.js	45	33	killed	step:00749d80
+game-db-club.js	46	34	killed	cases:00799140#4
+game-db-club.js	47	34	killed	(throws) 0x00974251 not ported
+game-db-club.js	48	34	killed	cases:00799140#0
+game-db-club.js	49	34	killed	(throws) 0x0097424f not ported
+game-db-club.js	50	34	killed	cases:00799140#0
+game-db-club.js	51	35	open	alive
+game-db-club.js	52	35	killed	(throws) 0x009742f1 not ported
+game-db-club.js	53	35	killed	step:00749d80
+game-db-club.js	54	35	killed	(throws) 0x009742ef not ported
+game-db-club.js	55	35	killed	step:00749d80
+game-db-club.js	56	36	killed	step:00749d80
+game-db-club.js	57	36	killed	cases:007581e0#1
+game-db-club.js	58	36	killed	cases:007581e0#1
+game-db-club.js	59	37	killed	(throws) 0x009740c1 not ported
+game-db-club.js	60	37	equivalent	newMem: the first R.call argument is ecx, which 009740c0 (cdecl operator new) never reads (it loads ecx = 00eecc70 itself at 009740de)
+game-db-club.js	61	37	killed	(throws) 0x009740bf not ported
+game-db-club.js	62	37	equivalent	newMem: the first R.call argument is ecx, which 009740c0 (cdecl operator new) never reads (it loads ecx = 00eecc70 itself at 009740de)
+game-db-club.js	63	38	killed	(throws) 0x0097ac31 not ported
+game-db-club.js	64	38	killed	(throws) 0x0097ac2f not ported
+game-db-club.js	65	42	killed	(throws) memory access out of range: 0x15
+game-db-club.js	66	44	open	alive
+game-db-club.js	67	44	open	alive
+game-db-club.js	68	51	killed	(throws) 0x00973fe0 not ported
+game-db-club.js	69	51	killed	cases:006f83f0-z#0
+game-db-club.js	70	51	killed	(throws) 0x00973fe0 not ported
+game-db-club.js	71	51	unreachable	realloc retry loop: the stand-in realloc returns 0 only for size 0 and otherwise a heap address (never 1 or -1), so the loop body never runs in the original or in any mutant of it
+game-db-club.js	72	51	killed	cases:006f83f0-z#0
+game-db-club.js	73	51	unreachable	realloc retry loop: the stand-in realloc returns 0 only for size 0 and otherwise a heap address (never 1 or -1), so the loop body never runs in the original or in any mutant of it
+game-db-club.js	74	51	unreachable	realloc retry loop: the stand-in realloc returns 0 only for size 0 and otherwise a heap address (never 1 or -1), so the loop body never runs in the original or in any mutant of it
+game-db-club.js	75	51	killed	cases:006f83f0-z#0
+game-db-club.js	76	51	unreachable	realloc retry loop: the stand-in realloc returns 0 only for size 0 and otherwise a heap address (never 1 or -1), so the loop body never runs in the original or in any mutant of it
+game-db-club.js	77	57	equivalent	zero() is only called under k - c !== 0 (lines 121, 157, 184) with an element size of at least 1, so bytes is never 0 and "<= 0" / "< 1" agree with "< 0"
+game-db-club.js	78	57	equivalent	zero() is only called under k - c !== 0 (lines 121, 157, 184) with an element size of at least 1, so bytes is never 0 and "<= 0" / "< 1" agree with "< 0"
+game-db-club.js	79	57	open	alive
+game-db-club.js	80	58	killed	cases:00402380-z#2
+game-db-club.js	81	58	killed	cases:00402380-z#2
+game-db-club.js	82	66	open	alive
+game-db-club.js	83	66	open	alive
+game-db-club.js	84	66	open	alive
+game-db-club.js	85	66	open	alive (no check executes it)
+game-db-club.js	86	66	open	alive
+game-db-club.js	87	66	open	alive (no check executes it)
+game-db-club.js	88	66	killed	cases:007581e0-l#17
+game-db-club.js	89	66	open	alive (no check executes it)
+game-db-club.js	90	68	open	alive
+game-db-club.js	91	68	killed	cases:007581e0-l#17
+game-db-club.js	92	68	open	alive
+game-db-club.js	93	68	killed	cases:007581e0-l#17
+game-db-club.js	94	68	open	alive
+game-db-club.js	95	68	killed	cases:007581e0-l#17
+game-db-club.js	96	69	open	alive (no check executes it)
+game-db-club.js	97	69	open	alive (no check executes it)
+game-db-club.js	98	69	open	alive (no check executes it)
+game-db-club.js	99	69	open	alive (no check executes it)
+game-db-club.js	100	69	open	alive (no check executes it)
+game-db-club.js	101	69	open	alive (no check executes it)
+game-db-club.js	102	71	equivalent	the scratch buffer of asFloat: only bytes 0..3 are ever written or read (line 72), so a 7- or 9-byte buffer behaves the same
+game-db-club.js	103	71	equivalent	the scratch buffer of asFloat: only bytes 0..3 are ever written or read (line 72), so a 7- or 9-byte buffer behaves the same
+game-db-club.js	104	72	killed	cases:0075c250#1
+game-db-club.js	105	72	open	alive
+game-db-club.js	106	72	killed	cases:0075c250-l#8
+game-db-club.js	107	72	killed	cases:0075c250-l#8
+game-db-club.js	108	77	killed	step:00749e74
+game-db-club.js	109	77	open	alive (no check executes it)
+game-db-club.js	110	77	killed	step:00749e74
+game-db-club.js	111	77	open	alive
+game-db-club.js	112	77	open	alive (no check executes it)
+game-db-club.js	113	77	open	alive (no check executes it)
+game-db-club.js	114	77	open	alive
+game-db-club.js	115	77	open	alive
+game-db-club.js	116	77	open	alive (no check executes it)
+game-db-club.js	117	77	open	alive (no check executes it)
+game-db-club.js	118	77	open	alive (no check executes it)
+game-db-club.js	119	77	open	alive
+game-db-club.js	120	77	open	alive
+game-db-club.js	121	77	open	alive (no check executes it)
+game-db-club.js	122	77	open	alive (no check executes it)
+game-db-club.js	123	77	open	alive (no check executes it)
+game-db-club.js	124	82	killed	cases:0077cfb0#10
+game-db-club.js	125	82	killed	cases:0077cfb0#10
+game-db-club.js	126	82	killed	cases:0077cfb0#10
+game-db-club.js	127	82	killed	cases:0077cfb0#10
+game-db-club.js	128	82	killed	cases:0077cfb0#10
+game-db-club.js	129	82	killed	cases:0077cfb0#10
+game-db-club.js	130	82	killed	cases:0077cfb0#10
+game-db-club.js	131	82	killed	cases:0077cfb0#10
+game-db-club.js	132	82	open	alive
+game-db-club.js	133	82	killed	cases:0077cfb0#10
+game-db-club.js	134	82	killed	cases:0077cfb0#10
+game-db-club.js	135	82	killed	cases:0077cfb0#10
+game-db-club.js	136	82	killed	cases:00974250#1
+game-db-club.js	137	82	killed	cases:0077cfb0#10
+game-db-club.js	138	82	killed	cases:0077cfb0#10
+game-db-club.js	139	82	killed	cases:009742a0#1
+game-db-club.js	140	82	killed	cases:0077cfb0#10
+game-db-club.js	141	82	killed	cases:0077cfb0#10
+game-db-club.js	142	82	killed	cases:0077cfb0#10
+game-db-club.js	143	82	killed	cases:0077cfb0#10
+game-db-club.js	144	82	killed	cases:0077cfb0#10
+game-db-club.js	145	82	killed	cases:0077cfb0#10
+game-db-club.js	146	82	killed	cases:0077cfb0#10
+game-db-club.js	147	82	killed	cases:0077cfb0#10
+game-db-club.js	148	86	killed	(throws) 0xf0009746 not ported
+game-db-club.js	149	86	killed	step:00749d43
+game-db-club.js	150	86	killed	(throws) 0x9746d000 not ported
+game-db-club.js	151	86	killed	(throws) 0x00723220 not ported
+game-db-club.js	152	87	killed	step:00749d43
+game-db-club.js	153	87	killed	step:00749d43
+game-db-club.js	154	87	killed	step:00749d43
+game-db-club.js	155	87	killed	step:00749d43
+game-db-club.js	156	87	killed	step:00749d43
+game-db-club.js	157	87	killed	step:00749d43
+game-db-club.js	158	95	killed	cases:009742f0#0
+game-db-club.js	159	95	killed	(throws) 0xf0009746 not ported
+game-db-club.js	160	95	killed	step:00749d80
+game-db-club.js	161	95	killed	step:00749d80
+game-db-club.js	162	95	killed	(throws) 0x9746d000 not ported
+game-db-club.js	163	95	killed	step:00749d80
+game-db-club.js	164	95	killed	step:00749d80
+game-db-club.js	165	96	killed	step:00749d80
+game-db-club.js	166	96	killed	step:00749d80
+game-db-club.js	167	96	killed	step:00749d80
+game-db-club.js	168	96	killed	step:00749d80
+game-db-club.js	169	96	killed	step:00749d80
+game-db-club.js	170	96	killed	step:00749d80
+game-db-club.js	171	98	killed	cases:0077cfb0#10
+game-db-club.js	172	98	open	alive (no check executes it)
+game-db-club.js	173	98	open	alive (no check executes it)
+game-db-club.js	174	98	killed	cases:0077cfb0#10
+game-db-club.js	175	98	killed	cases:0077cfb0#10
+game-db-club.js	176	98	open	alive (no check executes it)
+game-db-club.js	177	98	open	alive
+game-db-club.js	178	98	open	alive (no check executes it)
+game-db-club.js	179	98	open	alive (no check executes it)
+game-db-club.js	180	98	open	alive (no check executes it)
+game-db-club.js	181	98	open	alive
+game-db-club.js	182	98	open	alive
+game-db-club.js	183	98	open	alive (no check executes it)
+game-db-club.js	184	98	open	alive (no check executes it)
+game-db-club.js	185	98	open	alive (no check executes it)
+game-db-club.js	186	98	open	alive (no check executes it)
+game-db-club.js	187	98	open	alive (no check executes it)
+game-db-club.js	188	98	open	alive
+game-db-club.js	189	98	open	alive
+game-db-club.js	190	98	open	alive (no check executes it)
+game-db-club.js	191	98	open	alive (no check executes it)
+game-db-club.js	192	98	open	alive (no check executes it)
+game-db-club.js	193	98	open	alive (no check executes it)
+game-db-club.js	194	98	open	alive (no check executes it)
+game-db-club.js	195	98	open	alive (no check executes it)
+game-db-club.js	196	101	killed	cases:0077cfb0#10
+game-db-club.js	197	101	killed	cases:0077cfb0#10
+game-db-club.js	198	101	killed	cases:0077cfb0#10
+game-db-club.js	199	103	killed	cases:0077cfb0#10
+game-db-club.js	200	103	killed	cases:0077cfb0#10
+game-db-club.js	201	103	killed	cases:0077cfb0#10
+game-db-club.js	202	116	killed	step:00749e74
+game-db-club.js	203	116	killed	(throws) memory access out of range: 0x4
+game-db-club.js	204	116	killed	step:00749e74
+game-db-club.js	205	117	killed	(throws) realloc of a pointer not allocated: 0x1
+game-db-club.js	206	117	killed	(throws) memory access out of range: 0xc
+game-db-club.js	207	117	killed	(throws) realloc of a pointer not allocated: 0x131327d
+game-db-club.js	208	117	killed	(throws) realloc of a pointer not allocated: 0x327d7000
+game-db-club.js	209	118	killed	(throws) memory access out of range: 0x0
+game-db-club.js	210	118	killed	(throws) memory access out of range: 0x327d724c
+game-db-club.js	211	118	killed	(throws) memory access out of range: 0x31327d
+game-db-club.js	212	119	killed	nation#744a20
+game-db-club.js	213	119	open	alive
+game-db-club.js	214	119	open	alive
+game-db-club.js	215	120	killed	cases:00757a60-z#0
+game-db-club.js	216	120	open	alive
+game-db-club.js	217	120	open	alive
+game-db-club.js	218	120	open	alive
+game-db-club.js	219	120	killed	cases:006f83f0-z#2
+game-db-club.js	220	120	killed	cases:0075d660-z#2
+game-db-club.js	221	121	open	alive
+game-db-club.js	222	121	open	alive
+game-db-club.js	223	121	open	alive
+game-db-club.js	224	121	open	alive
+game-db-club.js	225	121	open	alive
+game-db-club.js	226	121	open	alive
+game-db-club.js	227	121	open	alive
+game-db-club.js	228	121	open	alive
+game-db-club.js	229	126	killed	step:00749d80
+game-db-club.js	230	126	killed	(throws) memory access out of range: 0xc
+game-db-club.js	231	126	killed	step:00749d80
+game-db-club.js	232	126	killed	step:00749d80
+game-db-club.js	233	126	killed	step:00749d80
+game-db-club.js	234	126	killed	(throws) memory access out of range: 0xc
+game-db-club.js	235	126	open	alive
+game-db-club.js	236	126	killed	step:00749d80
+game-db-club.js	237	126	killed	step:00749d80
+game-db-club.js	238	126	killed	step:00749d80
+game-db-club.js	239	126	open	alive
+game-db-club.js	240	127	killed	step:00749d80
+game-db-club.js	241	127	killed	step:00749e74
+game-db-club.js	242	127	killed	step:00749d80
+game-db-club.js	243	127	killed	step:00749e74
+game-db-club.js	244	127	killed	step:00749d80
+game-db-club.js	245	127	killed	step:00749e74
+game-db-club.js	246	128	killed	(throws) memory access out of range: 0x0
+game-db-club.js	247	128	killed	step:00749d80
+game-db-club.js	248	128	killed	step:00749d80
+game-db-club.js	249	128	killed	(throws) memory access out of range: 0x31327d
+game-db-club.js	250	128	killed	(throws) memory access out of range: 0x327d7000
+game-db-club.js	251	129	killed	step:00749d80
+game-db-club.js	252	129	killed	(throws) memory access out of range: 0x0
+game-db-club.js	253	129	killed	step:00749d80
+game-db-club.js	254	129	killed	step:00749d80
+game-db-club.js	255	130	killed	step:00749d80
+game-db-club.js	256	130	killed	(throws) memory access out of range: 0xfffffff4
+game-db-club.js	257	130	killed	(throws) memory access out of range: 0xfffffff4
+game-db-club.js	258	130	killed	step:00749d80
+game-db-club.js	259	130	killed	step:00749d80
+game-db-club.js	260	130	killed	step:00749d80
+game-db-club.js	261	130	killed	step:00749d80
+game-db-club.js	262	130	killed	step:00749d80
+game-db-club.js	263	130	killed	step:00749d80
+game-db-club.js	264	131	killed	step:00749d80
+game-db-club.js	265	131	killed	step:00749d80
+game-db-club.js	266	131	killed	(throws) realloc of a pointer not allocated: 0x1327d70
+game-db-club.js	267	132	killed	nation#744a20
+game-db-club.js	268	132	killed	nation#744a20
+game-db-club.js	269	132	killed	nation#744a20
+game-db-club.js	270	136	killed	step:00749e74
+game-db-club.js	271	136	killed	step:00749e74
+game-db-club.js	272	138	killed	(throws) memory access out of range: 0x0
+game-db-club.js	273	138	killed	step:00749e74
+game-db-club.js	274	138	killed	step:00749e74
+game-db-club.js	275	139	killed	(throws) memory access out of range: 0x0
+game-db-club.js	276	139	killed	(throws) memory access out of range: 0x0
+game-db-club.js	277	139	killed	step:00749e74
+game-db-club.js	278	139	killed	step:00749e74
+game-db-club.js	279	140	killed	step:00749e74
+game-db-club.js	280	140	killed	step:00749e74
+game-db-club.js	281	140	killed	step:00749e74
+game-db-club.js	282	140	killed	cases:007581e0-l#16
+game-db-club.js	283	141	killed	step:00749e74
+game-db-club.js	284	141	killed	step:00749e74
+game-db-club.js	285	141	killed	step:00749e74
+game-db-club.js	286	142	killed	(throws) memory access out of range: 0x0
+game-db-club.js	287	142	killed	(throws) realloc of a pointer not allocated: 0x2710
+game-db-club.js	288	142	killed	step:00749e74
+game-db-club.js	289	142	killed	(throws) memory access out of range: 0x41a7f0c4
+game-db-club.js	290	142	killed	(throws) realloc of a pointer not allocated: 0xa3141b8
+game-db-club.js	291	142	killed	step:00749e74
+game-db-club.js	292	142	killed	(throws) memory access out of range: 0x3141a7
+game-db-club.js	293	142	killed	(throws) realloc of a pointer not allocated: 0x41b83000
+game-db-club.js	294	142	killed	step:00749e74
+game-db-club.js	295	144	killed	(throws) memory access out of range: 0x2710
+game-db-club.js	296	144	killed	step:00749e74
+game-db-club.js	297	144	killed	step:00749e74
+game-db-club.js	298	144	killed	step:00749e74
+game-db-club.js	299	144	killed	(throws) memory access out of range: 0x3141a7
+game-db-club.js	300	144	killed	step:00749e74
+game-db-club.js	301	144	killed	step:00749e74
+game-db-club.js	302	144	killed	(throws) memory access out of range: 0x41a7f000
+game-db-club.js	303	144	killed	step:00749e74
+game-db-club.js	304	144	killed	step:00749e74
+game-db-club.js	305	145	killed	step:00749e74
+game-db-club.js	306	145	killed	step:00749e74
+game-db-club.js	307	145	killed	step:00749e74
+game-db-club.js	308	145	killed	step:00749e74
+game-db-club.js	309	145	killed	step:00749e74
+game-db-club.js	310	145	killed	step:00749e74
+game-db-club.js	311	145	killed	step:00749e74
+game-db-club.js	312	145	killed	step:00749e74
+game-db-club.js	313	145	killed	step:00749e74
+game-db-club.js	314	146	killed	step:00749e74
+game-db-club.js	315	146	killed	step:00749e74
+game-db-club.js	316	146	killed	(throws) memory access out of range: 0x141ade0
+game-db-club.js	317	147	killed	cases:0075e0e0-z#0
+game-db-club.js	318	147	killed	cases:0075e0e0-z#0
+game-db-club.js	319	147	killed	cases:0075e0e0-z#0
+game-db-club.js	320	153	killed	(throws) realloc of a pointer not allocated: 0x2340049
+game-db-club.js	321	153	killed	step:00749e74
+game-db-club.js	322	153	killed	(throws) 0x00401051 not ported
+game-db-club.js	323	153	killed	cases:00402380-z#0
+game-db-club.js	324	153	killed	step:00749e74
+game-db-club.js	325	153	killed	(throws) 0x0040104f not ported
+game-db-club.js	326	153	killed	cases:00402380-z#0
+game-db-club.js	327	153	killed	step:00749e74
+game-db-club.js	328	154	killed	(throws) memory access out of range: 0x0
+game-db-club.js	329	154	killed	(throws) memory access out of range: 0x41a7c052
+game-db-club.js	330	154	killed	(throws) memory access out of range: 0x3141a7
+game-db-club.js	331	155	killed	nation#402380
+game-db-club.js	332	155	open	alive
+game-db-club.js	333	155	open	alive
+game-db-club.js	334	156	killed	cases:00402380-z#0
+game-db-club.js	335	156	open	alive
+game-db-club.js	336	156	killed	cases:00402380-z#2
+game-db-club.js	337	157	open	alive
+game-db-club.js	338	157	open	alive
+game-db-club.js	339	157	open	alive
+game-db-club.js	340	157	open	alive
+game-db-club.js	341	157	open	alive
+game-db-club.js	342	157	open	alive
+game-db-club.js	343	157	open	alive
+game-db-club.js	344	157	open	alive
+game-db-club.js	345	157	open	alive
+game-db-club.js	346	157	open	alive
+game-db-club.js	347	157	open	alive
+game-db-club.js	348	157	open	alive
+game-db-club.js	349	164	killed	(throws) memory access out of range: 0x0
+game-db-club.js	350	164	killed	(throws) memory access out of range: 0x0
+game-db-club.js	351	164	killed	cases:0075e290#1
+game-db-club.js	352	164	killed	(throws) memory access out of range: 0x0
+game-db-club.js	353	164	killed	(throws) 0x00402381 not ported
+game-db-club.js	354	164	killed	step:00749e74
+game-db-club.js	355	164	open	alive
+game-db-club.js	356	164	killed	nation#744a20
+game-db-club.js	357	164	killed	(throws) memory access out of range: 0x0
+game-db-club.js	358	164	killed	(throws) 0x0040237f not ported
+game-db-club.js	359	164	killed	step:00749e74
+game-db-club.js	360	164	open	alive
+game-db-club.js	361	165	killed	step:00749e74
+game-db-club.js	362	165	killed	cases:0075c250#1
+game-db-club.js	363	165	killed	cases:0075c250#1
+game-db-club.js	364	165	killed	cases:0075c250#1
+game-db-club.js	365	165	killed	cases:0075c250#1
+game-db-club.js	366	165	killed	step:00749e74
+game-db-club.js	367	166	killed	cases:0075c250#1
+game-db-club.js	368	166	killed	cases:0075c250#1
+game-db-club.js	369	166	killed	cases:0075c250#1
+game-db-club.js	370	166	killed	cases:0075c250#2
+game-db-club.js	371	166	killed	cases:0075c250#1
+game-db-club.js	372	166	killed	cases:0075c250#1
+game-db-club.js	373	166	killed	cases:0075c250#2
+game-db-club.js	374	166	killed	cases:0075c250#1
+game-db-club.js	375	166	killed	cases:0075c250#1
+game-db-club.js	376	167	killed	cases:0075c250#1
+game-db-club.js	377	167	killed	cases:0075c250#1
+game-db-club.js	378	167	killed	cases:0075c250#1
+game-db-club.js	379	168	killed	cases:0075c250#1
+game-db-club.js	380	168	killed	cases:0075c250#1
+game-db-club.js	381	168	killed	cases:0075c250#1
+game-db-club.js	382	168	killed	cases:0075c250#1
+game-db-club.js	383	168	killed	cases:0075c250#1
+game-db-club.js	384	168	killed	cases:0075c250#1
+game-db-club.js	385	168	killed	cases:0075c250#1
+game-db-club.js	386	168	killed	cases:0075c250#1
+game-db-club.js	387	169	killed	cases:0075c250#1
+game-db-club.js	388	169	killed	cases:0075c250#1
+game-db-club.js	389	169	killed	cases:0075c250#1
+game-db-club.js	390	169	killed	cases:0075c250#1
+game-db-club.js	391	169	killed	cases:0075c250#1
+game-db-club.js	392	171	killed	step:00749e74
+game-db-club.js	393	171	killed	step:00749e74
+game-db-club.js	394	171	killed	step:00749e74
+game-db-club.js	395	171	killed	step:00749e74
+game-db-club.js	396	171	killed	cases:0075c250#2
+game-db-club.js	397	171	killed	step:00749e74
+game-db-club.js	398	171	killed	step:00749e74
+game-db-club.js	399	171	killed	cases:0075c250#2
+game-db-club.js	400	171	killed	step:00749e74
+game-db-club.js	401	171	killed	step:00749e74
+game-db-club.js	402	172	open	alive
+game-db-club.js	403	172	killed	cases:0075c250#2
+game-db-club.js	404	172	killed	cases:0075c250#2
+game-db-club.js	405	172	open	alive
+game-db-club.js	406	172	killed	cases:0075c250#2
+game-db-club.js	407	172	killed	cases:0075c250#2
+game-db-club.js	408	172	killed	step:00749e74
+game-db-club.js	409	172	killed	cases:0075c250#2
+game-db-club.js	410	172	killed	cases:0075c250#2
+game-db-club.js	411	173	killed	(throws) memory access out of range: 0x2340049
+game-db-club.js	412	173	killed	step:00749e74
+game-db-club.js	413	173	killed	step:00749e74
+game-db-club.js	414	173	killed	step:00749e74
+game-db-club.js	415	173	killed	(throws) memory access out of range: 0x3141a7
+game-db-club.js	416	173	killed	step:00749e74
+game-db-club.js	417	173	killed	step:00749e74
+game-db-club.js	418	173	killed	(throws) memory access out of range: 0x41a7c000
+game-db-club.js	419	173	killed	step:00749e74
+game-db-club.js	420	173	killed	step:00749e74
+game-db-club.js	421	174	killed	step:00749e74
+game-db-club.js	422	174	killed	step:00749e74
+game-db-club.js	423	174	killed	step:00749e74
+game-db-club.js	424	174	killed	step:00749e74
+game-db-club.js	425	174	killed	step:00749e74
+game-db-club.js	426	174	killed	step:00749e74
+game-db-club.js	427	174	killed	step:00749e74
+game-db-club.js	428	174	killed	step:00749e74
+game-db-club.js	429	174	killed	(throws) memory access out of range: 0x141a7c0
+game-db-club.js	430	174	killed	step:00749e74
+game-db-club.js	431	174	killed	step:00749e74
+game-db-club.js	432	174	killed	step:00749e74
+game-db-club.js	433	180	killed	(throws) realloc of a pointer not allocated: 0x3
+game-db-club.js	434	180	killed	step:00749d80
+game-db-club.js	435	180	killed	cases:007581e0#643
+game-db-club.js	436	180	killed	step:00749d80
+game-db-club.js	437	180	killed	cases:007581e0#643
+game-db-club.js	438	180	killed	step:00749d80
+game-db-club.js	439	181	killed	(throws) memory access out of range: 0x0
+game-db-club.js	440	181	killed	(throws) memory access out of range: 0x329b50c4
+game-db-club.js	441	181	killed	(throws) memory access out of range: 0x31329b
+game-db-club.js	442	182	killed	nation#744a20
+game-db-club.js	443	182	open	alive
+game-db-club.js	444	182	open	alive
+game-db-club.js	445	183	killed	cases:009cddf0-z#0
+game-db-club.js	446	183	open	alive
+game-db-club.js	447	183	killed	cases:009cddf0-z#2
+game-db-club.js	448	184	open	alive
+game-db-club.js	449	184	open	alive
+game-db-club.js	450	184	open	alive
+game-db-club.js	451	184	open	alive
+game-db-club.js	452	184	open	alive
+game-db-club.js	453	184	open	alive
+game-db-club.js	454	184	open	alive
+game-db-club.js	455	184	open	alive
+game-db-club.js	456	184	killed	cases:009cddf0#5
+game-db-club.js	457	184	open	alive
+game-db-club.js	458	184	open	alive
+game-db-club.js	459	184	open	alive
+game-db-club.js	460	190	killed	(throws) memory access out of range: 0x97b110
+game-db-club.js	461	190	killed	step:00749d80
+game-db-club.js	462	190	killed	step:00749d80
+game-db-club.js	463	190	killed	(throws) 0x009cddf1 not ported
+game-db-club.js	464	190	killed	cases:007581e0#643
+game-db-club.js	465	190	killed	step:00749d80
+game-db-club.js	466	190	killed	step:00749d80
+game-db-club.js	467	190	open	alive
+game-db-club.js	468	190	killed	(throws) 0x009cddef not ported
+game-db-club.js	469	190	killed	cases:007581e0#643
+game-db-club.js	470	190	killed	step:00749d80
+game-db-club.js	471	190	killed	step:00749d80
+game-db-club.js	472	190	open	alive
+game-db-club.js	473	191	killed	(throws) memory access out of range: 0x0
+game-db-club.js	474	191	killed	cases:007581e0#643
+game-db-club.js	475	191	killed	step:00749d80
+game-db-club.js	476	191	killed	cases:007581e0#643
+game-db-club.js	477	191	killed	(throws) memory access out of range: 0x31329b
+game-db-club.js	478	191	killed	cases:007581e0#643
+game-db-club.js	479	191	killed	cases:007581e0#643
+game-db-club.js	480	191	killed	(throws) memory access out of range: 0x329b5000
+game-db-club.js	481	191	killed	step:00749d80
+game-db-club.js	482	191	killed	cases:007581e0#643
+game-db-club.js	483	192	killed	step:00749d80
+game-db-club.js	484	192	killed	step:00749d80
+game-db-club.js	485	192	killed	step:00749d80
+game-db-club.js	486	192	killed	step:00749d80
+game-db-club.js	487	192	killed	step:00749d80
+game-db-club.js	488	192	killed	cases:007581e0#643
+game-db-club.js	489	192	killed	step:00749d80
+game-db-club.js	490	192	killed	step:00749d80
+game-db-club.js	491	192	killed	step:00749d80
+game-db-club.js	492	192	killed	step:00749d80
+game-db-club.js	493	192	killed	step:00749d80
+game-db-club.js	494	192	killed	step:00749d80
+game-db-club.js	495	193	killed	nation#744a20
+game-db-club.js	496	193	killed	nation#744a20
+game-db-club.js	497	193	killed	nation#744a20
+game-db-club.js	498	193	killed	nation#744a20
+game-db-club.js	499	193	killed	nation#744a20
+game-db-club.js	500	193	killed	nation#744a20
+game-db-club.js	501	197	killed	step:00749d80
+game-db-club.js	502	197	killed	step:00749d80
+game-db-club.js	503	199	killed	(throws) memory access out of range: 0x0
+game-db-club.js	504	199	killed	step:00749d80
+game-db-club.js	505	199	killed	step:00749d80
+game-db-club.js	506	200	killed	(throws) memory access out of range: 0x0
+game-db-club.js	507	200	killed	(throws) memory access out of range: 0x0
+game-db-club.js	508	200	killed	step:00749d80
+game-db-club.js	509	200	killed	step:00749d80
+game-db-club.js	510	201	killed	step:00749d80
+game-db-club.js	511	201	killed	step:00749d80
+game-db-club.js	512	201	killed	step:00749d80
+game-db-club.js	513	201	killed	step:00749d80
+game-db-club.js	514	202	killed	step:00749d80
+game-db-club.js	515	202	killed	step:00749d80
+game-db-club.js	516	202	killed	step:00749d80
+game-db-club.js	517	203	killed	(throws) memory access out of range: 0x0
+game-db-club.js	518	203	killed	(throws) realloc of a pointer not allocated: 0x3
+game-db-club.js	519	203	killed	(throws) memory access out of range: 0x4
+game-db-club.js	520	203	killed	(throws) memory access out of range: 0x328a80c4
+game-db-club.js	521	203	killed	(throws) realloc of a pointer not allocated: 0x131328a
+game-db-club.js	522	203	killed	step:00749d80
+game-db-club.js	523	203	killed	(throws) memory access out of range: 0x31328a
+game-db-club.js	524	203	killed	(throws) realloc of a pointer not allocated: 0x328a8000
+game-db-club.js	525	203	killed	step:00749d80
+game-db-club.js	526	205	killed	(throws) memory access out of range: 0x3
+game-db-club.js	527	205	killed	step:00749d80
+game-db-club.js	528	205	killed	step:00749d80
+game-db-club.js	529	205	killed	step:00749d80
+game-db-club.js	530	205	killed	(throws) memory access out of range: 0x31328a
+game-db-club.js	531	205	killed	step:00749d80
+game-db-club.js	532	205	killed	step:00749d80
+game-db-club.js	533	205	killed	(throws) memory access out of range: 0x328a8000
+game-db-club.js	534	205	killed	step:00749d80
+game-db-club.js	535	205	killed	step:00749d80
+game-db-club.js	536	206	killed	step:00749d80
+game-db-club.js	537	206	killed	step:00749d80
+game-db-club.js	538	206	killed	step:00749d80
+game-db-club.js	539	206	killed	step:00749d80
+game-db-club.js	540	206	killed	step:00749d80
+game-db-club.js	541	206	killed	step:00749d80
+game-db-club.js	542	206	killed	step:00749d80
+game-db-club.js	543	206	killed	step:00749d80
+game-db-club.js	544	206	killed	(throws) memory access out of range: 0x1328a80
+game-db-club.js	545	206	killed	step:00749d80
+game-db-club.js	546	206	killed	step:00749d80
+game-db-club.js	547	206	killed	step:00749d80
+game-db-club.js	548	207	killed	cases:0099bf90-z#0
+game-db-club.js	549	207	killed	cases:0099bf90-z#0
+game-db-club.js	550	207	killed	cases:0099bf90-z#0
+game-db-club.js	615	256	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	618	256	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	625	258	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	627	258	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	628	258	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	633	261	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	636	261	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	652	265	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	654	265	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	655	265	unreachable	listAdd: node / nx is the new node from 007ced80, which returns its this (a fresh non-zero block), so the "no node" return is never taken
+game-db-club.js	690	278	unreachable	datedRecord (007a5500): +8 is a SHORT_DATE (vtable 00ab53bc, set by the sole caller 0075850a), whose vf4 009757f0 always returns 1 (0097580f), so the failure return is never taken
+game-db-club.js	694	278	unreachable	datedRecord (007a5500): +8 is a SHORT_DATE (vtable 00ab53bc, set by the sole caller 0075850a), whose vf4 009757f0 always returns 1 (0097580f), so the failure return is never taken
+game-db-club.js	696	278	unreachable	datedRecord (007a5500): +8 is a SHORT_DATE (vtable 00ab53bc, set by the sole caller 0075850a), whose vf4 009757f0 always returns 1 (0097580f), so the failure return is never taken
+game-db-club.js	752	300	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	754	300	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	755	300	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	763	307	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	765	307	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	915	350	open	alive (no check executes it)
+game-db-club.js	919	350	open	alive (no check executes it)
+game-db-club.js	921	350	open	alive (no check executes it)
+game-db-club.js	927	351	open	alive (no check executes it)
+game-db-club.js	930	351	open	alive (no check executes it)
+game-db-club.js	933	351	open	alive (no check executes it)
+game-db-club.js	937	352	open	alive (no check executes it)
+game-db-club.js	940	352	open	alive (no check executes it)
+game-db-club.js	943	357	open	alive (no check executes it)
+game-db-club.js	945	357	open	alive (no check executes it)
+game-db-club.js	947	357	open	alive (no check executes it)
+game-db-club.js	953	358	open	alive (no check executes it)
+game-db-club.js	956	358	open	alive (no check executes it)
+game-db-club.js	958	358	open	alive (no check executes it)
+game-db-club.js	1605	484	equivalent	0071d0b0 always returns 1, so the false arm of the ternary is never taken
+game-db-club.js	1610	484	equivalent	0071d0b0 always returns 1, so the false arm of the ternary is never taken
+game-db-club.js	2095	589	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2099	589	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2233	620	open	alive (no check executes it)
+game-db-club.js	2235	620	open	alive (no check executes it)
+game-db-club.js	2236	620	open	alive (no check executes it)
+game-db-club.js	2306	637	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2308	637	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2309	637	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2323	639	unreachable	the +0x124 element is a SHORT_DATE (vtable 00ab53bc set just above); its vf4 009757f0 always returns 1 (0097580f)
+game-db-club.js	2326	639	unreachable	the +0x124 element is a SHORT_DATE (vtable 00ab53bc set just above); its vf4 009757f0 always returns 1 (0097580f)
+game-db-club.js	2328	639	unreachable	the +0x124 element is a SHORT_DATE (vtable 00ab53bc set just above); its vf4 009757f0 always returns 1 (0097580f)
+game-db-club.js	2542	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2543	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2544	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2545	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2546	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2547	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2548	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2549	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2550	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2551	703	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2619	729	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2622	729	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2639	733	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2641	733	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)
+game-db-club.js	2643	733	unreachable	operator new (009740c0) and the pool take (0071d440) never return 0 under the stand-in allocator (it never fails for a non-zero size; heap exhaustion stops the oracle), so the null branch is never taken
+game-db-club.js	2645	733	open	table-instance types 1-11 (vbase, the constructor argument): no case can run them until the other legs port those constructors and reads (docs/game-heap.md 21.3)

@@ -21,6 +21,12 @@
   const Clear = req('./game-db-clear.js', 'CMGameDbClear');
   const Head = req('./game-db-head.js', 'CMGameDbHead');
   const Crt = req('./game-db-crt.js', 'CMGameDbCrt');
+  // W1-F (leg F, game-db-club.js / game-db-geo.js) and the one W1-D2 helper
+  // they call (the vector constructor 00a400ac, game-load.js); optional so
+  // that a page without them still loads
+  const Club = req('./game-db-club.js', 'CMGameDbClub');
+  const Geo = req('./game-db-geo.js', 'CMGameDbGeo');
+  const Load = req('./game-load.js', 'CMGameLoad');
 
   const IO = [0x00974210, 0x009741b0, 0x00974440, 0x00974410];
 
@@ -44,6 +50,9 @@
 
   // leg E's ports by address
   const E_PORTS = Object.assign({}, Pool.PORTS, Table.PORTS, Small.PORTS, Clear.PORTS, Head.PORTS, Crt.PORTS);
+  // leg F's ports by address (W1-F)
+  const F_PORTS = Object.assign({}, Club && Club.PORTS, Geo && Geo.PORTS,
+    Load && Load.PORTS ? { 0x00a400ac: Load.PORTS[0x00a400ac] } : {});
 
   // everything; `extra` (e.g. test stand-ins) last, so it can replace
   function register(R, extra) {
@@ -53,11 +62,12 @@
     R.register(Util.PORTS);
     R.register(textPorts());
     R.register(E_PORTS);
+    R.register(F_PORTS);
     if (extra) R.register(extra);
     return R;
   }
 
-  const api = { register, textPorts, E_PORTS };
+  const api = { register, textPorts, E_PORTS, F_PORTS };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbLink = api;
 })(this);
