@@ -1,0 +1,131 @@
+# W1-H port ledger (leg H: the people table 00742a00, TEAM table 00746a40 and their classes).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1h-claims.tsv. Built by w1h_ledger.py.
+# status: todo | ported | step-verified (a whole load step from its snapshot: 0 differences, game-cmp) | fn-verified (not yet)
+address	name	bytes	js	status	note
+004023e0	VIRTUAL_PLAYER::vf3_off28_004023e0	8	yes	ported	people step not yet 0 differences
+00404730	FUN_00404730	25	yes	ported	people step not yet 0 differences
+00445740	NEWS_FILTER::CLASS_INFO::vf0_00445740	86	no	todo	relay 2
+00445bc0	SQUAD_FILTER::CLASS_INFO::vf0_00445bc0	86	no	todo	relay 2
+0044a9e0	TEAM_FILTER_LIST::CLASS_INFO::vf0_0044a9e0	93	no	todo	relay 2
+0044aa40	FUN_0044aa40	44	no	todo	relay 2
+0044aab0	T_BASE_DEL_STEP_ARRAY_PAVFILTER_J_09::vf1_0044aab0	56	no	todo	relay 2
+0044acd0	NEWS_FILTER_LIST::CLASS_INFO::vf0_0044acd0	93	no	todo	relay 2
+0044ad30	FUN_0044ad30	48	no	todo	relay 2
+0044ada0	NEWS_FILTER_LIST::vf2_off16_0044ada0	44	no	todo	relay 2
+0044bab0	FUN_0044bab0	95	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+00457030	FUN_00457030	100	no	todo	relay 2
+00468500	FUN_00468500	105	yes	ported	people step not yet 0 differences
+004c4640	FUN_004c4640	73	yes	ported	people step not yet 0 differences
+004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	116	yes	ported	people step not yet 0 differences
+004f4e00	TEAM_FILTER_LIST::vf2_off16_004f4e00	69	no	todo	relay 2
+00522aa0	T_STEP_ARRAY_VCONTRACT_CLAUSE_D_02::vf1_00522aa0	120	yes	ported	people step not yet 0 differences
+00522ca0	FUN_00522ca0	45	yes	ported	people step not yet 0 differences
+005cdab0	FUN_005cdab0	75	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+005d9c60	FUN_005d9c60	187	yes	ported	people step not yet 0 differences
+005db8f0	FUN_005db8f0	206	yes	ported	people step not yet 0 differences
+006702b0	FUN_006702b0	75	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+006a4ef0	FUN_006a4ef0	110	yes	ported	people step not yet 0 differences
+006bfab0	FUN_006bfab0	35	yes	ported	people step not yet 0 differences
+006e00f0	FUN_006e00f0	36	no	todo	relay 2
+006e01c0	HIDE_PLAYER_FILTER_RULE::vf2_006e01c0	48	no	todo	relay 2
+006e0b10	FUN_006e0b10	20	no	todo	relay 2
+006e0bc0	NEWS_CATEGORY_FILTER_RULE::vf2_006e0bc0	49	no	todo	relay 2
+006e10f0	FUN_006e10f0	18	no	todo	relay 2
+006e1160	NEWS_FILTER::vf17_006e1160	285	no	todo	relay 2
+006e1450	FUN_006e1450	20	no	todo	relay 2
+006e14f0	NEWS_STATUS_FILTER_RULE::vf2_006e14f0	16	no	todo	relay 2
+006e18f0	FUN_006e18f0	46	no	todo	relay 2
+006e1a80	POSITION_FILTER_RULE::vf2_006e1a80	97	no	todo	relay 2
+006e1f80	FUN_006e1f80	25	no	todo	relay 2
+006e1fb0	SQUAD_FILTER::vf17_006e1fb0	226	no	todo	relay 2
+006e2400	FUN_006e2400	27	no	todo	relay 2
+006e24f0	SQUAD_FILTER_RULE::vf2_006e24f0	59	no	todo	relay 2
+00721ef0	FUN_00721ef0	97	yes	ported	people step not yet 0 differences
+00722910	FUN_00722910	73	yes	ported	people step not yet 0 differences
+00723340	PERSON::vf3_00723340	82	yes	ported	people step not yet 0 differences
+00726ca0	FUN_00726ca0	274	yes	ported	people step not yet 0 differences
+0072a010	FUN_0072a010	125	yes	ported	people step not yet 0 differences
+00734f80	FUN_00734f80	105	yes	ported	people step not yet 0 differences
+0073bbe0	FUN_0073bbe0	52	yes	ported	people step not yet 0 differences
+0073bf10	FUN_0073bf10	254	yes	ported	people step not yet 0 differences
+00741360	FUN_00741360	1412	yes	ported	people step not yet 0 differences
+00742a00	FUN_00742a00	973	yes	ported	people step not yet 0 differences
+00746a40	FUN_00746a40	972	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+0074d220	FUN_0074d220	18	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+0074d760	TEAM_BASE::vf3_0074d760	170	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+007501d0	TEAM::vf3_007501d0	1034	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+00752240	FUN_00752240	154	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+00761720	FUN_00761720	80	yes	ported	people step not yet 0 differences
+00761770	FUN_00761770	1299	yes	ported	people step not yet 0 differences
+00762480	CONTRACT::vf1_00762480	516	yes	ported	people step not yet 0 differences
+00764790	FUN_00764790	54	yes	ported	people step not yet 0 differences
+00764e20	FUN_00764e20	92	yes	ported	people step not yet 0 differences
+00767fc0	FUN_00767fc0	123	yes	ported	people step not yet 0 differences
+0076df50	ACTUAL_PLAYER::read_player_block	1184	yes	ported	people step not yet 0 differences
+0076e5e0	ACTUAL_PLAYER::vf3_off164_0076e5e0	8	yes	ported	people step not yet 0 differences
+0076e5f0	FUN_0076e5f0	416	yes	ported	people step not yet 0 differences
+0076e920	FUN_0076e920	52	yes	ported	people step not yet 0 differences
+0076e960	FUN_0076e960	126	yes	ported	people step not yet 0 differences
+0076e9e0	FUN_0076e9e0	91	yes	ported	people step not yet 0 differences
+0076ee20	FUN_0076ee20	20	yes	ported	people step not yet 0 differences
+0076ee40	FUN_0076ee40	96	yes	ported	people step not yet 0 differences
+0076eed0	FUN_0076eed0	118	yes	ported	people step not yet 0 differences
+00771c80	HUMAN_NON_PLAYER::vf3_off476_00771c80	1807	yes	ported	people step not yet 0 differences
+00771c90	FUN_00771c90	744	yes	ported	people step not yet 0 differences
+00772070	FUN_00772070	100	yes	ported	people step not yet 0 differences
+00775020	FUN_00775020	81	yes	ported	people step not yet 0 differences
+00775650	FIXTURE_NAME::vf2_off4_00775650	196	yes	ported	people step not yet 0 differences
+00782090	FUN_00782090	510	yes	ported	people step not yet 0 differences
+00782360	FUN_00782360	119	yes	ported	people step not yet 0 differences
+00782470	FUN_00782470	165	yes	ported	people step not yet 0 differences
+00782620	FUN_00782620	138	yes	ported	people step not yet 0 differences
+00782930	FUN_00782930	46	yes	ported	people step not yet 0 differences
+00782a40	FUN_00782a40	70	yes	ported	people step not yet 0 differences
+00782a90	FUN_00782a90	234	yes	ported	people step not yet 0 differences
+007834b0	SHORT_FIXTURE::vf2_007834b0	154	yes	ported	people step not yet 0 differences
+00783750	FUN_00783750	158	yes	ported	people step not yet 0 differences
+00785320	FUN_00785320	162	yes	ported	people step not yet 0 differences
+00785460	FUN_00785460	115	yes	ported	people step not yet 0 differences
+0078c380	NATIONAL_TEAM::vf3_0078c380	321	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+0078c840	FUN_0078c840	114	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+0078c980	FUN_0078c980	18	yes	ported	people step not yet 0 differences
+0078c9e0	FUN_0078c9e0	28	yes	ported	people step not yet 0 differences
+0078ca00	TRAINING_CATEGORIES::vf2_0078ca00	1	yes	ported	people step not yet 0 differences
+0078cdf0	FULL_CONTRACT::vf1_0078cdf0	365	yes	ported	people step not yet 0 differences
+0078fc50	FUN_0078fc50	42	yes	ported	people step not yet 0 differences
+0078fca0	CONTRACT_OFFER::vf0_0078fca0	105	yes	ported	people step not yet 0 differences
+0078fec0	FUN_0078fec0	58	yes	ported	people step not yet 0 differences
+0078ff00	FUN_0078ff00	202	yes	ported	people step not yet 0 differences
+00790a80	ACTUAL_NON_PLAYER::vf3_off56_00790a80	8	yes	ported	people step not yet 0 differences
+00796e30	RETIRED_PERSON::vf3_00796e30	90	yes	ported	people step not yet 0 differences
+00797150	FUN_00797150	469	yes	ported	people step not yet 0 differences
+00797860	FUN_00797860	33	yes	ported	people step not yet 0 differences
+00798010	FUN_00798010	272	yes	ported	people step not yet 0 differences
+00798130	OFFICIAL::vf3_off204_00798130	385	yes	ported	people step not yet 0 differences
+00799250	FUN_00799250	142	yes	ported	people step not yet 0 differences
+00799330	FUN_00799330	176	yes	ported	people step not yet 0 differences
+007999d0	FUN_007999d0	136	yes	ported	people step not yet 0 differences
+00799af0	FUN_00799af0	55	yes	ported	people step not yet 0 differences
+0079a2f0	FUN_0079a2f0	295	yes	ported	people step not yet 0 differences
+0079a430	ACTUAL_PLAYER_AND_NON_PLAYER::vf3_off220_0079a430	264	yes	ported	people step not yet 0 differences
+0079a660	FUN_0079a660	101	yes	ported	people step not yet 0 differences
+0079bc60	LOAN_CONTRACT::vf1_0079bc60	80	yes	ported	people step not yet 0 differences
+0079c600	FUN_0079c600	230	yes	ported	people step not yet 0 differences
+007a5490	FUN_007a5490	106	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+007a5a00	FUN_007a5a00	18	yes	ported	people step not yet 0 differences
+007a5a20	FUN_007a5a20	54	yes	ported	people step not yet 0 differences
+007a5b40	FUN_007a5b40	223	yes	ported	people step not yet 0 differences
+007a5c20	PLAYER_BOOKING_COUNT::vf1_007a5c20	66	yes	ported	people step not yet 0 differences
+007d6d00	FUN_007d6d00	59	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
+00974330	FUN_00974330	202	yes	ported	people step not yet 0 differences
+00998fb0	FUN_00998fb0	41	yes	ported	people step not yet 0 differences
+0099be20	FUN_0099be20	87	yes	ported	people step not yet 0 differences
+0099be80	FUN_0099be80	88	yes	ported	people step not yet 0 differences
+009b0a70	FILTER::vf2_009b0a70	180	no	todo	relay 2
+009b0b60	FILTER_LIST::vf2_off16_009b0b60	80	no	todo	relay 2
+009b1130	FUN_009b1130	147	no	todo	relay 2
+009b3300	FUN_009b3300	108	no	todo	relay 2
+00a4011a	__onexit	38	no	todo	relay 2
+00a40140	_atexit	18	no	todo	relay 2
+00a405ca	MSVCR71.DLL::__dllonexit	6	no	todo	relay 2
+00401680	FUN_00401680	152	yes	ported	people step not yet 0 differences

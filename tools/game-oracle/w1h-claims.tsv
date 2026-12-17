@@ -1,0 +1,133 @@
+# W1-H claims: the leg-H rows of w1-ledger.tsv (first run in the TEAM step 00749f85 and the people step 0074a004).
+# Address, name, leg, reason. Rows marked + are not leg H's but ported here: 00401680 (leg E claimed it; type 7 constructor).
+# Callees the export has no entry for (00771570, 00797ab0, 00799fc0: reads behind the thunk rows; 00523810) are ported too.
+# The keyed-object group (0099be20 registry entries: 0044a9e0..0044ada0, 00445740, 00445bc0, 00457030, 004f4e00, 006e00f0..006e24f0,
+# 009b0a70..009b3300) is claimed for relay 2.
+address	name	leg	reason
+004023e0	VIRTUAL_PLAYER::vf3_off28_004023e0	H	VIRTUAL_PLAYER read thunk
+00404730	FUN_00404730	H	holder element i (vf9)
+00445740	NEWS_FILTER::CLASS_INFO::vf0_00445740	H	keyed object (human manager)
+00445bc0	SQUAD_FILTER::CLASS_INFO::vf0_00445bc0	H	keyed object (human manager)
+0044a9e0	TEAM_FILTER_LIST::CLASS_INFO::vf0_0044a9e0	H	keyed object factory
+0044aa40	FUN_0044aa40	H	keyed object constructor
+0044aab0	T_BASE_DEL_STEP_ARRAY_PAVFILTER_J_09::vf1_0044aab0	H	keyed object array append
+0044acd0	NEWS_FILTER_LIST::CLASS_INFO::vf0_0044acd0	H	keyed object (human manager)
+0044ad30	FUN_0044ad30	H	keyed object (human manager)
+0044ada0	NEWS_FILTER_LIST::vf2_off16_0044ada0	H	keyed object (human manager)
+0044bab0	FUN_0044bab0	H	TEAM table type 0 (TEAM_BASE constructor)
+00457030	FUN_00457030	H	keyed object array resize
+00468500	FUN_00468500	H	record reference by s16 index (+0x60 holder)
+004c4640	FUN_004c4640	H	SHORT_FIXTURE constructor
+004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	H	20-entry ring append (form)
+004f4e00	TEAM_FILTER_LIST::vf2_off16_004f4e00	H	keyed object (human manager)
+00522aa0	T_STEP_ARRAY_VCONTRACT_CLAUSE_D_02::vf1_00522aa0	H	8-byte element append (contract clauses)
+00522ca0	FUN_00522ca0	H	FULL_CONTRACT constructor
+005cdab0	FUN_005cdab0	H	word-capacity append, step 10 (TEAM)
+005d9c60	FUN_005d9c60	H	contract offer list node
+005db8f0	FUN_005db8f0	H	contract offer list append
+006702b0	FUN_006702b0	H	word-capacity append, step 5 (TEAM)
+006a4ef0	FUN_006a4ef0	H	dword append, capacity +1
+006bfab0	FUN_006bfab0	H	LOAN_CONTRACT constructor
+006e00f0	FUN_006e00f0	H	keyed object (human manager)
+006e01c0	HIDE_PLAYER_FILTER_RULE::vf2_006e01c0	H	keyed object (human manager)
+006e0b10	FUN_006e0b10	H	keyed object (human manager)
+006e0bc0	NEWS_CATEGORY_FILTER_RULE::vf2_006e0bc0	H	keyed object (human manager)
+006e10f0	FUN_006e10f0	H	keyed object (human manager)
+006e1160	NEWS_FILTER::vf17_006e1160	H	keyed object (human manager)
+006e1450	FUN_006e1450	H	keyed object (human manager)
+006e14f0	NEWS_STATUS_FILTER_RULE::vf2_006e14f0	H	keyed object (human manager)
+006e18f0	FUN_006e18f0	H	keyed object (human manager)
+006e1a80	POSITION_FILTER_RULE::vf2_006e1a80	H	keyed object (human manager)
+006e1f80	FUN_006e1f80	H	keyed object (human manager)
+006e1fb0	SQUAD_FILTER::vf17_006e1fb0	H	keyed object (human manager)
+006e2400	FUN_006e2400	H	keyed object (human manager)
+006e24f0	SQUAD_FILTER_RULE::vf2_006e24f0	H	keyed object (human manager)
+00721ef0	FUN_00721ef0	H	RETIRED_PERSON constructor (type 5)
+00722910	FUN_00722910	H	contract role check
+00723340	PERSON::vf3_00723340	H	PERSON read
+00726ca0	FUN_00726ca0	H	byte-counted list append
+0072a010	FUN_0072a010	H	VIRTUAL_PLAYER read
+00734f80	FUN_00734f80	H	record reference by s16 index
+0073bbe0	FUN_0073bbe0	H	record reference
+0073bf10	FUN_0073bf10	H	team reference
+00741360	FUN_00741360	H	person reference (static texts on first call)
+00742a00	FUN_00742a00	H	people table load (template)
+00746a40	FUN_00746a40	H	TEAM table load (template)
+0074d220	FUN_0074d220	H	TEAM_BASE part constructor
+0074d760	TEAM_BASE::vf3_0074d760	H	TEAM_BASE read
+007501d0	TEAM::vf3_007501d0	H	TEAM read
+00752240	FUN_00752240	H	TEAM constructor (type 10)
+00761720	FUN_00761720	H	relationship array on demand
+00761770	FUN_00761770	H	player/non-player shared read
+00762480	CONTRACT::vf1_00762480	H	CONTRACT read
+00764790	FUN_00764790	H	contract clause read
+00764e20	FUN_00764e20	H	CONTRACT constructor
+00767fc0	FUN_00767fc0	H	contract factory by type
+0076df50	ACTUAL_PLAYER::read_player_block	H	ACTUAL_PLAYER read
+0076e5e0	ACTUAL_PLAYER::vf3_off164_0076e5e0	H	ACTUAL_PLAYER read thunk
+0076e5f0	FUN_0076e5f0	H	ACTUAL_PLAYER constructor (type 2)
+0076e920	FUN_0076e920	H	u32 + u16 read
+0076e960	FUN_0076e960	H	human manager option entry read
+0076e9e0	FUN_0076e9e0	H	human manager option block read
+0076ee20	FUN_0076ee20	H	human manager keyed list add
+0076ee40	FUN_0076ee40	H	human manager timer holder
+0076eed0	FUN_0076eed0	H	human manager option defaults
+00771c80	HUMAN_NON_PLAYER::vf3_off476_00771c80	H	HUMAN_NON_PLAYER read thunk (+ read 00771570)
+00771c90	FUN_00771c90	H	HUMAN_NON_PLAYER constructor (type 9)
+00772070	FUN_00772070	H	injury record read
+00775020	FUN_00775020	H	four u32 read
+00775650	FIXTURE_NAME::vf2_off4_00775650	H	FIXTURE_NAME read
+00782090	FUN_00782090	H	match ratings read
+00782360	FUN_00782360	H	form match record read
+00782470	FUN_00782470	H	PLAYER_TEAM_FORM read
+00782620	FUN_00782620	H	form array read
+00782930	FUN_00782930	H	byte + id read
+00782a40	FUN_00782a40	H	PLAYER_BAN constructor
+00782a90	FUN_00782a90	H	PLAYER_BAN read
+007834b0	SHORT_FIXTURE::vf2_007834b0	H	SHORT_FIXTURE read
+00783750	FUN_00783750	H	SHORT_FIXTURE detail read
+00785320	FUN_00785320	H	dated pair record read
+00785460	FUN_00785460	H	dated pair record constructor
+0078c380	NATIONAL_TEAM::vf3_0078c380	H	NATIONAL_TEAM read
+0078c840	FUN_0078c840	H	NATIONAL_TEAM constructor (type 11)
+0078c980	FUN_0078c980	H	attribute part clear
+0078c9e0	FUN_0078c9e0	H	attribute part constructor
+0078ca00	TRAINING_CATEGORIES::vf2_0078ca00	H	attribute part read (export size 1 is wrong)
+0078cdf0	FULL_CONTRACT::vf1_0078cdf0	H	FULL_CONTRACT read
+0078fc50	FUN_0078fc50	H	CONTRACT_OFFER constructor
+0078fca0	CONTRACT_OFFER::vf0_0078fca0	H	CONTRACT_OFFER read
+0078fec0	FUN_0078fec0	H	non-player part clear
+0078ff00	FUN_0078ff00	H	ACTUAL_NON_PLAYER read
+00790a80	ACTUAL_NON_PLAYER::vf3_off56_00790a80	H	ACTUAL_NON_PLAYER read thunk
+00796e30	RETIRED_PERSON::vf3_00796e30	H	RETIRED_PERSON read
+00797150	FUN_00797150	H	injuries and bans read
+00797860	FUN_00797860	H	injuries and bans constructor
+00798010	FUN_00798010	H	OFFICIAL constructor (type 4)
+00798130	OFFICIAL::vf3_off204_00798130	H	OFFICIAL read thunk (+ read 00797ab0)
+00799250	FUN_00799250	H	attribute tail read
+00799330	FUN_00799330	H	attribute block read
+007999d0	FUN_007999d0	H	attribute block constructor
+00799af0	FUN_00799af0	H	PERSON read through a part
+0079a2f0	FUN_0079a2f0	H	ACTUAL_PLAYER_AND_NON_PLAYER constructor (type 3)
+0079a430	ACTUAL_PLAYER_AND_NON_PLAYER::vf3_off220_0079a430	H	ACTUAL_PLAYER_AND_NON_PLAYER read thunk (+ read 00799fc0)
+0079a660	FUN_0079a660	H	relationship array read
+0079bc60	LOAN_CONTRACT::vf1_0079bc60	H	LOAN_CONTRACT read
+0079c600	FUN_0079c600	H	text array read
+007a5490	FUN_007a5490	H	fixture block read (TEAM)
+007a5a00	FUN_007a5a00	H	16-byte zero constructor
+007a5a20	FUN_007a5a20	H	eight u16 read
+007a5b40	FUN_007a5b40	H	booking count factory by type
+007a5c20	PLAYER_BOOKING_COUNT::vf1_007a5c20	H	booking count read
+007d6d00	FUN_007d6d00	H	array clear (TEAM)
+00974330	FUN_00974330	H	8-byte read, byte order by stream
+00998fb0	FUN_00998fb0	H	timer constructor (GetTickCount)
+0099be20	FUN_0099be20	H	keyed object registry lookup
+0099be80	FUN_0099be80	H	keyed object read
+009b0a70	FILTER::vf2_009b0a70	H	keyed object (human manager)
+009b0b60	FILTER_LIST::vf2_off16_009b0b60	H	keyed object (human manager)
+009b1130	FUN_009b1130	H	keyed object (human manager)
+009b3300	FUN_009b3300	H	keyed object (human manager)
+00a4011a	__onexit	H	_onexit (atexit stand-in, game-util.js)
+00a40140	_atexit	H	atexit (stand-in, game-util.js)
+00a405ca	MSVCR71.DLL::__dllonexit	H	exe exit table (atexit stand-in)
+00401680	FUN_00401680	+E	VIRTUAL_PLAYER constructor (type 7); leg E claimed, not ported there
