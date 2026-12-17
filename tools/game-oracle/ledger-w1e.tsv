@@ -1,11 +1,11 @@
 # W1-E port ledger (leg E: object pools, the table template, the small tables, emptying the tables).
-# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1e-claims.tsv.
-# status: todo | ported | fn-verified (per-call traces + targeted cases pass, branches covered or argued,
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1e-claims.tsv. Built by w1e_ledger.py.
+# status: todo | ported | fn-verified (traces + targeted cases match, branches covered or argued,
 #   mutants resolved, read check) | step-verified (a whole load step from its snapshot: 0 differences, game-cmp)
 address	name	bytes	js	status	note
-00401050	FUN_00401050	60	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00401050	FUN_00401050	60	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 39 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 00401230	FUN_00401230	4		todo	
-00401370	FUN_00401370	90	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00401370	FUN_00401370	90	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 130 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 00401680	FUN_00401680	152		todo	
 004023f0	VIRTUAL_PLAYER::vf4_off28_004023f0	64		todo	
 00403f50	T_ARRAY_PAVPLAYER_F::vf8_00403f50	53		todo	
@@ -13,32 +13,32 @@ address	name	bytes	js	status	note
 004043e0	FUN_004043e0	423		todo	
 00418140	T_ARRAY_PAVTEAM_D::vf8_00418140	50		todo	
 00423200	T_ARRAY_PAVNON_PLAYER_D::vf8_00423200	50		todo	
-0042e2a0	FUN_0042e2a0	96	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00461440	FUN_00461440	109	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0042e2a0	FUN_0042e2a0	96	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 128 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00461440	FUN_00461440	109	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 131 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 004d48e0	FUN_004d48e0	357		todo	
-004e08a0	FUN_004e08a0	99	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+004e08a0	FUN_004e08a0	99	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 145 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 004e55a0	FUN_004e55a0	5		todo	
-00552220	FUN_00552220	114	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0071d050	FUN_0071d050	83	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0071d0b0	DATABASE_RECORD::vf3_0071d0b0	58	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0071d320	FUN_0071d320	67	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0071d440	FUN_0071d440	253	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-0071ec90	PLAYING_DATA::vf3_0071ec90	281	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00721a20	LANGUAGE::vf3_00721a20	168	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00552220	FUN_00552220	114	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 143 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0071d050	FUN_0071d050	83	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 70 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0071d0b0	DATABASE_RECORD::vf3_0071d0b0	58	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 57 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0071d320	FUN_0071d320	67	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 76 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0071d440	FUN_0071d440	253	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 178 mutants resolved; read check ; whole load step 0 differences ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+0071ec90	PLAYING_DATA::vf3_0071ec90	281	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 221 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00721a20	LANGUAGE::vf3_00721a20	168	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 180 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 007220b0	FUN_007220b0	24		todo	
 007220f0	FUN_007220f0	24		todo	
-00726270	FUN_00726270	338	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00726270	FUN_00726270	338	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 287 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0072aa60	COMP::vf4_0072aa60	67		todo	
-0072bcf0	FUN_0072bcf0	83	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0072bd60	FUN_0072bd60	96	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0072bcf0	FUN_0072bcf0	83	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 125 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0072bd60	FUN_0072bd60	96	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 128 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0072bdc0	FUN_0072bdc0	5		todo	
-0072be60	FUN_0072be60	157		todo	
+0072be60	FUN_0072be60	157	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 105 mutants resolved; read check
 0072ca20	FUN_0072ca20	108		todo	
-0072cd60	FUN_0072cd60	46	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0072cd60	FUN_0072cd60	46	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 138 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0072eb50	FUN_0072eb50	107		todo	
 0072ebc0	FUN_0072ebc0	62		todo	
 0072ec00	FUN_0072ec00	62		todo	
-0072f9d0	FUN_0072f9d0	35	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0072f9d0	FUN_0072f9d0	35	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 44 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0072fec0	FUN_0072fec0	1267		todo	
 007316e0	FUN_007316e0	107		todo	
 00731750	FUN_00731750	107		todo	
@@ -62,45 +62,45 @@ address	name	bytes	js	status	note
 00731f30	FUN_00731f30	107		todo	
 00731fa0	FUN_00731fa0	43		todo	
 007350f0	FUN_007350f0	421		todo	
-00739430	FUN_00739430	169	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0073a6d0	FUN_0073a6d0	126	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0073d250	FUN_0073d250	158	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0073d8b0	FUN_0073d8b0	27	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0073f230	FUN_0073f230	158	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00740ef0	FUN_00740ef0	976	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00742600	FUN_00742600	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00743a20	FUN_00743a20	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00743e20	FUN_00743e20	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00744220	FUN_00744220	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00744620	FUN_00744620	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00745230	FUN_00745230	977	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00745640	FUN_00745640	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00745a40	FUN_00745a40	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00746240	FUN_00746240	543	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00746640	FUN_00746640	969	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00746e40	FUN_00746e40	955	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00747230	FUN_00747230	959	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00747630	FUN_00747630	987	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00747a40	FUN_00747a40	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00747e40	FUN_00747e40	972	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00748630	FUN_00748630	956	yes	step-verified	whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
-00748a20	FUN_00748a20	956	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00748e10	FUN_00748e10	955	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
-00749200	FUN_00749200	974	yes	step-verified	whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
-00749610	FUN_00749610	955	yes	step-verified	whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
+00739430	FUN_00739430	169	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 103 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0073a6d0	FUN_0073a6d0	126	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 90 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0073d250	FUN_0073d250	158	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 89 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0073d8b0	FUN_0073d8b0	27	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 39 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0073f230	FUN_0073f230	158	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 89 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00740ef0	FUN_00740ef0	976	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 112 mutants resolved; read check ; whole load step 0 differences ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00742600	FUN_00742600	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 56 open directions (00742635:1 0074263c:1 00742651:1 00742667:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00743a20	FUN_00743a20	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 48 open directions (00743a55:1 00743a5c:1 00743a71:1 00743a87:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00743e20	FUN_00743e20	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 64 open directions (00743e55:1 00743e5c:1 00743e71:1 00743e87:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00744220	FUN_00744220	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 60 open directions (00744255:1 0074425c:1 00744271:1 00744287:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00744620	FUN_00744620	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 60 open directions (00744655:1 0074465c:1 00744671:1 00744687:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00745230	FUN_00745230	977	yes	step-verified	whole load step 0 differences; fn-verified pending: 61 open directions (00745265:1 0074526c:1 00745281:1 00745297:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00745640	FUN_00745640	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 62 open directions (00745675:1 0074567c:1 00745691:1 007456a7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00745a40	FUN_00745a40	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 65 open directions (00745a75:1 00745a7c:1 00745a91:1 00745aa7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00746240	FUN_00746240	543	yes	step-verified	whole load step 0 differences; fn-verified pending: 56 open directions (00746275:1 0074627c:1 00746291:1 007462a7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00746640	FUN_00746640	969	yes	step-verified	whole load step 0 differences; fn-verified pending: 55 open directions (00746675:1 0074667c:1 00746691:1 007466a7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00746e40	FUN_00746e40	955	yes	step-verified	whole load step 0 differences; fn-verified pending: 61 open directions (00746e75:1 00746e7c:1 00746e91:1 00746ea7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00747230	FUN_00747230	959	yes	step-verified	whole load step 0 differences; fn-verified pending: 67 open directions (00747265:1 0074726c:1 00747281:1 00747297:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00747630	FUN_00747630	987	yes	step-verified	whole load step 0 differences; fn-verified pending: 59 open directions (00747665:1 0074766c:1 00747681:1 00747697:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00747a40	FUN_00747a40	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 64 open directions (00747a75:1 00747a7c:1 00747a91:1 00747aa7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00747e40	FUN_00747e40	972	yes	step-verified	whole load step 0 differences; fn-verified pending: 60 open directions (00747e75:1 00747e7c:1 00747e91:1 00747ea7:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00748630	FUN_00748630	956	yes	step-verified	whole load step 0 differences; fn-verified pending: 56 open directions (00748665:0 0074866c:0 0074866c:1 00748681:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive); no read check ; whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
+00748a20	FUN_00748a20	956	yes	step-verified	whole load step 0 differences; fn-verified pending: 44 open directions (00748a55:1 00748a5c:1 00748a71:1 00748a87:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00748e10	FUN_00748e10	955	yes	step-verified	whole load step 0 differences; fn-verified pending: 45 open directions (00748e45:1 00748e4c:1 00748e61:1 00748e77:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive) ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00749200	FUN_00749200	974	yes	step-verified	whole load step 0 differences; fn-verified pending: 68 open directions (00749235:0 0074923c:0 0074923c:1 00749251:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive); no read check ; whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
+00749610	FUN_00749610	955	yes	step-verified	whole load step 0 differences; fn-verified pending: 52 open directions (00749645:0 0074964c:0 0074964c:1 00749661:0 ...); 179 open mutants (game-db-table.js#6 line 32: alive); no read check ; whole load step 0 differences (empty table in 222: count 0 only); type-0 maker 0072cd10 for 00748630 not ported
 00749ae0	FUN_00749ae0	2062		todo	
 0074b9f0	AWARD::vf4_0074b9f0	48		todo	
-0074c1e0	FUN_0074c1e0	147	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0074c280	AWARD::vf3_0074c280	466	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0074c1e0	FUN_0074c1e0	147	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 196 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0074c280	AWARD::vf3_0074c280	466	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 314 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0074d240	TEAM_BASE::vf4_0074d240	35		todo	
-0074ff40	FUN_0074ff40	49	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0074ff40	FUN_0074ff40	49	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 148 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 007508b0	TEAM::vf4_007508b0	666		todo	
 007527c0	TEAM_CONTAINER::vf4_007527c0	150		todo	
 00758080	T_ARRAY_PAVTRANSFER_INFO_F::vf8_00758080	53		todo	
 0075ac30	CLUB::vf4_0075ac30	591		todo	
 0075c850	NATION::vf4_0075c850	163		todo	
 0075d800	T_ARRAY_PAVLANGUAGE_E::vf8_0075d800	46		todo	
-0075eba0	ACTUAL_PERSON::vf0_0075eba0	60	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0075eba0	ACTUAL_PERSON::vf0_0075eba0	60	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 177 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0075fd90	FUN_0075fd90	293		todo	
 00761600	FUN_00761600	202		todo	
 00762690	CONTRACT::vf2_00762690	35		todo	
@@ -109,57 +109,57 @@ address	name	bytes	js	status	note
 0076e8d0	ACTUAL_NON_PLAYER::vf45_0076e8d0	10		todo	
 007714d0	HUMAN_NON_PLAYER::vf4_off476_007714d0	92		todo	
 007720e0	FUN_007720e0	18		todo	
-00772b50	INJURY::vf3_00772b50	204	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00772dd0	PLAYER_TYPE::vf3_00772dd0	101	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00772b50	INJURY::vf3_00772b50	204	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 187 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00772dd0	PLAYER_TYPE::vf3_00772dd0	101	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 149 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 00775080	FUN_00775080	48		todo	
-00775af0	FUN_00775af0	38	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00775b20	CONTINENT::vf3_00775b20	199	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00775d90	FUN_00775d90	154	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-007762a0	STAGE_NAME::vf3_007762a0	134	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00775af0	FUN_00775af0	38	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 121 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00775b20	CONTINENT::vf3_00775b20	199	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 197 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00775d90	FUN_00775d90	154	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 158 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007762a0	STAGE_NAME::vf3_007762a0	134	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 158 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 00781750	CITY::vf4_00781750	37		todo	
 007827c0	FUN_007827c0	22		todo	
 007837f0	FUN_007837f0	46		todo	
 007855a0	FUN_007855a0	65		todo	
 00787960	FUN_00787960	150		todo	
-00788a70	NON_PLAYING_DATA::vf3_00788a70	153	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0078a050	FUN_0078a050	61	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0078bfa0	REGION::vf3_0078bfa0	68	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00788a70	NON_PLAYING_DATA::vf3_00788a70	153	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 168 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0078a050	FUN_0078a050	61	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 65 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0078bfa0	REGION::vf3_0078bfa0	68	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 130 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0078c4d0	NATIONAL_TEAM::vf4_0078c4d0	65		todo	
 0078fd10	CONTRACT_OFFER::vf1_0078fd10	24		todo	
 0078ffd0	FUN_0078ffd0	78		todo	
 00790a90	ACTUAL_NON_PLAYER::vf4_off56_00790a90	8		todo	
 00790b10	FUN_00790b10	144		todo	
-00791550	FUN_00791550	247	yes	step-verified	whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
+00791550	FUN_00791550	247	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 220 mutants resolved; read check ; whole load step 0 differences ; whole load step 0 differences (game-cmp) from its snapshot; per-call traces pass
 00793380	STADIUM::vf4_00793380	56		todo	
-00793890	MEDIA_SOURCE::vf3_00793890	256	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00793890	MEDIA_SOURCE::vf3_00793890	256	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 205 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 00796b80	PERSON_NAME::vf4_00796b80	18		todo	
 00797410	FUN_00797410	183		todo	
 00798140	OFFICIAL::vf4_off204_00798140	64		todo	
-00798c20	PERSON_DATA::vf3_00798c20	176	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00798c20	PERSON_DATA::vf3_00798c20	176	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 156 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0079a440	ACTUAL_PLAYER_AND_NON_PLAYER::vf4_off220_0079a440	110		todo	
 0079a780	FUN_0079a780	89		todo	
-0079c1e0	WEATHER::vf3_0079c1e0	580	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0079cb90	FUN_0079cb90	95	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079c1e0	WEATHER::vf3_0079c1e0	580	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 258 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079cb90	FUN_0079cb90	95	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 191 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0079ce30	COMP_HISTORY::vf4_0079ce30	78		todo	
-0079d040	COMP_HISTORY::vf3_0079d040	140	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0079d5b0	SPONSOR::vf3_0079d5b0	151	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079d040	COMP_HISTORY::vf3_0079d040	140	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 161 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079d5b0	SPONSOR::vf3_0079d5b0	151	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 167 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0079d650	STARTING_CONFIDENCE::vf4_0079d650	18		todo	
-0079d6e0	STARTING_CONFIDENCE::vf3_0079d6e0	127	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-0079e770	FUN_0079e770	118	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079d6e0	STARTING_CONFIDENCE::vf3_0079d6e0	127	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 158 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+0079e770	FUN_0079e770	118	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 90 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 007a15b0	STARTING_INJURY::vf4_007a15b0	37		todo	
-007a16a0	STARTING_INJURY::vf3_007a16a0	182	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007a16a0	STARTING_INJURY::vf3_007a16a0	182	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 192 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 007a1910	STADIUM_CHANGE::vf4_007a1910	67		todo	
-007a1a40	FUN_007a1a40	68	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-007a1ad0	STADIUM_CHANGE::vf3_007a1ad0	161	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007a1a40	FUN_007a1a40	68	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 168 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007a1ad0	STADIUM_CHANGE::vf3_007a1ad0	161	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 171 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 007a1ca0	LEAGUE_BODY_CLUB::vf4_007a1ca0	57		todo	
 007a5550	FUN_007a5550	15		todo	
-007c0020	FUN_007c0020	102	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-007e5dc0	FUN_007e5dc0	68	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007c0020	FUN_007c0020	102	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 98 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+007e5dc0	FUN_007e5dc0	68	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 145 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
 0081b3d0	FUN_0081b3d0	30		todo	
 00982720	RANDOM::get	102		todo	
 00982790	random_below	8		todo	
-00995a30	SI_DATE::vf4_00995a30	32		todo	
-009ad9f0	FUN_009ad9f0	82	yes	ported	per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
-00a400a6	MSVCR71.DLL::bsearch	6		todo	
-00a40114	MSVCR71.DLL::__RTDynamicCast	6		todo	
+00995a30	SI_DATE::vf4_00995a30	32	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 21 mutants resolved; read check
+009ad9f0	FUN_009ad9f0	82	yes	fn-verified	traces/cases match; branches covered or argued (w1e-directions.tsv); 156 mutants resolved; read check ; per-call traces + read check pass; fn-verified pending: mutants open (w1e-mutants.tsv) and/or directions not covered (cover.json)
+00a400a6	MSVCR71.DLL::bsearch	6	yes	ported	traces/cases match; fn-verified pending: no read check (run only by targeted cases)
+00a40114	MSVCR71.DLL::__RTDynamicCast	6	yes	ported	traces/cases match; fn-verified pending: 1 open directions (7c35a323:0); no read check (run only by targeted cases)
 00a40530	__allmul	52		todo	

@@ -25,6 +25,7 @@ with the first call taking each, re-run result).
 
   copy/venv-oracle/bin/python -I tools/game-oracle/w1e_trace.py --table award [--table ...]
   copy/venv-oracle/bin/python -I tools/game-oracle/w1e_trace.py --all
+  copy/venv-oracle/bin/python -I tools/game-oracle/w1e_trace.py --header [--reads]   # 0072be60 (W1-E2)
   copy/venv-oracle/bin/python -I tools/game-oracle/w1e_trace.py --count 18 20     # entries only
 """
 import argparse
@@ -58,6 +59,43 @@ TABLES = {
     'starting_injury': '0074a0d5', 'starting_confidence': '0074a0f2', 'table_0074a10f': '0074a10f',
     'table_0074a12c': '0074a12c', 'lang_link': '00749b82', 'holder': '00749b69',
 }
+
+
+# W1-E2: the DATABASE header check 0072be60 is not a step of its own (the
+# snapshot tool merges calls of small functions into the next record): it
+# runs at 00749cd9, between the step 00749be0 (009750a0, ret 0x24) and the
+# progress call at 00749ced. Its call is rebuilt on the state after
+# 00749be0: at 00749cb4..00749cd9 the load stores the version word from its
+# frame (esp + 0x44a) at DATABASE +0xae and calls 0072be60(esp + 0x20,
+# DATABASE +0xac byte) with ecx the DATABASE. The result is checked against
+# the next snapshot (00749ced pre): the DATABASE's header fields and the
+# stream object must be the same there (after_check).
+DATABASE = 0x00d54ec8
+HEADER_STEP = '00749be0'
+
+
+def header_setup(save):
+    k = pre_of(save, HEADER_STEP)
+    e = wt.load_pre(save, k)['meta']['esp'] + 0x24        # 009750a0 pops 0x24
+    nxt = wt.load_pre(save, k + 2)                          # pre of 00749ced
+
+    def setup(mc):
+        ver = mc.read(e + 0x44a, 2)
+        mc.uc.mem_write(DATABASE + 0xae, bytes(ver))
+        flag = mc.read(DATABASE + 0xac, 1)[0]
+        mc.uc.mem_write(e - 8, struct.pack('<II', e + 0x20, flag))
+        return 0x0072be60, DATABASE, e - 12
+
+    def after(mc):
+        assert nxt['meta'].get('call') == '00749ced' and nxt['meta']['esp'] == e, nxt['meta']
+        ref = wt.to_vm(nxt)
+        out = []
+        for lo, n, what in ((DATABASE, 0x100, 'DATABASE'), (e + 0x20, 0x430, 'stream')):
+            a, b = bytes(mc.read(lo, n)), bytes(ref.read(lo, n))
+            out += [f'{what} +{i:#x}: {a[i]:02x} != {b[i]:02x}' for i in range(n) if a[i] != b[i]]
+        return out
+    setup.after = after
+    return k + 1, setup
 
 
 def e_functions(extra=()):
@@ -177,17 +215,21 @@ class Sampler:
         return dict(out)
 
 
-def run(save, k, name, check_post=True):
+def run(save, k, name, check_post=True, setup=None):
     funcs = e_functions()
     pre = wt.load_pre(save, k)
     meta = pre['meta']
-    assert meta['kind'] == 'pre', meta
-    callee, esp = int(meta['callee'], 16), meta['esp'] - 4
+    if setup is None:
+        assert meta['kind'] == 'pre', meta
+        callee, ecx, esp = int(meta['callee'], 16), meta['ecx'], meta['esp'] - 4
     t0 = time.time()
     # 1. select
     mc = wt.to_vm(pre)
+    if setup is not None:
+        callee, ecx, esp = setup(mc)
+        check_post = False
     sel = Sampler(mc, funcs, select=True)
-    wt.invoke(mc, callee, meta['ecx'], esp)
+    wt.invoke(mc, callee, ecx, esp)
     counts = dict(sel.n)
     first = collections.defaultdict(set)
     for (j, d), (f, kk) in sel.cover.items():
@@ -199,9 +241,11 @@ def run(save, k, name, check_post=True):
         return kk < 4 or (kk & (kk - 1)) == 0 or kk == counts.get(f, 0) - 1 or kk in first[f]
     # 2. record
     mc = wt.to_vm(pre)
+    if setup is not None:
+        setup(mc)
     tr = wt.Tracer(mc, os.path.join(OUTD, f'{name}.trace'), esp)
     rec = Sampler(mc, funcs, tracer=tr, keep=keep)
-    eax = wt.invoke(mc, callee, meta['ecx'], esp)
+    eax = wt.invoke(mc, callee, ecx, esp)
     tr.close()
     res = {'save': save, 'pre': k, 'callee': f'{callee:08x}', 'eax': eax, 'events': tr.n, 'trace_bytes': tr.bytes,
            'select_seconds': round(t1 - t0, 1), 'record_seconds': round(time.time() - t1, 1),
@@ -216,11 +260,13 @@ def run(save, k, name, check_post=True):
         snap = gstate.freeze_files(mc.snapshot())
         res['rerun_differs'] = [x for x in gstate.same(snap, post) if x not in ('mem.stack', 'mem.teb')]
         res['eax_post'] = post['meta'].get('eax')
+    if setup is not None and hasattr(setup, 'after'):
+        res['after_check'] = setup.after(mc)
     json.dump(res, open(os.path.join(OUTD, f'{name}.json'), 'w'), indent=1)
     return res
 
 
-def reads(save, k, name):
+def reads(save, k, name, setup=None):
     """Read check input: re-run the step with a memory-read hook and the
     same sampling (counts and first-direction calls from <name>.json); for
     each recorded call, numbered as its 'in' record is among the trace's
@@ -238,6 +284,10 @@ def reads(save, k, name):
     pre = wt.load_pre(save, k)
     meta = pre['meta']
     mc = wt.to_vm(pre)
+    if setup is not None:
+        callee, ecx, esp = setup(mc)
+    else:
+        callee, ecx, esp = int(meta['callee'], 16), meta['ecx'], meta['esp'] - 4
     rets, _, _ = analyse(mc, e_functions())
     n = collections.Counter()
     stack, out = [], {}
@@ -275,7 +325,7 @@ def reads(save, k, name):
         uc.hook_add(UC_HOOK_CODE, on_ret, begin=a, end=a)
     uc.hook_add(UC_HOOK_MEM_READ, on_read)
     uc.ctl_flush_tb()
-    wt.invoke(mc, int(meta['callee'], 16), meta['ecx'], meta['esp'] - 4)
+    wt.invoke(mc, callee, ecx, esp)
 
     def merge(addrs):
         r = []
@@ -315,6 +365,7 @@ def main():
     ap.add_argument('--table', action='append', help='table name (TABLES); repeatable')
     ap.add_argument('--all', action='store_true')
     ap.add_argument('--count', type=int, nargs='*', help='pre records: count entries only')
+    ap.add_argument('--header', action='store_true', help='the DATABASE header check 0072be60 (header_setup)')
     ap.add_argument('--reads', action='store_true', help='read check of the traces named (after recording them)')
     a = ap.parse_args()
     os.makedirs(OUTD, exist_ok=True)
@@ -328,12 +379,17 @@ def main():
         jobs.append((a.step, a.name or f'step{a.step}'))
     for t in (list(TABLES) if a.all else (a.table or [])):
         jobs.append((pre_of(a.save, TABLES[t]), t))
+    if a.header:
+        jobs.append((None, 'header'))
     for k, name in jobs:
+        setup = None
+        if name == 'header':
+            k, setup = header_setup(a.save)
         if a.reads:
-            print(name, 'reads of', reads(a.save, k, name), 'recorded calls')
+            print(name, 'reads of', reads(a.save, k, name, setup), 'recorded calls')
             sys.stdout.flush()
             continue
-        r = run(a.save, k, name)
+        r = run(a.save, k, name, setup=setup)
         print(name, json.dumps({x: v for x, v in r.items() if x not in ('calls', 'kept', 'directions')}))
         print('  calls', r['calls'])
         print('  kept', r['kept'])

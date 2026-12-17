@@ -108,15 +108,15 @@ for (const [call, what] of Object.entries(SMALL_STEPS)) {
 }
 
 // the browser globals: the modules loaded as plain scripts, in page order
-test('the W1-E modules load as browser scripts (CMGameDbPool, CMGameDbTable, CMGameDbSmall, CMGameDbClear, CMGameDbLink)', () => {
+test('the W1-E modules load as browser scripts (CMGameDbPool, CMGameDbTable, CMGameDbSmall, CMGameDbClear, CMGameDbHead, CMGameDbCrt, CMGameDbLink)', () => {
   const vm = require('vm');
   const ctx = vm.createContext({});
   for (const f of ['core/mem', 'core/string-pool', 'core/string-alloc', 'core/outer-strings', 'game/game-mem',
-    'game/game-env', 'game/game-rt', 'game/game-stream', 'game/game-files', 'game/game-text', 'game/game-db-pool',
-    'game/game-db-table', 'game/game-db-small', 'game/game-db-clear', 'game/game-db-link']) {
+    'game/game-env', 'game/game-rt', 'game/game-stream', 'game/game-files', 'game/game-util', 'game/game-text', 'game/game-db-pool',
+    'game/game-db-table', 'game/game-db-small', 'game/game-db-clear', 'game/game-db-head', 'game/game-db-crt', 'game/game-db-link']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8'), ctx, { filename: f });
   }
-  for (const g of ['CMGameDbPool', 'CMGameDbTable', 'CMGameDbSmall', 'CMGameDbClear', 'CMGameDbLink']) assert.ok(ctx[g], g);
+  for (const g of ['CMGameDbPool', 'CMGameDbTable', 'CMGameDbSmall', 'CMGameDbClear', 'CMGameDbHead', 'CMGameDbCrt', 'CMGameDbLink']) assert.ok(ctx[g], g);
   assert.deepStrictEqual(Object.keys(ctx.CMGameDbLink.E_PORTS).sort(), Object.keys(Link.E_PORTS).sort());
   assert.strictEqual(Object.keys(ctx.CMGameDbTable.INSTANCES).length, 20);
 });

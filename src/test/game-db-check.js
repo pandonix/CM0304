@@ -64,6 +64,10 @@ function checkCases(file, register, opts = {}) {
         const fa = peek32(st, streamOf(parseInt(e.f, 16), e) + 0xc);
         const fo = st.files.get(fa);
         fo.pos = fo.data.length;
+      } else if (kind === 'fcut') {               // W1-E2: the file ends a bytes after its position
+        const fa = peek32(st, streamOf(parseInt(e.f, 16), e) + 0xc);
+        const fo = st.files.get(fa);
+        fo.data = fo.data.subarray(0, fo.pos + a);
       }
     }
     const f = parseInt(e.f, 16);

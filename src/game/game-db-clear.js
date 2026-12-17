@@ -96,6 +96,19 @@
     m.w32(a + 8, 0);
   }
 
+  // 0040ae00 (the link array's vf10): delete the element a slot points at
+  // (operator delete 009740b0) and clear the slot. Not a ledger row (save
+  // 222 never empties a link array with elements); W1-E2 ports it for the
+  // targeted cases of 0073f230.
+  function dropLink(R, slot) {
+    const m = R.m;
+    const p = m.u32(slot);
+    if (p !== 0) {
+      R.call(0x009740b0, 0, p);
+      m.w32(slot, 0);
+    }
+  }
+
   // 00740ef0 (ecx: the DATABASE); 1
   function clearDatabase(R, db) {
     const m = R.m;
@@ -126,6 +139,7 @@
     0x0073f230: (R, c) => { linksDtor(R, c, VT_LINKS, 0x0073d250); },
     0x0073d250: (R, c) => { linksDtor(R, c, VT_LINKS_BASE, 0x00739430); },
     0x00739430: (R, c) => { linksDtorLast(R, c); },
+    0x0040ae00: (R, _c, slot) => { dropLink(R, slot); },
   };
 
   const api = { PORTS, clearDatabase, clear };

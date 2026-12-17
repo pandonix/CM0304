@@ -23,6 +23,10 @@ const SPEC = {
   // emptying the tables (game-db-clear.js)
   0x00740ef0: [w(0), 'u8'], 0x007c0020: [w(2), null], 0x0072f9d0: [w(2), null], 0x0078a050: [w(2), null],
   0x0073f230: [w(0), null], 0x0073d250: [w(0), null], 0x00739430: [w(0), null],
+  // the DATABASE header (game-db-head.js)
+  0x0072be60: [w(2), 'u8'], 0x00995a30: [w(1), 'u8'], 0x0072cd10: [w(0), 'u32'],
+  // CRT bsearch (game-db-crt.js; cdecl key, base, num, width, comparator)
+  0x00a400a6: [w(5), 'u32'], 0x00a40114: [w(5), 'u32'],   // and __RTDynamicCast (p, vfDelta, src, target, isRef)
 };
 // constructors (ecx only; the object) and read methods (6 arguments; al)
 for (const a of [0x0074c1e0, 0x00775d90, 0x0042e2a0, 0x00552220, 0x00401370, 0x004e08a0, 0x0072bd60, 0x007a1a40,
