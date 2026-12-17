@@ -16,11 +16,15 @@
 //     powers of two and the last; all when 16 or fewer); when they all
 //     agree, the calls that enclose them (their J1 callers, same sample)
 //     are checked as well. A line outside any def() body checks every
-//     port of every J1 file the slow way (the whole trace).
+//     port of every J1 file the slow way (the whole trace, then every
+//     single-call case).
 //     Prints "RESULT killed step#<rec>:<fn>" / "RESULT alive" / "RESULT killed (throws) ...".
 //     --src f: use file f as the target's source (a reverse check).
 //   node tools/game-oracle/w1j1_fast.js --file <...> --fns a,b [--src f]
 //     check the given functions (hex) as above, unmutated source.
+//   node tools/game-oracle/w1j1_fast.js --inline-map
+//     which traced calls run each inline port (inline.json in the index);
+//     a mutant of an inline port is checked on those calls.
 //   node tools/game-oracle/w1j1_fast.js --file <...> --list
 //     mutants with line and functions (JSON lines).
 'use strict';
@@ -294,22 +298,32 @@ function fastCheck(target, src, fns) {
   // a mutant that does not load is killed by every case
   try { ports = loadPorts(target, src); } catch (e) { return 'load: ' + String(e && e.message || e).slice(0, 80); }
   const ix = index();
+  // a table key that is not a port (a comparator of the qsort port): every
+  // port, the slow way
+  if (fns !== null && fns.some(f => !ports[f])) fns = null;
   if (fns === null) {
     // a shared line: every port, the slow way
     const RP = require(path.join(ROOT, 'src/game/game-rules-replay.js'));
     const res = RP.check(RP.load(STEP), ports, { stop: true });
     for (const [a, r] of Object.entries(res)) if (r.ok !== r.checked) return `step#${r.bad[0].rec}:${(+a).toString(16)}`;
-    return null;
+    // then every port on the single-call cases
+    return checkCases(ports, Object.keys(ports).map(Number).filter(a => !ports[a].inline));
   }
+  // an inline port (no record of its own) stands for the calls of the
+  // ports that ran it (inlineMap)
+  const im = fns.some(f => ports[f] && ports[f].inline) ? inlineMap() : {};
+  const recsOf = f => ports[f] && ports[f].inline ? (im[f] || []) : (ix.calls[f] || []);
+  const callers = new Set();
+  for (const f of fns) if (ports[f]) for (const k of recsOf(f)) callers.add(findAddr(ix, k));
   const sel = [];
-  for (const f of fns) if (ports[f]) sel.push(...sample(ix.calls[f] || []));
+  for (const f of fns) if (ports[f]) sel.push(...sample(recsOf(f)));
   // no call of the function in the step: nothing can catch the mutant
   if (!sel.length) return 'nocall';
   let k = checkCalls(ports, sel);
   if (k) return k;
   // still alive: every call of the functions, when not too many
   const every = [];
-  for (const f of fns) if (ports[f]) every.push(...(ix.calls[f] || []));
+  for (const f of fns) if (ports[f]) every.push(...recsOf(f));
   if (every.length > sel.length && every.length <= 2000) {
     k = checkCalls(ports, every);
     if (k) return k + ' (all calls)';
@@ -323,7 +337,62 @@ function fastCheck(target, src, fns) {
   for (const ks of byFn.values()) usel.push(...sample([...new Set(ks)].sort((a, b) => a - b)));
   k = checkCalls(ports, usel);
   if (k) return k + ' (caller)';
-  return checkCases(ports, fns);
+  return checkCases(ports, [...fns.filter(f => ports[f] && !ports[f].inline), ...callers]);
+}
+
+// The inline ports (no trace record of their own: DLL thunks, functions
+// Ghidra did not cut) and, for each, the entry records of the innermost
+// traced port that ran it (copy/game-oracle/w1j1/fast/inline.json,
+// --inline-map). The clean ports run every call whose caller is not a port
+// (the step itself, and J1 calls made by replayed functions), each with
+// the ports below it; these runs follow the trace record for record, so
+// the n-th run of port X is X's n-th entry record.
+function inlineMap() {
+  return JSON.parse(fs.readFileSync(path.join(IDX, 'inline.json'), 'utf8'));
+}
+function buildInlineMap() {
+  const RP = require(path.join(ROOT, 'src/game/game-rules-replay.js'));
+  const ix = index();
+  const ports = loadPorts(null, null);
+  const tops = [];
+  const kids = new Map();
+  for (const [a, ks] of Object.entries(ix.calls)) {
+    for (const k of ks) {
+      const p = ix.parent[k];
+      if (p >= 0) { if (!kids.has(p)) kids.set(p, []); kids.get(p).push(k); }
+      if (ports[a] && (!(p >= 0) || !ports[findAddr(ix, p)])) tops.push(k);
+    }
+  }
+  tops.sort((x, y) => x - y);
+  // the order the ports run in: each top call (ascending) and, depth
+  // first, the calls below it whose callers are all ports (a replayed
+  // function's J1 calls run as tops of their own, later)
+  const order = [];
+  const walk = k => { order.push(k); for (const c of (kids.get(k) || []).sort((x, y) => x - y)) if (ports[findAddr(ix, c)]) walk(c); };
+  for (const t of tops) walk(t);
+  let run = 0;
+  const stack = [], out = {};
+  const wrapped = {};
+  for (const [a, sp] of Object.entries(ports)) {
+    const fn = sp.fn;
+    wrapped[a] = Object.assign({}, sp, {
+      fn: sp.inline
+        ? (...x) => { const top = stack[stack.length - 1]; if (top !== undefined) (out[a] = out[a] || new Set()).add(top); return fn(...x); }
+        : (...x) => {
+          const k = order[run++];
+          if (k === undefined || findAddr(ix, k) !== +a) throw new Error(`run ${run - 1} of ${(+a).toString(16)} is record ${k} (${k !== undefined && findAddr(ix, k).toString(16)})`);
+          stack.push(k);
+          try { return fn(...x); } finally { stack.pop(); }
+        },
+    });
+  }
+  const res = RP.check(RP.load(STEP), wrapped, { sel: tops });
+  for (const [a, r] of Object.entries(res)) if (r.ok !== r.checked) throw new Error('clean run differs at ' + (+a).toString(16) + ' ' + JSON.stringify(r.bad[0]).slice(0, 200));
+  if (run !== order.length) throw new Error(`${run} runs, ${order.length} expected`);
+  const j = {};
+  for (const [a, s] of Object.entries(out)) j[a] = [...s].sort((x, y) => x - y);
+  fs.writeFileSync(path.join(IDX, 'inline.json'), JSON.stringify(j));
+  for (const a of Object.keys(ports).filter(x => ports[x].inline)) console.log((+a).toString(16), j[a] ? j[a].length + ' calls of ' + [...new Set(j[a].map(k => findAddr(ix, k).toString(16)))].join(',') : 'never run');
 }
 
 // The targeted cases (tools/game-oracle/w1j1_cases.py) that call one of
@@ -339,7 +408,9 @@ function checkCases(ports, fns) {
     .matchAll(/^ {4}'([\w-]+)': \(/gm)].map(x => x[1]));
   for (const f of fs.readdirSync(CASES).filter(x => x.endsWith('.json') && defined.has(x.slice(0, -5))).sort()) {
     const meta = JSON.parse(fs.readFileSync(path.join(CASES, f), 'utf8'));
-    if (!meta.nth || meta.events > 20000) continue;
+    if (!meta.nth || meta.events > 40000) continue;
+    // the two large cases (20,000 calls and more) only for their own function
+    if (meta.events > 20000 && !want.has(parseInt(meta.function, 16))) continue;
     if (!Object.keys(meta.calls || {}).some(a => want.has(parseInt(a, 16)))) continue;
     const tr = RP.load(path.join(CASES, f.replace(/\.json$/, '.trace')));
     const res = RP.check(tr, ports, { all: true, only: want, stop: true });
@@ -385,6 +456,7 @@ function verifyIndex() {
 function main() {
   if (argv.includes('--build')) return build();
   if (argv.includes('--verify-index')) return verifyIndex();
+  if (argv.includes('--inline-map')) return buildInlineMap();
   const target = path.resolve(opt('--file', 'src/game/game-rules-base.js'));
   const original = fs.readFileSync(target, 'utf8');
   const srcFile = opt('--src', null);

@@ -22,3 +22,67 @@ game-rules-nations.js	14723	equivalent	lines 3268-3269 of 00871e40: +5 and +6 ar
 game-rules-nations.js	14859	equivalent	line 3294 of 00871e40: +6 already holds ebx & 0xff = 1 from line 3268 (untouched since, see 14713), and +5 is stored the same value on the next line
 game-rules-nations.js	14863	equivalent	line 3295 of 00871e40: +5 already holds ebx & 0xff = 1 from line 3269 (untouched since, see 14713), +6 gets the same value it holds
 game-rules-nations.js	2	equivalent	line 12 (module header): `&&` became `||`; under node both operands are true and in a browser both are false, so the result is the same in either
+game-rules-base.js	18	equivalent	line 30: the extra index is args[args.length] / args[-1], always undefined, which the test on the same line skips
+game-rules-base.js	26	equivalent	line 30: the extra index is args[args.length] / args[-1], always undefined, which the test on the same line skips
+game-rules-base.js	30	equivalent	line 53: the only extras given to def are { rawStack: true }, which nothing reads (game-rules-replay.js checks every call on the original's raw stack)
+game-rules-base.js	1249	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1250	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1251	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1252	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1253	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1254	unreachable	line 478: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1255	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1256	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1257	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1258	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1259	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1260	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1261	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1262	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1263	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1264	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1265	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1266	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1267	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1268	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1269	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1270	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1271	unreachable	line 479: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1272	unreachable	line 480: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1273	unreachable	line 480: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1274	unreachable	line 480: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1275	unreachable	line 481: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1276	unreachable	line 481: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1277	unreachable	line 481: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1278	unreachable	line 482: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	1279	unreachable	line 482: the branch where the cast of K succeeds, which 00404293 never takes (K's vftable is the constant 00ab5e0c, set at 00401787; docs/game-heap.md 22)
+game-rules-base.js	249	equivalent	line 162: k = 0 runs the clear with len 0 (no store); k = -1 with clear never occurs: the original's rep stosd would store 4 GB (007a76f4)
+game-rules-base.js	253	equivalent	line 167: len = k * size < 2^31 for every count the i8/i16 can hold, so >> and >>> agree
+game-rules-base.js	573	equivalent	line 257: d - 4 is s + 0x30, written again with p at line 288 (p is never 0: line 282 needs operator new to fail, new0)
+game-rules-base.js	664	equivalent	line 277: flag is the byte at +0x3c, stored 0 at line 258 just before (007aa06c), so !== 1 and !== 2 agree
+game-rules-base.js	689	unreachable	line 282: operator new (009740c0, 0x24 bytes) giving 0, which new0 excludes
+game-rules-base.js	690	unreachable	line 282: operator new (009740c0, 0x24 bytes) giving 0, which new0 excludes
+game-rules-base.js	691	unreachable	line 282: operator new (009740c0, 0x24 bytes) giving 0, which new0 excludes
+game-rules-base.js	692	unreachable	line 282: operator new (009740c0, 0x24 bytes) giving 0, which new0 excludes
+game-rules-base.js	693	unreachable	line 282: operator new (009740c0, 0x24 bytes) giving 0, which new0 excludes
+game-rules-base.js	775	equivalent	line 316: differs from i8(k - 1) < 0 only when i8(k - 1) = -1, i.e. k = 0, where the loop runs 0 times
+game-rules-base.js	809	equivalent	line 326: differs from i8(n - 1) < 0 only when n = 0, where the loop runs 0 times
+game-rules-base.js	1033	unreachable	line 408: other is never 0 (see branch 0097bbc8: the one caller passes a frame STRING)
+game-rules-base.js	1035	unreachable	line 408: other is never 0 (see branch 0097bbc8: the one caller passes a frame STRING)
+game-rules-base.js	1137	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1144	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1145	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1147	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1148	equivalent	line 444: only the low half of the pushed unit is used (00979980 reads c & 0xffff, line 429); the dword is in the callee's argument slot
+game-rules-base.js	1151	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1153	equivalent	line 444: unit(nd, k) is called only with k < the node's length (lines 447, 450-452), so the out-of-range arm never runs
+game-rules-base.js	1182	equivalent	line 454: k < len = the node's length (copies keep it, 004b1710), so the test is always true either way
+game-rules-base.js	1363	equivalent	line 514: the second argument is the thunk's ecx, which game-db-crt.js line 160 ignores (_c)
+game-rules-base.js	1365	equivalent	line 514: the second argument is the thunk's ecx, which game-db-crt.js line 160 ignores (_c)
+game-rules-base.js	1374	equivalent	line 539: the same sign; src/core/qsort.js tests the result only with > 0, <= 0 and === 0 (lines 34-90)
+game-rules-base.js	1379	equivalent	line 540: the same sign; src/core/qsort.js tests the result only with > 0, <= 0 and === 0 (lines 34-90)
+game-rules-base.js	1387	equivalent	line 541: the same sign; src/core/qsort.js tests the result only with > 0, <= 0 and === 0 (lines 34-90)
+game-rules-base.js	1397	equivalent	line 542: the same sign; src/core/qsort.js tests the result only with > 0, <= 0 and === 0 (lines 34-90)
+game-rules-base.js	1407	unreachable	line 550: the comparator that is not 006c2b50; the only qsort call in J1 (006cb590 at 006cba22; game-rules-transfer.js line 456) passes 006c2b50
+game-rules-base.js	1408	unreachable	line 550: the comparator that is not 006c2b50; the only qsort call in J1 (006cb590 at 006cba22; game-rules-transfer.js line 456) passes 006c2b50
+game-rules-base.js	2	equivalent	line 15 (module header): `&&` became `||`; under node both operands are true and in a browser both are false, so the result is the same in either

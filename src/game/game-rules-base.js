@@ -502,10 +502,28 @@
     at(R, E - 0xb4, 0x004017f0, K);
     return found;
   });
-  // pending: needs JS for the CRT's __RTDynamicCast and bsearch (W1-E's
-  // rows) and the bsearch comparators 0071d120 / 0071d170; until then the
-  // checks replay 00404230 from the trace
-  SPEC[0x00404230].pending = true;
+  // The CRT pieces 00404230 calls: msvcr71's __RTDynamicCast (thunk
+  // 00a40114) and bsearch (thunk 00a400a6) as W1-E ported them
+  // (game-db-crt.js), and the bsearch comparator 0071d170. None of them is a
+  // traced call (DLL thunks; the comparator is called from the DLL), so
+  // they are inline in the checks: what they call counts as 00404230's.
+  const DC = () => (node ? require('./game-db-crt.js') : root.CMGameDbCrt);
+  def(0x00a40114, 5, 'u32', false, (R, _, p, vfDelta, src, target, isRef) =>
+    D_cast(R, p, vfDelta, src, target, isRef));
+  function D_cast(R, p, vfDelta, src, target, isRef) {
+    return DC().PORTS[0x00a40114](R, 0, p, vfDelta, src, target, isRef);
+  }
+  def(0x00a400a6, 5, 'u32', false, (R, _, key, base, num, width, cmp) =>
+    DC().bsearch(R, key, base, num, width, cmp));
+  // 0071d170: key id - element id (both pointers to record pointers, id
+  // at +4)
+  def(0x0071d170, 2, 'u32', false, (R, _, a, b) => u32(DC().byId(R, a, b)));
+  // 0071d120 (the comparator for a key that casts to the id interface) is
+  // not ported: K is built by 00401760, which stores a constant vftable
+  // (00401787), so the first cast at 00404289 always gives the same
+  // result, 0 in the original (all 326 calls); 0071d120 is never used.
+  SPEC[0x00a40114].inline = SPEC[0x00a400a6].inline = true;
+  SPEC[0x0071d170].inline = true;
 
   // 00a4010e: the CRT qsort (msvcr71's steps, src/core/qsort.js); the
   // comparator is a game function called through `at` (cdecl). Where the

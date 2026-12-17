@@ -7,7 +7,38 @@
 007a7c12	not	unreachable: as 007a76b2, for the 12-byte array (007a7be0)
 007a7c29	taken	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
 007a7c29	not	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
-00404293	not	open: 00404230 is not ported (it needs the CRT's __RTDynamicCast and bsearch, W1-E2); replayed from the trace
-004042eb	taken	open: 00404230 is not ported (see 00404293)
 00976033	not	unreachable: eax = ecx, zero-extended from 16 bits at 00976015 (movzx ecx, si), so the sign bit after `and 0x80000003` is 0
 009763a0	not	unreachable: edx = ecx, zero-extended from 16 bits at 00976382 (movzx ecx, di), so the sign bit after `and 0x80000003` is 0
+00404293	not	unreachable: the cast at 00404289 is of K, built by 00401760, which stores the constant vftable 00ab5e0c (00401787); its RTTI fixes the result (0 in all 326 calls), so the other comparator (0071d120) is never chosen
+00730715	taken	unreachable: edi < the count by the loop tests at 00730706 / 007307ef on the same container (+0x28), and the loop body (0097a3d0, 0097cd70, 0097acb0: text only) does not change it
+006cb6fa	taken	unreachable: eax is 0 here only through 006cb6f4, after operator new gave 0 (006cb6e0 taken), which new0 excludes
+006cb8ac	taken	unreachable: as 006cb6fa, for the new at 006cb888 (006cb892)
+006cb7bd	taken	unreachable: the byte at [esp+0xe] is nonzero only after 004a30b0 returned an entry of this list (006cb645 not taken), which reads the list's buffer (+0x50); nothing in 006cb590 sets a buffer back to 0 (slot 3 writes in place, slot 4 grows it)
+006cb958	taken	unreachable: as 006cb7bd
+006cb7cd	taken	unreachable: [esp+0xe] > 0 means an entry of the list was found, so its count (+0x54) is at least 1, and nothing in 006cb590 lowers it (slot 3 writes in place, slot 4 appends)
+006cb968	taken	unreachable: as 006cb7cd
+006cb863	taken	unreachable: bx is the index ebx, at most count - 1 <= 0x7ffe (the i16 count at +0x54), never 0xffff
+00809914	taken	unreachable: 00808c50 returns the result of operator new (009740c0, size 0x10), never 0 (new0)
+00809974	taken	unreachable: as 00809914
+009dcf86	taken	unreachable: 0097cd70 returns this (the frame STRING at esp+0x18), never 0
+009dd0e3	taken	unreachable: as 009dcf86
+009dcfc7	taken	unreachable in the oracle: LoadLibraryA is the oracle's stand-in (gamevm.py _loadlibrary), which gives a handle only for the exe's own name, and the name here always ends in the suffix at 00c4f2f0; the port's stand-in (game-rules-base.js loadLibraryA) is the same
+009dd114	not	unreachable in the oracle: as 009dcfc7
+006cba61	taken	unreachable: as 006cb863, for the index of the second loop (006cb963)
+0097bf99	taken	unreachable: here 0 <= esi < edi (0097bf89, 0097bf8d) and ecx is the same u16 length as edi (0097bf81, 0097bf93, eax unchanged), so esi > ecx never holds
+0097bfcf	taken	unreachable: esi < edi, the length read at 0097bf81, and the node at [ebp] keeps that length: 004b1710 is given the node's own length (0097bfea-0097bff3) and its result is stored back (0097c015)
+0097bff0	taken	unreachable: as 0097bfcf (esi < edi = the node's length)
+0097bbc8	taken	unreachable: the one caller (007a6825) passes 0097cd70's result, its this (a frame STRING, nonzero); with 0 the code would read address 0 at 0097bbdd
+00975fa3	not	unreachable: eax = ecx, zero-extended from 16 bits at 00975f85 (movzx ecx, ax), so the sign bit after `and 0x80000003` is 0
+00975f59	not	unreachable: reached only through 00975f50 with the years equal (00975f3b and 00975f3d not taken), and ax, cx are unchanged since, so ax == cx
+00975f77	taken	unreachable: si = ax and ax < cx = [edi+6] here (00975f3b taken; 00975f59 never falls through), and [edi+6] is not written in between; other is not the static date written at 00975f62 (the one caller, 00806a90, passes 00d55744)
+00976008	taken	unreachable: reached from 00975f3d (ax > cx) or from 00975f50 with ax == cx, which 00975fed sends away; so ax > [edi+6] = cx here; other is not the static date written at 00975ff3 (the one caller passes 00d55744)
+00741355	taken	unreachable: eax is 0 here only through 00741348, after operator new (0074131f, size 0x1c) gave 0 (00741329 taken), which new0 excludes
+006cb7ec	not	unreachable: the scan runs only while [esp+0xe] > 0, the number of places emptied (slot 3 with 0, 006cb64b) and not yet reused; an emptied place is a 0 element below the count, which the functor (006179c0: element == [esp+0x1c] = 0) accepts, so the scan stops at it before the end
+006cb990	not	unreachable: as 006cb7ec, for the second scan
+0097bc58	not	unreachable: the copy into out (0097ac50 -> 0097ab00 at 0097bc02) shares the node and adds one to its count (0097ab48) unless it is 0xffff, so the decrement at 0097bc50 leaves at least 1
+007b0212	taken	unreachable: the compare at 007b0210 runs once, before the loop (the back edge 007b02fe goes to 007b0214), with ebp = 0 (007aff83, only changed at 007b02fb) and the count > 0 (007b020a not taken)
+007b028b	taken	unreachable: edi is 0 only through 007b0277, when operator new (007b024d, size 0x5c) gave 0, which new0 excludes
+0072f56c	taken	unreachable: reached only when the index bp >= the count (0072f52f taken), so esi = bp + 1 > edi = the count and the sub at 0072f565 is never 0
+007aa0bf	taken	unreachable: the flags compare at 007aa098 tests the byte at +0x3c (edi + 8, edi = +0x34) against cl = 1, and 007aa06c has just stored bl = 0 there
+007307ca	taken	unreachable: bit 0 of bl is set at 0073074f on every path that reaches 007307bf (the only way past 00730736 not taken), and only cleared after this test (007307d0)

@@ -23,7 +23,22 @@ const ROOT = path.resolve(__dirname, '../..');
 const argv = process.argv.slice(2);
 const { lineFns } = require('./w1j1_fast.js');
 const MODS = ['game-rules-base', 'game-rules-settings', 'game-rules-transfer', 'game-rules-nations'];
-const INLINED = { 0x007a1dc0: [0x004c70d0, 0x0072f520], 0x007a1ee0: [0x004c70d0], 0x007a61e0: [0x007a7640], 0x006cb590: [0x006c2b50, 0x00806160] };
+// functions run inside a port without a trace record of their own: their
+// open branches and mutants count against that port too. 006c2b50 and
+// 00806160 are not ports (a qsort comparator, a helper written into
+// 006cb590); the inline ports' callers come from the clean run that
+// w1j1_fast.js --inline-map records (copy/game-oracle/w1j1/fast/inline.json).
+const INLINED = { 0x006cb590: [0x006c2b50, 0x00806160] };
+{
+  const ix = JSON.parse(fs.readFileSync(path.join(ROOT, 'copy/game-oracle/w1j1/fast/index.json'), 'utf8'));
+  const addrOf = new Map();
+  for (const [a, ks] of Object.entries(ix.calls)) for (const k of ks) addrOf.set(k, +a);
+  const im = JSON.parse(fs.readFileSync(path.join(ROOT, 'copy/game-oracle/w1j1/fast/inline.json'), 'utf8'));
+  for (const [a, ks] of Object.entries(im)) {
+    for (const c of new Set(ks.map(k => addrOf.get(k)))) (INLINED[c] = INLINED[c] || []).push(+a);
+  }
+}
+const inlinedIn = fn => Object.entries(INLINED).filter(([, inl]) => inl.includes(fn)).map(([c]) => +c);
 const hex = a => (a >>> 0).toString(16).padStart(8, '0');
 
 const ledgerPath = path.join(__dirname, 'ledger-w1j1.tsv');
@@ -38,7 +53,7 @@ for (const l of fs.readFileSync(path.join(__dirname, 'w1j1_branches.tsv'), 'utf8
   if (p.length < 6 || p[5] !== 'open') continue;
   const fn = parseInt(p[1], 16);
   no(fn, `branch ${p[0]} ${p[3]} open`);
-  for (const [caller, inl] of Object.entries(INLINED)) if (inl.includes(fn)) no(+caller, `inlined ${p[1]}: branch ${p[0]} ${p[3]} open`);
+  for (const caller of inlinedIn(fn)) no(caller, `inlined ${p[1]}: branch ${p[0]} ${p[3]} open`);
 }
 // 2. version gates
 if (!argv.includes('--cases-ok')) for (const a of [0x00855410, 0x008910e0]) no(a, 'year-gate cases not confirmed');
@@ -61,7 +76,10 @@ for (const f of MODS) {
     if (p[3] !== 'open' && p[3] !== 'notrun') continue;
     const at = fns[+p[2] - 1];
     if (at === null) everyone.push(`${file}#${p[1]} (line ${p[2]}, shared) ${p[3]}`);
-    else for (const a of at) no(a, `mutant ${file}#${p[1]} ${p[3]}`);
+    else for (const a of at) {
+      no(a, `mutant ${file}#${p[1]} ${p[3]}`);
+      for (const caller of inlinedIn(a)) no(caller, `inlined ${a.toString(16)}: mutant ${file}#${p[1]} ${p[3]}`);
+    }
   }
 }
 // 4, 5. calls and reads

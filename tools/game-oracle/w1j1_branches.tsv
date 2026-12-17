@@ -2,8 +2,8 @@
 # direction, times in the step trace, conclusion (step | case | unreachable | open), cases or reason
 addr	fn	ins	dir	step	conclusion	why
 00404293	00404230	je 0x4042cc	taken	326	step	
-00404293	00404230	je 0x4042cc	not	0	open	open: 00404230 is not ported (it needs the CRT's __RTDynamicCast and bsearch, W1-E2); replayed from the trace
-004042eb	00404230	je 0x404364	taken	0	open	open: 00404230 is not ported (see 00404293)
+00404293	00404230	je 0x4042cc	not	0	unreachable	unreachable: the cast at 00404289 is of K, built by 00401760, which stores the constant vftable 00ab5e0c (00401787); its RTTI fixes the result (0 in all 326 calls), so the other comparator (0071d120) is never chosen
+004042eb	00404230	je 0x404364	taken	0	case	b404230-nobase
 004042eb	00404230	je 0x404364	not	326	step	
 00404304	00404230	je 0x404364	taken	24	step	
 00404304	00404230	je 0x404364	not	302	step	
@@ -19,29 +19,29 @@ addr	fn	ins	dir	step	conclusion	why
 004613a8	00461390	jbe 0x4613b0	not	1429	step	
 004613bb	00461390	setl cl	taken	7257	step	
 004613bb	00461390	setl cl	not	19386	step	
-004c70d8	004c70d0	jl 0x4c70ec	taken	0	open	no case yet
+004c70d8	004c70d0	jl 0x4c70ec	taken	0	case	b7a1dc0-neg
 004c70d8	004c70d0	jl 0x4c70ec	not	2047	step	
-004c70de	004c70d0	jge 0x4c70ec	taken	0	open	no case yet
+004c70de	004c70d0	jge 0x4c70ec	taken	0	case	b7a1dc0-big
 004c70de	004c70d0	jge 0x4c70ec	not	2047	step	
 0061a5bd	0061a5b0	jne 0x61a5de	taken	213	step	
 0061a5bd	0061a5b0	jne 0x61a5de	not	5	step	
 006c2b60	006c2b50	jne 0x6c2b6c	taken	29835	step	
-006c2b60	006c2b50	jne 0x6c2b6c	not	0	open	no case yet
-006c2b67	006c2b50	setne al	taken	0	open	no case yet
-006c2b67	006c2b50	setne al	not	0	open	no case yet
-006c2b6e	006c2b50	je 0x6c2b7c	taken	0	open	no case yet
+006c2b60	006c2b50	jne 0x6c2b6c	not	0	case	b6cb590-again9 b6cb590-allgone b6cb590-x28again
+006c2b67	006c2b50	setne al	taken	0	case	b6cb590-again9 b6cb590-x28again
+006c2b67	006c2b50	setne al	not	0	case	b6cb590-again9 b6cb590-allgone
+006c2b6e	006c2b50	je 0x6c2b7c	taken	0	case	b6cb590-again9 b6cb590-x28again
 006c2b6e	006c2b50	je 0x6c2b7c	not	29835	step	
 006c2b7a	006c2b50	je 0x6c2b82	taken	20815	step	
 006c2b7a	006c2b50	je 0x6c2b82	not	9020	step	
 006cb62f	006cb590	jle 0x6cb65e	taken	7	step	
 006cb62f	006cb590	jle 0x6cb65e	not	41	step	
 006cb645	006cb590	jne 0x6cb657	taken	4270	step	
-006cb645	006cb590	jne 0x6cb657	not	0	open	no case yet
+006cb645	006cb590	jne 0x6cb657	not	0	case	b6cb590-again10 b6cb590-again9 b6cb590-allgone b6cb590-far b6cb590-jan10 b6cb590-jan28 b6cb590-x28again
 006cb65c	006cb590	jl 0x6cb634	taken	4229	step	
 006cb65c	006cb590	jl 0x6cb634	not	41	step	
-006cb67c	006cb590	jge 0x6cb9fe	taken	0	open	no case yet
+006cb67c	006cb590	jge 0x6cb9fe	taken	0	case	b6cb590-y0
 006cb67c	006cb590	jge 0x6cb9fe	not	48	step	
-006cb698	006cb590	jle 0x6cb82c	taken	0	open	no case yet
+006cb698	006cb590	jle 0x6cb82c	taken	0	case	b6cb590-noper b6cb590-one
 006cb698	006cb590	jle 0x6cb82c	not	144	step	
 006cb6bb	006cb590	je 0x6cb814	taken	147	step	
 006cb6bb	006cb590	je 0x6cb814	not	252	step	
@@ -49,7 +49,7 @@ addr	fn	ins	dir	step	conclusion	why
 006cb6d2	006cb590	jne 0x6cb700	not	218	step	
 006cb6e0	006cb590	je 0x6cb6f4	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 006cb6e0	006cb590	je 0x6cb6f4	not	218	step	
-006cb6fa	006cb590	je 0x6cbaa1	taken	0	open	no case yet
+006cb6fa	006cb590	je 0x6cbaa1	taken	0	unreachable	unreachable: eax is 0 here only through 006cb6f4, after operator new gave 0 (006cb6e0 taken), which new0 excludes
 006cb6fa	006cb590	je 0x6cbaa1	not	218	step	
 006cb70d	006cb590	jne 0x6cb726	taken	252	step	
 006cb70d	006cb590	jne 0x6cb726	not	252	step	
@@ -62,110 +62,110 @@ addr	fn	ins	dir	step	conclusion	why
 006cb773	006cb590	jne 0x6cb7fe	taken	118	step	
 006cb773	006cb590	jne 0x6cb7fe	not	50	step	
 006cb781	006cb590	jb 0x6cb799	taken	218	step	
-006cb781	006cb590	jb 0x6cb799	not	0	open	no case yet
+006cb781	006cb590	jb 0x6cb799	not	0	case	b6cb590-jan10
 006cb783	006cb590	ja 0x6cb7fe	taken	0	open	no case yet
-006cb783	006cb590	ja 0x6cb7fe	not	0	open	no case yet
-006cb792	006cb590	setl al	taken	0	open	no case yet
-006cb792	006cb590	setl al	not	0	open	no case yet
-006cb797	006cb590	je 0x6cb7fe	taken	0	open	no case yet
-006cb797	006cb590	je 0x6cb7fe	not	0	open	no case yet
+006cb783	006cb590	ja 0x6cb7fe	not	0	case	b6cb590-jan10
+006cb792	006cb590	setl al	taken	0	case	b6cb590-jan10
+006cb792	006cb590	setl al	not	0	case	b6cb590-jan10
+006cb797	006cb590	je 0x6cb7fe	taken	0	case	b6cb590-jan10
+006cb797	006cb590	je 0x6cb7fe	not	0	case	b6cb590-jan10
 006cb79f	006cb590	je 0x6cb7ee	taken	218	step	
-006cb79f	006cb590	je 0x6cb7ee	not	0	open	no case yet
-006cb7bd	006cb590	je 0x6cb7ee	taken	0	open	no case yet
-006cb7bd	006cb590	je 0x6cb7ee	not	0	open	no case yet
-006cb7cd	006cb590	js 0x6cb7ee	taken	0	open	no case yet
-006cb7cd	006cb590	js 0x6cb7ee	not	0	open	no case yet
-006cb7e3	006cb590	jne 0x6cb85f	taken	0	open	no case yet
-006cb7e3	006cb590	jne 0x6cb85f	not	0	open	no case yet
-006cb7ec	006cb590	jle 0x6cb7d0	taken	0	open	no case yet
-006cb7ec	006cb590	jle 0x6cb7d0	not	0	open	no case yet
+006cb79f	006cb590	je 0x6cb7ee	not	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7bd	006cb590	je 0x6cb7ee	taken	0	unreachable	unreachable: the byte at [esp+0xe] is nonzero only after 004a30b0 returned an entry of this list (006cb645 not taken), which reads the list's buffer (+0x50); nothing in 006cb590 sets a buffer back to 0 (slot 3 writes in place, slot 4 grows it)
+006cb7bd	006cb590	je 0x6cb7ee	not	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7cd	006cb590	js 0x6cb7ee	taken	0	unreachable	unreachable: [esp+0xe] > 0 means an entry of the list was found, so its count (+0x54) is at least 1, and nothing in 006cb590 lowers it (slot 3 writes in place, slot 4 appends)
+006cb7cd	006cb590	js 0x6cb7ee	not	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7e3	006cb590	jne 0x6cb85f	taken	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7e3	006cb590	jne 0x6cb85f	not	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7ec	006cb590	jle 0x6cb7d0	taken	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb7ec	006cb590	jle 0x6cb7d0	not	0	unreachable	unreachable: the scan runs only while [esp+0xe] > 0, the number of places emptied (slot 3 with 0, 006cb64b) and not yet reused; an emptied place is a 0 element below the count, which the functor (006179c0: element == [esp+0x1c] = 0) accepts, so the scan stops at it before the end
 006cb80e	006cb590	jl 0x6cb6c8	taken	252	step	
 006cb80e	006cb590	jl 0x6cb6c8	not	252	step	
 006cb826	006cb590	jl 0x6cb6a0	taken	255	step	
 006cb826	006cb590	jl 0x6cb6a0	not	144	step	
 006cb839	006cb590	jle 0x6cb9d1	taken	144	step	
-006cb839	006cb590	jle 0x6cb9d1	not	0	open	no case yet
-006cb863	006cb590	je 0x6cb7ee	taken	0	open	no case yet
-006cb863	006cb590	je 0x6cb7ee	not	0	open	no case yet
-006cb884	006cb590	jne 0x6cb8b2	taken	0	open	no case yet
-006cb884	006cb590	jne 0x6cb8b2	not	0	open	no case yet
+006cb839	006cb590	jle 0x6cb9d1	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb863	006cb590	je 0x6cb7ee	taken	0	unreachable	unreachable: bx is the index ebx, at most count - 1 <= 0x7ffe (the i16 count at +0x54), never 0xffff
+006cb863	006cb590	je 0x6cb7ee	not	0	case	b6cb590-again10 b6cb590-far b6cb590-jan10
+006cb884	006cb590	jne 0x6cb8b2	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb884	006cb590	jne 0x6cb8b2	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
 006cb892	006cb590	je 0x6cb8a6	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
-006cb892	006cb590	je 0x6cb8a6	not	0	open	no case yet
-006cb8ac	006cb590	je 0x6cbaa1	taken	0	open	no case yet
-006cb8ac	006cb590	je 0x6cbaa1	not	0	open	no case yet
-006cb8b5	006cb590	jne 0x6cb8c9	taken	0	open	no case yet
-006cb8b5	006cb590	jne 0x6cb8c9	not	0	open	no case yet
-006cb8f8	006cb590	jb 0x6cb9a2	taken	0	open	no case yet
-006cb8f8	006cb590	jb 0x6cb9a2	not	0	open	no case yet
-006cb8fe	006cb590	ja 0x6cb914	taken	0	open	no case yet
-006cb8fe	006cb590	ja 0x6cb914	not	0	open	no case yet
-006cb909	006cb590	setl cl	taken	0	open	no case yet
-006cb909	006cb590	setl cl	not	0	open	no case yet
-006cb90e	006cb590	jne 0x6cb9a2	taken	0	open	no case yet
-006cb90e	006cb590	jne 0x6cb9a2	not	0	open	no case yet
-006cb91c	006cb590	jb 0x6cb934	taken	0	open	no case yet
-006cb91c	006cb590	jb 0x6cb934	not	0	open	no case yet
-006cb91e	006cb590	ja 0x6cb9a2	taken	0	open	no case yet
-006cb91e	006cb590	ja 0x6cb9a2	not	0	open	no case yet
-006cb92d	006cb590	setl al	taken	0	open	no case yet
-006cb92d	006cb590	setl al	not	0	open	no case yet
-006cb932	006cb590	je 0x6cb9a2	taken	0	open	no case yet
-006cb932	006cb590	je 0x6cb9a2	not	0	open	no case yet
-006cb93a	006cb590	je 0x6cb992	taken	0	open	no case yet
-006cb93a	006cb590	je 0x6cb992	not	0	open	no case yet
-006cb958	006cb590	je 0x6cb992	taken	0	open	no case yet
-006cb958	006cb590	je 0x6cb992	not	0	open	no case yet
-006cb968	006cb590	js 0x6cb992	taken	0	open	no case yet
-006cb968	006cb590	js 0x6cb992	not	0	open	no case yet
-006cb983	006cb590	jne 0x6cba5d	taken	0	open	no case yet
-006cb983	006cb590	jne 0x6cba5d	not	0	open	no case yet
-006cb990	006cb590	jle 0x6cb970	taken	0	open	no case yet
-006cb990	006cb590	jle 0x6cb970	not	0	open	no case yet
-006cb9af	006cb590	jl 0x6cb87e	taken	0	open	no case yet
-006cb9af	006cb590	jl 0x6cb87e	not	0	open	no case yet
-006cb9c7	006cb590	jl 0x6cb840	taken	0	open	no case yet
-006cb9c7	006cb590	jl 0x6cb840	not	0	open	no case yet
+006cb892	006cb590	je 0x6cb8a6	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8ac	006cb590	je 0x6cbaa1	taken	0	unreachable	unreachable: as 006cb6fa, for the new at 006cb888 (006cb892)
+006cb8ac	006cb590	je 0x6cbaa1	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8b5	006cb590	jne 0x6cb8c9	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8b5	006cb590	jne 0x6cb8c9	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8f8	006cb590	jb 0x6cb9a2	taken	0	case	b6cb590-x28 b6cb590-x28again
+006cb8f8	006cb590	jb 0x6cb9a2	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8fe	006cb590	ja 0x6cb914	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb8fe	006cb590	ja 0x6cb914	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb909	006cb590	setl cl	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb909	006cb590	setl cl	not	0	case	b6cb590-x28 b6cb590-x28again
+006cb90e	006cb590	jne 0x6cb9a2	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb90e	006cb590	jne 0x6cb9a2	not	0	case	b6cb590-x28 b6cb590-x28again
+006cb91c	006cb590	jb 0x6cb934	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb91c	006cb590	jb 0x6cb934	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb91e	006cb590	ja 0x6cb9a2	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb91e	006cb590	ja 0x6cb9a2	not	0	case	b6cb590-jan28
+006cb92d	006cb590	setl al	taken	0	case	b6cb590-jan28
+006cb92d	006cb590	setl al	not	0	case	b6cb590-jan28
+006cb932	006cb590	je 0x6cb9a2	taken	0	case	b6cb590-jan28
+006cb932	006cb590	je 0x6cb9a2	not	0	case	b6cb590-jan28
+006cb93a	006cb590	je 0x6cb992	taken	0	case	b6cb590-jan28 b6cb590-x28
+006cb93a	006cb590	je 0x6cb992	not	0	case	b6cb590-jan28 b6cb590-x28again
+006cb958	006cb590	je 0x6cb992	taken	0	unreachable	unreachable: as 006cb7bd
+006cb958	006cb590	je 0x6cb992	not	0	case	b6cb590-jan28 b6cb590-x28again
+006cb968	006cb590	js 0x6cb992	taken	0	unreachable	unreachable: as 006cb7cd
+006cb968	006cb590	js 0x6cb992	not	0	case	b6cb590-jan28 b6cb590-x28again
+006cb983	006cb590	jne 0x6cba5d	taken	0	case	b6cb590-jan28 b6cb590-x28again
+006cb983	006cb590	jne 0x6cba5d	not	0	case	b6cb590-jan28 b6cb590-x28again
+006cb990	006cb590	jle 0x6cb970	taken	0	case	b6cb590-jan28 b6cb590-x28again
+006cb990	006cb590	jle 0x6cb970	not	0	unreachable	unreachable: as 006cb7ec, for the second scan
+006cb9af	006cb590	jl 0x6cb87e	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb9af	006cb590	jl 0x6cb87e	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb9c7	006cb590	jl 0x6cb840	taken	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
+006cb9c7	006cb590	jl 0x6cb840	not	0	case	b6cb590-jan28 b6cb590-x28 b6cb590-x28again
 006cb9e5	006cb590	jl 0x6cb682	taken	96	step	
 006cb9e5	006cb590	jl 0x6cb682	not	48	step	
 006cb9ed	006cb590	je 0x6cb9fe	taken	48	step	
-006cb9ed	006cb590	je 0x6cb9fe	not	0	open	no case yet
+006cb9ed	006cb590	je 0x6cb9fe	not	0	case	b6cb590-jan10 b6cb590-jan28
 006cba0a	006cb590	je 0x6cba2a	taken	6	step	
 006cba0a	006cb590	je 0x6cba2a	not	42	step	
-006cba14	006cb590	jl 0x6cba2a	taken	0	open	no case yet
+006cba14	006cb590	jl 0x6cba2a	taken	0	case	b6cb590-one
 006cba14	006cb590	jl 0x6cba2a	not	42	step	
 006cba35	006cb590	jl 0x6cbaa1	taken	6	step	
 006cba35	006cb590	jl 0x6cbaa1	not	42	step	
 006cba41	006cb590	jne 0x6cba83	taken	42	step	
-006cba41	006cb590	jne 0x6cba83	not	0	open	no case yet
-006cba47	006cb590	jge 0x6cba37	taken	0	open	no case yet
-006cba47	006cb590	jge 0x6cba37	not	0	open	no case yet
-006cba61	006cb590	je 0x6cb992	taken	0	open	no case yet
-006cba61	006cb590	je 0x6cb992	not	0	open	no case yet
+006cba41	006cb590	jne 0x6cba83	not	0	case	b6cb590-again9 b6cb590-allgone b6cb590-x28again
+006cba47	006cb590	jge 0x6cba37	taken	0	case	b6cb590-again9 b6cb590-allgone b6cb590-x28again
+006cba47	006cb590	jge 0x6cba37	not	0	case	b6cb590-allgone
+006cba61	006cb590	je 0x6cb992	taken	0	unreachable	unreachable: as 006cb863, for the index of the second loop (006cb963)
+006cba61	006cb590	je 0x6cb992	not	0	case	b6cb590-jan28 b6cb590-x28again
 006cba92	006cb590	jge 0x6cbaa1	taken	42	step	
-006cba92	006cb590	jge 0x6cbaa1	not	0	open	no case yet
+006cba92	006cb590	jge 0x6cbaa1	not	0	case	b6cb590-again9 b6cb590-x28again
 0072f52f	0072f520	jge 0x72f548	taken	2	step	
-0072f52f	0072f520	jge 0x72f548	not	0	open	no case yet
-0072f56c	0072f520	je 0x72f578	taken	0	open	no case yet
+0072f52f	0072f520	jge 0x72f548	not	0	case	b7a1dc0-sized
+0072f56c	0072f520	je 0x72f578	taken	0	unreachable	unreachable: reached only when the index bp >= the count (0072f52f taken), so esi = bp + 1 > edi = the count and the sub at 0072f565 is never 0
 0072f56c	0072f520	je 0x72f578	not	2	step	
-00730706	007306d0	jle 0x7307fb	taken	0	open	no case yet
+00730706	007306d0	jle 0x7307fb	taken	0	case	b7306d0-empty
 00730706	007306d0	jle 0x7307fb	not	1	step	
-00730715	007306d0	jge 0x730723	taken	0	open	no case yet
+00730715	007306d0	jge 0x730723	taken	0	unreachable	unreachable: edi < the count by the loop tests at 00730706 / 007307ef on the same container (+0x28), and the loop body (0097a3d0, 0097cd70, 0097acb0: text only) does not change it
 00730715	007306d0	jge 0x730723	not	8	step	
 00730736	007306d0	je 0x730813	taken	1	step	
 00730736	007306d0	je 0x730813	not	7	step	
 00730767	007306d0	jne 0x73079d	taken	7	step	
-00730767	007306d0	jne 0x73079d	not	0	open	no case yet
-0073079b	007306d0	je 0x7307a2	taken	0	open	no case yet
-0073079b	007306d0	je 0x7307a2	not	0	open	no case yet
+00730767	007306d0	jne 0x73079d	not	0	case	b7306d0-t1 b7306d0-t1t2
+0073079b	007306d0	je 0x7307a2	taken	0	case	b7306d0-t1t2
+0073079b	007306d0	je 0x7307a2	not	0	case	b7306d0-t1
 007307ad	007306d0	je 0x7307bf	taken	7	step	
-007307ad	007306d0	je 0x7307bf	not	0	open	no case yet
-007307ca	007306d0	je 0x7307d8	taken	0	open	no case yet
+007307ad	007306d0	je 0x7307bf	not	0	case	b7306d0-t1 b7306d0-t1t2
+007307ca	007306d0	je 0x7307d8	taken	0	unreachable	unreachable: bit 0 of bl is set at 0073074f on every path that reaches 007307bf (the only way past 00730736 not taken), and only cleared after this test (007307d0)
 007307ca	007306d0	je 0x7307d8	not	7	step	
-007307de	007306d0	jne 0x730837	taken	0	open	no case yet
+007307de	007306d0	jne 0x730837	taken	0	case	b7306d0-t1t2
 007307de	007306d0	jne 0x730837	not	7	step	
 007307ef	007306d0	jl 0x730710	taken	7	step	
 007307ef	007306d0	jl 0x730710	not	0	open	no case yet
-007307fe	007306d0	sete al	taken	0	open	no case yet
+007307fe	007306d0	sete al	taken	0	case	b7306d0-empty
 007307fe	007306d0	sete al	not	0	open	no case yet
 00732247	00732240	jl 0x73226f	taken	0	case	b732240-m2
 00732247	00732240	jl 0x73226f	not	5584	step	
@@ -173,21 +173,21 @@ addr	fn	ins	dir	step	conclusion	why
 00732249	00732240	je 0x73226f	not	5584	step	
 00732251	00732240	jge 0x73225f	taken	5584	step	
 00732251	00732240	jge 0x73225f	not	0	open	no case yet
-00732264	00732240	jge 0x73226f	taken	0	case	b732240-big
+00732264	00732240	jge 0x73226f	taken	0	case	b732240-big b732240-end
 00732264	00732240	jge 0x73226f	not	5584	step	
 007412cf	007412c0	je 0x741317	taken	1	step	
-007412cf	007412c0	je 0x741317	not	0	open	no case yet
-007412e4	007412c0	je 0x7412ef	taken	0	open	no case yet
-007412e4	007412c0	je 0x7412ef	not	0	open	no case yet
-007412fe	007412c0	je 0x741309	taken	0	open	no case yet
-007412fe	007412c0	je 0x741309	not	0	open	no case yet
+007412cf	007412c0	je 0x741317	not	0	case	b7412c0-old b7412c0-oldempty
+007412e4	007412c0	je 0x7412ef	taken	0	case	b7412c0-oldempty
+007412e4	007412c0	je 0x7412ef	not	0	case	b7412c0-old
+007412fe	007412c0	je 0x741309	taken	0	case	b7412c0-oldempty
+007412fe	007412c0	je 0x741309	not	0	case	b7412c0-old
 00741329	007412c0	je 0x741348	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 00741329	007412c0	je 0x741348	not	1	step	
-00741355	007412c0	je 0x74135e	taken	0	open	no case yet
+00741355	007412c0	je 0x74135e	taken	0	unreachable	unreachable: eax is 0 here only through 00741348, after operator new (0074131f, size 0x1c) gave 0 (00741329 taken), which new0 excludes
 00741355	007412c0	je 0x74135e	not	1	step	
 0074d2f8	0074d2f0	jne 0x74d300	taken	98	step	
 0074d2f8	0074d2f0	jne 0x74d300	not	1635	step	
-007a1e48	007a1dc0	jle 0x7a1ec5	taken	0	open	no case yet
+007a1e48	007a1dc0	jle 0x7a1ec5	taken	0	case	b7a1dc0-none
 007a1e48	007a1dc0	jle 0x7a1ec5	not	1	step	
 007a1e62	007a1dc0	je 0x7a1ea2	taken	1161	step	
 007a1e62	007a1dc0	je 0x7a1ea2	not	1631	step	
@@ -195,7 +195,7 @@ addr	fn	ins	dir	step	conclusion	why
 007a1e6d	007a1dc0	je 0x7a1ea2	not	1629	step	
 007a1e7c	007a1dc0	jne 0x7a1e8c	taken	1527	step	
 007a1e7c	007a1dc0	jne 0x7a1e8c	not	102	step	
-007a1e9c	007a1dc0	je 0x7a1ea2	taken	0	open	no case yet
+007a1e9c	007a1dc0	je 0x7a1ea2	taken	0	case	b7a1dc0-big b7a1dc0-neg
 007a1e9c	007a1dc0	je 0x7a1ea2	not	1629	step	
 007a1ea7	007a1dc0	je 0x7a1ebc	taken	2641	step	
 007a1ea7	007a1dc0	je 0x7a1ebc	not	151	step	
@@ -209,9 +209,9 @@ addr	fn	ins	dir	step	conclusion	why
 007a1efb	007a1ee0	jne 0x7a1f00	not	98	step	
 007a1f09	007a1ee0	je 0x7a1f21	taken	5	step	
 007a1f09	007a1ee0	je 0x7a1f21	not	262	step	
-007a1f19	007a1ee0	je 0x7a1f67	taken	0	case	b7a1ee0-nocomp
+007a1f19	007a1ee0	je 0x7a1f67	taken	0	case	b7a1ee0-nocomp b863b40-ids
 007a1f19	007a1ee0	je 0x7a1f67	not	262	step	
-007a1f33	007a1ee0	je 0x7a1f67	taken	0	open	no case yet
+007a1f33	007a1ee0	je 0x7a1f67	taken	0	case	b7a1ee0-nonat
 007a1f33	007a1ee0	je 0x7a1f67	not	5	step	
 007a1f4f	007a1ee0	jge 0x7a1f54	taken	11	step	
 007a1f4f	007a1ee0	jge 0x7a1f54	not	256	step	
@@ -233,9 +233,9 @@ addr	fn	ins	dir	step	conclusion	why
 007a685a	007a67b0	jne 0x7a6863	not	1	step	
 007a6865	007a67b0	jne 0x7a686e	taken	1	step	
 007a6865	007a67b0	jne 0x7a686e	not	1	step	
-007a6870	007a67b0	jne 0x7a687f	taken	0	open	no case yet
+007a6870	007a67b0	jne 0x7a687f	taken	0	case	b7a67b0-type3
 007a6870	007a67b0	jne 0x7a687f	not	1	step	
-007a688d	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nomodule bstep-notable
+007a688d	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nomodule b7a67b0-type3 bstep-notable
 007a688d	007a67b0	je 0x7a68bd	not	51	step	
 007a68a6	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nofunc
 007a68a6	007a67b0	je 0x7a68bd	not	51	step	
@@ -258,26 +258,26 @@ addr	fn	ins	dir	step	conclusion	why
 007a7140	007a7110	jne 0x7a7136	taken	25	step	
 007a7140	007a7110	jne 0x7a7136	not	22	step	
 007a76a7	007a7680	jne 0x7a76cb	taken	9	step	
-007a76a7	007a7680	jne 0x7a76cb	not	0	open	no case yet
-007a76b2	007a7680	je 0x7a76cb	taken	0	open	no case yet
+007a76a7	007a7680	jne 0x7a76cb	not	0	case	b7a7680-zero5
+007a76b2	007a7680	je 0x7a76cb	taken	0	case	b7a7680-zero5
 007a76b2	007a7680	je 0x7a76cb	not	0	unreachable	unreachable: realloc (007a769e) of a nonzero size does not return 0 here (the stand-in does not fail); on a PC 00973fe0 runs and realloc is retried until it succeeds, where the port throws
 007a76c9	007a7680	je 0x7a76b0	taken	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
 007a76c9	007a7680	je 0x7a76b0	not	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a76b2)
 007a76d8	007a7680	je 0x7a76fd	taken	9	step	
-007a76d8	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear b7a7680-same
+007a76d8	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear b7a7680-same d7a7680
 007a76e0	007a7680	je 0x7a76fd	taken	0	case	b7a7680-same
-007a76e0	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear
+007a76e0	007a7680	je 0x7a76fd	not	0	case	b7a7680-clear d7a7680
 007a7c08	007a7be0	jne 0x7a7c2b	taken	96	step	
-007a7c08	007a7be0	jne 0x7a7c2b	not	0	open	no case yet
-007a7c12	007a7be0	je 0x7a7c2b	taken	0	open	no case yet
+007a7c08	007a7be0	jne 0x7a7c2b	not	0	case	b7a7be0-zero2
+007a7c12	007a7be0	je 0x7a7c2b	taken	0	case	b7a7be0-zero2
 007a7c12	007a7be0	je 0x7a7c2b	not	0	unreachable	unreachable: as 007a76b2, for the 12-byte array (007a7be0)
 007a7c29	007a7be0	je 0x7a7c10	taken	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
 007a7c29	007a7be0	je 0x7a7c10	not	0	unreachable	unreachable: the retry of a failed nonzero realloc (see 007a7c12)
 007a7c38	007a7be0	je 0x7a7c5e	taken	96	step	
-007a7c38	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear b7a7be0-same
+007a7c38	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear b7a7be0-same d7a7be0
 007a7c40	007a7be0	je 0x7a7c5e	taken	0	case	b7a7be0-same
-007a7c40	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear
-007aa0bf	007aa020	je 0x7aa0d2	taken	0	open	no case yet
+007a7c40	007a7be0	je 0x7a7c5e	not	0	case	b7a7be0-clear d7a7be0
+007aa0bf	007aa020	je 0x7aa0d2	taken	0	unreachable	unreachable: the flags compare at 007aa098 tests the byte at +0x3c (edi + 8, edi = +0x34) against cl = 1, and 007aa06c has just stored bl = 0 there
 007aa0bf	007aa020	je 0x7aa0d2	not	51	step	
 007aa0de	007aa020	je 0x7aa119	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 007aa0de	007aa020	je 0x7aa119	not	51	step	
@@ -305,19 +305,19 @@ addr	fn	ins	dir	step	conclusion	why
 007b01f8	007aff50	jl 0x7b01d7	not	1	step	
 007b020a	007aff50	jle 0x7b0304	taken	0	open	no case yet
 007b020a	007aff50	jle 0x7b0304	not	1	step	
-007b0212	007aff50	jge 0x7b021e	taken	0	open	no case yet
+007b0212	007aff50	jge 0x7b021e	taken	0	unreachable	unreachable: the compare at 007b0210 runs once, before the loop (the back edge 007b02fe goes to 007b0214), with ebp = 0 (007aff83, only changed at 007b02fb) and the count > 0 (007b020a not taken)
 007b0212	007aff50	jge 0x7b021e	not	1	step	
-007b0226	007aff50	je 0x7b0236	taken	0	open	no case yet
+007b0226	007aff50	je 0x7b0236	taken	0	case	bstep-noflag
 007b0226	007aff50	je 0x7b0236	not	230	step	
 007b0230	007aff50	je 0x7b02f2	taken	188	step	
 007b0230	007aff50	je 0x7b02f2	not	42	step	
-007b0245	007aff50	je 0x7b02f2	taken	0	case	bstep-notable
+007b0245	007aff50	je 0x7b02f2	taken	0	case	bstep-noflag bstep-notable
 007b0245	007aff50	je 0x7b02f2	not	42	step	
 007b0260	007aff50	je 0x7b0277	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 007b0260	007aff50	je 0x7b0277	not	42	step	
 007b0287	007aff50	jne 0x7b029f	taken	42	step	
 007b0287	007aff50	jne 0x7b029f	not	0	open	no case yet
-007b028b	007aff50	je 0x7b02f2	taken	0	open	no case yet
+007b028b	007aff50	je 0x7b02f2	taken	0	unreachable	unreachable: edi is 0 only through 007b0277, when operator new (007b024d, size 0x5c) gave 0, which new0 excludes
 007b028b	007aff50	je 0x7b02f2	not	0	open	no case yet
 007b02db	007aff50	jne 0x7b02e1	taken	42	step	
 007b02db	007aff50	jne 0x7b02e1	not	0	open	no case yet
@@ -338,7 +338,7 @@ addr	fn	ins	dir	step	conclusion	why
 007cef36	007cee40	je 0x7cef52	taken	180	step	
 007cef36	007cee40	je 0x7cef52	not	0	open	no case yet
 007fce09	007fce00	je 0x7fce1b	taken	22	step	
-007fce09	007fce00	je 0x7fce1b	not	0	open	no case yet
+007fce09	007fce00	je 0x7fce1b	not	0	case	b7fce00-one
 007fe74d	007fe740	je 0x7fe75a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 007fe74d	007fe740	je 0x7fe75a	not	1	step	
 0080467c	00804670	je 0x804685	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
@@ -362,7 +362,7 @@ addr	fn	ins	dir	step	conclusion	why
 00808903	008088a0	je 0x808943	taken	48	step	
 00808903	008088a0	je 0x808943	not	44	step	
 00808910	008088a0	jl 0x8088f0	taken	44	step	
-00808910	008088a0	jl 0x8088f0	not	0	open	no case yet
+00808910	008088a0	jl 0x8088f0	not	0	case	b8088a0-nokind5
 0080894e	008088a0	je 0x808979	taken	0	case	b8088a0-cached
 0080894e	008088a0	je 0x808979	not	48	step	
 00808a1e	008089d0	jle 0x808a49	taken	0	case	b8089d0-noperiod
@@ -370,10 +370,10 @@ addr	fn	ins	dir	step	conclusion	why
 00808a36	008089d0	je 0x808a7a	taken	48	step	
 00808a36	008089d0	je 0x808a7a	not	44	step	
 00808a47	008089d0	jl 0x808a23	taken	44	step	
-00808a47	008089d0	jl 0x808a23	not	0	open	no case yet
+00808a47	008089d0	jl 0x808a23	not	0	case	b8089d0-nokind5
 00808a81	008089d0	jge 0x808a9a	taken	11	step	
 00808a81	008089d0	jge 0x808a9a	not	37	step	
-00808a8a	008089d0	je 0x808ad1	taken	0	open	no case yet
+00808a8a	008089d0	je 0x808ad1	taken	0	case	b8089d0-cached1
 00808a8a	008089d0	je 0x808ad1	not	37	step	
 00808aa5	008089d0	je 0x808ad1	taken	11	step	
 00808aa5	008089d0	je 0x808ad1	not	0	open	no case yet
@@ -385,9 +385,9 @@ addr	fn	ins	dir	step	conclusion	why
 00808c12	00808c00	je 0x808c41	not	41	step	
 00808c95	00808c50	je 0x808d2c	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 00808c95	00808c50	je 0x808d2c	not	133	step	
-00809914	008098e0	je 0x809934	taken	0	open	no case yet
+00809914	008098e0	je 0x809934	taken	0	unreachable	unreachable: 00808c50 returns the result of operator new (009740c0, size 0x10), never 0 (new0)
 00809914	008098e0	je 0x809934	not	84	step	
-00809974	00809940	je 0x809983	taken	0	open	no case yet
+00809974	00809940	je 0x809983	taken	0	unreachable	unreachable: as 00809914
 00809974	00809940	je 0x809983	not	49	step	
 008209b5	008209a0	je 0x8209fb	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 008209b5	008209a0	je 0x8209fb	not	34	step	
@@ -509,18 +509,18 @@ addr	fn	ins	dir	step	conclusion	why
 008636ce	008636c0	je 0x8636db	not	1	step	
 0086373a	008636c0	jae 0x863752	taken	1	step	
 0086373a	008636c0	jae 0x863752	not	0	case	g8636c0-7
-00863b94	00863b40	jle 0x863bf5	taken	0	open	no case yet
+00863b94	00863b40	jle 0x863bf5	taken	0	case	b863b40-none
 00863b94	00863b40	jle 0x863bf5	not	1	step	
-00863baf	00863b40	je 0x863be5	taken	0	open	no case yet
+00863baf	00863b40	je 0x863be5	taken	0	case	b863b40-past
 00863baf	00863b40	je 0x863be5	not	2792	step	
 00863bb6	00863b40	je 0x863be5	taken	1161	step	
 00863bb6	00863b40	je 0x863be5	not	1631	step	
-00863bc2	00863b40	je 0x863be2	taken	0	open	no case yet
+00863bc2	00863b40	je 0x863be2	taken	0	case	b863b40-ids
 00863bc2	00863b40	je 0x863be2	not	1631	step	
-00863bd1	00863b40	je 0x863be2	taken	0	open	no case yet
+00863bd1	00863b40	je 0x863be2	taken	0	case	b863b40-ids
 00863bd1	00863b40	je 0x863be2	not	1631	step	
 00863be0	00863b40	jne 0x863be5	taken	1631	step	
-00863be0	00863b40	jne 0x863be5	not	0	open	no case yet
+00863be0	00863b40	jne 0x863be5	not	0	case	b863b40-ids
 00863bf2	00863b40	jl 0x863ba0	taken	2791	step	
 00863bf2	00863b40	jl 0x863ba0	not	1	step	
 0086474c	00864740	je 0x864755	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
@@ -621,7 +621,7 @@ addr	fn	ins	dir	step	conclusion	why
 0089ccdd	0089ccd0	je 0x89ccea	not	1	step	
 0089d32d	0089d320	je 0x89d33a	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 0089d32d	0089d320	je 0x89d33a	not	2	step	
-008b7ee2	008b7ea0	je 0x8b7ef0	taken	0	open	no case yet
+008b7ee2	008b7ea0	je 0x8b7ef0	taken	0	case	b8b7ea0-none
 008b7ee2	008b7ea0	je 0x8b7ef0	not	2	step	
 00975ef4	00975ee0	jne 0x975f2c	taken	122	step	
 00975ef4	00975ee0	jne 0x975f2c	not	0	case	b975ee0-guard
@@ -634,15 +634,15 @@ addr	fn	ins	dir	step	conclusion	why
 00975f50	00975ee0	je 0x975fea	taken	72	step	
 00975f50	00975ee0	je 0x975fea	not	0	case	b975ee0-sameday
 00975f59	00975ee0	je 0x976079	taken	0	case	b975ee0-sameday
-00975f59	00975ee0	je 0x976079	not	0	open	no case yet
-00975f77	00975ee0	jae 0x976079	taken	0	open	no case yet
+00975f59	00975ee0	je 0x976079	not	0	unreachable	unreachable: reached only through 00975f50 with the years equal (00975f3b and 00975f3d not taken), and ax, cx are unchanged since, so ax == cx
+00975f77	00975ee0	jae 0x976079	taken	0	unreachable	unreachable: si = ax and ax < cx = [edi+6] here (00975f3b taken; 00975f59 never falls through), and [edi+6] is not written in between; other is not the static date written at 00975f62 (the one caller, 00806a90, passes 00d55744)
 00975f77	00975ee0	jae 0x976079	not	0	case	b975ee0-before
 00975f90	00975ee0	jns 0x975f97	taken	0	case	b975ee0-before
 00975f90	00975ee0	jns 0x975f97	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
 00975f9a	00975ee0	je 0x975fd0	taken	0	case	b975ee0-before
 00975f9a	00975ee0	je 0x975fd0	not	0	case	b975ee0-before
 00975fa3	00975ee0	jns 0x975faa	taken	0	case	b975ee0-before
-00975fa3	00975ee0	jns 0x975faa	not	0	open	no case yet
+00975fa3	00975ee0	jns 0x975faa	not	0	unreachable	unreachable: eax = ecx, zero-extended from 16 bits at 00975f85 (movzx ecx, ax), so the sign bit after `and 0x80000003` is 0
 00975faa	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before
 00975faa	00975ee0	jne 0x975fd0	not	0	case	b975ee0-before
 00975fb8	00975ee0	jne 0x975fc8	taken	0	case	b975ee0-before
@@ -653,7 +653,7 @@ addr	fn	ins	dir	step	conclusion	why
 00975fe3	00975ee0	jb 0x975f80	not	0	case	b975ee0-before
 00975fed	00975ee0	je 0x976079	taken	72	step	
 00975fed	00975ee0	je 0x976079	not	50	step	
-00976008	00975ee0	jbe 0x976079	taken	0	open	no case yet
+00976008	00975ee0	jbe 0x976079	taken	0	unreachable	unreachable: reached from 00975f3d (ax > cx) or from 00975f50 with ax == cx, which 00975fed sends away; so ax > [edi+6] = cx here; other is not the static date written at 00975ff3 (the one caller passes 00d55744)
 00976008	00975ee0	jbe 0x976079	not	50	step	
 00976020	00975ee0	jns 0x976027	taken	50	step	
 00976020	00975ee0	jns 0x976027	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
@@ -694,26 +694,26 @@ addr	fn	ins	dir	step	conclusion	why
 009763db	009762d0	jge 0x9763eb	taken	247	step	
 009763db	009762d0	jge 0x9763eb	not	240	step	
 0097998f	00979980	ja 0x979a2d	taken	169	step	
-0097998f	00979980	ja 0x979a2d	not	0	case	b979980-c5 b979980-d7 b979980-dd
-0097bbc8	0097bba0	je 0x97bbcf	taken	0	open	no case yet
+0097998f	00979980	ja 0x979a2d	not	0	case	b979980-c0 b979980-c5 b979980-d7 b979980-dd
+0097bbc8	0097bba0	je 0x97bbcf	taken	0	unreachable	unreachable: the one caller (007a6825) passes 0097cd70's result, its this (a frame STRING, nonzero); with 0 the code would read address 0 at 0097bbdd
 0097bbc8	0097bba0	je 0x97bbcf	not	6	step	
 0097bc22	0097bba0	je 0x97bc36	taken	6	step	
 0097bc22	0097bba0	je 0x97bc36	not	0	open	no case yet
 0097bc4e	0097bba0	jae 0x97bc61	taken	0	open	no case yet
 0097bc4e	0097bba0	jae 0x97bc61	not	6	step	
 0097bc58	0097bba0	jne 0x97bc61	taken	6	step	
-0097bc58	0097bba0	jne 0x97bc61	not	0	open	no case yet
+0097bc58	0097bba0	jne 0x97bc61	not	0	unreachable	unreachable: the copy into out (0097ac50 -> 0097ab00 at 0097bc02) shares the node and adds one to its count (0097ab48) unless it is 0xffff, so the decrement at 0097bc50 leaves at least 1
 0097bf89	0097bf70	jle 0x97bfbf	taken	51	step	
 0097bf89	0097bf70	jle 0x97bfbf	not	0	case	b97bf70-i0 b97bf70-ilen
 0097bf8d	0097bf70	jge 0x97c01b	taken	0	case	b97bf70-ilen
 0097bf8d	0097bf70	jge 0x97c01b	not	0	case	b97bf70-i0
-0097bf99	0097bf70	ja 0x97bfa4	taken	0	open	no case yet
+0097bf99	0097bf70	ja 0x97bfa4	taken	0	unreachable	unreachable: here 0 <= esi < edi (0097bf89, 0097bf8d) and ecx is the same u16 length as edi (0097bf81, 0097bf93, eax unchanged), so esi > ecx never holds
 0097bf99	0097bf70	ja 0x97bfa4	not	0	case	b97bf70-i0
 0097bfc3	0097bf70	jle 0x97c01b	taken	0	case	b97bf70-empty
 0097bfc3	0097bf70	jle 0x97c01b	not	51	step	
-0097bfcf	0097bf70	ja 0x97bfda	taken	0	open	no case yet
+0097bfcf	0097bf70	ja 0x97bfda	taken	0	unreachable	unreachable: esi < edi, the length read at 0097bf81, and the node at [ebp] keeps that length: 004b1710 is given the node's own length (0097bfea-0097bff3) and its result is stored back (0097c015)
 0097bfcf	0097bf70	ja 0x97bfda	not	169	step	
-0097bff0	0097bf70	jae 0x97c012	taken	0	open	no case yet
+0097bff0	0097bf70	jae 0x97c012	taken	0	unreachable	unreachable: as 0097bfcf (esi < edi = the node's length)
 0097bff0	0097bf70	jae 0x97c012	not	169	step	
 0097c018	0097bf70	jl 0x97bfc6	taken	118	step	
 0097c018	0097bf70	jl 0x97bfc6	not	51	step	
@@ -727,25 +727,25 @@ addr	fn	ins	dir	step	conclusion	why
 009dce09	009dcdc0	jne 0x9dce1c	not	36253	step	
 009dce13	009dcdc0	jl 0x9dcdf0	taken	36204	step	
 009dce13	009dcdc0	jl 0x9dcdf0	not	49	step	
-009dcf86	009dcf40	je 0x9dcf8d	taken	0	open	no case yet
+009dcf86	009dcf40	je 0x9dcf8d	taken	0	unreachable	unreachable: 0097cd70 returns this (the frame STRING at esp+0x18), never 0
 009dcf86	009dcf40	je 0x9dcf8d	not	51	step	
 009dcfaa	009dcf40	je 0x9dcfb5	taken	51	step	
-009dcfaa	009dcf40	je 0x9dcfb5	not	0	open	no case yet
-009dcfc7	009dcf40	jne 0x9dd02a	taken	0	open	no case yet
+009dcfaa	009dcf40	je 0x9dcfb5	not	0	case	b9dcf40-loaded
+009dcfc7	009dcf40	jne 0x9dd02a	taken	0	unreachable	unreachable in the oracle: LoadLibraryA is the oracle's stand-in (gamevm.py _loadlibrary), which gives a handle only for the exe's own name, and the name here always ends in the suffix at 00c4f2f0; the port's stand-in (game-rules-base.js loadLibraryA) is the same
 009dcfc7	009dcf40	jne 0x9dd02a	not	51	step	
 009dcfd3	009dcf40	jle 0x9dd003	taken	0	case	b7a67b0-nomodule b9dcf40-notable bstep-notable
 009dcfd3	009dcf40	jle 0x9dd003	not	51	step	
 009dcff2	009dcf40	jne 0x9dd02a	taken	51	step	
 009dcff2	009dcf40	jne 0x9dd02a	not	1275	step	
 009dd001	009dcf40	jl 0x9dcfd5	taken	1275	step	
-009dd001	009dcf40	jl 0x9dcfd5	not	0	open	no case yet
+009dd001	009dcf40	jl 0x9dcfd5	not	0	case	b7a67b0-type3 b9dcf40-absent
 009dd09d	009dd060	jle 0x9dd0ce	taken	0	case	b9dd060-notable bstep-notable
 009dd09d	009dd060	jle 0x9dd0ce	not	42	step	
 009dd0bd	009dd060	jne 0x9dd11d	taken	42	step	
 009dd0bd	009dd060	jne 0x9dd11d	not	1235	step	
 009dd0cc	009dd060	jl 0x9dd0a0	taken	1235	step	
-009dd0cc	009dd060	jl 0x9dd0a0	not	0	open	no case yet
-009dd0e3	009dd060	je 0x9dd0ea	taken	0	open	no case yet
-009dd0e3	009dd060	je 0x9dd0ea	not	0	case	b9dd060-notable bstep-notable
-009dd114	009dd060	je 0x9dd143	taken	0	case	b9dd060-notable bstep-notable
-009dd114	009dd060	je 0x9dd143	not	0	open	no case yet
+009dd0cc	009dd060	jl 0x9dd0a0	not	0	case	b9dd060-absent bstep-noflag
+009dd0e3	009dd060	je 0x9dd0ea	taken	0	unreachable	unreachable: as 009dcf86
+009dd0e3	009dd060	je 0x9dd0ea	not	0	case	b9dd060-absent b9dd060-notable bstep-noflag bstep-notable
+009dd114	009dd060	je 0x9dd143	taken	0	case	b9dd060-absent b9dd060-notable bstep-noflag bstep-notable
+009dd114	009dd060	je 0x9dd143	not	0	unreachable	unreachable in the oracle: as 009dcfc7
