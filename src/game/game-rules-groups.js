@@ -1695,6 +1695,211 @@
     return eax;
   });
 
+  // W1-Z1 (reached on one other save only, by the 5th group setup): a
+  // nation's setup 00891240 (cdecl: group, level byte), by hand: the
+  // 009824d0 call on the u8 at 00d0d30c (its answer unused), then eight
+  // competitions (pool slot 0071d440, constructor, the group's vf +4; a
+  // null slot adds 0); 00890cf0 when the level (i8) is above 1 from
+  // version 5 (u16 at 00d24740), above 3 before; 00890ee0 when it is above
+  // 3. Its constructors below are drafts of w1j2_xlate.py.
+  def(0x00891240, 2, null, (R, _c, g, level) => {
+    const m = R.m, E = R.sp;
+    g = u32(g);
+    at(R, E - 8, 0x009824d0, 0, m.u8(0x00d0d30c));
+    // the first slot is made before ebx and esi are pushed: the pool
+    // entered at E - 0xc (009824d0's argument still pushed), the
+    // constructor at E - 4; the others at S - 8 and S - 4
+    const S = E - 8;
+    const add = (spPool, spCtor, size, ctor) => {
+      const p = u32(at(R, spPool, 0x0071d440, 0, size));
+      return p ? u32(at(R, spCtor, ctor, p)) : 0;
+    };
+    let c = add(E - 0xc, E - 4, 0x11c, 0x00890f20);
+    vat(R, S - 8, g, 4, c);
+    for (const [size, ctor] of [[0x11c, 0x00890aa0], [0x11c, 0x00890f90], [0x11c, 0x00891070], [0x11c, 0x008908c0],
+      [0x11c, 0x00890920], [0x120, 0x00890b30], [0x11c, 0x00890880]]) {
+      c = add(S - 8, S - 4, size, ctor);
+      vat(R, S - 8, g, 4, c);
+    }
+    const bl = i8(level & 0xff);
+    if (m.u16(0x00d24740) >= 5 ? bl > 1 : bl > 3) vat(R, S - 8, g, 4, add(S - 8, S - 4, 0x11c, 0x00890cf0));
+    if (bl > 3) vat(R, S - 8, g, 4, add(S - 8, S - 4, 0x11c, 0x00890ee0));
+  });
+  def(0x00890f20, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0xb, 0, 0);
+    m.w32(esi + 0, 0xc3e264);
+    m.w32(esi + 0xc, 0xc3e254);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6c, 0);
+    m.w8(esi + 0x6d, 4);
+    m.w8(esi + 0x6e, 1);
+    m.w8(esi + 0x69, 0);
+    eax = esi;
+    return eax;
+  });
+  def(0x00890aa0, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0xc, 1, 1);
+    eax = (eax & ~0xff) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x69, (eax & 0xff));
+    m.w32(esi + 0, 0xc3dcc4);
+    m.w32(esi + 0xc, 0xc3dcb4);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6d, 5);
+    m.w8(esi + 0x6e, 1);
+    eax = esi;
+    return eax;
+  });
+  def(0x00890f90, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0xd, 1, 2);
+    eax = (eax & ~0xff) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x69, (eax & 0xff));
+    m.w32(esi + 0, 0xc3e3cc);
+    m.w32(esi + 0xc, 0xc3e3bc);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6d, 5);
+    m.w8(esi + 0x6e, 1);
+    eax = esi;
+    return eax;
+  });
+  def(0x00891070, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0xe, 1, 3);
+    eax = (eax & ~0xff) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x69, (eax & 0xff));
+    m.w32(esi + 0, 0xc3e534);
+    m.w32(esi + 0xc, 0xc3e524);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6d, 5);
+    m.w8(esi + 0x6e, 1);
+    eax = esi;
+    return eax;
+  });
+  def(0x008908c0, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0x1aa91, 1, 4);
+    eax = (eax & ~0xff) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x69, (eax & 0xff));
+    m.w32(esi + 0, 0xc3d9f4);
+    m.w32(esi + 0xc, 0xc3d9e4);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6d, 5);
+    m.w8(esi + 0x6e, 1);
+    eax = esi;
+    return eax;
+  });
+  def(0x00890920, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0x13dbb2, 2, 0xffffffff);
+    m.w32(esi + 0, 0xc3db5c);
+    m.w32(esi + 0xc, 0xc3db4c);
+    m.w8(esi + 0x6b, 9);
+    m.w8(esi + 0x6c, 0);
+    m.w8(esi + 0x6d, 4);
+    m.w8(esi + 0x6e, 1);
+    eax = esi;
+    return eax;
+  });
+  def(0x00890b30, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    eax = 0;   // the SEH chain head (not modelled)
+    const p1 = eax;
+    esi = ecx;
+    m.w32(E - 0x18, esi);
+    eax = at(R, E - 0x30, 0x007bb480, ecx, 0x13dbb3, 3, 0xffffffff);
+    ebx = 0;
+    const p6 = ebx;
+    ecx = u32(E - 0x14);
+    m.w32(E - 4, ebx);
+    m.w32(esi + 0, 0xc3de2c);
+    m.w32(esi + 0xc, 0xc3de1c);
+    m.w8(esi + 0x6b, 7);
+    m.w8(esi + 0x6c, (ebx & 0xff));
+    m.w8(esi + 0x6d, 2);
+    m.w8(esi + 0x6e, 1);
+    m.w8(esi + 0x11c, (ebx & 0xff));
+    m.w32(E - 0x14, 0xab53bc);
+    eax = at(R, E - 0x34, 0x009773e0, ecx, 1, 6, 0x7d0, p6);
+    eax = ((eax & ~0xffff) | (m.u16(E - 0x10) & 0xffff)) >>> 0;
+    ecx = m.u32(E - 0xc);
+    m.w16(esi + 0x94, (eax & 0xffff));
+    m.w8(esi + 0x96, (ebx & 0xff));
+    eax = esi;
+    return eax;
+  });
+  def(0x00890880, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0x13dbb4, 5, 0xffffffff);
+    eax = (eax & ~0xff) >>> 0;
+    ecx = ((ecx & ~0xff) | (7 & 0xff)) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x6e, (eax & 0xff));
+    m.w32(esi + 0, 0xc3d88c);
+    m.w32(esi + 0xc, 0xc3d87c);
+    m.w8(esi + 0x6b, (ecx & 0xff));
+    m.w8(esi + 0x6d, (ecx & 0xff));
+    eax = esi;
+    return eax;
+  });
+  def(0x00890cf0, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    eax = 0;   // the SEH chain head (not modelled)
+    const p1 = eax;
+    const p2 = ecx;
+    esi = ecx;
+    m.w32(E - 0x10, esi);
+    eax = at(R, E - 0x24, 0x007bb480, ecx, 0x13dbb5, 4, 0xffffffff);
+    eax = 0;
+    ecx = esi;
+    m.w32(E - 4, eax);
+    m.w32(esi + 0, 0xc3df94);
+    m.w32(esi + 0xc, 0xc3df84);
+    m.w8(esi + 0x6b, 9);
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x6d, 3);
+    m.w8(esi + 0x6e, 1);
+    eax = at(R, E - 0x1c, 0x007b4c20, ecx, 3);
+    ecx = m.u32(E - 0xc);
+    eax = esi;
+    return eax;
+  });
+  def(0x00890ee0, 0, 'u32', (R, ecx) => {
+    const m = R.m, E = R.sp;
+    let eax = 0, ebx = 0, edx = 0, esi = 0, edi = 0, ebp = 0;
+    esi = ecx;
+    eax = at(R, E - 0x14, 0x007bb480, ecx, 0x1aa92, 4, 0xffffffff);
+    eax = ((eax & ~0xff) | (1 & 0xff)) >>> 0;
+    m.w8(esi + 0x6c, (eax & 0xff));
+    m.w8(esi + 0x6e, (eax & 0xff));
+    m.w32(esi + 0, 0xc3e0fc);
+    m.w32(esi + 0xc, 0xc3e0ec);
+    m.w8(esi + 0x6b, 0);
+    m.w8(esi + 0x6d, 4);
+    eax = esi;
+    return eax;
+  });
 
   // ===================================================================================
   // W1-J2b: the competition manager's constructor 007d5000 and its callees

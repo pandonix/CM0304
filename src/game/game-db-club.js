@@ -358,6 +358,14 @@
     if (R.m.u16(VERSION) >= 0x6f && !r32(R, s, o + 8)) return 0;
     return 1;
   }
+  // 00796050 (W1-Z3) PLAYER_FIRST_OPTION_INFO vf1, the factory's type 4
+  // (stream): u32 +4, +8, +0xc, then the date at +0x10 through its vf
+  // +0x10; al = (that read's al != 0). Not run in save 222 (the option
+  // lists are empty in 2003 saves).
+  function firstOptionRead(R, o, s) {
+    for (const k of [4, 8, 0xc]) if (!r32(R, s, o + k)) return 0;
+    return (R.vcall(u32(o + 0x10), 0x10, s) & 0xff) ? 1 : 0;
+  }
   // 00795ef0 STARTING_PLAYER_RECORD_INFO constructor (0x44)
   function startingRecordNew(R, p) {
     const m = R.m;
@@ -792,6 +800,7 @@
     0x007962c0: (R, o, s) => nextSaleRead(R, o, s),
     0x00796420: (R, o, s) => type6Read(R, o, s),
     0x00796540: (R, o, s) => type0Read(R, o, s),
+    0x00796050: (R, o, s) => firstOptionRead(R, o, s),
     0x00795ef0: (R, p) => startingRecordNew(R, p),
     0x007965c0: (R, o, s) => startingRecordRead(R, o, s),
     // finance

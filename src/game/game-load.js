@@ -645,7 +645,21 @@
     0x00437ba0: (R) => reportStart(R),
     0x00437c90: (R) => reportEnd(R),
     0x0043ac70: (R, _, folder) => deleteTemp(R, folder),
+    0x007b2580: (R, o) => fixtureCopy(R, o),
   };
+
+  // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
+  // new (009740c0), built by 007b24f0, then all 25 dwords copied over from
+  // this (rep movsd; vftable and inner dates included). A failed new copies
+  // to address 0 (a fault in the original too). Not run in save 222.
+  function fixtureCopy(R, o) {
+    const m = R.m;
+    const q = R.call(0x009740c0, 0, 100);
+    if (q === 0) throw new Error('007b2580: new failed, the original copies to address 0');
+    const p = u32(R.call(0x007b24f0, q));
+    for (let k = 0; k < 100; k += 4) m.w32(u32(p + k), m.u32(u32(o + k)));
+    return p;
+  }
 
   const api = { PORTS, textPorts, vecCtor, vecDtor };
   if (node && module.exports) module.exports = api;

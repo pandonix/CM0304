@@ -1459,6 +1459,1735 @@
     return 1;
   });
 
+  // -- W1-Z2: news kinds the other saves hold (not on 222) ------------------------
+  const NDB = 0x00d54ec8;
+  const ok = v => (v & 0xff) !== 0;
+  // kinds 511, 219: NEWS_ITEM's constructor and the two vftables only
+  itemCtor(0x005227f0, [[4, 0, 0x00afbbfc], [4, 4, 0x00afbbec]]);
+  itemCtor(0x00648ed0, [[4, 0, 0x00bdb804], [4, 4, 0x00bdb7f8]]);
+  // kind 19: a sub-object at +0x20 (vftables 00ab534c then 00ae0f88 /
+  // 00ae0f78 at +0x24, +0x28 = -1, +0x2c..+0x34 = 0) and a list at +0x38
+  // (vftable 00aca3f8, +0x3c = 0, u8 +0x40 = 0)
+  itemCtor(0x0064bed0, [[4, 0, 0x00bfb0e4], [4, 4, 0x00bfb0d8], [4, 0x24, 0x00ab534c], [4, 0x2c, 0], [4, 0x30, 0],
+    [4, 0x34, 0], [4, 0x20, 0x00ae0f88], [4, 0x24, 0x00ae0f78], [4, 0x28, 0xffffffff], [4, 0x3c, 0], [1, 0x40, 0],
+    [4, 0x38, 0x00aca3f8]]);
+  // 0042d110: +0 = -1, a text at +4 (0097ac30, entered at E-8), two dates
+  // +0x10 / +0x18 (base vftable, 0, 1900), u8 +0x2c..+0x2e = 0, and the
+  // twelve bytes +0x20..+0x2b set from three immediate words. Returns this.
+  def(0x0042d110, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    m.w32(t, 0xffffffff);
+    at(R, u32(R.sp - 8), 0x0097ac30, u32(t + 4));
+    m.w16(u32(t + 0x14), 0); m.w32(u32(t + 0x10), VT_DATE0); m.w16(u32(t + 0x16), 0x76c);
+    m.w16(u32(t + 0x1c), 0); m.w32(u32(t + 0x18), VT_DATE0); m.w16(u32(t + 0x1e), 0x76c);
+    m.w8(u32(t + 0x2c), 0); m.w8(u32(t + 0x2d), 0); m.w8(u32(t + 0x2e), 0);
+    m.w32(u32(t + 0x20), 0x6e6f6e65); m.w32(u32(t + 0x24), 0x67656e72); m.w32(u32(t + 0x28), 0x6f6e6365);
+    return t;
+  });
+  // 0042e170: +0 = 0, 0042d110 on +4 (entered at E-8), u8 +0x34 / +0x35 =
+  // 0, +0x36 = 0xff. Returns this.
+  def(0x0042e170, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    m.w32(t, 0);
+    at(R, u32(R.sp - 8), 0x0042d110, u32(t + 4));
+    m.w8(u32(t + 0x34), 0); m.w8(u32(t + 0x35), 0); m.w8(u32(t + 0x36), 0xff);
+    return t;
+  });
+  // 004b3380: NEWS_ITEM's constructor (entered at E-0x18), vftables
+  // 00af05ec / 00af05dc, 0042e170 on +0x20 (E-0x18); this kept at E-0x10.
+  // Returns this.
+  def(0x004b3380, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x18), 0x0074b770, t);
+    m.w32(t, 0x00af05ec); m.w32(u32(t + 4), 0x00af05dc);
+    at(R, u32(E - 0x18), 0x0042e170, u32(t + 0x20));
+    return t;
+  });
+  // kind 901 (0xc8 bytes): 004b3380 (entered at E-8), vftables 00bf3124 /
+  // 00bf3118, then its fields in the original's order. Returns this.
+  def(0x00609360, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    at(R, u32(R.sp - 8), 0x004b3380, t);
+    const W = [[4, 0, 0x00bf3124], [4, 4, 0x00bf3118], [2, 0x6c, 0], [4, 0x68, 0x00ab5410], [4, 0x90, 0], [4, 0x94, 0],
+      [4, 0x98, 0], [4, 0x88, 0x00ab5e9c], [2, 0xac, 0], [4, 0xa8, VT_DATE0], [2, 0xae, 0x76c], [4, 0xa0, 0], [1, 0xa4, 0],
+      [1, 0xb0, 0], [1, 0xb1, 0], [4, 0xb4, 0], [4, 0x60, 0], [4, 0x58, 0], [4, 0x5c, 0], [2, 0x64, 0xffff], [1, 0x66, 1],
+      [2, 0x6c, 0], [1, 0x74, 0], [1, 0x73, 0], [1, 0x72, 0], [1, 0x71, 0], [1, 0x70, 0], [4, 0x78, 0], [4, 0x7c, 0],
+      [4, 0x80, 0], [4, 0x84, 0], [4, 0x90, 0], [4, 0x94, 0], [4, 0x98, 0], [4, 0xb8, 0], [1, 0xbd, 0], [1, 0xbc, 0],
+      [1, 0xc0, 0], [1, 0xbe, 1], [1, 0xbf, 0x63]];
+    for (const [w, k, v] of W) (w === 1 ? m.w8 : w === 2 ? m.w16 : m.w32).call(m, u32(t + k), v);
+    return t;
+  });
+  // 005619b0 kind 511 vf +0x5c (stream): a person +0x20 (00741360), a club
+  // +0x24 (0073bf10), +0x28 / +0x2c (0073bbe0) (entered at E-0x14), u32
+  // +0x30 (E-0x10), 00468500 on +0x34 with the table 00d54f28 (E-0x18),
+  // u16 +0x38, u8 +0x3a (E-0x10); u8 +0x3b = 0, read from news version
+  // 0x49. False at the first failure.
+  def(0x005619b0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x10), b = u32(E - 0x14);
+    t = u32(t); s = u32(s);
+    if (!ok(at(R, b, 0x00741360, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, b, 0x0073bf10, NDB, u32(t + 0x24), s))) return 0;
+    if (!ok(at(R, b, 0x0073bbe0, NDB, u32(t + 0x28), s))) return 0;
+    if (!ok(at(R, b, 0x0073bbe0, NDB, u32(t + 0x2c), s))) return 0;
+    if (!ok(at(R, a, RD_U32, s, u32(t + 0x30)))) return 0;
+    if (!ok(at(R, u32(E - 0x18), 0x00468500, NDB, u32(t + 0x34), s, m.u32(0x00d54f28)))) return 0;
+    if (!ok(at(R, a, RD_U16, s, u32(t + 0x38)))) return 0;
+    if (!ok(at(R, a, RD_U8, s, u32(t + 0x3a)))) return 0;
+    m.w8(u32(t + 0x3b), 0);
+    if (m.u16(0x00d21de8) < 0x49) return 1;
+    return ok(at(R, a, RD_U8, s, u32(t + 0x3b))) ? 1 : 0;
+  });
+  // 0058c5c0 kind 219 vf +0x5c (stream): nations +0x20, +0x24, +0x28
+  // (0040fb70 with the table 00d54edc, entered at E-0x18), u32 +0x2c, u8
+  // +0x34 (E-0x10), a person +0x30 (00741360, E-0x14), u8 +0x35 (E-0x10).
+  // False at the first failure.
+  def(0x0058c5c0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x10);
+    t = u32(t); s = u32(s);
+    for (const k of [0x20, 0x24, 0x28]) {
+      if (!ok(at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + k), s, m.u32(0x00d54edc)))) return 0;
+    }
+    if (!ok(at(R, a, RD_U32, s, u32(t + 0x2c)))) return 0;
+    if (!ok(at(R, a, RD_U8, s, u32(t + 0x34)))) return 0;
+    if (!ok(at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x30), s))) return 0;
+    return ok(at(R, a, RD_U8, s, u32(t + 0x35))) ? 1 : 0;
+  });
+  // 0054fdf0 kind 19 vf +0x5c (stream): the list +0x38 reset (vf +0x18
+  // (1, 1), entered at E-0x1c), the sub-object +0x24 read (vf +8, E-0x18),
+  // a byte count (E-5, E-0x18); per entry (signed bytes) a club read into
+  // the local E-4 (0073bf10, E-0x20) and appended to the list (vf +4,
+  // E-0x1c). False at the first failure.
+  def(0x0054fdf0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E - 5), C = u32(E - 4);
+    t = u32(t); s = u32(s);
+    vat(R, u32(E - 0x1c), u32(t + 0x38), 0x18, 1, 1);
+    if (!ok(vat(R, u32(E - 0x18), u32(t + 0x24), 8, s))) return 0;
+    if (!ok(at(R, u32(E - 0x18), RD_U8, s, N))) return 0;
+    if (i8(m.u8(N)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x20), 0x0073bf10, NDB, C, s))) return 0;
+        vat(R, u32(E - 0x1c), u32(t + 0x38), 4, m.u32(C));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N)));
+    }
+    return 1;
+  });
+
+  // 0042ef60 (out, stream, table; ecx unused): the u16 index reference
+  // with its text-stream reader 0042eca0
+  refU16(0x0042ef60, 0x0042eca0);
+  // 0042cf40 (stream): no result looked at: an i32 at +0 (00974250), the
+  // text +4 (vf +8), the dates +0x10, +0x18 (vf +0x10), i32 +0x20, +0x24,
+  // +0x28, u8 +0x2e (all entered at E-0x10); u8 +0x2d = +0x2c = 0. True.
+  def(0x0042cf40, 1, 'u8', (R, t, s) => {
+    const m = R.m, sp = u32(R.sp - 0x10);
+    t = u32(t); s = u32(s);
+    at(R, sp, 0x00974250, s, t);
+    vat(R, sp, u32(t + 4), 8, s);
+    vat(R, sp, u32(t + 0x10), 0x10, s);
+    vat(R, sp, u32(t + 0x18), 0x10, s);
+    for (const k of [0x20, 0x24, 0x28]) at(R, sp, 0x00974250, s, u32(t + k));
+    at(R, sp, RD_U8, s, u32(t + 0x2e));
+    m.w8(u32(t + 0x2d), 0); m.w8(u32(t + 0x2c), 0);
+    return 1;
+  });
+  // 0042dfb0 (stream): every read made, the low bytes and-ed: a person +0
+  // (00741360, entered at E-0x18; its al & 1), 0042cf40 on +4 (E-0x14),
+  // u8 +0x34, +0x35, +0x36 (E-0x14).
+  def(0x0042dfb0, 1, 'u8', (R, t, s) => {
+    const E = R.sp, sp = u32(E - 0x14);
+    t = u32(t); s = u32(s);
+    let bl = at(R, u32(E - 0x18), 0x00741360, NDB, t, s) & 1;
+    bl &= at(R, sp, 0x0042cf40, u32(t + 4), s) & 0xff;
+    bl &= at(R, sp, RD_U8, s, u32(t + 0x34)) & 0xff;
+    bl &= at(R, sp, RD_U8, s, u32(t + 0x35)) & 0xff;
+    return (at(R, sp, RD_U8, s, u32(t + 0x36)) & 0xff) & bl;
+  });
+  // 005765b0 (stream): 0042dfb0 on +0x20 (entered at E-8); 1 when its al
+  // is set, else 0.
+  def(0x005765b0, 1, 'u8', (R, t, s) => (ok(at(R, u32(R.sp - 8), 0x0042dfb0, u32(u32(t) + 0x20), u32(s))) ? 1 : 0));
+  // 0062bca0 (stream, version): a club +0 (0073bf10, entered at E-0x14),
+  // the date +8 (vf +0x10), u8 +4, +0x10, +0x11 (E-0x10), and from version
+  // 0x35 00548860 on +0x14 with the table 00d54f20 (E-0x18). False at the
+  // first failure.
+  def(0x0062bca0, 2, 'u8', (R, t, s, ver) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x10);
+    t = u32(t); s = u32(s);
+    if (!ok(at(R, u32(E - 0x14), 0x0073bf10, NDB, t, s))) return 0;
+    if (!ok(vat(R, a, u32(t + 8), 0x10, s))) return 0;
+    for (const k of [4, 0x10, 0x11]) if (!ok(at(R, a, RD_U8, s, u32(t + k)))) return 0;
+    if ((ver & 0xffff) < 0x35) return 1;
+    return ok(at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x14), s, m.u32(0x00d54f20))) ? 1 : 0;
+  });
+  // 0055d8e0 kind 901 vf +0x5c (stream), with v the news version (u16
+  // 00d21de8): a person +0x58 (00741360, entered at E-0x14), a nation
+  // +0x5c (0040fb70, table 00d54edc, E-0x18), 0042ef60 on +0x60 (table
+  // 00d54ee8, E-0x18), u16 +0x64, u8 +0x66 (E-0x10), from v 0x17 u16 +0x6c
+  // (its result not looked at), 005765b0 (E-0x10); from v 0x2c u8 +0x70 ..
+  // +0x74, a person +0x78, clubs +0x7c, +0x80, 00548860 on +0x84 (table
+  // 00d54f20), 0042f0b0 on +0x88, 0062bca0 on +0xa0 (with v), 0073bbe0 on
+  // +0xb8, u8 +0xbd, +0xbe; from v 0x33 u8 +0xbf; from v 0x34 u8 +0xc0.
+  // False at the first failure.
+  def(0x0055d8e0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x10), b = u32(E - 0x14), c = u32(E - 0x18);
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    const rd = (f, k) => ok(at(R, a, f, s, u32(t + k)));
+    if (!ok(at(R, b, 0x00741360, NDB, u32(t + 0x58), s))) return 0;
+    if (!ok(at(R, c, 0x0040fb70, NDB, u32(t + 0x5c), s, m.u32(0x00d54edc)))) return 0;
+    if (!ok(at(R, c, 0x0042ef60, NDB, u32(t + 0x60), s, m.u32(0x00d54ee8)))) return 0;
+    if (!rd(RD_U16, 0x64) || !rd(RD_U8, 0x66)) return 0;
+    if (v() >= 0x17) at(R, a, RD_U16, s, u32(t + 0x6c));
+    if (!ok(at(R, a, 0x005765b0, t, s))) return 0;
+    if (v() >= 0x2c) {
+      for (const k of [0x70, 0x71, 0x72, 0x73, 0x74]) if (!rd(RD_U8, k)) return 0;
+      if (!ok(at(R, b, 0x00741360, NDB, u32(t + 0x78), s))) return 0;
+      if (!ok(at(R, b, 0x0073bf10, NDB, u32(t + 0x7c), s))) return 0;
+      if (!ok(at(R, b, 0x0073bf10, NDB, u32(t + 0x80), s))) return 0;
+      if (!ok(at(R, c, 0x00548860, NDB, u32(t + 0x84), s, m.u32(0x00d54f20)))) return 0;
+      if (!ok(at(R, a, 0x0042f0b0, u32(t + 0x88), s))) return 0;
+      if (!ok(at(R, b, 0x0062bca0, u32(t + 0xa0), s, v()))) return 0;
+      if (!ok(at(R, b, 0x0073bbe0, NDB, u32(t + 0xb8), s))) return 0;
+      if (!rd(RD_U8, 0xbd) || !rd(RD_U8, 0xbe)) return 0;
+    }
+    if (v() >= 0x33 && !rd(RD_U8, 0xbf)) return 0;
+    if (v() >= 0x34 && !rd(RD_U8, 0xc0)) return 0;
+    return 1;
+  });
+
+  // 004095e0 (pointer array: data +4, i16 count +8, u16 room +0xc; value):
+  // full: room + 3 and the block resized (00401050 on the allocator
+  // 00eecc70, entered at E-0x10); the value stored at the count, which
+  // goes up. Returns the new count less one.
+  def(0x004095e0, 1, 'u32', (R, a, v) => {
+    const m = R.m, E = R.sp;
+    a = u32(a);
+    const c = m.u16(u32(a + 0xc));
+    if (m.u16(u32(a + 8)) === c) {
+      const n = (c + 3) & 0xffff;
+      m.w16(u32(a + 0xc), n);
+      m.w32(u32(a + 4), u32(at(R, u32(E - 0x10), 0x00401050, 0x00eecc70, m.u32(u32(a + 4)), u32(i16(n) << 2))));
+    }
+    m.w32(u32(m.u32(u32(a + 4)) + i16(m.u16(u32(a + 8))) * 4), u32(v));
+    m.w16(u32(a + 8), (m.u16(u32(a + 8)) + 1) & 0xffff);
+    return u32(i16(m.u16(u32(a + 8))) - 1);
+  });
+  // 004191a0: a 0xac-byte part built in place: the double +0x48 from
+  // 00ab5ee0 (fld / fstp), +0x40 the float word 0x40d9999a, three 0xc-byte
+  // values (vftable 00ab6028, +4 = 0, u8 +8 = 0) at +0x54, +0x60, +0x6c, a
+  // list at +0x88 (vftable 00aca3f8), the bytes and words as below.
+  // Returns this.
+  def(0x004191a0, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    let lo = m.u32(0x00ab5ee0), hi = m.u32(0x00ab5ee4);
+    if ((hi & 0x7ff00000) === 0x7ff00000 && ((hi & 0xfffff) !== 0 || lo !== 0) && (hi & 0x80000) === 0) hi = (hi | 0x80000) >>> 0;
+    m.w32(t, 0); m.w32(u32(t + 4), 0); m.w32(u32(t + 0x58), 0); m.w8(u32(t + 0x5c), 0);
+    m.w32(u32(t + 0x54), 0x00ab6028); m.w32(u32(t + 0x60), 0x00ab6028); m.w32(u32(t + 0x64), 0); m.w8(u32(t + 0x68), 0);
+    m.w32(u32(t + 0x6c), 0x00ab6028); m.w32(u32(t + 0x70), 0); m.w8(u32(t + 0x74), 0);
+    m.w32(u32(t + 0x78), 0x00ab6028); m.w32(u32(t + 0x7c), 0); m.w8(u32(t + 0x80), 0);
+    m.w32(u32(t + 0x88), 0x00aca3f8); m.w32(u32(t + 0x8c), 0); m.w8(u32(t + 0x90), 0);
+    m.w32(u32(t + 0x48), lo); m.w32(u32(t + 0x4c), hi);
+    for (const k of [0x19, 0x1b, 0x1a, 0x1c, 0x1e, 0x1f, 0x21, 0x22, 0x23, 0x24, 0x25, 0x20, 0x26, 0x27, 0x28, 0x29]) m.w8(u32(t + k), 0);
+    m.w16(u32(t + 0x10), 0x64); m.w8(u32(t + 0x2a), 2);
+    for (const k of [0x2b, 0x2c, 0x2d]) m.w8(u32(t + k), 0);
+    m.w16(u32(t + 0x12), 0);
+    for (const k of [0x16, 0x17, 0x18]) m.w8(u32(t + k), 0);
+    m.w16(u32(t + 0x14), 0);
+    for (const k of [0x30, 0x34, 0x36]) m.w8(u32(t + k), 0);
+    m.w8(u32(t + 0x37), 1); m.w32(u32(t + 0xc), 0);
+    for (const k of [0x31, 0x32, 0x38]) m.w8(u32(t + k), 0);
+    m.w8(u32(t + 0x3a), 0xff); m.w8(u32(t + 0x39), 0xff);
+    for (const k of [0x3b, 0x3c, 0x1d]) m.w8(u32(t + k), 0);
+    m.w8(u32(t + 0x3e), 0x23); m.w32(u32(t + 0x40), 0x40d9999a); m.w8(u32(t + 0x44), 0); m.w8(u32(t + 0x45), 0x4b);
+    m.w32(u32(t + 8), 0);
+    for (const k of [0x50, 0x51, 0x2e, 0x33, 0x86, 0xa9, 0x84, 0x85, 0x3d, 0x87, 0x2f, 0x94, 0x95]) m.w8(u32(t + k), 0);
+    for (const k of [0x98, 0x9c, 0xa0, 0xa4]) m.w32(u32(t + k), 0);
+    m.w8(u32(t + 0x35), 0); m.w8(u32(t + 0xa8), 0);
+    return t;
+  });
+  // 004192f0 (stream): the 004191a0 part's read (E-8 two locals, esi /
+  // edi saved below). Bytes and words in the original's order (entered at
+  // E-0x18, the table references at E-0x20); then four lists of people
+  // (+0x6c, +0x54, +0x60, +0x78): each reset (vf +0x18 (1, 1)), a byte
+  // count read into the stream argument's slot E+4 (its low byte cleared
+  // first for the first list), and per entry (signed bytes) a person read
+  // into the local E-4 (cleared first; 00741360 entered at E-0x24) and
+  // appended (vf +4, E-0x20); then more fields, and the version byte +0x45
+  // gates the tail: from 0x46 (or 0) a list of clubs at +0x88 (count at
+  // E-5) and u8 +0x94; from 0x47 u8 +0x95; 0x48 a person +0x98, u32 +0x9c,
+  // u8 +0x35; 0x49 a person +0xa0, u32 +0xa4; 0x4a u8 +0xa8; 0x4b u8
+  // +0xa9. False at the first failure.
+  def(0x004192f0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, C = u32(E + 4), L = u32(E - 4);
+    t = u32(t); s = u32(s);
+    const rd = (f, k, sp) => ok(at(R, u32(sp || E - 0x18), f, s, u32(t + k)));
+    const seq = [[RD_U8, 0x19], [RD_U8, 0x1b], [RD_U8, 0x1a], [RD_U8, 0x1c], [RD_U8, 0x1e], [RD_U8, 0x1f], [RD_U8, 0x20],
+      [RD_U8, 0x21], [RD_U8, 0x22], [RD_U8, 0x23], [RD_U8, 0x24], [RD_U8, 0x25], [RD_U8, 0x26], [RD_U8, 0x27], [RD_U8, 0x28],
+      [RD_U8, 0x29], [RD_U16, 0x10], [RD_U8, 0x2a], [RD_U8, 0x2b], [RD_U8, 0x2c], [RD_U8, 0x2d], [RD_U16, 0x12], [RD_U8, 0x16],
+      [RD_U8, 0x17], [RD_U8, 0x18], [RD_U16, 0x14], [RD_U8, 0x30], [RD_U8, 0x34], [RD_U8, 0x36], [RD_U8, 0x37]];
+    for (const [f, k] of seq) if (!rd(f, k)) return 0;
+    if (!ok(at(R, u32(E - 0x20), 0x0040fb70, NDB, u32(t + 0xc), s, m.u32(0x00d54edc)))) return 0;
+    for (const k of [0x31, 0x32, 0x38, 0x3a, 0x39, 0x3b, 0x1d, 0x3e]) if (!rd(RD_U8, k)) return 0;
+    if (!ok(at(R, u32(E - 0x20), 0x00419130, NDB, u32(t + 8), s, m.u32(0x00d54ef4)))) return 0;
+    if (!rd(RD_U8, 0x51) || !rd(RD_U8, 0x50)) return 0;
+    // the lists (ebp, ebx pushed: E-0x14, E-0x18)
+    const list = (k, ref, N, first) => {
+      const l = u32(t + k);
+      if (first) { m.w8(C, 0); m.w8(u32(E - 5), 0); }
+      vat(R, u32(first ? E - 0x20 : E - 0x24), l, 0x18, 1, 1);
+      if (!ok(at(R, u32(first ? E - 0x1c : E - 0x20), RD_U8, s, N))) return false;
+      for (let b = 0; i8(b) < i8(m.u8(N)) && i8(m.u8(N)) > 0; b = (b + 1) & 0xff) {
+        m.w32(L, 0);
+        if (!ok(at(R, u32(E - 0x24), ref, NDB, L, s))) return false;
+        vat(R, u32(E - 0x20), l, 4, m.u32(L));
+      }
+      return true;
+    };
+    if (!list(0x6c, 0x00741360, C, true)) return 0;
+    for (const k of [0x54, 0x60, 0x78]) if (!list(k, 0x00741360, C, false)) return 0;
+    const S2 = E - 0x20;
+    if (!rd(RD_U8, 0x84, S2)) return 0;
+    if (!ok(at(R, u32(S2), 0x00974330, s, t))) return 0;
+    for (const [f, k] of [[RD_U8, 0x2e], [RD_U8, 0x33], [0x009742a0, 0x40], [0x009742f0, 0x48], [RD_U8, 0x3c], [RD_U8, 0x44],
+      [RD_U8, 0x85], [RD_U8, 0x45], [RD_U8, 0x3d], [RD_U8, 0x86], [RD_U8, 0x87], [RD_U8, 0x2f]]) if (!rd(f, k, S2)) return 0;
+    const g = () => i8(m.u8(u32(t + 0x45)));
+    if (g() >= 0x46 || g() === 0) {
+      if (!list(0x88, 0x0073bf10, u32(E - 5), false)) return 0;
+      if (!rd(RD_U8, 0x94, S2)) return 0;
+    }
+    if (g() >= 0x47 && !rd(RD_U8, 0x95, S2)) return 0;
+    if (g() >= 0x48) {
+      if (!ok(at(R, u32(E - 0x24), 0x00741360, NDB, u32(t + 0x98), s))) return 0;
+      if (!rd(RD_U32, 0x9c, S2) || !rd(RD_U8, 0x35, S2)) return 0;
+    }
+    if (g() >= 0x49) {
+      if (!ok(at(R, u32(E - 0x24), 0x00741360, NDB, u32(t + 0xa0), s))) return 0;
+      if (!rd(RD_U32, 0xa4, S2)) return 0;
+    }
+    if (g() >= 0x4a && !rd(RD_U8, 0xa8, S2)) return 0;
+    if (g() >= 0x4b && !rd(RD_U8, 0xa9, S2)) return 0;
+    return 1;
+  });
+  // 00547ae0 (stream): the reference +0x20 (0073e660, entered at E-0x18),
+  // false when it fails or stays 0; then the reads (vf +8) of the parts at
+  // +0x28, +0x7c, +0xd0 (E-0x14). False at the first failure.
+  def(0x00547ae0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    if (!ok(at(R, u32(E - 0x18), 0x0073e660, NDB, u32(t + 0x20), s))) return 0;
+    if (m.u32(u32(t + 0x20)) === 0) return 0;
+    for (const k of [0x28, 0x7c, 0xd0]) if (!ok(vat(R, u32(E - 0x14), u32(t + k), 8, s))) return 0;
+    return 1;
+  });
+  // 00549530 (stream): the reference +0x30 (0073e660, entered at E-0x2c),
+  // u8 +0x40 (E-0x28), false when the reference stays 0; the list +0x20
+  // reset (vf +0x18 (1, 1), E-0x30); a u16 count read into the stream
+  // argument's slot E+4 (cleared first; E-0x2c); per entry (the counter
+  // at E-0x14) a new AWARD_PERSON entry (0x30 bytes, 00402dc0; new at
+  // E-0x2c, kept at E-0x10), read by its vf +8 (a failure deletes it, vf
+  // +0 (1): false) and appended (vf +4). From news version 0x22 u8 +0x41,
+  // +0x42 (else both 0); from 0x2b 0055df90 on +0x34 (with 0) and u8 +0x43;
+  // from 0x2d u8 +0x44 and u16 +0x4c (its result not looked at); from
+  // 0x30 0042f0b0 on +0x58 and 00548860 on +0x50 (table 00d54f20). False at
+  // the first failure.
+  def(0x00549530, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E + 4), I = u32(E - 0x14), sp = u32(E - 0x2c);
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    const rd = (f, k) => ok(at(R, u32(E - 0x28), f, s, u32(t + k)));
+    if (!ok(at(R, sp, 0x0073e660, NDB, u32(t + 0x30), s))) return 0;
+    if (!rd(RD_U8, 0x40) || m.u32(u32(t + 0x30)) === 0) return 0;
+    const L = u32(t + 0x20);
+    vat(R, u32(E - 0x30), L, 0x18, 1, 1);
+    m.w32(N, 0);
+    if (!ok(at(R, sp, RD_U16, s, N))) return 0;
+    m.w32(I, 0);
+    let esi = 0;
+    if (i16(m.u16(N)) > 0) {
+      do {
+        const p = newAt(R, sp, 0x30, { esi, edi: t });
+        m.w32(u32(E - 0x10), p);
+        esi = p ? u32(at(R, u32(E - 0x28), 0x00402dc0, p)) : 0;
+        if (!ok(vat(R, sp, esi, 8, s))) { vat(R, sp, esi, 0, 1); return 0; }
+        vat(R, sp, L, 4, esi);
+        m.w32(I, u32(m.u32(I) + 1));
+      } while (i16(m.u16(I)) < i16(m.u16(N)));
+    }
+    // ebx pushed: one-word calls at E-0x2c, two at E-0x30, three at E-0x34
+    const sp3 = u32(E - 0x2c), rd3 = k => ok(at(R, sp3, RD_U8, s, u32(t + k)));
+    if (v() >= 0x22) {
+      if (!rd3(0x41) || !rd3(0x42)) return 0;
+    } else { m.w8(u32(t + 0x41), 0); m.w8(u32(t + 0x42), 0); }
+    if (v() >= 0x2b) {
+      if (!ok(at(R, u32(E - 0x30), 0x0055df90, u32(t + 0x34), s, 0))) return 0;
+      if (!rd3(0x43)) return 0;
+    }
+    if (v() >= 0x2d) {
+      if (!rd3(0x44)) return 0;
+      at(R, sp3, RD_U16, s, u32(t + 0x4c));
+    }
+    if (v() >= 0x30) {
+      if (!ok(at(R, sp3, 0x0042f0b0, u32(t + 0x58), s))) return 0;
+      if (!ok(at(R, u32(E - 0x34), 0x00548860, NDB, u32(t + 0x50), s, m.u32(0x00d54f20)))) return 0;
+    }
+    return 1;
+  });
+  // 005524b0 (stream): clubs +0x20, +0x24 (0073bf10, entered at E-0x14),
+  // the parts +0x2c and +0x44 (vf +8), u8 +0x58 .. +0x5b (E-0x10), 00548860
+  // on +0x5c (table 00d54f20, E-0x18); before news version 0x39 a byte read
+  // into the stream argument's slot E+4 gives u8 +0x60 (set or not) and
+  // +0x61 = 0, from it u8 +0x60, +0x61 are read; then u8 +0x62. False at
+  // the first failure.
+  def(0x005524b0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x10);
+    t = u32(t); s = u32(s);
+    const rd = k => ok(at(R, a, RD_U8, s, u32(t + k)));
+    if (!ok(at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s))) return 0;
+    if (!ok(vat(R, a, u32(t + 0x2c), 8, s)) || !ok(vat(R, a, u32(t + 0x44), 8, s))) return 0;
+    for (const k of [0x58, 0x59, 0x5a, 0x5b]) if (!rd(k)) return 0;
+    if (!ok(at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x5c), s, m.u32(0x00d54f20)))) return 0;
+    if (m.u16(0x00d21de8) < 0x39) {
+      if (!ok(at(R, a, RD_U8, s, u32(E + 4)))) return 0;
+      m.w8(u32(t + 0x60), m.u8(u32(E + 4)) !== 0 ? 1 : 0);
+      m.w8(u32(t + 0x61), 0);
+    } else if (!rd(0x60) || !rd(0x61)) return 0;
+    return rd(0x62) ? 1 : 0;
+  });
+  // 00573e30 (stream): the list +0x64 reset (vf +0x18 (1, 1), entered at
+  // E-0x1c); nations, people, clubs and reads as below (one-word calls at
+  // E-0x18, two at E-0x1c, three at E-0x20; 005529a0 and the u16 +0x4c
+  // results not looked at); a byte count into the local E-1 (cleared
+  // first), per entry (i16 counter) a person read into the stream
+  // argument's slot E+4 (cleared first; E-0x20) appended to the list (vf
+  // +4, E-0x1c); then by news version u8 +0x70 (0xa), u8 +0x71 (0xb), the
+  // part +0x78 (004192f0), u8 +0x128 (0x12; else 0), a club +0x12c (0x15;
+  // else 0), 0042f0b0 on +0x130 (0x38), u8 +0x148 (0x3a). False at the
+  // first failure.
+  def(0x00573e30, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x18), b = u32(E - 0x1c), c = u32(E - 0x20);
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    const L = u32(t + 0x64);
+    vat(R, b, L, 0x18, 1, 1);
+    const ref3 = (f, k, tbl) => ok(at(R, c, f, NDB, u32(t + k), s, m.u32(tbl)));
+    const ref2 = (f, k) => ok(at(R, b, f, NDB, u32(t + k), s));
+    const rd = (f, k) => ok(at(R, a, f, s, u32(t + k)));
+    if (!ref3(0x0040fb70, 0x24, 0x00d54edc) || !ref2(0x00741360, 0x28) || !ref2(0x00741360, 0x2c)) return 0;
+    if (!ref3(0x00419130, 0x30, 0x00d54ef4) || !ref2(0x00741360, 0x34) || !ref3(0x0040fb70, 0x38, 0x00d54edc)) return 0;
+    if (!ref3(0x004b9c30, 0x3c, 0x00d54ed8) || !rd(RD_U8, 0x20) || !rd(RD_U16, 0x40)) return 0;
+    ref3(0x005529a0, 0x44, 0x00d54eec);
+    at(R, a, RD_U16, s, u32(t + 0x4c));
+    if (!rd(RD_U8, 0x42) || !ref3(0x00419130, 0x50, 0x00d54ef4) || !rd(0x00974330, 0x58)) return 0;
+    if (!ref3(0x00548860, 0x60, 0x00d54f20)) return 0;
+    const N = u32(E - 1);
+    m.w8(N, 0);
+    if (!ok(at(R, a, RD_U8, s, N))) return 0;
+    if (i8(m.u8(N)) > 0) {
+      let k = 0;
+      do {
+        m.w32(u32(E + 4), 0);
+        if (!ok(at(R, c, 0x00741360, NDB, u32(E + 4), s))) return 0;
+        vat(R, b, L, 4, m.u32(u32(E + 4)));
+        k = (k + 1) & 0xffff;
+      } while (i16(k) < i8(m.u8(N)));
+    }
+    if (v() >= 0xa && !ok(at(R, b, RD_U8, s, u32(t + 0x70)))) return 0;
+    if (v() >= 0xb && !ok(at(R, b, RD_U8, s, u32(t + 0x71)))) return 0;
+    if (!ok(at(R, b, 0x004192f0, u32(t + 0x78), s))) return 0;
+    if (v() >= 0x12) { if (!ok(at(R, b, RD_U8, s, u32(t + 0x128)))) return 0; } else m.w8(u32(t + 0x128), 0);
+    if (v() >= 0x15) { if (!ok(at(R, c, 0x0073bf10, NDB, u32(t + 0x12c), s))) return 0; } else m.w32(u32(t + 0x12c), 0);
+    if (v() >= 0x38 && !ok(at(R, b, 0x0042f0b0, u32(t + 0x130), s))) return 0;
+    if (v() >= 0x3a && !ok(at(R, b, RD_U8, s, u32(t + 0x148)))) return 0;
+    return 1;
+  });
+  // 005845b0 (stream): the list +0x44 reset (vf +0x18 (1, 1), entered at
+  // E-0x20); a person +0x20, clubs +0x24, +0x28 (E-0x20), u32 +0x2c, u8
+  // +0x30, u32 +0x34, u8 +0x40, the date +0x38 (vf +0x10) (E-0x1c), a byte
+  // count into the local E-5 (E-0x1c; before news version 0x3e at most 3);
+  // per entry (signed bytes) a person read into the local E-4 (00741360,
+  // E-0x24) appended to the list (vf +4, E-0x20); above version 0x10 u8
+  // +0x50 (else 0). False at the first failure.
+  def(0x005845b0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x1c), b = u32(E - 0x20), N = u32(E - 5);
+    t = u32(t); s = u32(s);
+    const L = u32(t + 0x44);
+    vat(R, b, L, 0x18, 1, 1);
+    if (!ok(at(R, b, 0x00741360, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, b, 0x0073bf10, NDB, u32(t + 0x24), s)) || !ok(at(R, b, 0x0073bf10, NDB, u32(t + 0x28), s))) return 0;
+    for (const [f, k] of [[RD_U32, 0x2c], [RD_U8, 0x30], [RD_U32, 0x34], [RD_U8, 0x40]]) {
+      if (!ok(at(R, a, f, s, u32(t + k)))) return 0;
+    }
+    if (!ok(vat(R, a, u32(t + 0x38), 0x10, s))) return 0;
+    if (!ok(at(R, a, RD_U8, s, N))) return 0;
+    if (m.u16(0x00d21de8) < 0x3e && i8(m.u8(N)) >= 3) m.w8(N, 3);
+    if (i8(m.u8(N)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x24), 0x00741360, NDB, u32(E - 4), s))) return 0;
+        vat(R, b, L, 4, m.u32(u32(E - 4)));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N)));
+    }
+    if (m.u16(0x00d21de8) <= 0x10) { m.w8(u32(t + 0x50), 0); return 1; }
+    return ok(at(R, b, RD_U8, s, u32(t + 0x50))) ? 1 : 0;
+  });
+  // 0074b2b0 (stream): u32 +0x18 (entered at E-0x10); u8 +0x1c (E-0x14),
+  // clubs +8, +0xc, a person +4 (E-0x18), the date +0x10 (vf +0x10), u32
+  // +0x20, +0x24, u8 +0x28, the part +0x30 (vf +8) (E-0x14); when the
+  // signed byte +0x1c is negative it is negated and a byte read into the
+  // stream argument's slot E+4, else that byte is 1; u8 +0x29, +0x2a,
+  // +0x2b; when that byte is 3 or more u16 +0x4c (its result not looked
+  // at). False at the first failure.
+  def(0x0074b2b0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x14), b = u32(E - 0x18), F = u32(E + 4);
+    t = u32(t); s = u32(s);
+    if (!ok(at(R, u32(E - 0x10), RD_U32, s, u32(t + 0x18)))) return 0;
+    if (!ok(at(R, a, RD_U8, s, u32(t + 0x1c)))) return 0;
+    if (!ok(at(R, b, 0x0073bf10, NDB, u32(t + 8), s)) || !ok(at(R, b, 0x0073bf10, NDB, u32(t + 0xc), s))) return 0;
+    if (!ok(at(R, b, 0x00741360, NDB, u32(t + 4), s))) return 0;
+    if (!ok(vat(R, a, u32(t + 0x10), 0x10, s))) return 0;
+    for (const [f, k] of [[RD_U32, 0x20], [RD_U32, 0x24], [RD_U8, 0x28]]) if (!ok(at(R, a, f, s, u32(t + k)))) return 0;
+    if (!ok(vat(R, a, u32(t + 0x30), 8, s))) return 0;
+    const g = i8(m.u8(u32(t + 0x1c)));
+    if (g > -1) m.w8(F, 1);
+    else {
+      m.w8(u32(t + 0x1c), (-g) & 0xff);
+      if (!ok(at(R, a, RD_U8, s, F))) return 0;
+    }
+    for (const k of [0x29, 0x2a, 0x2b]) if (!ok(at(R, a, RD_U8, s, u32(t + k)))) return 0;
+    if (i8(m.u8(F)) >= 3) at(R, a, RD_U16, s, u32(t + 0x4c));
+    return 1;
+  });
+  // 004c72b0 (u16 array: data +4, i8 count +8; value): the block resized
+  // to count + 1 words (00401050 on 00eecc70, entered at E-0x10), the
+  // value's low word stored at the count, which goes up. Returns the new
+  // count (u8) less one.
+  def(0x004c72b0, 1, 'u32', (R, t, v) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const n = i8((m.u8(u32(t + 8)) + 1) & 0xff);
+    const p = u32(at(R, u32(E - 0x10), 0x00401050, 0x00eecc70, m.u32(u32(t + 4)), u32(n << 1)));
+    m.w32(u32(t + 4), p);
+    m.w16(u32(p + i8(m.u8(u32(t + 8))) * 2), v & 0xffff);
+    const c = (m.u8(u32(t + 8)) + 1) & 0xff;
+    m.w8(u32(t + 8), c);
+    return u32(c - 1);
+  });
+  // 00782de0 (stream): +0 = -1; a kind byte +4 (entered at E-0x14); by the
+  // kind a reference read into the stream argument's slot E+4: 1 a record
+  // (0073bbe0, E-0x18), 5 / 6 / 0xa a club by index (00419130, table
+  // 00d54ef4, E-0x1c), 0xf 00457ec0 (table 00d54ee4, E-0x1c); other kinds
+  // nothing. A reference found: +0 = its +8 (none: -1). False when a read
+  // fails.
+  def(0x00782de0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, P = u32(E + 4);
+    t = u32(t); s = u32(s);
+    m.w32(t, 0xffffffff);
+    if (!ok(at(R, u32(E - 0x14), RD_U8, s, u32(t + 4)))) return 0;
+    const k = m.u8(u32(t + 4));
+    let r;
+    if (k === 1) r = at(R, u32(E - 0x18), 0x0073bbe0, NDB, P, s);
+    else if (k === 0xa || k === 5 || k === 6) r = at(R, u32(E - 0x1c), 0x00419130, NDB, P, s, m.u32(0x00d54ef4));
+    else if (k === 0xf) r = at(R, u32(E - 0x1c), 0x00457ec0, NDB, P, s, m.u32(0x00d54ee4));
+    else return 1;
+    if (!ok(r)) return 0;
+    const p = m.u32(P);
+    m.w32(t, p === 0 ? 0xffffffff : m.u32(u32(p + 8)));
+    return 1;
+  });
+  // 0055dcc0 (stream): four lists reset (+0x20, +0x2c, +0x38, +0x44: vf
+  // +0x18 (1, 1), entered at E-0x28; this kept at E-0xc, the count byte
+  // E-0xd cleared first); each list has a byte count read into E-0xd
+  // (E-0x24 for the first, E-0x28 after); per entry (i16 counters):
+  // +0x20 people (00741360 into the stream argument's slot E+4, cleared
+  // first, E-0x2c), +0x2c a record by u16 index into the table 00d54ee8
+  // (vf +0x24 of its first word; -1 none; a text stream reads it with
+  // 0042eca0 into E-8, E-0x30), +0x38 u16 values (read into E+4, cleared
+  // first), +0x44 people; each appended (vf +4, E-0x28); then a person
+  // +0x50 and a club +0x54 (E-0x2c). False at the first failure.
+  def(0x0055dcc0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E - 0xd), P = u32(E + 4), sp = u32(E - 0x28), sp2 = u32(E - 0x2c);
+    t = u32(t); s = u32(s);
+    m.w32(u32(E - 0xc), t);
+    m.w8(N, 0);
+    for (const k of [0x20, 0x2c, 0x38, 0x44]) vat(R, sp, u32(t + k), 0x18, 1, 1);
+    if (!ok(at(R, u32(E - 0x24), RD_U8, s, N))) return 0;
+    const n = () => i8(m.u8(N));
+    for (let k = 0; i16(k) < n(); k = (k + 1) & 0xffff) {
+      m.w32(P, 0);
+      if (!ok(at(R, sp2, 0x00741360, NDB, P, s))) return 0;
+      vat(R, sp, u32(t + 0x20), 4, m.u32(P));
+    }
+    if (!ok(at(R, sp, RD_U8, s, N))) return 0;
+    m.w32(u32(E - 4), 0);
+    while (i16(m.u16(u32(E - 4))) < n()) {
+      const tbl = m.u32(0x00d54ee8);
+      let o = 0;
+      m.w32(u32(E - 8), 0);
+      if (m.u8(u32(s + 8)) === 0) {
+        if (!ok(at(R, u32(E - 0x30), 0x0042eca0, NDB, u32(E - 8), s, tbl))) return 0;
+        o = m.u32(u32(E - 8));
+      } else {
+        if (!ok(at(R, sp, RD_U16, s, P))) return 0;
+        const v = i16(m.u16(P));
+        if (v !== -1) {
+          if (v <= -1) return 0;
+          const c = m.u32(tbl);
+          if (v >= m.i32(u32(c + 8))) return 0;
+          o = u32(vat(R, sp, c, 0x24, v));
+        }
+      }
+      vat(R, sp, u32(t + 0x2c), 4, o);
+      m.w32(u32(E - 4), u32(m.u32(u32(E - 4)) + 1));
+    }
+    if (!ok(at(R, sp, RD_U8, s, N))) return 0;
+    for (let k = 0; i16(k) < n(); k = (k + 1) & 0xffff) {
+      m.w32(P, 0);
+      if (!ok(at(R, sp, RD_U16, s, P))) return 0;
+      vat(R, sp, u32(t + 0x38), 4, m.u32(P));
+    }
+    if (!ok(at(R, sp, RD_U8, s, N))) return 0;
+    for (let k = 0; i16(k) < n(); k = (k + 1) & 0xffff) {
+      m.w32(P, 0);
+      if (!ok(at(R, sp2, 0x00741360, NDB, P, s))) return 0;
+      vat(R, sp, u32(t + 0x44), 4, m.u32(P));
+    }
+    if (!ok(at(R, sp2, 0x00741360, NDB, u32(t + 0x50), s))) return 0;
+    return ok(at(R, sp2, 0x0073bf10, NDB, u32(t + 0x54), s)) ? 1 : 0;
+  });
+  // kind 301: three lists at +0x2c (vftable 00af1238: words), +0x3c
+  // (00af3040: words), +0x4c (00aeb528: bytes), each with data +4 = 0 and
+  // the count and capacity bytes = 0
+  itemCtor(0x005dc130, [[4, 0, 0x00bedd54], [4, 4, 0x00bedd48], [4, 0x30, 0], [1, 0x34, 0], [1, 0x38, 0],
+    [4, 0x2c, 0x00af1238], [4, 0x40, 0], [1, 0x44, 0], [1, 0x48, 0], [4, 0x3c, 0x00af3040], [4, 0x50, 0],
+    [1, 0x54, 0], [1, 0x58, 0], [4, 0x4c, 0x00aeb528]]);
+  // kind 16: a sub-object at +0x28 (vftables 00ae0f88 /
+  // 00ae0f78, +0x30 = -1, +0x34..+0x3c = 0) and two dates +0x40, +0x54
+  // (base vftable, 0, 1900)
+  itemCtor(0x0064a0d0, [[4, 0, 0x00bfaa5c], [4, 4, 0x00bfaa50], [4, 0x2c, 0x00ab534c], [4, 0x34, 0], [4, 0x38, 0],
+    [4, 0x3c, 0], [4, 0x28, 0x00ae0f88], [4, 0x2c, 0x00ae0f78], [4, 0x30, 0xffffffff], [2, 0x44, 0],
+    [4, 0x40, 0x00ab53bc], [2, 0x46, YR], [2, 0x58, 0], [4, 0x54, 0x00ab53bc], [2, 0x5a, YR]]);
+  // 004bca40 (words) / 00478be0 (bytes): append with a byte count +8 and
+  // capacity +0xc, grown by 5 (realloc, retried through the new handler
+  // 00973fe0 while it fails); returns the new count (u8) less one
+  function appendCap5(R, a, v, size) {
+    const m = R.m;
+    a = u32(a);
+    const cap = m.u8(u32(a + 0xc));
+    if (m.u8(u32(a + 8)) === cap) {
+      const c = (cap + 5) & 0xff, n = u32(i8(c) * size), p = m.u32(u32(a + 4));
+      m.w8(u32(a + 0xc), c);
+      let q = R.realloc(p, n);
+      while (q === 0 && n !== 0) { R.call(0x00973fe0, 0x00eecc70); q = R.realloc(p, n); }
+      m.w32(u32(a + 4), q);
+    }
+    const at = u32(m.u32(u32(a + 4)) + i8(m.u8(u32(a + 8))) * size);
+    if (size === 4) m.w32(at, v); else m.w8(at, v & 0xff);
+    const k = (m.u8(u32(a + 8)) + 1) & 0xff;
+    m.w8(u32(a + 8), k);
+    return u32(k - 1);
+  }
+  def(0x004bca40, 1, 'u32', (R, a, v) => appendCap5(R, a, v, 4));
+  def(0x00478be0, 1, 'u32', (R, a, v) => appendCap5(R, a, v, 1));
+  // 00553ab0 (stream; kind 301): a person +0x20, a club +0x24 (00741360 /
+  // 0073bf10, entered at E-0x24), u8 +0x28 (E-0x20; the stream argument's
+  // slot E+4 then holds this + 0x28); the lists +0x2c, +0x3c, +0x4c reset
+  // (vf +0x18 (1, 1), E-0x2c). Only when that byte is 6: people read into
+  // E-0xc and appended to +0x2c until a read fails or gives none; from
+  // news version 0x16 clubs into E-8 the same way to +0x3c, then a byte
+  // count (E-0xd) and that many bytes read into E-4 (its whole word
+  // appended to +0x4c; the counter is the byte at E+4). Reads at E-0x2c,
+  // appends and byte reads at E-0x28. False when a byte read fails.
+  def(0x00553ab0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, a = u32(E - 0x2c), b = u32(E - 0x28);
+    t = u32(t); s = u32(s);
+    m.w8(u32(E - 4), 0);
+    m.w8(u32(E - 0xd), 0);
+    if (!ok(at(R, u32(E - 0x24), 0x00741360, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, u32(E - 0x24), 0x0073bf10, NDB, u32(t + 0x24), s))) return 0;
+    m.w32(u32(E + 4), u32(t + 0x28));
+    if (!ok(at(R, u32(E - 0x20), RD_U8, s, u32(t + 0x28)))) return 0;
+    for (const k of [0x2c, 0x3c, 0x4c]) vat(R, a, u32(t + k), 0x18, 1, 1);
+    if (m.u8(u32(t + 0x28)) !== 6) return 1;
+    while (ok(at(R, a, 0x00741360, NDB, u32(E - 0xc), s)) && m.u32(u32(E - 0xc)) !== 0) {
+      vat(R, b, u32(t + 0x2c), 4, m.u32(u32(E - 0xc)));
+    }
+    if (m.u16(0x00d21de8) < 0x16) return 1;
+    while (ok(at(R, a, 0x0073bf10, NDB, u32(E - 8), s)) && m.u32(u32(E - 8)) !== 0) {
+      vat(R, b, u32(t + 0x3c), 4, m.u32(u32(E - 8)));
+    }
+    if (!ok(at(R, b, RD_U8, s, u32(E - 0xd)))) return 0;
+    m.w8(u32(E + 4), 0);
+    if (i8(m.u8(u32(E - 0xd))) <= 0) return 1;
+    do {
+      if (!ok(at(R, b, RD_U8, s, u32(E - 4)))) return 0;
+      vat(R, b, u32(t + 0x4c), 4, m.u32(u32(E - 4)));
+      m.w8(u32(E + 4), (m.u8(u32(E + 4)) + 1) & 0xff);
+    } while (i8(m.u8(u32(E + 4))) < i8(m.u8(u32(E - 0xd))));
+    return 1;
+  });
+  // 0054faf0 (kind 16 read) is translated from the disassembly as below.
+  def(0x0054faf0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x2c), 0x8, s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x40), 0x10, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x48), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x4c), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bbe0, NDB, u32(t + 0x50), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x54), 0x10, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x5c));
+    return ok(r) ? 1 : 0;
+  });
+  // W1-Z2: news item constructors and reads that are straight-line code
+  // (no loops), written from the disassembly call by call: each callee is
+  // entered at the original's esp for that call (E less the pushes before
+  // it), the fields written in the original's order, a read whose result
+  // the original tests ends the read false when it fails, and v() is the
+  // news version (u16 00d21de8) where the original compares it.
+  def(0x00402940, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(t + 0x4), 0xab534c);
+    m.w32(t, 0xab6128);
+    m.w32(u32(t + 0x4), 0xab6118);
+    m.w32(u32(t + 0x14), 0xab53bc);
+    m.w16(u32(t + 0x18), 0);
+    m.w16(u32(t + 0x1a), 0x76c);
+    m.w32(u32(t + 0x34), 0xab534c);
+    m.w32(u32(t + 0x30), 0xab6108);
+    m.w32(u32(t + 0x34), 0xab60f8);
+    m.w32(u32(t + 0x3c), 0xab53bc);
+    m.w16(u32(t + 0x42), 0x76c);
+    m.w16(u32(t + 0x40), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w16(u32(t + 0x42), 0x76c);
+    m.w16(u32(t + 0x40), 0);
+    m.w32(u32(t + 0x44), 0);
+    m.w32(u32(t + 0x48), 0);
+    m.w32(u32(t + 0x4c), 0xab5410);
+    m.w16(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x8), 0);
+    m.w32(u32(t + 0xc), 0);
+    m.w32(u32(t + 0x10), 0);
+    m.w16(u32(t + 0x1a), 0x76c);
+    m.w16(u32(t + 0x18), 0);
+    m.w32(u32(t + 0x1c), 0);
+    m.w8(u32(t + 0x20), 0x1);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x2d), 0);
+    m.w8(u32(t + 0x2e), 0);
+    m.w8(u32(t + 0x2f), 0);
+    return t;
+  });
+  def(0x00402a80, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xab61b4);
+    m.w32(u32(t + 0x4), 0xab61a8);
+    at(R, u32(E - 0x8), 0x00402940, u32(t + 0x24));
+    at(R, u32(E - 0x8), 0x00402940, u32(t + 0x78));
+    at(R, u32(E - 0x8), 0x00402940, u32(t + 0xcc));
+    m.w32(u32(t + 0x20), 0x0);
+    return t;
+  });
+  def(0x0040aeb0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x1c), 0x0074b770, t);
+    m.w32(t, 0xab6a8c);
+    m.w32(u32(t + 0x4), 0xab6a80);
+    m.w32(u32(E - 0x4), 0);
+    m.w32(u32(t + 0x24), 0);
+    m.w16(u32(t + 0x28), 0);
+    m.w16(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x20), 0xab6990);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w8(u32(t + 0x3c), 0xff);
+    m.w8(u32(t + 0x3d), 0xff);
+    m.w8(u32(t + 0x3e), 0xff);
+    m.w32(u32(t + 0x48), 0xab5410);
+    m.w16(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x58), 0xab5e9c);
+    m.w32(u32(t + 0x60), 0);
+    m.w32(u32(t + 0x64), 0);
+    m.w32(u32(t + 0x68), 0);
+    m.w8(u32(E - 0x4), 0x1);
+    m.w32(u32(t + 0x30), 0);
+    m.w8(u32(t + 0x40), 0x1);
+    vat(R, u32(E - 0x24), u32(t + 0x20), 0x18, 0x1, 0x1);
+    m.w8(u32(t + 0x41), 0);
+    m.w8(u32(t + 0x42), 0);
+    m.w8(u32(t + 0x43), 0);
+    m.w8(u32(t + 0x44), 0);
+    m.w16(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x60), 0);
+    m.w32(u32(t + 0x64), 0);
+    m.w32(u32(t + 0x68), 0);
+    m.w32(u32(t + 0x50), 0);
+    return t;
+  });
+  def(0x00421120, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x18), 0x0074b770, t);
+    m.w32(u32(E - 0x4), 0x0);
+    m.w32(t, 0xadb49c);
+    m.w32(u32(t + 0x4), 0xadb490);
+    at(R, u32(E - 0x18), 0x0041e050, u32(t + 0x20));
+    return t;
+  });
+  def(0x0054f630, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x2c), 0x8, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x40));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x44));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x00552330, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    r = vat(R, u32(E - 0x10), u32(t + 0x24), 0x8, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x38), s, m.u32(0xd54f20));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x3c));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x40), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x44), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x48), 0x10, s);
+    if (!ok(r)) return 0;
+    if (v() >= 0x6) {
+      r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x54));
+      if (!ok(r)) return 0;
+    } else {
+      m.w8(u32(t + 0xa8), 0x0);
+    }
+    return 0x1;
+  });
+  def(0x0055db30, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0042ef60, NDB, u32(t + 0x24), s, m.u32(0xd54ee8));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x28));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x29));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x0055df90, 2, 'u8', (R, t, s, a2) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, t, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x4), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x8));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x9));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0xa));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x0055edb0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    r = at(R, u32(E - 0x10), 0x0041f740, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    if (v() >= 0x48) {
+      r = at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x108));
+      if (!ok(r)) return 0;
+    } else {
+      m.w32(u32(t + 0x210), 0x0);
+    }
+    return 0x1;
+  });
+  def(0x00566110, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s);
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x28), s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2c));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2d));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2e));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2f));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x30));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x31));
+    at(R, u32(E - 0x18), 0x005529a0, NDB, u32(t + 0x34), s, m.u32(0xd54eec));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x32));
+    at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x38), s, m.u32(0xd54f20));
+    vat(R, u32(E - 0x10), u32(t + 0x40), 0x8, s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x70), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x58), s);
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x5c), s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x60));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x61));
+    at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x64));
+    at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x68));
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x6c), s);
+    vat(R, u32(E - 0x10), u32(t + 0x78), 0x8, s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x8c));
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x90), s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x94));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x95));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x96));
+    if (v() >= 0xa) {
+      at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x97));
+    }
+    if (v() >= 0x29) {
+      at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x98));
+      at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x99));
+    }
+    return 0x1;
+  });
+  def(0x0056f460, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x24), s, m.u32(0xd54edc));
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x28), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x2c), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x30), s);
+    at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x38), s, m.u32(0xd54f20));
+    at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x34));
+    at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x3c));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x20));
+    at(R, u32(E - 0x10), 0x004192f0, u32(t + 0x48), s);
+    at(R, u32(E - 0x18), 0x005529a0, NDB, u32(t + 0xfc), s, m.u32(0xd54eec));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0xf8));
+    at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x104));
+    at(R, u32(E - 0x10), 0x004192f0, u32(t + 0x108), s);
+    return 0x1;
+  });
+  def(0x0056fac0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x28), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x2c), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x30), s);
+    at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x34));
+    at(R, u32(E - 0x18), 0x00419130, NDB, u32(t + 0x38), s, m.u32(0xd54ef4));
+    at(R, u32(E - 0x18), 0x00419130, NDB, u32(t + 0x3c), s, m.u32(0xd54ef4));
+    at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x44));
+    at(R, u32(E - 0x18), 0x005529a0, NDB, u32(t + 0x4c), s, m.u32(0xd54eec));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x48));
+    at(R, u32(E - 0x10), 0x0042f0b0, u32(t + 0x50), s);
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x68), s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x6c));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x6d));
+    at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x70), s, m.u32(0xd54f20));
+    at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x74), s);
+    at(R, u32(E - 0x10), 0x004192f0, u32(t + 0x78), s);
+    return 0x1;
+  });
+  def(0x0057fed0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x24), s);
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x28), s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2c));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2d));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2e));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2f));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x30));
+    at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x34));
+    at(R, u32(E - 0x18), 0x005529a0, NDB, u32(t + 0x3c), s, m.u32(0xd54eec));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x74));
+    at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x40), s, m.u32(0xd54f20));
+    vat(R, u32(E - 0x10), u32(t + 0x48), 0x8, s);
+    vat(R, u32(E - 0x10), u32(t + 0x60), 0x8, s);
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x75));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x38));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x39));
+    if (v() >= 0xc) {
+      at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x76));
+      at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x78), s);
+      at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x7c));
+      at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x80));
+    }
+    if (v() >= 0xe) {
+      at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x84), s);
+    }
+    if (v() >= 0xf) {
+      at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x88), s);
+    }
+    return 0x1;
+  });
+  def(0x0058bf00, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x18), 0x00419130, NDB, u32(t + 0x20), s, m.u32(0xd54ef4));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x24));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x25));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x26));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x27));
+    if (!ok(r)) return 0;
+    return 0x1;
+  });
+  def(0x00608020, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x20), 0);
+    m.w8(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x29), 0);
+    m.w32(t, 0xbf3204);
+    m.w32(u32(t + 0x4), 0xbf31f8);
+    return t;
+  });
+  def(0x006218d0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w8(u32(t + 0x20), 0);
+    m.w32(t, 0xbf4fb4);
+    m.w32(u32(t + 0x4), 0xbf4fa8);
+    m.w32(u32(t + 0x40), 0xab534c);
+    m.w32(u32(t + 0x48), 0);
+    m.w32(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x3c), 0xae0f88);
+    m.w32(u32(t + 0x40), 0xae0f78);
+    m.w32(u32(t + 0x44), 0xffffffff);
+    m.w32(u32(t + 0x78), 0xab534c);
+    m.w32(u32(t + 0x74), 0xbf5f78);
+    m.w32(u32(t + 0x78), 0xbf5f68);
+    m.w16(u32(t + 0x88), 0);
+    m.w32(u32(t + 0x84), 0xab53bc);
+    m.w16(u32(t + 0x8a), 0x76c);
+    m.w32(u32(t + 0x80), 0);
+    m.w8(u32(t + 0x7c), 0xffffffff);
+    m.w8(u32(t + 0x7d), 0xffffffff);
+    m.w16(u32(t + 0x88), 0);
+    m.w16(u32(t + 0x8a), 0x76c);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x2f), 0);
+    m.w8(u32(t + 0x30), 0);
+    m.w8(u32(t + 0x31), 0);
+    m.w8(u32(t + 0x32), 0);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w8(u32(t + 0x54), 0);
+    m.w32(u32(t + 0x58), 0);
+    m.w32(u32(t + 0x5c), 0);
+    m.w8(u32(t + 0x60), 0);
+    m.w8(u32(t + 0x61), 0);
+    m.w32(u32(t + 0x64), 0);
+    m.w32(u32(t + 0x68), 0);
+    m.w32(u32(t + 0x6c), 0);
+    m.w32(u32(t + 0x70), 0);
+    m.w8(u32(t + 0x8c), 0);
+    m.w32(u32(t + 0x90), 0);
+    m.w8(u32(t + 0x94), 0);
+    m.w8(u32(t + 0x95), 0);
+    m.w8(u32(t + 0x96), 0);
+    m.w8(u32(t + 0x97), 0);
+    m.w8(u32(t + 0x2c), 0xffffffff);
+    m.w8(u32(t + 0x2d), 0xffffffff);
+    m.w8(u32(t + 0x2e), 0xffffffff);
+    m.w8(u32(t + 0x98), 0xffffffff);
+    m.w8(u32(t + 0x99), 0xffffffff);
+    return t;
+  });
+  def(0x00621a20, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w8(u32(t + 0x20), 0);
+    m.w32(t, 0xbf5094);
+    m.w32(u32(t + 0x4), 0xbf5088);
+    m.w32(u32(t + 0x48), 0xab534c);
+    m.w32(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x54), 0);
+    m.w32(u32(t + 0x58), 0);
+    m.w32(u32(t + 0x44), 0xae0f88);
+    m.w32(u32(t + 0x48), 0xae0f78);
+    m.w32(u32(t + 0x4c), 0xffffffff);
+    m.w32(u32(t + 0x60), 0xab534c);
+    m.w32(u32(t + 0x5c), 0xbf5f78);
+    m.w32(u32(t + 0x60), 0xbf5f68);
+    m.w16(u32(t + 0x70), 0);
+    m.w32(u32(t + 0x6c), 0xab53bc);
+    m.w16(u32(t + 0x72), 0x76c);
+    m.w32(u32(t + 0x68), 0);
+    m.w8(u32(t + 0x64), 0xffffffff);
+    m.w8(u32(t + 0x65), 0xffffffff);
+    m.w16(u32(t + 0x70), 0);
+    m.w16(u32(t + 0x72), 0x76c);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x2f), 0);
+    m.w8(u32(t + 0x74), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w32(u32(t + 0x40), 0);
+    m.w8(u32(t + 0x30), 0);
+    m.w32(u32(t + 0x34), 0);
+    m.w8(u32(t + 0x38), 0);
+    m.w8(u32(t + 0x39), 0);
+    m.w8(u32(t + 0x75), 0);
+    m.w16(u32(t + 0x76), 0);
+    m.w32(u32(t + 0x78), 0);
+    m.w32(u32(t + 0x7c), 0);
+    m.w8(u32(t + 0x80), 0);
+    m.w32(u32(t + 0x84), 0);
+    m.w32(u32(t + 0x88), 0);
+    m.w8(u32(t + 0x2c), 0xffffffff);
+    m.w8(u32(t + 0x2d), 0xffffffff);
+    m.w8(u32(t + 0x2e), 0xffffffff);
+    return t;
+  });
+  def(0x00627840, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x1c), 0x0074b770, t);
+    m.w8(u32(t + 0x20), 0);
+    m.w32(u32(E - 0x4), 0);
+    m.w32(t, 0xbf63bc);
+    m.w32(u32(t + 0x4), 0xbf63ac);
+    at(R, u32(E - 0x1c), 0x004191a0, u32(t + 0x48));
+    m.w8(u32(E - 0x4), 0x1);
+    m.w32(u32(t + 0x100), 0xab5410);
+    m.w16(u32(t + 0x104), 0);
+    at(R, u32(E - 0x1c), 0x004191a0, u32(t + 0x108));
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x30), 0);
+    m.w8(u32(t + 0x40), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w8(u32(t + 0xf8), 0);
+    m.w32(u32(t + 0xfc), 0);
+    m.w16(u32(t + 0x104), 0);
+    return t;
+  });
+  def(0x00627960, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x1c), 0x0074b770, t);
+    m.w8(u32(t + 0x20), 0);
+    m.w32(t, 0xbf642c);
+    m.w32(u32(t + 0x4), 0xbf6420);
+    m.w32(u32(t + 0x40), 0xab5410);
+    m.w16(u32(t + 0x44), 0);
+    m.w32(u32(E - 0x4), 0);
+    m.w32(u32(t + 0x50), 0xab5e9c);
+    m.w32(u32(t + 0x58), 0);
+    m.w32(u32(t + 0x5c), 0);
+    m.w32(u32(t + 0x60), 0);
+    at(R, u32(E - 0x1c), 0x004191a0, u32(t + 0x78));
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x30), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w16(u32(t + 0x44), 0);
+    m.w8(u32(t + 0x48), 0);
+    m.w32(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x58), 0);
+    m.w32(u32(t + 0x5c), 0);
+    m.w32(u32(t + 0x60), 0);
+    m.w32(u32(t + 0x68), 0);
+    m.w8(u32(t + 0x6c), 0);
+    m.w8(u32(t + 0x6d), 0);
+    m.w32(u32(t + 0x70), 0);
+    m.w32(u32(t + 0x74), 0);
+    return t;
+  });
+  def(0x00627a90, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x1c), 0x0074b770, t);
+    m.w8(u32(t + 0x20), 0);
+    m.w32(t, 0xbf649c);
+    m.w32(u32(t + 0x4), 0xbf6490);
+    m.w32(u32(t + 0x48), 0xab5410);
+    m.w16(u32(t + 0x4c), 0);
+    m.w32(u32(E - 0x4), 0);
+    m.w32(u32(t + 0x64), 0xab6028);
+    m.w32(u32(t + 0x68), 0);
+    m.w8(u32(t + 0x6c), 0);
+    m.w8(u32(E - 0x4), 0x1);
+    at(R, u32(E - 0x1c), 0x004191a0, u32(t + 0x78));
+    m.w32(u32(t + 0x138), 0);
+    m.w32(u32(t + 0x13c), 0);
+    m.w32(u32(t + 0x140), 0);
+    m.w32(u32(t + 0x130), 0xab5e9c);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x30), 0);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w8(u32(t + 0x42), 0);
+    m.w32(u32(t + 0x44), 0);
+    m.w16(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x58), 0);
+    m.w32(u32(t + 0x5c), 0);
+    m.w32(u32(t + 0x60), 0);
+    m.w8(u32(t + 0x70), 0);
+    m.w8(u32(t + 0x71), 0);
+    m.w8(u32(t + 0x128), 0);
+    m.w32(u32(t + 0x12c), 0);
+    m.w32(u32(t + 0x138), 0);
+    m.w32(u32(t + 0x13c), 0);
+    m.w32(u32(t + 0x140), 0);
+    m.w8(u32(t + 0x148), 0x63);
+    return t;
+  });
+  def(0x00648a10, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf96b4);
+    m.w32(u32(t + 0x4), 0xbf96a8);
+    m.w32(u32(t + 0x2c), 0xab534c);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w32(u32(t + 0x28), 0xae0f88);
+    m.w32(u32(t + 0x2c), 0xae0f78);
+    m.w32(u32(t + 0x30), 0xffffffff);
+    m.w32(u32(t + 0x44), 0xab534c);
+    m.w32(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x54), 0);
+    m.w32(u32(t + 0x40), 0xae0f88);
+    m.w32(u32(t + 0x44), 0xae0f78);
+    m.w32(u32(t + 0x48), 0xffffffff);
+    return t;
+  });
+  def(0x00648b00, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf9724);
+    m.w32(u32(t + 0x4), 0xbf9718);
+    m.w32(u32(t + 0x2c), 0xab534c);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w32(u32(t + 0x28), 0xae0f88);
+    m.w32(u32(t + 0x2c), 0xae0f78);
+    m.w32(u32(t + 0x30), 0xffffffff);
+    m.w32(u32(t + 0x20), 0);
+    m.w32(u32(t + 0x24), 0);
+    return t;
+  });
+  def(0x00648de0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf9c5c);
+    m.w32(u32(t + 0x4), 0xbf9c4c);
+    m.w32(u32(t + 0x20), 0x0);
+    return t;
+  });
+  def(0x00649e70, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfa97c);
+    m.w32(u32(t + 0x4), 0xbfa96c);
+    m.w32(u32(t + 0x24), 0xab534c);
+    m.w32(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x30), 0);
+    m.w32(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x20), 0xae0f88);
+    m.w32(u32(t + 0x24), 0xae0f78);
+    m.w32(u32(t + 0x28), 0xffffffff);
+    m.w16(u32(t + 0x4c), 0);
+    m.w8(u32(t + 0x50), 0);
+    m.w16(u32(t + 0x4e), 0x76c);
+    m.w32(u32(t + 0x48), 0xadd61c);
+    return t;
+  });
+  def(0x0064c330, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfb3ac);
+    m.w32(u32(t + 0x4), 0xbfb39c);
+    m.w16(u32(t + 0x3c), 0);
+    m.w32(u32(t + 0x38), 0xab53bc);
+    m.w16(u32(t + 0x3e), 0x76c);
+    m.w32(u32(t + 0x48), 0);
+    m.w8(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x44), 0xab6028);
+    m.w32(u32(t + 0x20), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x24), 0);
+    return t;
+  });
+  def(0x0074adc0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x10));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x4), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x8), 0x10, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x14));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x00797a70, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x4));
+    at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x5));
+    at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x8), s);
+    vat(R, u32(E - 0x10), u32(t + 0xc), 0x10, s);
+    return 0x1;
+  });
+
+  def(0x00420fa0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(u32(t + 0x20), 0);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(t, 0xadb34c);
+    m.w32(u32(t + 0x4), 0xadb33c);
+    return t;
+  });
+  def(0x005570f0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    at(R, u32(E - 0x10), 0x005765b0, t, s);
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x58), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x5c));
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x60), 0x10, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x68));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x6a));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00782de0, u32(t + 0x6c), s);
+    return ok(r) ? 1 : 0;
+  });
+  def(0x00557270, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    at(R, u32(E - 0x10), 0x005765b0, t, s);
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x58), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x60));
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x64), 0x10, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00782de0, u32(t + 0x6c), s);
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x74), 0x8, s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0xb0));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0xb1));
+    if (!ok(r)) return 0;
+    m.w16(u32(t + 0x62), 0xffff);
+    m.w16(u32(t + 0xba), 0x76c);
+    m.w16(u32(t + 0xb8), 0x0);
+    m.w8(u32(t + 0xbc), 0x0);
+    m.w32(u32(t + 0x5c), 0x0);
+    if (v() >= 0x20) {
+      at(R, u32(E - 0x1c), 0x0073bf10, NDB, u32(t + 0x5c), s);
+    }
+    if (v() >= 0x2e) {
+      r = at(R, u32(E - 0x18), 0x009741b0, s, u32(t + 0x62));
+      if (!ok(r)) return 0;
+    }
+    if (v() >= 0x2f) {
+      r = vat(R, u32(E - 0x18), u32(t + 0xb4), 0x10, s);
+      if (!ok(r)) return 0;
+      r = at(R, u32(E - 0x18), 0x009741a0, s, u32(t + 0xbc));
+      if (!ok(r)) return 0;
+    }
+    if (v() >= 0x36) {
+      r = at(R, u32(E - 0x18), 0x0042f0b0, u32(t + 0xc0), s);
+      if (!ok(r)) return 0;
+    }
+    return 0x1;
+  });
+  def(0x0055db90, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x24), s, m.u32(0xd54edc));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0042ef60, NDB, u32(t + 0x28), s, m.u32(0xd54ee8));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2c));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2d));
+    if (!ok(r)) return 0;
+    if (v() >= 0x45) {
+      at(R, u32(E - 0x10), 0x009741b0, s, u32(t + 0x34));
+      r = at(R, u32(E - 0x18), 0x00548860, NDB, u32(t + 0x38), s, m.u32(0xd54f20));
+      if (!ok(r)) return 0;
+    }
+    return 0x1;
+  });
+  def(0x00561540, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x20), s, m.u32(0xd54edc));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x24), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x28), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2c));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2d));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2e));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x0058c530, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x24), s, m.u32(0xd54edc));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x28), s, m.u32(0xd54edc));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00974210, s, u32(t + 0x2c));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x30));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x31));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x006219d0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf5f94);
+    m.w32(u32(t + 0x4), 0xbf5f88);
+    m.w16(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x30), 0xab5410);
+    m.w32(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x20), 0);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x38), 0);
+    m.w8(u32(t + 0x2c), 0);
+    m.w8(u32(t + 0x2d), 0x1);
+    m.w16(u32(t + 0x34), 0);
+    return t;
+  });
+  def(0x00627d20, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf657c);
+    m.w32(u32(t + 0x4), 0xbf6570);
+    m.w32(u32(t + 0x24), 0);
+    m.w8(u32(t + 0x28), 0);
+    m.w32(u32(t + 0x20), 0xab6028);
+    m.w32(u32(t + 0x30), 0);
+    m.w8(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x2c), 0xaf6e68);
+    m.w32(u32(t + 0x3c), 0);
+    m.w8(u32(t + 0x40), 0);
+    m.w32(u32(t + 0x38), 0xab5fa4);
+    m.w32(u32(t + 0x48), 0);
+    m.w8(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x44), 0xab6028);
+    m.w32(u32(t + 0x50), 0);
+    m.w32(u32(t + 0x54), 0);
+    return t;
+  });
+  def(0x00649e10, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfa854);
+    m.w32(u32(t + 0x4), 0xbfa848);
+    return t;
+  });
+  def(0x0064a5e0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x004b3380, t);
+    m.w32(t, 0xbfad04);
+    m.w32(u32(t + 0x4), 0xbfacf8);
+    m.w16(u32(t + 0x64), 0);
+    m.w32(u32(t + 0x60), 0xab53bc);
+    m.w16(u32(t + 0x66), 0x76c);
+    m.w32(u32(t + 0x6c), 0xffffffff);
+    m.w32(u32(t + 0x58), 0);
+    return t;
+  });
+  def(0x0064a680, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x004b3380, t);
+    m.w32(t, 0xbfad74);
+    m.w32(u32(t + 0x4), 0xbfad68);
+    m.w32(u32(t + 0x64), 0xab53bc);
+    m.w16(u32(t + 0x68), 0);
+    m.w16(u32(t + 0x6a), 0x76c);
+    m.w32(u32(t + 0x6c), 0xffffffff);
+    m.w32(u32(t + 0x74), 0xaf2e54);
+    m.w16(u32(t + 0x7c), 0);
+    m.w32(u32(t + 0x78), 0xab53bc);
+    m.w16(u32(t + 0x7e), 0x76c);
+    m.w32(u32(t + 0x88), 0xab534c);
+    m.w32(u32(t + 0x90), 0);
+    m.w32(u32(t + 0x94), 0);
+    m.w32(u32(t + 0x98), 0);
+    m.w32(u32(t + 0x84), 0xae0f88);
+    m.w32(u32(t + 0x88), 0xae0f78);
+    m.w32(u32(t + 0x8c), 0xffffffff);
+    m.w32(u32(t + 0xa4), 0);
+    m.w32(u32(t + 0xa0), 0);
+    m.w32(u32(t + 0x80), 0xffffffff);
+    m.w16(u32(t + 0xb8), 0);
+    m.w32(u32(t + 0xb4), 0xab53bc);
+    m.w16(u32(t + 0xba), 0x76c);
+    m.w32(u32(t + 0xc8), 0);
+    m.w32(u32(t + 0xcc), 0);
+    m.w32(u32(t + 0xd0), 0);
+    m.w32(u32(t + 0xc0), 0xab5e9c);
+    m.w32(u32(t + 0x58), 0);
+    return t;
+  });
+
+  def(0x0054f340, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x0073bbe0, NDB, u32(t + 0x24), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x28));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x29));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2a));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2b));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x2c));
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x00774c10, u32(t + 0x30), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x40));
+    return ok(r) ? 1 : 0;
+  });
+  def(0x00574880, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    let r;
+    r = at(R, u32(E - 0x14), 0x0073bf10, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x24), s);
+    return ok(r) ? 1 : 0;
+  });
+  def(0x0058bf70, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const v = () => m.u16(0x00d21de8);
+    let r;
+    r = at(R, u32(E - 0x14), 0x00741360, NDB, u32(t + 0x20), s);
+    if (!ok(r)) return 0;
+    r = at(R, u32(E - 0x18), 0x0040fb70, NDB, u32(t + 0x24), s, m.u32(0xd54edc));
+    if (!ok(r)) return 0;
+    r = vat(R, u32(E - 0x10), u32(t + 0x28), 0x10, s);
+    if (!ok(r)) return 0;
+    if (v() >= 0x29) {
+      r = at(R, u32(E - 0x10), 0x009741a0, s, u32(t + 0x30));
+      if (!ok(r)) return 0;
+    }
+    return 0x1;
+  });
+  def(0x00627f30, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbf665c);
+    m.w32(u32(t + 0x4), 0xbf6650);
+    m.w32(u32(t + 0x2c), 0);
+    m.w8(u32(t + 0x30), 0);
+    m.w32(u32(t + 0x28), 0xbf5e5c);
+    m.w32(u32(t + 0x3c), 0);
+    m.w8(u32(t + 0x40), 0);
+    m.w32(u32(t + 0x38), 0xab6028);
+    m.w32(u32(t + 0x48), 0);
+    m.w8(u32(t + 0x4c), 0);
+    m.w32(u32(t + 0x44), 0xab6028);
+    m.w32(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x20), 0);
+    m.w8(u32(t + 0x34), 0);
+    return t;
+  });
+  def(0x006492d0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfa5b4);
+    m.w32(u32(t + 0x4), 0xbfa5a8);
+    return t;
+  });
+  def(0x0064a420, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfabac);
+    m.w32(u32(t + 0x4), 0xbfaba0);
+    m.w16(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x28), 0xab53bc);
+    m.w16(u32(t + 0x2e), 0x76c);
+    m.w32(u32(t + 0x20), 0);
+    m.w32(u32(t + 0x24), 0);
+    m.w8(u32(t + 0x30), 0x1);
+    return t;
+  });
+  def(0x0064bc50, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfaf94);
+    m.w32(u32(t + 0x4), 0xbfaf84);
+    m.w32(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x24), 0xaca3f8);
+    m.w16(u32(t + 0x34), 0);
+    m.w32(u32(t + 0x30), 0xab53bc);
+    m.w16(u32(t + 0x36), 0x76c);
+    return t;
+  });
+  def(0x0064bd30, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    at(R, u32(E - 0x8), 0x0074b770, t);
+    m.w32(t, 0xbfb004);
+    m.w32(u32(t + 0x4), 0xbfaff8);
+    m.w32(u32(t + 0x28), 0);
+    m.w8(u32(t + 0x2c), 0);
+    m.w32(u32(t + 0x24), 0xbfa8bc);
+    m.w32(u32(t + 0x20), 0);
+    m.w16(u32(t + 0x30), 0);
+    m.w8(u32(t + 0x39), 0);
+    m.w32(u32(t + 0x3c), 0);
+    m.w32(u32(t + 0x34), 0x3f800000);
+    m.w8(u32(t + 0x38), 0xa);
+    return t;
+  });
+  def(0x0064cdf0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    let r;
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(E - 0x18), 0x0074b770, t);
+    m.w32(u32(E - 0x4), 0x0);
+    m.w32(t, 0xbfb5f4);
+    m.w32(u32(t + 0x4), 0xbfb5e8);
+    at(R, u32(E - 0x18), 0x00434a50, u32(t + 0x30));
+    return t;
+  });
+
   // -- REGENERATION_MANAGER::load (0066d250) ----------------------------------------
   // 0066b520 / 0066c950 / 0066b480 / 00667ac0: pointer-array destructors
   // (vftables 00bfcda4, 00bfceac, 00bfcdec, 00bfcd1c), bases 00667ac0,
@@ -1541,6 +3270,23 @@
     if (!(at(R, sp, RD_U8, s, u32(t + 0x18)) & 0xff)) return 0;
     if ((ver & 0xffff) < 4) { m.w32(u32(t + 0x1c), 0xffffffff); return 1; }
     return (at(R, sp, RD_U32, s, u32(t + 0x1c)) & 0xff) ? 1 : 0;
+  });
+  // W1-Z2 (not reached on 222: no 0x24-byte records there).
+  // 0065e490 (stream, version): read of the 0x24-byte record: u32 +0, +4,
+  // +8, +0xc, u8 +0x10, the date +0x14 (vf +0x10) (entered at E-0x10);
+  // then (after push ebx, entered at E-0x18) u16 +0x1c from version 2
+  // (before it 0x78), u32 +0x20 from version 4 (before it -1). False at
+  // the first failure.
+  def(0x0065e490, 2, 'u8', (R, t, s, ver) => {
+    const m = R.m, E = R.sp, sp = u32(E - 0x10), sp2 = u32(E - 0x18);
+    t = u32(t); s = u32(s); ver &= 0xffff;
+    for (const k of [0, 4, 8, 0xc]) if (!(at(R, sp, RD_U32, s, u32(t + k)) & 0xff)) return 0;
+    if (!(at(R, sp, RD_U8, s, u32(t + 0x10)) & 0xff)) return 0;
+    if (!(vat(R, sp, u32(t + 0x14), 0x10, s) & 0xff)) return 0;
+    if (ver < 2) m.w16(u32(t + 0x1c), 0x78);
+    else if (!(at(R, sp2, RD_U16, s, u32(t + 0x1c)) & 0xff)) return 0;
+    if (ver < 4) { m.w32(u32(t + 0x20), 0xffffffff); return 1; }
+    return (at(R, sp2, RD_U32, s, u32(t + 0x20)) & 0xff) ? 1 : 0;
   });
   // 0065e2c0 RETIREMENT_CONSIDERATION vf +8 (stream): u32 +4, the date +8
   // (vf +0x10), u8 +0x10. False at the first failure.

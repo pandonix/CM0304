@@ -364,6 +364,9 @@
     return 0;
   };
   def(0x008a9b20, 2, null, discSetup(6, [1, 0], [0, 3], [0, 3]));
+  // W1-Z1: 00890690 (the discipline set-up of one nation, reached on one
+  // other save only): the list 10, then 1, 0 / 0, 3 / 0, 3
+  def(0x00890690, 2, null, discSetup(10, [1, 0], [0, 3], [0, 3]));
   def(0x00880070, 2, null, discSetup(2, [1, 0], [0, 3], [0, 3]));
   def(0x0089cd10, 2, null, discSetup(6, [1, 0], [0, 0], [0, 0]));
   // 00889fe0 (index, rules): index byte 0: list 0x14, +0x1a/+0x1b = 4, 2,
@@ -493,6 +496,22 @@
   // its +0xc = 1 and the rules' +1 = 0; 1 or 2: rules' +1 = 1; else 0;
   // index 4 also adds (0x11, 2) to the object (00774720 with -1). The
   // rules' +0x1c = the object and +0x21 |= 1.
+  // W1-Z1: 00892690 (one nation's fixture rules, reached on one other save
+  // only; index, rules): a new 0x10-byte object (00434a50); index byte 2
+  // sets its +0xc; rules +0x1c = it, +1 = 1, +0x21 |= 1.
+  def(0x00892690, 2, null, (R, ecx, i, rules) => {
+    const m = R.m, E = R.sp;
+    const o = u32(at(R, u32(E - 8), 0x009740c0, null, 0x10));
+    if (!o) return 0;
+    const ob = u32(at(R, u32(E - 4), 0x00434a50, o));
+    if (!ob) return 0;
+    if ((i & 0xff) === 2) m.w8(u32(ob + 0xc), 1);
+    rules = u32(rules);
+    m.w32(u32(rules + 0x1c), ob);
+    m.w8(u32(rules + 1), 1);
+    m.w8(u32(rules + 0x21), m.u8(u32(rules + 0x21)) | 1);
+    return 0;
+  });
   def(0x0088d410, 2, null, (R, ecx, i, rules) => {
     const m = R.m, E = R.sp;
     const o = u32(at(R, u32(E - 8), 0x009740c0, null, 0x10));
@@ -689,6 +708,50 @@
       m.w32(u32(E - 8), k);
       if (!(i16(k) < i16(m.u16(u32(E - 0xc))))) return 1;
     }
+  });
+
+  // W1-Z1: 007bff20 (a 0x34-byte record of 007c17c0; stream, reached on
+  // other saves only): a database reference at +0 (0073bf10), then two
+  // (u16, date) pairs: u16 +4 and the date at +8 (vf +0x10), u16 +0x10 and
+  // the date at +0x14; then two more pairs (007bf190) at +0x1c and +0x28.
+  // The first read that fails ends it: al 0, or the reference read's own
+  // eax. esi = stream, edi = record, ebx = the pair (saved after the
+  // reference read).
+  const recRegs = (t, s, b) => (b === undefined ? { esi: s, edi: t } : { esi: s, edi: t, ebx: b });
+  def(0x007bff20, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, C = u32(E - 0x14);
+    t = u32(t); s = u32(s);
+    save(R, E - 4, 'esi'); save(R, E - 8, 'edi');
+    const call = (ret, b, f) => { m.w32(C, ret); return withRegs(R, recRegs(t, s, b), f); };
+    let r = call(0x007bff34, undefined, () => at(R, C, 0x0073bf10, DB, t, s));
+    if ((r & 0xff) === 0) return r;
+    save(R, E - 0xc, 'ebx');
+    for (const [o, r1, r2] of [[4, 0x007bff49, 0x007bff57], [0x10, 0x007bff6e, 0x007bff7c]]) {
+      const b = u32(t + o);
+      r = call(r1, b, () => at(R, C, RD_U16, s, b));
+      if ((r & 0xff) === 0) return lowByte(r, 0);
+      r = call(r2, b, () => vat(R, C, u32(b + 4), 0x10, s));
+      if ((r & 0xff) === 0) return lowByte(r, 0);
+    }
+    const b = u32(t + 0x10);
+    r = call(0x007bff89, b, () => at(R, C, 0x007bf190, u32(t + 0x1c), s));
+    if ((r & 0xff) === 0) return lowByte(r, 0);
+    r = call(0x007bff96, b, () => at(R, C, 0x007bf190, u32(t + 0x28), s));
+    return lowByte(r, (r & 0xff) ? 1 : 0);
+  });
+  // 007bf190 (a u16 and a date after it; stream): u16 +0, then the date at
+  // +4 (vf +0x10). al: 0 when the u16 read fails (its eax), else the
+  // date's result as 0 / 1. esi = this, edi = stream at the calls.
+  def(0x007bf190, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, C = u32(E - 0x10);
+    t = u32(t); s = u32(s);
+    save(R, E - 4, 'esi'); save(R, E - 8, 'edi');
+    m.w32(C, 0x007bf1a0);
+    const r = withRegs(R, { esi: t, edi: s }, () => at(R, C, RD_U16, s, t));
+    if ((r & 0xff) === 0) return r;
+    m.w32(C, 0x007bf1b3);
+    const r2 = withRegs(R, { esi: t, edi: s }, () => vat(R, C, u32(t + 4), 0x10, s));
+    return lowByte(r2, (r2 & 0xff) ? 1 : 0);
   });
 
   // 007bf480 (record of 22 groups; stream): from version 3 (i32 at
@@ -991,7 +1054,8 @@
     m.w32(L, 0x00c28994);
     at(R, u32(S - 8), RD_U16, s, u32(E + 4));
     for (let k = 0; i16(k) < i16(m.u16(u32(E + 4))); k = (k + 1) & 0xffff) {
-      if (!(vat(R, u32(S - 8), L, 8, s) & 0xff)) return 0;
+      // esi = the counter, edi = this, ebx = stream at the read (W1-Z1)
+      if (!(withRegs(R, { esi: k, edi: u32(t), ebx: u32(s) }, () => vat(R, u32(S - 8), L, 8, s)) & 0xff)) return 0;
       const w1 = u32((m.u32(u32(S - 0xc)) & 0xffff0000) | m.u16(u32(E - 0x18)));
       const w3 = u32((m.u32(u32(S - 4)) & ~0xff) | m.u8(u32(E - 0x10)));
       vat(R, u32(S - 0x14), m.u32(u32(t + 4)), 4, 0x00c28994, w1, m.u32(u32(E - 0x14)), w3);
@@ -1045,6 +1109,17 @@
   def(0x007e3de0, 0, 'u32', ctor(0x007e1440, 0x00c26ad8));
   def(0x007e4a30, 0, 'u32', ctor(0x007e3de0, 0x00c26b08));
   def(0x007e4b80, 0, 'u32', ctor(0x007e3de0, 0x00c26bcc));
+  // W1-Z1: types 1, 6 to 10, 12, 13, 52 and 55 (reached on other saves only)
+  def(0x007e4af0, 0, 'u32', ctor(0x007e3de0, 0x00c26b84));
+  def(0x007e4b20, 0, 'u32', ctor(0x007e3de0, 0x00c26b9c));
+  def(0x007e4b50, 0, 'u32', ctor(0x007e3de0, 0x00c26bb4));
+  def(0x007e4a10, 0, 'u32', ctor(0x007e3de0, 0x00c26af0));
+  def(0x007e4a90, 0, 'u32', ctor(0x007e3de0, 0x00c26b54));
+  def(0x007e4ac0, 0, 'u32', ctor(0x007e3de0, 0x00c26b6c));
+  def(0x007e7d30, 0, 'u32', ctor(0x007e3de0, 0x00c26bec));
+  def(0x007f0cb0, 0, 'u32', ctor(0x007e3de0, 0x00c2713c));
+  def(0x008152a0, 0, 'u32', ctor(0x008115b0, 0x00c28bb8));
+  def(0x00811640, 0, 'u32', ctor(0x008115b0, 0x00c28b5c));
   def(0x008115b0, 0, 'u32', ctor(0x007e1440, 0x00c28b0c));
   def(0x008115e0, 0, 'u32', ctor(0x008115b0, 0x00c28b34));
   def(0x00811610, 0, 'u32', ctor(0x008115b0, 0x00c28b48));
@@ -2086,6 +2161,144 @@
     if (!(at(R, u32(S - 0xc), 0x0073bbe0, DB, u32(t + 8), s) & 0xff)) return 0;
     return 1;
   });
+  // W1-Z1 (reached on other saves only): records whose vf2 (stream) is a
+  // run of reads at fixed offsets, eax 1, or 0 at the first that fails
+  // (esi = this, edi = stream, pushed after entry). Kinds: b u8, w u16,
+  // d u32, r a reference (0073bbe0 on the database), R one by 0073bf10.
+  const readRun = list => (R, t, s) => {
+    const E = R.sp, S = u32(E - 8);
+    t = u32(t);
+    // the caller's esi and edi, where known (0080fd10's loop counter is
+    // read back from the esi slot as the upper half of a record word)
+    save(R, E - 4, 'esi'); save(R, E - 8, 'edi');
+    for (const [k, o] of list) {
+      const r = k === 'r' || k === 'R' ? at(R, u32(S - 0xc), k === 'r' ? 0x0073bbe0 : 0x0073bf10, DB, u32(t + o), s)
+        : at(R, u32(S - 8), k === 'b' ? RD_U8 : k === 'w' ? RD_U16 : RD_U32, s, u32(t + o));
+      if (!(r & 0xff)) return 0;
+    }
+    return 1;
+  };
+  // the settings records of types 8, 9 and 10 (vftables 00c26b84,
+  // 00c26b9c, 00c26bb4)
+  def(0x008b70b0, 1, 'u32', readRun([['b', 4], ['b', 5], ['r', 8]]));
+  def(0x008b7150, 1, 'u32', readRun([['b', 4], ['r', 8], ['b', 0xc]]));
+  def(0x008b7200, 1, 'u32', readRun([['b', 4], ['b', 5], ['r', 8], ['b', 0xc]]));
+  // 00818c30 (five u8 at +4 .. +8) and 0080eb40 (u16 +4, u32 +8, u8 +0xc)
+  def(0x00818c30, 1, 'u32', readRun([['b', 4], ['b', 5], ['b', 6], ['b', 7], ['b', 8]]));
+  def(0x0080eb40, 1, 'u32', readRun([['w', 4], ['d', 8], ['b', 0xc]]));
+  // 00818b70 (three u8 at +4 .. +6)
+  def(0x00818b70, 1, 'u32', readRun([['b', 4], ['b', 5], ['b', 6]]));
+  // the league fate actions of settings types 6, 7, 12 and 13 (vftables
+  // 00c26b54, 00c26b6c, 00c26bec, 00c2713c)
+  def(0x008b6db0, 1, 'u32', readRun([['b', 4], ['r', 8], ['b', 0xc], ['b', 0xd], ['b', 0xe]]));
+  def(0x008b6eb0, 1, 'u32', readRun([['b', 4], ['b', 5], ['r', 8], ['b', 0xc], ['b', 0xd], ['b', 0xe]]));
+  def(0x008b7330, 1, 'u32', readRun([['b', 4], ['R', 8]]));
+  def(0x008b6fd0, 1, 'u32', readRun([['b', 4], ['b', 5], ['r', 8], ['r', 0xc], ['b', 0x10], ['b', 0x11], ['b', 0x12]]));
+  // 008125c0 (a 16-byte array {+4 data, +8 i16 count}; a record of four
+  // words by value): room for count + 1 (00812640 with the u16 count + 1,
+  // not cleared), the four words stored at the count, the count raised.
+  // Returns the old count (i16). The SEH frame is not written.
+  def(0x008125c0, 4, 'u32', (R, t, a, b, c, d) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(u32(E - 4), 0);
+    at(R, u32(E - 0x1c), 0x00812640, t, (m.u16(u32(t + 8)) + 1) & 0xffff, 0);
+    const e = u32(m.u32(u32(t + 4)) + i16(m.u16(u32(t + 8))) * 0x10);
+    m.w32(e, a); m.w32(u32(e + 4), b); m.w32(u32(e + 8), c); m.w32(u32(e + 0xc), d);
+    const n = (m.u16(u32(t + 8)) + 1) & 0xffff;
+    m.w16(u32(t + 8), n);
+    return u32(i16(n) - 1);
+  });
+  // W1-Z1 (reached on one other save only, from 007bba00 of leg J3): the
+  // RESULT records. 005ea110: the fixture base (007b24f0), vftable
+  // 00beeff8, bytes +0x68 .. +0x6c and +0x6e .. +0x72 0xff, +0x6d and
+  // +0x73 0, +0x64 -1. Returns this.
+  def(0x005ea110, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    at(R, u32(R.sp - 8), 0x007b24f0, t);
+    m.w32(t, 0x00beeff8);
+    for (const o of [0x6c, 0x6b, 0x6a, 0x69, 0x68]) m.w8(u32(t + o), 0xff);
+    m.w8(u32(t + 0x6d), 0);
+    for (const o of [0x72, 0x71, 0x70, 0x6f, 0x6e]) m.w8(u32(t + o), 0xff);
+    m.w8(u32(t + 0x73), 0);
+    m.w32(u32(t + 0x64), 0xffffffff);
+    return t;
+  });
+  // 007b4790 RESULT vf2 (stream): u32 +0x64, u8 +0x68 .. +0x73 (results
+  // not looked at), then the fixture part (007b4600), whose eax it returns.
+  def(0x007b4790, 1, 'u8', (R, t, s) => {
+    const E = R.sp, C = u32(E - 0x14);
+    t = u32(t);
+    at(R, C, RD_U32, s, u32(t + 0x64));
+    for (let o = 0x68; o <= 0x73; o++) at(R, C, RD_U8, s, u32(t + o));
+    return at(R, C, 0x007b4600, t, s);
+  });
+  // 007b04b0 (a linked list {+0 u16 count, +4 head, +8 tail}; value,
+  // flag): a new 0xc-byte node (007afeb0 with value, flag) appended: the
+  // first becomes the head, a later one is linked after the tail (tail +4
+  // = node, node +8 = old tail). A null node returns 0 (the count is not
+  // raised). Else the count is raised, the tail is the node, and eax is
+  // the node's first word. SEH state words at E - 4 as in the original.
+  def(0x007b04b0, 2, 'u32', (R, t, v, flag) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const first = m.u16(t) === 0;
+    const p = u32(at(R, u32(E - 0x1c), 0x009740c0, null, 0xc));
+    m.w32(u32(E - 0x10), p);
+    m.w32(u32(E - 4), first ? 0 : 1);
+    const nd = p ? u32(at(R, u32(E - 0x20), 0x007afeb0, p, v, flag)) : 0;
+    let node;
+    if (first) {
+      m.w32(u32(t + 4), nd);
+      if (!nd) return 0;
+      node = nd;
+    } else {
+      m.w32(u32(m.u32(u32(t + 8)) + 4), nd);
+      const c = m.u32(u32(m.u32(u32(t + 8)) + 4));
+      if (!c) return 0;
+      m.w32(u32(c + 8), m.u32(u32(t + 8)));
+      node = m.u32(u32(m.u32(u32(t + 8)) + 4));
+    }
+    m.w16(t, (m.u16(t) + 1) & 0xffff);
+    m.w32(u32(t + 8), node);
+    return m.u32(node);
+  });
+  // 007afeb0 (a list node {+0 item, +4 next, +8 prev}; value, flag): next
+  // and prev cleared; flag byte 0: the item is the value; else a new
+  // RESULT (0x74 bytes, 005ea110) that copies the value (007b1af0) is the
+  // item (a null new: item 0). Returns this.
+  def(0x007afeb0, 2, 'u32', (R, t, v, flag) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(u32(t + 8), 0);
+    m.w32(u32(t + 4), 0);
+    if ((flag & 0xff) === 0) { m.w32(t, v); return t; }
+    const p = u32(at(R, u32(E - 0x18), 0x009740c0, null, 0x74));
+    m.w32(u32(E - 4), 0);
+    const o = p ? u32(at(R, u32(E - 0x14), 0x005ea110, p)) : 0;
+    m.w32(u32(E - 4), 0xffffffff);
+    m.w32(t, o);
+    if (o) at(R, u32(E - 0x18), 0x007b1af0, o, v);
+    return t;
+  });
+  // 00812640 (the same array; count i16, clear byte): the data
+  // reallocated to count * 16 bytes (00401050 on the heap object
+  // 00eecc70); with clear set, the records from the old count up to the
+  // new one zeroed (rep stosd / stosb). The count is not changed.
+  def(0x00812640, 2, null, (R, t, n, clear) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const k = i16(n);
+    const p = u32(at(R, u32(E - 0x14), REALLOC, HEAP, m.u32(u32(t + 4)), u32(k << 4)));
+    m.w32(u32(t + 4), p);
+    if ((clear & 0xff) === 0) return p;
+    const old = i16(m.u16(u32(t + 8)));
+    if (k - old === 0) return p;
+    if (k - old < 0) throw new Error('00812640: shrinking with clear set (the original clears past the block)');
+    m.fill(u32(p + (old << 4)), u32((k - old) << 4), 0);
+    return p;
+  });
 
   // -- seeding rules ------------------------------------------------------------------------
   const VER = () => 0x00d247f4;                 // the i8 data version of the load
@@ -2133,6 +2346,34 @@
     t = u32(t);
     if (!seedHead(R, t, s, S)) return 0;
     if (!(at(R, u32(S - 0xc), 0x0073bbe0, DB, u32(t + 0xc), s) & 0xff)) return 0;
+    return seedTail(R, t, s, S);
+  });
+  // W1-Z1 (reached on other saves only): the cup fate actions of settings
+  // types 52 and 55 (vftables 00c28bb8, 00c28b5c).
+  // 008b97d0 (stream): the head, a club reference at +0xc, u8 +0x10,
+  // +0x11, +0x12; before version 7 one more u8, read into the stream
+  // argument's own slot (E + 4); then 008b9670.
+  def(0x008b97d0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t);
+    if (!seedHead(R, t, s, S)) return 0;
+    if (!(at(R, u32(S - 0xc), 0x0073bbe0, DB, u32(t + 0xc), s) & 0xff)) return 0;
+    for (const o of [0x10, 0x11, 0x12]) if (!(at(R, u32(S - 8), RD_U8, s, u32(t + o)) & 0xff)) return 0;
+    if (i8(m.u8(VER())) < 7 && !(at(R, u32(S - 8), RD_U8, s, u32(E + 4)) & 0xff)) return 0;
+    return seedTail(R, t, s, S);
+  });
+  // 008b99d0 (stream): the head, a club reference at +0xc; from version 4
+  // u8 +0x10 (a failed read returns its eax), before it +0x10 = 1; then
+  // 008b9670.
+  def(0x008b99d0, 1, 'u8', (R, t, s) => {
+    const m = R.m, S = u32(R.sp - 8);
+    t = u32(t);
+    if (!seedHead(R, t, s, S)) return 0;
+    if (!(at(R, u32(S - 0xc), 0x0073bbe0, DB, u32(t + 0xc), s) & 0xff)) return 0;
+    if (i8(m.u8(VER())) >= 4) {
+      const r = at(R, u32(S - 8), RD_U8, s, u32(t + 0x10));
+      if (!(r & 0xff)) return r;
+    } else m.w8(u32(t + 0x10), 1);
     return seedTail(R, t, s, S);
   });
   // 008bad60 (stream): the competition part (007bba00, leg J3); then each

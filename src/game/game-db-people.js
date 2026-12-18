@@ -27,6 +27,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const Team = node ? require('./game-db-team.js') : root.CMGameDbTeam;
+  const Rt = node ? require('./game-rt.js') : root.CMGameRt;
   const { frame, argSlot, at } = Team;
   const u32 = v => v >>> 0;
   const s8 = v => (v << 24) >> 24;
@@ -1764,6 +1765,17 @@
     m.w32(o + 0x18, 0xffffffff);
     return o;
   }
+  // 0044ac90 (W1-Z3) TRAINING_FILTER_LIST and 0044abf0 HOF_FILTER_LIST
+  // (0x18 each): the same without a field after the tag; their factories
+  // 0044ac30 and 0044ab90. Not run in save 222 (the lists are empty in
+  // 2003 saves).
+  function shortFilterListNew(R, o, tag, vt, vtPart) {
+    const m = R.m;
+    m.w32(o + 4, 0); m.w32(o + 8, 0); m.w32(o + 0xc, 0);
+    m.w32(o + 0x10, 0x00ae1f7c); m.w32(o + 0x14, tag);
+    m.w32(o, vt); m.w32(o + 0x10, vtPart);
+    return o;
+  }
   // 0044aab0 / 009b3300 (this, v): append a dword; when full the capacity
   // grows by 10 (0044aab0 through 00457030 without clearing, 009b3300 with
   // the realloc retry inline); the new element's index
@@ -1962,6 +1974,141 @@
     return 1;
   }
 
+  // -- W1-Z3: reached on the later saves only (not run in save 222) ---------
+  // 006e02d0 NATION_FILTER (0x28, made by 004410f0): a FILTER (009b1130)
+  // with its vftable and +0x20 = 1
+  function nationFilterNew(R, o) { R.call(0x009b1130, o); R.m.w32(o, 0x00c0328c); R.m.w32(o + 0x20, 1); return o; }
+  // 006e0310 NATION_FILTER vf17 (key): 'ntfr' a 0x2c NATION_FILTER_RULE
+  // (006e0a70 with 0, 0, 0); 'cnfr' 006e0020 (1) (not ported: no save
+  // reaches it); else 0
+  function nationRuleMake(R, k) {
+    k = u32(k);
+    if (k === 0x636e6672) throw new Rt.Unported('0x006e0020 not ported (006e0310: the cnfr rule)');
+    if (k !== 0x6e746672) return 0;
+    const q = newMem(R, 0x2c);
+    return q === 0 ? 0 : u32(R.call(0x006e0a70, q, 0, 0, 0));
+  }
+  // 006e06f0 NATION_FILTER_BASE_RULE (a, b): flag +4 = 1, two empty step
+  // arrays at +8 and +0x18 (vftable 00ab631c), +0x28 = b, +0x29 = a
+  function nationBaseRuleNew(R, o, a, b) {
+    const m = R.m;
+    m.w8(o + 4, 1); m.w32(o, 0x00c032dc);
+    m.w32(o + 0xc, 0); m.w32(o + 0x10, 0); m.w32(o + 0x14, 0); m.w32(o + 8, 0x00ab631c);
+    m.w32(o + 0x1c, 0); m.w32(o + 0x20, 0); m.w32(o + 0x18, 0x00ab631c);
+    m.w32(o + 0x24, 0); m.w8(o + 0x28, b); m.w8(o + 0x29, a);
+    return o;
+  }
+  // 006e0a70 NATION_FILTER_RULE (a, b, c): the base (c, 0), its vftable,
+  // 006e0a00 (a), 006e08b0 (b)
+  function nationRuleNew(R, o, a, b, c) {
+    R.call(0x006e06f0, o, c, 0);
+    R.m.w32(o, 0x00c032f8);
+    R.call(0x006e0a00, o, a);
+    R.call(0x006e08b0, o, b);
+    return o;
+  }
+  // 006e0a00 (list): the array at +8 emptied (vf6 1, 1), then the list's
+  // items appended (not ported: the load passes no list), then the array
+  // sorted (qsort, compare 006e0960) when it has data and 2 or more items
+  function nationRuleFill(R, o, list) {
+    const m = R.m;
+    R.vcall(u32(o + 8), 0x18, 1, 1);
+    if (list !== 0) throw new Rt.Unported('006e0a00 with a list: not ported');
+    const d = m.u32(o + 0xc), n = m.i32(o + 0x10);
+    if (d !== 0 && n >= 2) R.call(0x00a4010e, 0, d, n, 4, 0x006e0960);
+  }
+  // 006e08b0 (x): per item of the array at +8 an entry appended to the
+  // array at +0x18; ported for an empty array at +8 only (as 006e0a70
+  // leaves it after 006e0a00 with no list)
+  function nationRuleMap(R, o) {
+    if (R.m.i32(o + 0x10) > 0) throw new Rt.Unported('006e08b0 with items: not ported');
+  }
+  // 006e03c0 NATION_FILTER_BASE_RULE vf2 (stream): u8 +0x28, u8 +0x29, a
+  // u32 count (the frame's local), the arrays at +0x18 and +8 emptied
+  // (vf6 1, 1), then count + 1 times (from count down to 0; none when the
+  // count is negative) a u32 (into the stream argument's slot) inserted at
+  // index 0 (vf2) of +0x18, another inserted at index 0 of +8. Results not
+  // checked; 1. 006e07e0 (NATION_FILTER_RULE vf2) calls it and returns 1.
+  function nationRuleRead(R, o, s) {
+    const m = R.m;
+    const E = frame(R, 4);
+    const cnt = u32(E - 4);
+    const v = argSlot(R, s);
+    try {
+      r8(R, s, o + 0x28); r8(R, s, o + 0x29);
+      r32(R, s, cnt);
+      R.vcall(u32(o + 0x18), 0x18, 1, 1);
+      R.vcall(u32(o + 8), 0x18, 1, 1);
+      for (let k = m.i32(cnt); k >= 0; k = m.i32(cnt)) {
+        r32(R, s, v);
+        R.vcall(u32(o + 0x18), 8, m.u32(v), 0);
+        r32(R, s, v);
+        R.vcall(u32(o + 8), 8, m.u32(v), 0);
+        m.w32(cnt, u32(k - 1));
+      }
+      return 1;
+    } finally { R.sp = E; }
+  }
+  // 009a8820 (step array vf2: value, index): grows by 10 when full
+  // (00401050), moves the items from index up by one, stores the value at
+  // index and counts it
+  function insertAt(R, o, v, i) {
+    const m = R.m;
+    i = i | 0;
+    if (m.u32(o + 8) === m.u32(o + 0xc)) {
+      const c = u32(m.u32(o + 0xc) + 10);
+      m.w32(o + 0xc, c);
+      m.w32(o + 4, R.call(0x00401050, NEW_HANDLER_THIS, m.u32(o + 4), u32(c << 2)));
+    }
+    const d = m.u32(o + 4);
+    for (let k = m.i32(o + 8); k > i; k--) m.w32(u32(d + k * 4), m.u32(u32(d + k * 4 - 4)));
+    m.w32(o + 8, u32(m.u32(o + 8) + 1));
+    m.w32(u32(m.u32(o + 4) + i * 4), v);
+  }
+  // 004b4510 MEDIA_DECISION (0x28): bytes +4 / +0x18 0xff, u16 +0x1a and
+  // +0x1c -1, +8..+0x14 0, a short date at +0x20 (year 1900, day 0)
+  function mediaDecisionNew(R, o) {
+    const m = R.m;
+    m.w32(o, 0x00af07b4); m.w32(o + 0x20, 0x00ab53bc); m.w16(o + 0x26, 0x76c); m.w16(o + 0x24, 0);
+    m.w8(o + 4, 0xff);
+    for (const k of [8, 0xc, 0x10, 0x14]) m.w32(o + k, 0);
+    m.w8(o + 0x18, 0xff); m.w16(o + 0x1a, 0xffff); m.w32(o + 0x1c, 0xffffffff);
+    m.w16(o + 0x26, 0x76c); m.w16(o + 0x24, 0);
+    return o;
+  }
+  // 00781bb0 MEDIA_DECISION vf2 (stream): u8 +4, two people +8 / +0xc
+  // (00741360), two teams +0x10 / +0x14 (0073bf10), u8 +0x18, u16 +0x1a,
+  // u32 +0x1c, the date +0x20 (vf +0x10); 0 at the first failure
+  function mediaDecisionRead(R, o, s) {
+    if (!r8(R, s, o + 4)) return 0;
+    for (const k of [8, 0xc]) if (!(R.call(0x00741360, 0x00d54ec8, u32(o + k), s) & 0xff)) return 0;
+    for (const k of [0x10, 0x14]) if (!(R.call(0x0073bf10, 0x00d54ec8, u32(o + k), s) & 0xff)) return 0;
+    if (!r8(R, s, o + 0x18) || !r16(R, s, o + 0x1a) || !r32(R, s, o + 0x1c)) return 0;
+    return (R.vcall(u32(o + 0x20), 0x10, s) & 0xff) ? 1 : 0;
+  }
+  // 007706c0 (a ring of 20 dwords, vf1: value): the block (0x50, msvcr71
+  // realloc retried through 00973fe0) made on first use; when full the
+  // oldest is dropped (start +0xc advances, wrapping at 20); the value goes
+  // to (start + count) mod 20 (signed bytes) and the count +8 grows
+  function ringAdd20(R, o, v) {
+    const m = R.m;
+    if (m.u32(o + 4) === 0) {
+      let q = R.realloc(0, 0x50);
+      while (q === 0) { R.call(0x00973fe0, NEW_HANDLER_THIS); q = R.realloc(0, 0x50); }
+      m.w32(o + 4, q);
+    }
+    if (m.u8(o + 8) === 0x14) {
+      const c = (m.u8(o + 0xc) + 1) & 0xff;
+      m.w8(o + 0xc, c);
+      if (c === 0x14) m.w8(o + 0xc, 0);
+      m.w8(o + 8, 0x13);
+    }
+    let a = (m.u8(o + 0xc) + m.u8(o + 8)) & 0xff;
+    if (s8(a) >= 0x14) a = (a + 0xec) & 0xff;
+    m.w32(u32(m.u32(o + 4) + s8(a) * 4), v);
+    m.w8(o + 8, (m.u8(o + 8) + 1) & 0xff);
+  }
+
   const PORTS = {
     0x00742a00: (R, c, s, db, a3, k) => tableLoadH(R, 0x00742a00, c, s, db, a3, k),
     0x00746a40: (R, c, s, db, a3, k) => tableLoadH(R, 0x00746a40, c, s, db, a3, k),
@@ -2061,6 +2208,23 @@
     0x00445bc0: factory(0x28, 0x006e1f80, 0),
     0x0044aa40: (R, c) => teamFilterListNew(R, c),
     0x0044ad30: (R, c) => newsFilterListNew(R, c),
+    0x0044ac30: factory(0x18, 0x0044ac90, 0x10),
+    0x0044ac90: (R, c) => shortFilterListNew(R, c, 0x746c7374, 0x00ae208c, 0x00ae2060),
+    0x0044ab90: factory(0x18, 0x0044abf0, 0x10),
+    0x004410f0: factory(0x28, 0x006e02d0, 0),
+    0x006e02d0: (R, c) => nationFilterNew(R, c),
+    0x006e0310: (R, _c, k) => nationRuleMake(R, k),
+    0x006e06f0: (R, c, a, b) => nationBaseRuleNew(R, c, a, b),
+    0x006e0a70: (R, c, a, b, d) => nationRuleNew(R, c, a, b, d),
+    0x006e0a00: (R, c, l) => { nationRuleFill(R, c, l); },
+    0x006e08b0: (R, c) => { nationRuleMap(R, c); },
+    0x006e03c0: (R, c, s) => nationRuleRead(R, c, s),
+    0x006e07e0: (R, c, s) => { R.call(0x006e03c0, c, s); return 1; },
+    0x009a8820: (R, c, v, i) => { insertAt(R, c, v, i); },
+    0x004b4510: (R, c) => mediaDecisionNew(R, c),
+    0x00781bb0: (R, c, s) => mediaDecisionRead(R, c, s),
+    0x007706c0: (R, c, v) => { ringAdd20(R, c, v); },
+    0x0044abf0: (R, c) => shortFilterListNew(R, c, 0x686c7374, 0x00ae2030, 0x00ae2004),
     0x0044aab0: (R, c, v) => appendGrow10(R, c, v, true),
     0x009b3300: (R, c, v) => appendGrow10(R, c, v, false),
     0x00457030: (R, c, n, clear) => resize4(R, c, n, clear),

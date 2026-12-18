@@ -50,76 +50,49 @@ process.on('exit', () => { try { fs.rmSync(OUT, { recursive: true, force: true }
 // section 28). 'stopped': the step reaches a function nobody ported yet.
 const J1_RESIDUE = 'J1: 89 bytes (+5, +0xb of 45 blocks) the J1 ports copy from dead stack; with the other legs\' ports '
   + 'as callees the stack holds other bytes there than the original\'s callees leave (w1j1_frame.js, next J1 relay)';
-const L_TRANSFER = 'stopped: L transfers reach 006c5a80 (allocates and builds a 0xc-byte item when its count is 0; '
-  + 'not reached on 222)';
 // W1-S3 (on HEAD dea0966): steps that stop at a function nobody has ported
 // yet; '(not on 222)': the save reaches it, save 222 does not
 const stop = (leg, what, at, note) => `stopped: ${leg}, ${what} reaches ${at}${note ? ' (' + note + ')' : ''}, not ported`;
 const NOT222 = 'not on 222';
-const J4_3_6 = 'J4 competition file';
+const ZRES = 'J2: 3 bytes (+0x35..+0x37 of the new fixture-group record) of dead stack: the caller\'s ebx '
+  + 'pushed by 00401050 under 0074ff40 / 007e5dc0, which keep no frames (W1-Z1, docs/game-heap.md 45)';
 const KNOWN = {
   '2003-221': {
     // W1-DS2: J2's load and body give 0 here (game-db-managers.js's
     // 005024d0, registered after J4's, now saves esi and edi too)
   },
   '2003-240': {
-    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
-    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c02)', '007bff20', NOT222),
-    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c02)', '007bff20', NOT222),
-    '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '0043c449/006d5600#1': L_TRANSFER,
-    '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007e4af0', NOT222),
-    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '005227f0', NOT222),
+    // W1-Z1: J2's load and body and the competition files give 0 (007bff20, 007e4af0, 007e4b20 and
+    // what they reach; game-rules-files.js)
+    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '00552a10', NOT222),
   },
   '2004-005': {
-    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
-    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c02)', '007e4b20', NOT222),
-    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c02)', '007e4b20', NOT222),
-    '007b0925/007aa150#2': stop('J4', 'competition file c02', '007e4b20', 'not reached on 222 (since W1-J4b)'),
-    '0043c449/006d5600#1': L_TRANSFER,
-    '00749d80/00742e10#1': 'stopped: F, CLUB read reaches 00796050 (vf1 of a club option list, empty in 2003 saves)',
-    '0043c34d/00749ae0#1': 'stopped: the whole DATABASE step (W1-E4) runs into the CLUB read above (00796050)',
-    '0074a1fb/007350f0#1': 'stopped: E, the link pass reaches 007960a0 (the club option list link, empty in 2003 saves)',
-    '0074a004/00742a00#1': 'stopped: H, people read reaches 0044ac30 (a training filter list, empty in 2003 saves)',
-    '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007e4af0', NOT222),
-    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '0064bed0', NOT222),
-    '0043c5de/0066d250#1': stop('M1', 'REGENERATION_MANAGER::load', '0065e490', NOT222),
-    '0043c76d/005d5550#1': stop('L', 'AWARD_MANAGER::load', '004022a0', NOT222),
+    // W1-Z3: F's CLUB read, E's link pass, H's people read and the whole DATABASE step give 0
+    // (00796050, 007960a0, 0044ac30; game-db-club.js, game-db-main.js, game-db-people.js)
+    // W1-Z1: J2's load and body and the competition files give 0 (007bff20, 007e4af0, 007e4b20 and
+    // what they reach; game-rules-files.js)
   },
   '2007-205': {
-    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
-    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through group setup 5)', '00891240', NOT222),
-    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through group setup 5)', '00891240', NOT222),
-    '007b0925/007aa150#1': stop('J4', 'competition file c01', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '0043c449/006d5600#1': L_TRANSFER,
-    '007b07f2/007a6990#5': 'stopped: J2 5th group setup reaches 00891240 (a nation\'s competition set-up, only this save)',
-    '007b0925/007aa150#24': 'stopped: J4 24th competition file reaches 00890690 (discipline rules set-up, only this save)',
+    // W1-Z1: the competition files and J2's load and body run through on every save; on this
+    // save the 5th group setup (00891240) appends a fixture-group record whose bytes +5..+7
+    // are stack residue: the caller's ebx (007b0730's competition-manager pointer) pushed by
+    // 00401050 under the group's vf +4 (0074ff40, 007e5dc0); those ports (game-db-small.js,
+    // game-db-pool.js) keep no frames, and a step from 007a6990 has no registers to start from
+    '0043c385/007b0e80#1': ZRES,
+    '007b115d/007b0730#1': ZRES,
+    '007b07f2/007a6990#5': ZRES,
     // W1-X1: the people read (0074a004/00742a00#1) and the whole DATABASE step (0043c34d/00749ae0#1)
     // differed past 0081b4c0 (the append stored its stack slot, not its argument); both 0 now
     // (game-db-mgrs2.js; src/test/game-dbx1.test.js).
-    '0043cb6e/0061c970#1': 'stopped: D2, the match day set-up reaches 007b2580 (FIXTURE vf3, not claimed yet)',
-    '007b0925/007aa150#3': stop('J4', J4_3_6 + ' c03', '007bff20', NOT222),
-    '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007bff20', NOT222),
-    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '00648ed0', NOT222),
-    '0043c5de/0066d250#1': stop('M1', 'REGENERATION_MANAGER::load', '0065e490', NOT222),
-    '0043c76d/005d5550#1': stop('L', 'AWARD_MANAGER::load', '005d4ae0', NOT222),
+    // W1-Z3: 007b2580 (FIXTURE vf3) ported; the step now reaches 0061c430's handling of today's fixtures
+    // (about 147 functions of the match day not ported yet)
+    '0043cb6e/0061c970#1': 'error: D2, the match day set-up reaches 0061c430 with fixtures to handle (not ported)',
   },
   '2023-017': {
-    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
-    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c01)', '007bff20', NOT222),
-    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c01)', '007bff20', NOT222),
-    '007b0925/007aa150#1': stop('J4', 'competition file c01', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '007b0925/007aa150#31': stop('J4', 'competition file c31', '007bff20', 'not reached on 222 (since W1-J4b)'),
-    '0043c449/006d5600#1': L_TRANSFER,
-    '0074a004/00742a00#1': 'stopped: H, people read reaches 0044ac30 (a training filter list, empty in 2003 saves)',
-    '0043c34d/00749ae0#1': 'stopped: the whole DATABASE step (W1-E4) runs into the people read above (0044ac30)',
-    '007b0925/007aa150#3': stop('J4', J4_3_6 + ' c03', '007bff20', NOT222),
-    '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007bff20', NOT222),
-    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '00609360', NOT222),
-    '0043c5de/0066d250#1': stop('M1', 'REGENERATION_MANAGER::load', '0065e490', NOT222),
-    '0043c76d/005d5550#1': stop('L', 'AWARD_MANAGER::load', '004022a0', NOT222),
+    // W1-Z3: H's people read and the whole DATABASE step give 0 (0044ac30, 0044ab90, the nation
+    // filter 004410f0 and its rule, the media decisions; game-db-people.js)
+    // W1-Z1: J2's load and body and the competition files give 0 (007bff20, 007e4af0, 007e4b20 and
+    // what they reach; game-rules-files.js)
   },
 };
 

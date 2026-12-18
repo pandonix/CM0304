@@ -912,6 +912,9 @@
     0x0075ac30: club,
     // W1-E4 additions found by running (no export entry, not in load-calls.tsv)
     0x00796320: (R, o, db) => { rs(R, 0x00731750, db, u32(o + 8)); return 1; },
+    // W1-Z3: 007960a0 (vf2 of the club option types 4 and 7): the same on
+    // +0xc; not run in save 222
+    0x007960a0: (R, o, db) => { rs(R, 0x00731750, db, u32(o + 0xc)); return 1; },
     0x0079c450: (R, o, db) => { R.call(0x00762690, o, db); return 1; },
     // the human manager, RANDOM
     0x00790b10: (R, o) => humanDefaults(R, o),
