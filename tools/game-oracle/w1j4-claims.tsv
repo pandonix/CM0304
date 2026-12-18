@@ -1,0 +1,123 @@
+address	name	leg	tier	reason
+00434a50	FUN_00434a50	J4	A	competition logic, dates, version gates or unsure
+004350e0	FUN_004350e0	J4	B	constructor (copy)
+00450d90	FUN_00450d90	J4	B	container
+004ca380	FUN_004ca380	J4	B	container (list destroy)
+004cbf10	FUN_004cbf10	J4	B	container
+004fd6d0	FUN_004fd6d0	J4	B	container
+005024d0	FUN_005024d0	J4	B	container
+0052ffe0	FUN_0052ffe0	J4	B	container
+0054db60	FUN_0054db60	J4	A	competition logic, dates, version gates or unsure
+005dbfa0	FUN_005dbfa0	J4	B	container
+006179c0	FUN_006179c0	J4	B	container
+006248e0	FUN_006248e0	J4	B	container
+0066b810	FUN_0066b810	J4	B	container
+0072cc30	COMP_HISTORY::vf0_0072cc30	J4	B	destructor
+0072cc70	FUN_0072cc70	J4	B	destructor
+0074ec60	FUN_0074ec60	J4	A	competition logic, dates, version gates or unsure
+00774720	FUN_00774720	J4	A	competition logic, dates, version gates or unsure
+007757f0	FUN_007757f0	J4	B	reader (references)
+00783550	FUN_00783550	J4	A	competition logic, dates, version gates or unsure
+0079d0d0	COMP_HISTORY::vf2_off12_0079d0d0	J4	A	competition logic, dates, version gates or unsure
+007a5f80	COMP_TO_SETUP::vf2_007a5f80	J4	B	reader
+007a6190	RULE_GROUP_SETTINGS::vf2_007a6190	J4	B	reader
+007a6c40	RULE_GROUP::create_discipline_rules	J4	A	competition logic, dates, version gates or unsure
+007a7ea0	T_ARRAY_VCOMP_TO_SETUP_F::vf1_007a7ea0	J4	B	container
+007a8340	T_STREAM_ARRAY_VCOMP_TO_SETUP_F::vf2_007a8340	J4	B	container (stream array reader)
+007a8a30	FUN_007a8a30	J4	B	container
+007a9f00	RULE_GROUP::create_fixture_rules	J4	A	competition logic, dates, version gates or unsure
+007aa150	FUN_007aa150	J4	A	competition logic, dates, version gates or unsure
+007b1db0	FUN_007b1db0	J4	A	competition logic, dates, version gates or unsure
+007b48a0	FUN_007b48a0	J4	B	reader
+007b8c40	FUN_007b8c40	J4	B	constructor
+007bca60	FUN_007bca60	J4	B	reader
+007bcd40	FUN_007bcd40	J4	B	reader
+007bd0a0	FUN_007bd0a0	J4	A	competition logic, dates, version gates or unsure
+007bd110	FUN_007bd110	J4	A	competition logic, dates, version gates or unsure
+007bd770	FUN_007bd770	J4	A	competition logic, dates, version gates or unsure
+007bf280	T_STREAM_DEL_ARRAY_VPERSON_COMP_STATS_J::vf2_007bf280	J4	B	container (stream array reader)
+007bf480	FUN_007bf480	J4	A	competition logic, dates, version gates or unsure
+007c00d0	T_STREAM_DEL_ARRAY_VTEAM_COMP_STATS_F::vf2_007c00d0	J4	B	container (stream array reader)
+007c01a0	FUN_007c01a0	J4	B	constructor
+007c17c0	FUN_007c17c0	J4	A	competition logic, dates, version gates or unsure
+007c17de	FUN_007c17de	J4	A	competition logic, dates, version gates or unsure
+007c3450	COMP_STATS::vf2_007c3450	J4	A	competition logic, dates, version gates or unsure
+007c3cc0	FUN_007c3cc0	J4	A	competition logic, dates, version gates or unsure
+007c5190	FUN_007c5190	J4	A	competition logic, dates, version gates or unsure
+007d0af0	FUN_007d0af0	J4	B	constructor (list node)
+007d1ca0	FUN_007d1ca0	J4	B	container (list)
+007d3380	FUN_007d3380	J4	A	competition logic, dates, version gates or unsure
+007d3f80	FUN_007d3f80	J4	A	competition logic, dates, version gates or unsure
+007d4590	FUN_007d4590	J4	A	competition logic, dates, version gates or unsure
+007db300	FUN_007db300	J4	A	competition logic, dates, version gates or unsure
+007e1440	FUN_007e1440	J4	B	constructor
+007e17d0	FUN_007e17d0	J4	B	reader
+007e3de0	FUN_007e3de0	J4	B	constructor
+007e4a30	FUN_007e4a30	J4	B	constructor
+007e4b80	FUN_007e4b80	J4	B	constructor
+007e5e50	T_ARRAY_VLEAGUE_TV_DATE_D::vf1_007e5e50	J4	B	container
+007e5ea0	FUN_007e5ea0	J4	B	container
+007f12b0	FUN_007f12b0	J4	A	competition logic, dates, version gates or unsure
+007f1300	FUN_007f1300	J4	A	competition logic, dates, version gates or unsure
+007f9e00	FUN_007f9e00	J4	A	competition logic, dates, version gates or unsure
+007fcc00	FUN_007fcc00	J4	A	competition logic, dates, version gates or unsure
+007fcc50	FUN_007fcc50	J4	A	competition logic, dates, version gates or unsure
+007fcc70	FUN_007fcc70	J4	A	competition logic, dates, version gates or unsure
+007fcc90	FUN_007fcc90	J4	A	competition logic, dates, version gates or unsure
+007fcd90	FUN_007fcd90	J4	A	competition logic, dates, version gates or unsure
+007fcef0	FUN_007fcef0	J4	A	competition logic, dates, version gates or unsure
+007fd520	FUN_007fd520	J4	A	competition logic, dates, version gates or unsure
+007fd5f0	FUN_007fd5f0	J4	A	competition logic, dates, version gates or unsure
+007fe0b0	FUN_007fe0b0	J4	A	competition logic, dates, version gates or unsure
+007fe610	T_DEL_ARRAY_EXTERN_PAVFIXTURE_RULES_D::vf10_007fe610	J4	B	container (delete)
+007ff3a0	EUR_SEEDING::vf8_007ff3a0	J4	A	competition logic, dates, version gates or unsure
+00800d40	T_ARRAY_VOFFSET_DATE_D::vf1_00800d40	J4	B	container
+00802d80	FUN_00802d80	J4	B	reader
+00803180	T_STREAM_DEL_ARRAY_VEURO_NATION_F::vf2_00803180	J4	B	container (stream array reader)
+008031f0	T_STREAM_DEL_ARRAY_VFUTURE_EURO_TEAM_F::vf2_008031f0	J4	B	container (stream array reader)
+00803b60	T_BASE_DEL_STEP_ARRAY_PAVEURO_NATION_F_0DH::vf1_00803b60	J4	B	container
+00803f70	eur_setup_fixture_rules	J4	A	competition logic, dates, version gates or unsure
+0080f670	FUN_0080f670	J4	A	competition logic, dates, version gates or unsure
+0080fd10	T_STREAM_ARRAY_VCUP_TEAM_LEAGUE_LINK_F::vf2_0080fd10	J4	B	container (stream array reader)
+0080fdd0	T_STREAM_ARRAY_VCUP_TIE_MAPPING_F::vf2_0080fdd0	J4	B	container (stream array reader)
+0080ff10	T_STREAM_DEL_ARRAY_VALT_COMP_STATS_RANKINGS_D::vf2_0080ff10	J4	B	container (stream array reader)
+0080ff90	T_STREAM_DEL_ARRAY_VCUP_TV_DATE_D::vf2_0080ff90	J4	B	container (stream array reader)
+008115b0	FUN_008115b0	J4	B	constructor
+008115e0	FUN_008115e0	J4	B	constructor
+00811610	FUN_00811610	J4	B	constructor
+00811800	CUP_SETTINGS::vf10_00811800	J4	A	competition logic, dates, version gates or unsure
+008123a0	FUN_008123a0	J4	A	competition logic, dates, version gates or unsure
+008163c0	FUN_008163c0	J4	A	competition logic, dates, version gates or unsure
+00817520	FUN_00817520	J4	A	competition logic, dates, version gates or unsure
+00817840	T_STREAM_DEL_ARRAY_VCUP_ROUND_D::vf2_00817840	J4	B	container (stream array reader)
+00817910	CUP_STAGE::vf22_00817910	J4	A	competition logic, dates, version gates or unsure
+00818ad0	GROUP_TEAM::vf2_00818ad0	J4	B	reader
+008193c0	T_STREAM_DEL_ARRAY_VLEAGUE_SETTINGS_D::vf2_008193c0	J4	B	container (stream array reader)
+0081b100	GROUP_SETTINGS::vf10_0081b100	J4	A	competition logic, dates, version gates or unsure
+0081dd20	FUN_0081dd20	J4	A	competition logic, dates, version gates or unsure
+0081eef0	GROUP_STAGE::vf22_0081eef0	J4	A	competition logic, dates, version gates or unsure
+00880070	bel_setup_discipline_rules	J4	A	competition logic, dates, version gates or unsure
+00889fe0	ita_setup_discipline_rules	J4	A	competition logic, dates, version gates or unsure
+0088c830	ITA_CUP::vf38_0088c830	J4	B	reader (reference lists)
+0088d410	ita_setup_fixture_rules	J4	A	competition logic, dates, version gates or unsure
+00899970	AFR_SEEDING::vf8_00899970	J4	A	competition logic, dates, version gates or unsure
+0089cd10	wwclub_setup_discipline_rules	J4	A	competition logic, dates, version gates or unsure
+0089d180	wwclub_setup_fixture_rules	J4	A	competition logic, dates, version gates or unsure
+0089e2f0	INTER_EURO_CHAMP_QUAL::vf38_0089e2f0	J4	B	reader
+008a9b20	asi_setup_discipline_rules	J4	A	competition logic, dates, version gates or unsure
+008a9fb0	WC_AFRICA::vf38_008a9fb0	J4	B	reader
+008aa810	WC_CONCACAF::vf38_008aa810	J4	B	reader
+008aa920	WC_EUROPE::vf38_008aa920	J4	B	reader
+008ab4e0	WC_SOUTH_AMERICA::vf38_008ab4e0	J4	B	reader
+008b5ea0	FUN_008b5ea0	J4	B	reader
+008b5f40	FUN_008b5f40	J4	A	competition logic, dates, version gates or unsure
+008b6bc0	LEAGUE_FATE_ACTION_QUALIFICATION::vf2_008b6bc0	J4	B	reader
+008b72a0	LEAGUE_FATE_ACTION_COMP_QUALIFICATION::vf2_008b72a0	J4	B	reader
+008b7a90	CONTINENTAL_CUP_SEEDING::vf8_008b7a90	J4	A	competition logic, dates, version gates or unsure
+008b7e30	T_STREAM_DEL_ARRAY_VTEAM_LAST_POSITION_F::vf2_008b7e30	J4	B	container (stream array reader)
+008b9670	CUP_FATE_ACTION::vf2_008b9670	J4	B	reader
+008b9710	CUP_FATE_ACTION_QUALIFICATION::vf2_008b9710	J4	B	reader
+008b98d0	CUP_FATE_ACTION_ADD_CUP_TEAM::vf2_008b98d0	J4	B	reader
+008b9980	CUP_FATE_ACTION_SET_CONTINENTAL_CUP::vf2_008b9980	J4	B	reader
+008bad60	FUN_008bad60	J4	B	reader
+00964700	FUN_00964700	J4	B	container
