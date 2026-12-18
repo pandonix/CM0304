@@ -1446,7 +1446,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 008ef950	MATCH_EVENT_HANDLER::load_config	6218	K		step-verified	load	8/20 sampled mutants open	
 0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	14	L	B	step-verified	load	no mutant sample	
 00964700	FUN_00964700	20	J4	B	step-verified	load	no mutant sample	
-009740b0	MSVCR71.DLL::free	6	D		ported	load		gap: W1-N2 fix: the test stand-in is now game-load.js's port object, so the whole load and the steps call it as our port; 2370 runs inlined (R.free) in the verified callers; 3 runs still in the J2 steps (not 0 yet, W1-DS2)
+009740b0	MSVCR71.DLL::free	6	D		step-verified	load; inlined in 00657780 0097f700 00980200 00980720 009865c0 00986630 (W1-N2)	no read check; no mutant sample	
 009740c0	FUN_009740c0	45	D		fn-verified	load		
 009741a0	DATA_STREAM::read_u8	15	D		fn-verified	load		
 009741b0	DATA_STREAM::read_u16	39	D		step-verified	load; covered (W1-N0)	no mutant sample	
@@ -1677,7 +1677,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 009df3a0	FUN_009df3a0	1194	J3	A	step-verified	load	no mutant sample	
 009e19e0	FUN_009e19e0	1604	J3	A	step-verified	load	no mutant sample	
 00a3ff4c	MSVCR71.DLL::realloc	6	D		step-verified	load; inlined in 00401050 0043a280 006a4ef0 006f83f0 (W1-N2)	no read check; no mutant sample	
-00a3ff52	MSVCR71.DLL::free	6	D		step-verified	load; inlined in 004336e0 0043ab80 005989e0 005e43a0 006c5910 (W1-N2)	no read check; no mutant sample	
+00a3ff52	MSVCR71.DLL::free	6	D		step-verified	load; inlined in 004336e0 0043ab80 005989e0 005e43a0 006c5910 006dcc10 (W1-N2)	no read check; no mutant sample	
 00a3ff58	MSVCR71.DLL::tolower	6	D		step-verified	load; inlined in 00401090 (W1-N2)	no read check; no mutant sample	
 00a3ffce	`eh_vector_destructor_iterator'	72	D		step-verified	load; inlined in 00436a40 (W1-N2)	no read check; no mutant sample	
 00a40016	FUN_00a40016	24	D		step-verified	load; inlined in 00436a40 (W1-N2)	no read check; no mutant sample	
