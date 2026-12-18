@@ -91,12 +91,10 @@ const KNOWN = {
     '0043c449/006d5600#1': L_TRANSFER,
     '007b07f2/007a6990#5': 'stopped: J2 5th group setup reaches 00891240 (a nation\'s competition set-up, only this save)',
     '007b0925/007aa150#24': 'stopped: J4 24th competition file reaches 00890690 (discipline rules set-up, only this save)',
-    // W1-S4 (HEAD 5559f67): 0081b4c0 is ported now (game-db-mgrs2.js, run here via all); past it
-    // the people read differs: the first u32 of 5 heap blocks holds a heap pointer where the
-    // original has another value (20 bytes, plus mem.heap). A real difference, not a stop.
-    '0074a004/00742a00#1': 'diff 21: H, people read past 0081b4c0 (M2 port): +0x0 u32 of 5 blocks differs; for H / M2',
+    // W1-X1: the people read (0074a004/00742a00#1) and the whole DATABASE step (0043c34d/00749ae0#1)
+    // differed past 0081b4c0 (the append stored its stack slot, not its argument); both 0 now
+    // (game-db-mgrs2.js; src/test/game-dbx1.test.js).
     '0043cb6e/0061c970#1': 'stopped: D2, the match day set-up reaches 007b2580 (FIXTURE vf3, not claimed yet)',
-    '0043c34d/00749ae0#1': 'diff 21: the whole DATABASE step (W1-E4) carries the people read difference above',
     '007b0925/007aa150#3': stop('J4', J4_3_6 + ' c03', '007bff20', NOT222),
     '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007bff20', NOT222),
     '0043c416/0064f630#1': stop('M1', 'NEWS::load', '00648ed0', NOT222),

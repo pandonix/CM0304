@@ -290,7 +290,7 @@
     const m = R.m, E = R.sp;
     a = u32(a);
     at(R, u32(E - 0x10), 0x005d2e40, a, (m.u16(u32(a + 8)) + 1) & 0xffff, 0);
-    m.w32(u32(m.u32(u32(a + 4)) + 4 * i16(m.u16(u32(a + 8)))), m.u32(u32(E + 4)));
+    m.w32(u32(m.u32(u32(a + 4)) + 4 * i16(m.u16(u32(a + 8)))), u32(v));
     m.w16(u32(a + 8), m.u16(u32(a + 8)) + 1);
     return u32(i16(m.u16(u32(a + 8))) - 1);
   });
@@ -521,7 +521,7 @@
   //   005c9e00: grow 1 (the finance lists' vf +4)
   //   0049bbc0: grow 10 (the hall-of-fame list's vf +4)
   function ptrAppend(addr, grow) {
-    def(addr, 1, 'u32', (R, a) => {
+    def(addr, 1, 'u32', (R, a, v) => {
       const m = R.m, E = R.sp;
       a = u32(a);
       let c = m.u32(u32(a + 0xc));
@@ -538,7 +538,7 @@
         m.w32(u32(a + 4), q);
       }
       const n = m.u32(u32(a + 8));
-      m.w32(u32(m.u32(u32(a + 4)) + 4 * n), m.u32(u32(E + 4)));
+      m.w32(u32(m.u32(u32(a + 4)) + 4 * n), u32(v));
       m.w32(u32(a + 8), u32(n + 1));
       return n;
     });
@@ -726,7 +726,12 @@
   // append. When full the capacity grows by one (i8) and the block +4 is
   // resized by 00401050 (on the realloc heap 00eecc70, entered at E-0x10).
   // Returns the new count - 1 (from the zero-extended byte).
-  def(0x0081b4c0, 1, 'u32', (R, a) => {
+  // W1-X1: the value stored is the stack argument as passed to the port
+  // (v), not re-read from the slot E+4: a caller port may call this
+  // without pushing (game-db-people.js texts read, vf +4 of the list), and
+  // the slot then holds another frame's bytes. The same holds for the other
+  // appends below and above (005ea270, ptrAppend, 0060bcc0).
+  def(0x0081b4c0, 1, 'u32', (R, a, v) => {
     const m = R.m, E = R.sp;
     a = u32(a);
     let c = m.u8(u32(a + 0xc));
@@ -737,7 +742,7 @@
       m.w32(u32(a + 4), q);
     }
     const n = m.u8(u32(a + 8));
-    m.w32(u32(m.u32(u32(a + 4)) + 4 * ((n << 24) >> 24)), m.u32(u32(E + 4)));
+    m.w32(u32(m.u32(u32(a + 4)) + 4 * ((n << 24) >> 24)), u32(v));
     const d = (n + 1) & 0xff;
     m.w8(u32(a + 8), d);
     return u32(d - 1);
@@ -1102,7 +1107,7 @@
   // append. When full the capacity grows by 10 and the block +4 is resized
   // by 00401050 (on the realloc heap 00eecc70, entered at E-0x10). Returns
   // the new count - 1.
-  def(0x0060bcc0, 1, 'u32', (R, a) => {
+  def(0x0060bcc0, 1, 'u32', (R, a, v) => {
     const m = R.m, E = R.sp;
     a = u32(a);
     const c = m.u32(u32(a + 0xc));
@@ -1112,7 +1117,7 @@
       m.w32(u32(a + 4), u32(at(R, u32(E - 0x10), 0x00401050, 0x00eecc70, m.u32(u32(a + 4)), u32(k << 2))));
     }
     const n = m.u32(u32(a + 8));
-    m.w32(u32(m.u32(u32(a + 4)) + 4 * n), m.u32(u32(E + 4)));
+    m.w32(u32(m.u32(u32(a + 4)) + 4 * n), u32(v));
     m.w32(u32(a + 8), u32(n + 1));
     return n;
   });
@@ -1272,7 +1277,7 @@
     const m = R.m, E = R.sp, sp = u32(E - 0x10);
     t = u32(t); s = u32(s);
     if (!(at(R, sp, RD_U32, s, u32(E + 4)) & 0xff)) return 0;
-    const c = m.u32(m.u32(u32(E + 8)));
+    const c = m.u32(u32(tab));
     const i = m.u32(u32(E + 4));
     m.w32(t, i32(i) < i32(m.u32(u32(c + 8))) ? u32(vat(R, sp, c, 0x24, i)) : 0);
     if (!(at(R, sp, RD_U8, s, u32(t + 4)) & 0xff)) return 0;
