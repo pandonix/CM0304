@@ -144,6 +144,18 @@ def no_kind5(mc, ecx, esp):
             mc.uc.mem_write(e + 0xc, bytes([4]))
 
 
+def kind5_wraps(mc, ecx, esp):
+    """the first kind-5 period's start (+0) set to its end (+6), so the
+    window does not run forward (00808a81 taken), and no year cached"""
+    buf, n = r32(mc, ecx + 8), mc.read(ecx + 0xc, 1)[0]
+    for i in range(n if n < 0x80 else 0):
+        e = r32(mc, buf + 4 * i)
+        if mc.read(e + 0xc, 1)[0] == 5:
+            w16(mc, e, r16(mc, e + 6))
+            break
+    w16(mc, 0x00d55740, 0)
+
+
 def dirty_new(mc):
     """every block the call allocates (not calloc) is 0xcc over its whole
     capacity, so stores past the requested size show too"""
@@ -233,6 +245,15 @@ def arg_text(t):
     return f
 
 
+def arg_own_text(t):
+    """argument 0 (a STRING) given our own ASCII text t (not the game's)"""
+    def f(mc, ecx, esp):
+        a = mc.alloc(len(t) + 1)
+        mc.uc.mem_write(a, t.encode('ascii') + b'\0')
+        arg_text(a)(mc, ecx, esp)
+    return f
+
+
 def sized(mc, ecx, esp):
     """007a1dc0: its array (+4 buffer, +8 i16 count of 8-byte elements)
     already as long as the resize at its start asks (the group count read
@@ -283,12 +304,22 @@ CASES = {
     'b9762d0-guard': (0x009762d0, 1, bit0_clear(0x00eecc9c), 'static date made: 009762da not taken, atexit'),
     'b9762d0-2000': (0x009762d0, 1, seq(at_ecx(6, 2001), arg(0, 30000)), 'back 30000 days from 2001: 2000 (/400)'),
     'b9762d0-1900': (0x009762d0, 1, seq(at_ecx(6, 1950), arg(0, 30000)), 'back 30000 days from 1950: 1900 (/100)'),
+    # W1-J1-4: date edges the step and the cases above leave alone
+    'b975ee0-afterday': (0x00975ee0, 1, seq(at_ecx(6, 2002), at_ecx(4, 10), at_arg(0, 6, 1898), at_arg(0, 4, 200)),
+                         'this year after the other, this day before the other\'s: the backward walk, day difference != 0'),
+    'b975ee0-before2': (0x00975ee0, 1, seq(at_ecx(6, 2003), at_arg(0, 6, 2005), at_arg(0, 4, 100)),
+                        'two years forward across 2004: the leap test of the year before'),
+    'b976090-1500': (0x00976090, 1, at_ecx(6, 1500), 'a year before 1600: negative year offset'),
+    'b9762d0-zero': (0x009762d0, 1, arg(0, 0), 'back 0 days: 009762d0 at the sign test with n = 0'),
     'b97bf70-i0': (0x0097bf70, 1, arg(0, 0), 'one unit: 0097bf89 not taken, 0097bd00'),
     'b97bf70-ilen': (0x0097bf70, 1, lambda mc, ecx, esp: w32(mc, esp + 4, r16(mc, r32(mc, ecx + 4) + 4)),
                      'unit index = length: 0097bf8d taken'),
     'b97bf70-empty': (0x0097bf70, 1, lambda mc, ecx, esp: w16(mc, r32(mc, ecx + 4) + 4, 0),
                       'empty text, every unit: 0097bfc3 taken'),
     'b9dcdc0-loaded': (0x009dcdc0, 1, at_ecx(0, 0x00400000, 4), 'module loaded: 009dcdc6 not taken, GetProcAddress'),
+    'b9dcdc0-loaded2': (0x009dcdc0, 2, at_ecx(0, 0x00400000, 4),
+                        'module loaded, a name the table does not have (the 2nd call finds none in the step): GetProcAddress'),
+    'b9dcdc0-otherh': (0x009dcdc0, 1, at_ecx(0, 0x12340000, 4), 'a handle that is not the exe\'s: GetProcAddress on it'),
     'b9dcdc0-notable': (0x009dcdc0, 1, mem(0x00f918e8, 0, 2), 'empty table: 009dcde9 taken'),
     'b9dcda0-loaded': (0x009dcda0, 1, at_ecx(0, 0x00400000, 4), 'module loaded: 009dcda7 not taken, FreeLibrary'),
     'b9dcf40-notable': (0x009dcf40, 1, mem(0x00f918f4, 0, 1), 'empty table: 009dcfd3 taken'),
@@ -315,6 +346,8 @@ CASES = {
     'b7cee40-2000': (0x007cee40, 1, arg(1, 2000), 'window of 2000 (leap, /400)'),
     'b7cee40-2001': (0x007cee40, 1, arg(1, 2001), 'window of 2001'),
     'b7cee40-2004': (0x007cee40, 1, arg(1, 2004), 'window of 2004 (leap)'),
+    'b7cee40-2021': (0x007cee40, 1, arg(1, 2021), 'window of 2021 (2020 leap, began on a Wednesday)'),
+    'b7cee40-1993': (0x007cee40, 1, arg(1, 1993), 'window of 1993 (1992 leap, began on a Wednesday)'),
     'b7cee40-1900': (0x007cee40, 1, arg(1, 1900), 'window of 1900 (/100)'),
     'b8088a0-cached': (0x008088a0, 1, lambda mc, ecx, esp: w16(mc, 0x00d55740, r32(mc, esp + 8)),
                        'the window of this year cached: 0080894e taken'),
@@ -329,6 +362,16 @@ CASES = {
     'bstep-notable': (None, 0, mem(0x00f918f4, 0, 1), 'the whole step, no code table: 007b0245 taken'),
     'bstep-again': (None, 0, arg(0, 1), 'the whole step with its flag set: 007b0226 not taken'),
     'bstep-noflag': (None, 0, arg(0, 0), 'the whole step with its flag clear: 007b0226 taken'),
+    # W1-J1-4: the step's own open directions
+    'bstep-nofixed': (None, 0, lambda mc, ecx, esp: mc.uc.mem_write(ecx + 0x14, b'\0'),
+                      'no fixed groups to set up (+0x14 = 0): 007b01d5 taken'),
+    'bstep-nofunc': (None, 0, mem(0x00f918e8, 0, 2),
+                     'the whole step, no function table: 007a67b0 fails for each nation, 007b0287 / 007b028b not taken'),
+    # 007a6960 looks for (code) + the suffix at 00c1ee5c; copying the
+    # settings suffix (00c1ee34, 13 bytes and its 0; the other is 27 long)
+    # over it in the emulator makes it find each nation's settings function
+    'bstep-seeding': (None, 0, lambda mc, ecx, esp: mc.uc.mem_write(0x00c1ee5c, bytes(mc.read(0x00c1ee34, 14))),
+                      'the whole step, 007a6960 finds a function: 007b02db not taken'),
     'g879750-9': (0x00879750, 1, mem(0x00d24740, 9, 2), 'gate on the word at 00d24740 (11 in the exe) = 9: 00879750 at 008797fb (> 10)'),
     'g879750-10': (0x00879750, 1, mem(0x00d24740, 10, 2), 'gate on the word at 00d24740 (11 in the exe) = 10: 00879750 at 008797fb (> 10)'),
     'g879750-12': (0x00879750, 1, mem(0x00d24740, 12, 2), 'gate on the word at 00d24740 (11 in the exe) = 12: 00879750 at 008797fb (> 10)'),
@@ -399,6 +442,11 @@ CASES = {
                                          lambda mc, ecx, esp: mc.uc.mem_write(ecx + 0x2d, bytes([3]))),
                       'no nation, no comp, group type 3: no code given, 007a6870 taken'),
     # dirty memory: stores of 0 into new blocks (docs/game-heap.md 22)
+    # W1-J1-4: only the new blocks dirty (d8209a0 etc. with the parent
+    # object filled too faulted in Unicorn: the parent is read first)
+    'dn8209a0': (0x008209a0, 1, lambda mc, ecx, esp: dirty_new(mc), 'new blocks dirty'),
+    'dn820a40': (0x00820a40, 1, lambda mc, ecx, esp: dirty_new(mc), 'new blocks dirty'),
+    'dn820ae0': (0x00820ae0, 1, lambda mc, ecx, esp: dirty_new(mc), 'new blocks dirty'),
     'd7a8dc0': (0x007a8dc0, 1, dirty, 'the object and new blocks dirty'),
     'd7aa020': (0x007aa020, 1, dirty, 'the object and new blocks dirty'),
     'd7fe700': (0x007fe700, 1, dirty, 'new blocks dirty'),
@@ -422,6 +470,8 @@ CASES = {
     'b979980-bf': (0x00979980, 1, arg(0, 0xbf), 'unit 0xbf, just below: towlower'),
     'b7a6520-n7f': (0x007a6520, 1, arg(0, 0x7f), 'n = 0x7f: 127 entries'),
     'b7a7110-n1': (0x007a7110, 1, arg(0, 1), 'n = 1: one entry'),
+    'b7a7110-n1e': (0x007a7110, 1, seq(arg(0, 1), lambda mc, ecx, esp: mc.uc.mem_write(ecx + 0x3c, b'\0')),
+                    'n = 1 on an array that has none (count byte 0): one entry added'),
     'b7a7110-n7f': (0x007a7110, 1, arg(0, 0x7f), 'n = 0x7f: 127 entries'),
     'd7aa020-ones': (0x007aa020, 1,
                      lambda mc, ecx, esp: mc.uc.mem_write(ecx - 0x40, b'\x01' * (0x40 + mc.sizes.get(ecx, 0x54))),
@@ -429,6 +479,8 @@ CASES = {
     'b7306d0-t1': (0x007306d0, 1, name_is(T7306_1), 'the first entry named as the first test: 00730767 not taken'),
     'b7306d0-t1t2': (0x007306d0, 1, seq(name_is(T7306_1), arg_text(T7306_2)),
                      'and the name asked for is the second: 0073079b not taken'),
+    'b7306d0-none': (0x007306d0, 1, arg_own_text('w1j1 no such name'),
+                     'a name no entry has: the loop runs out, 007307ef and 007307fe not taken / clear'),
     'b7a1dc0-sized': (0x007a1dc0, 1, sized, 'the array already long enough: 0072f52f not taken (no growth)'),
     'b8089d0-cached1': (0x008089d0, 1, lambda mc, ecx, esp: w16(mc, 0x00d55740, r32(mc, esp + 8) + 1),
                         'year + 1 cached: 00808a8a taken'),
@@ -437,6 +489,7 @@ CASES = {
     'b7a67b0-none': (0x007a67b0, 1, lambda mc, ecx, esp: (w32(mc, ecx + 0xc, 0), w32(mc, ecx + 0x10, 0)),
                      'neither comp (+0xc) nor nation (+0x10): 007a6932 taken'),
     'b8088a0-nokind5': (0x008088a0, 1, no_kind5, 'periods but none of kind 5: 00808910 not taken'),
+    'b8089d0-wrap': (0x008089d0, 1, kind5_wraps, 'kind-5 period start = end, no year cached: 00808aa5 not taken'),
     'b8089d0-nokind5': (0x008089d0, 1, no_kind5, 'periods but none of kind 5: 00808a47 not taken'),
 }
 

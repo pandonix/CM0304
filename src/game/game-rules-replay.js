@@ -241,24 +241,33 @@ function runCall(tr, R, ports, i, opts = {}) {
       opts.espLog.push([tr.ev[top.k].addr, addr, (Rr.sp - c.esp) | 0, k]);
     }
     calls.set(addr, (calls.get(addr) || 0) + 1);
-    if (p && !standIn.has(addr)) {
+    const ported = !!(p && !standIn.has(addr));
+    // opts.on: {call(k, addr, R, ported), ret(k, addr, R, ported)} at
+    // each matched call's entry (arguments pushed, R.sp the entry esp)
+    // and return (tools/game-oracle/w1j1_frame.js)
+    if (opts.on) opts.on.call(k, addr, Rr, ported);
+    if (ported) {
       stack.push({ k, next: 0 });
       const r = p.fn(Rr, ecx, ...args);
       const fr = stack.pop();
       const left = (tr.kids.get(k) || []).length - fr.next;
       if (left) throw new Mismatch(`${hex(addr)}@${k}: ${left} original calls not made, next ${hex(tr.ev[tr.kids.get(k)[fr.next]].addr)}`);
       used.push(k);
+      if (opts.on) opts.on.ret(k, addr, Rr, true);
       return r;
     }
     applyEffect(tr, Rr, k, tr.pair[k], opts.guard);
     Rr.edx = tr.ev[tr.pair[k]].edx;
+    if (opts.on) opts.on.ret(k, addr, Rr, false);
     return tr.ev[tr.pair[k]].eax >>> 0;
   };
   const p = ports[e.addr];
   const args = opts.args;
+  if (opts.on) opts.on.call(i, e.addr, R, true);
   const r = p.fn(R, e.ecx, ...args);
   const left = (tr.kids.get(i) || []).length - stack[0].next;
   if (left) throw new Mismatch(`${hex(e.addr)}@${i}: ${left} original calls not made, next ${hex(tr.ev[tr.kids.get(i)[stack[0].next]].addr)}`);
+  if (opts.on) opts.on.ret(i, e.addr, R, true);
   return r;
 }
 
@@ -323,7 +332,7 @@ function check(tr, ports, opts = {}) {
         const argEnd = e.esp + 4 + 4 * (p.stackArgs !== undefined ? p.stackArgs : p.args);
         const sg = st.regions.stack;
         const guard = opts.noGuard ? null : { lo: argEnd, bytes: sg.buf.slice(argEnd - sg.lo, sg.len) };
-        eax = runCall(tr, R, ports, k, { args: w.slice(1), standIn: opts.standIn, stand: opts.stand, guard, noEsp: opts.noEsp, espLog: opts.espLog });
+        eax = runCall(tr, R, ports, k, { args: w.slice(1), standIn: opts.standIn, stand: opts.stand, guard, noEsp: opts.noEsp, espLog: opts.espLog, on: opts.on });
       } catch (x) { err = x; }
       // stop: a call that already failed need not be replayed to its exit
       if (err && opts.stop) {

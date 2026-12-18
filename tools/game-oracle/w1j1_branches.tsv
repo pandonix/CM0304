@@ -164,9 +164,9 @@ addr	fn	ins	dir	step	conclusion	why
 007307de	007306d0	jne 0x730837	taken	0	case	b7306d0-t1t2
 007307de	007306d0	jne 0x730837	not	7	step	
 007307ef	007306d0	jl 0x730710	taken	7	step	
-007307ef	007306d0	jl 0x730710	not	0	open	no case yet
+007307ef	007306d0	jl 0x730710	not	0	case	b7306d0-none
 007307fe	007306d0	sete al	taken	0	case	b7306d0-empty
-007307fe	007306d0	sete al	not	0	open	no case yet
+007307fe	007306d0	sete al	not	0	case	b7306d0-none
 00732247	00732240	jl 0x73226f	taken	0	case	b732240-m2
 00732247	00732240	jl 0x73226f	not	5584	step	
 00732249	00732240	je 0x73226f	taken	0	case	b732240-m1
@@ -237,7 +237,7 @@ addr	fn	ins	dir	step	conclusion	why
 007a6870	007a67b0	jne 0x7a687f	not	1	step	
 007a688d	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nomodule b7a67b0-type3 bstep-notable
 007a688d	007a67b0	je 0x7a68bd	not	51	step	
-007a68a6	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nofunc
+007a68a6	007a67b0	je 0x7a68bd	taken	0	case	b7a67b0-nofunc bstep-nofunc
 007a68a6	007a67b0	je 0x7a68bd	not	51	step	
 007a68bb	007a67b0	jne 0x7a68e1	taken	48	step	
 007a68bb	007a67b0	jne 0x7a68e1	not	3	step	
@@ -316,9 +316,9 @@ addr	fn	ins	dir	step	conclusion	why
 007b0260	007aff50	je 0x7b0277	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 007b0260	007aff50	je 0x7b0277	not	42	step	
 007b0287	007aff50	jne 0x7b029f	taken	42	step	
-007b0287	007aff50	jne 0x7b029f	not	0	open	no case yet
+007b0287	007aff50	jne 0x7b029f	not	0	case	bstep-nofunc
 007b028b	007aff50	je 0x7b02f2	taken	0	unreachable	unreachable: edi is 0 only through 007b0277, when operator new (007b024d, size 0x5c) gave 0, which new0 excludes
-007b028b	007aff50	je 0x7b02f2	not	0	open	no case yet
+007b028b	007aff50	je 0x7b02f2	not	0	case	bstep-nofunc
 007b02db	007aff50	jne 0x7b02e1	taken	42	step	
 007b02db	007aff50	jne 0x7b02e1	not	0	open	no case yet
 007b02ec	007aff50	je 0x7b02f2	taken	1	step	
@@ -376,7 +376,7 @@ addr	fn	ins	dir	step	conclusion	why
 00808a8a	008089d0	je 0x808ad1	taken	0	case	b8089d0-cached1
 00808a8a	008089d0	je 0x808ad1	not	37	step	
 00808aa5	008089d0	je 0x808ad1	taken	11	step	
-00808aa5	008089d0	je 0x808ad1	not	0	open	no case yet
+00808aa5	008089d0	je 0x808ad1	not	0	case	b8089d0-wrap
 00808b82	00808b70	je 0x808baa	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
 00808b82	00808b70	je 0x808baa	not	1	step	
 00808bc2	00808bb0	je 0x808bf8	taken	0	unreachable	new0: operator new 009740c0 never returns 0 (retries malloc)
@@ -625,7 +625,7 @@ addr	fn	ins	dir	step	conclusion	why
 008b7ee2	008b7ea0	je 0x8b7ef0	not	2	step	
 00975ef4	00975ee0	jne 0x975f2c	taken	122	step	
 00975ef4	00975ee0	jne 0x975f2c	not	0	case	b975ee0-guard
-00975f3b	00975ee0	jb 0x975f5f	taken	0	case	b975ee0-before
+00975f3b	00975ee0	jb 0x975f5f	taken	0	case	b975ee0-before b975ee0-before2
 00975f3b	00975ee0	jb 0x975f5f	not	122	step	
 00975f3d	00975ee0	ja 0x975fea	taken	50	step	
 00975f3d	00975ee0	ja 0x975fea	not	72	step	
@@ -636,38 +636,38 @@ addr	fn	ins	dir	step	conclusion	why
 00975f59	00975ee0	je 0x976079	taken	0	case	b975ee0-sameday
 00975f59	00975ee0	je 0x976079	not	0	unreachable	unreachable: reached only through 00975f50 with the years equal (00975f3b and 00975f3d not taken), and ax, cx are unchanged since, so ax == cx
 00975f77	00975ee0	jae 0x976079	taken	0	unreachable	unreachable: si = ax and ax < cx = [edi+6] here (00975f3b taken; 00975f59 never falls through), and [edi+6] is not written in between; other is not the static date written at 00975f62 (the one caller, 00806a90, passes 00d55744)
-00975f77	00975ee0	jae 0x976079	not	0	case	b975ee0-before
-00975f90	00975ee0	jns 0x975f97	taken	0	case	b975ee0-before
+00975f77	00975ee0	jae 0x976079	not	0	case	b975ee0-before b975ee0-before2
+00975f90	00975ee0	jns 0x975f97	taken	0	case	b975ee0-before b975ee0-before2
 00975f90	00975ee0	jns 0x975f97	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
-00975f9a	00975ee0	je 0x975fd0	taken	0	case	b975ee0-before
-00975f9a	00975ee0	je 0x975fd0	not	0	case	b975ee0-before
-00975fa3	00975ee0	jns 0x975faa	taken	0	case	b975ee0-before
+00975f9a	00975ee0	je 0x975fd0	taken	0	case	b975ee0-before b975ee0-before2
+00975f9a	00975ee0	je 0x975fd0	not	0	case	b975ee0-before b975ee0-before2
+00975fa3	00975ee0	jns 0x975faa	taken	0	case	b975ee0-before b975ee0-before2
 00975fa3	00975ee0	jns 0x975faa	not	0	unreachable	unreachable: eax = ecx, zero-extended from 16 bits at 00975f85 (movzx ecx, ax), so the sign bit after `and 0x80000003` is 0
-00975faa	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before
+00975faa	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before b975ee0-before2
 00975faa	00975ee0	jne 0x975fd0	not	0	case	b975ee0-before
 00975fb8	00975ee0	jne 0x975fc8	taken	0	case	b975ee0-before
 00975fb8	00975ee0	jne 0x975fc8	not	0	case	b975ee0-before
 00975fc6	00975ee0	jne 0x975fd0	taken	0	case	b975ee0-before
 00975fc6	00975ee0	jne 0x975fd0	not	0	case	b975ee0-before
-00975fe3	00975ee0	jb 0x975f80	taken	0	case	b975ee0-before
-00975fe3	00975ee0	jb 0x975f80	not	0	case	b975ee0-before
+00975fe3	00975ee0	jb 0x975f80	taken	0	case	b975ee0-before b975ee0-before2
+00975fe3	00975ee0	jb 0x975f80	not	0	case	b975ee0-before b975ee0-before2
 00975fed	00975ee0	je 0x976079	taken	72	step	
 00975fed	00975ee0	je 0x976079	not	50	step	
 00976008	00975ee0	jbe 0x976079	taken	0	unreachable	unreachable: reached from 00975f3d (ax > cx) or from 00975f50 with ax == cx, which 00975fed sends away; so ax > [edi+6] = cx here; other is not the static date written at 00975ff3 (the one caller passes 00d55744)
 00976008	00975ee0	jbe 0x976079	not	50	step	
 00976020	00975ee0	jns 0x976027	taken	50	step	
 00976020	00975ee0	jns 0x976027	not	0	unreachable	sign: the value is zero-extended from 16 bits, its sign bit is 0
-0097602a	00975ee0	je 0x976060	taken	0	case	b975ee0-after
+0097602a	00975ee0	je 0x976060	taken	0	case	b975ee0-after b975ee0-afterday
 0097602a	00975ee0	je 0x976060	not	50	step	
 00976033	00975ee0	jns 0x97603a	taken	50	step	
 00976033	00975ee0	jns 0x97603a	not	0	unreachable	unreachable: eax = ecx, zero-extended from 16 bits at 00976015 (movzx ecx, si), so the sign bit after `and 0x80000003` is 0
-0097603a	00975ee0	jne 0x976060	taken	0	case	b975ee0-after
+0097603a	00975ee0	jne 0x976060	taken	0	case	b975ee0-after b975ee0-afterday
 0097603a	00975ee0	jne 0x976060	not	50	step	
-00976048	00975ee0	jne 0x976058	taken	0	case	b975ee0-after
+00976048	00975ee0	jne 0x976058	taken	0	case	b975ee0-after b975ee0-afterday
 00976048	00975ee0	jne 0x976058	not	50	step	
-00976056	00975ee0	jne 0x976060	taken	0	case	b975ee0-after
+00976056	00975ee0	jne 0x976060	taken	0	case	b975ee0-after b975ee0-afterday
 00976056	00975ee0	jne 0x976060	not	50	step	
-00976073	00975ee0	ja 0x976010	taken	0	case	b975ee0-after
+00976073	00975ee0	ja 0x976010	taken	0	case	b975ee0-after b975ee0-afterday
 00976073	00975ee0	ja 0x976010	not	50	step	
 009760ec	00976090	je 0x9760ef	taken	470	step	
 009760ec	00976090	je 0x9760ef	not	204	step	
@@ -720,8 +720,8 @@ addr	fn	ins	dir	step	conclusion	why
 009dcda7	009dcda0	je 0x9dcdb6	taken	1	step	
 009dcda7	009dcda0	je 0x9dcdb6	not	0	case	b9dcda0-loaded
 009dcdc6	009dcdc0	je 0x9dcddf	taken	192	step	
-009dcdc6	009dcdc0	je 0x9dcddf	not	0	case	b9dcdc0-loaded
-009dcde9	009dcdc0	jle 0x9dce15	taken	0	case	b7a67b0-nofunc b7a6960-nofunc b9dcdc0-notable
+009dcdc6	009dcdc0	je 0x9dcddf	not	0	case	b9dcdc0-loaded b9dcdc0-loaded2 b9dcdc0-otherh
+009dcde9	009dcdc0	jle 0x9dce15	taken	0	case	b7a67b0-nofunc b7a6960-nofunc b9dcdc0-notable bstep-nofunc
 009dcde9	009dcdc0	jle 0x9dce15	not	192	step	
 009dce09	009dcdc0	jne 0x9dce1c	taken	143	step	
 009dce09	009dcdc0	jne 0x9dce1c	not	36253	step	

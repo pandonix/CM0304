@@ -1,302 +1,302 @@
-address	status
-004017f0	ported
-00404230	ported
-00420d80	ported
-00461390	ported
-0061a5b0	ported
-006c2d60	ported
-006cb590	ported
-007306d0	ported
-00732240	ported
-007412c0	ported
-0074d2f0	ported
-007a1dc0	ported
-007a1ee0	ported
-007a6020	ported
-007a61e0	ported
-007a6520	ported
-007a6550	ported
-007a67b0	ported
-007a6960	ported
-007a7110	ported
-007a7680	ported
-007a7b90	ported
-007a7be0	ported
-007a8dc0	ported
-007aa020	ported
-007aff50	ported
-007cee40	ported
-007fce00	ported
-007fe700	ported
-007fe740	ported
-00803f50	ported
-00804670	ported
-00804fa0	ported
-008055b0	ported
-00806120	ported
-00806190	ported
-008061d0	ported
-008069c0	ported
-00806a10	ported
-008088a0	ported
-008089d0	ported
-00808b70	ported
-00808bb0	ported
-00808c00	ported
-00808c50	ported
-00808d50	ported
-008098e0	ported
-00809940	ported
-00809db0	ported
-008209a0	ported
-00820a40	ported
-00820ae0	ported
-00821330	ported
-00821410	ported
-00821780	ported
-008228d0	ported
-00823040	ported
-00823540	ported
-008235c0	ported
-008238d0	ported
-00823ed0	ported
-00824360	ported
-008246b0	ported
-00824780	ported
-00824830	ported
-00824ab0	ported
-00824d60	ported
-00824d80	ported
-00824e70	ported
-00825020	ported
-00825740	ported
-00825cc0	ported
-00826150	ported
-00826280	ported
-00826560	ported
-00827590	ported
-008275f0	ported
-00829260	ported
-00829330	ported
-00829840	ported
-0082ab40	ported
-0082af20	ported
-0082bd50	ported
-0082be50	ported
-0082bf90	ported
-0082c700	ported
-0082ca60	ported
-0082d0e0	ported
-0082d1c0	ported
-0082d5d0	ported
-0082dbc0	ported
-0082de70	ported
-0082e5b0	ported
-0082e700	ported
-0082eb40	ported
-0082fdd0	ported
-00830160	ported
-00830d30	ported
-00830e20	ported
-00831270	ported
-00831cb0	ported
-008321a0	ported
-00832ac0	ported
-00832bc0	ported
-00833250	ported
-00834980	ported
-00834bc0	ported
-008363d0	ported
-00836480	ported
-00836870	ported
-008370e0	ported
-008373f0	ported
-00837d10	ported
-00837df0	ported
-00838260	ported
-008389d0	ported
-00838d30	ported
-00839770	ported
-008398d0	ported
-00839e90	ported
-0083bc80	ported
-0083c4c0	ported
-0083cdd0	ported
-0083ced0	ported
-0083d370	ported
-0083db00	ported
-0083e0a0	ported
-0083e450	ported
-0083e550	ported
-0083ed50	ported
-0083f7a0	ported
-0083fdb0	ported
-008404c0	ported
-008405e0	ported
-008409b0	ported
-00841380	ported
-008413a0	ported
-008420c0	ported
-008421a0	ported
-00842620	ported
-00843f70	ported
-008441e0	ported
-00845720	ported
-00845850	ported
-00846210	ported
-0084ca40	ported
-0084d6e0	ported
-00852ab0	ported
-00852b90	ported
-00852ea0	ported
-00853df0	ported
-00854360	ported
-00854f70	ported
-00855060	ported
-00855410	ported
-00855b70	ported
-00856310	ported
-00856640	ported
-00856750	ported
-00856ea0	ported
-00857b50	ported
-00857dd0	ported
-00859220	ported
-00859310	ported
-00859450	ported
-00859c70	ported
-00859cd0	ported
-0085a920	ported
-0085aae0	ported
-0085b570	ported
-0085cbe0	ported
-0085cea0	ported
-0085ec50	ported
-0085ed20	ported
-0085f240	ported
-0085fc80	ported
-0085fd00	ported
-00860aa0	ported
-00860ba0	ported
-008612f0	ported
-008622b0	ported
-00862ac0	ported
-008636c0	ported
-00863a00	ported
-00863b40	ported
-00864000	ported
-00864740	ported
-00864c50	ported
-00864d30	ported
-00865140	ported
-008665e0	ported
-00866e20	ported
-00867d30	ported
-00867e60	ported
-00868290	ported
-00868e20	ported
-00869900	ported
-00869e60	ported
-00869f80	ported
-0086a280	ported
-0086c180	ported
-0086cae0	ported
-0086d540	ported
-0086d690	ported
-0086da40	ported
-0086e930	ported
-0086f1a0	ported
-0086fba0	ported
-0086fcf0	ported
-008700d0	ported
-00870c70	ported
-008717f0	ported
-00871e40	ported
-00871f70	ported
-00872460	ported
-00873350	ported
-008733f0	ported
-008747b0	ported
-00874870	ported
-00874ca0	ported
-00875e20	ported
-00876620	ported
-00876be0	ported
-00876cd0	ported
-00877330	ported
-00878450	ported
-00878900	ported
-00879750	ported
-00879880	ported
-00879c30	ported
-0087ae50	ported
-0087b370	ported
-0087ba90	ported
-0087bc50	ported
-0087c350	ported
-0087ce40	ported
-0087dab0	ported
-0087e590	ported
-0087e690	ported
-0087e930	ported
-0087f1e0	ported
-0087f240	ported
-0087ff40	ported
-008800b0	ported
-008805f0	ported
-00881890	ported
-00882140	ported
-00883520	ported
-00883660	ported
-008838d0	ported
-008843b0	ported
-00884900	ported
-008851c0	ported
-00885970	ported
-00885aa0	ported
-00885dd0	ported
-00888b70	ported
-00888d20	ported
-00889e00	ported
-0088a040	ported
-0088a660	ported
-0088d480	ported
-0088d7c0	ported
-00890560	ported
-008906d0	ported
-008910e0	ported
-00892670	ported
-00892980	ported
-00895060	ported
-00898210	ported
-00898430	ported
-008990d0	ported
-0089acb0	ported
-0089ade0	ported
-0089ae00	ported
-0089ae40	ported
-0089bc20	ported
-0089c730	ported
-0089c7d0	ported
-0089ccd0	ported
-0089d320	ported
-008b7ea0	ported
-008c3ab0	ported
-00975ee0	ported
-00976090	ported
-009762d0	ported
-00979980	ported
-0097a3d0	ported
-0097b010	ported
-0097bb70	ported
-0097bba0	ported
-0097bf70	ported
-0097cef0	ported
-00986c70	ported
-0098cc90	ported
-00995b80	ported
-009dcda0	ported
-009dcdc0	ported
-009dcf40	ported
-009dd060	ported
-00a4010e	ported
+address	status	note
+004017f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00404230	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00420d80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00461390	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0061a5b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+006c2d60	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+006cb590	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007306d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00732240	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007412c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0074d2f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a1dc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a1ee0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a6020	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a61e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a6520	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a6550	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a67b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a6960	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a7110	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a7680	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a7b90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a7be0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007a8dc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007aa020	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007aff50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007cee40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007fce00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007fe700	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+007fe740	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00803f50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00804670	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00804fa0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008055b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00806120	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00806190	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008061d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008069c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00806a10	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008088a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008089d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00808b70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00808bb0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00808c00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00808c50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00808d50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008098e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00809940	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00809db0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008209a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00820a40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00820ae0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00821330	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00821410	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00821780	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008228d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00823040	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00823540	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008235c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008238d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00823ed0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824360	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008246b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824780	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824830	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824ab0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824d60	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824d80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00824e70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00825020	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00825740	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00825cc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00826150	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00826280	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00826560	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00827590	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008275f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00829260	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00829330	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00829840	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082ab40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082af20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082bd50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082be50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082bf90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082c700	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082ca60	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082d0e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082d1c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082d5d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082dbc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082de70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082e5b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082e700	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082eb40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0082fdd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00830160	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00830d30	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00830e20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00831270	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00831cb0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008321a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00832ac0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00832bc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00833250	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00834980	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00834bc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008363d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00836480	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00836870	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008370e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008373f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00837d10	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00837df0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00838260	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008389d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00838d30	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00839770	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008398d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00839e90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083bc80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083c4c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083cdd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083ced0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083d370	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083db00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083e0a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083e450	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083e550	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083ed50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083f7a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0083fdb0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008404c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008405e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008409b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00841380	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008413a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008420c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008421a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00842620	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00843f70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008441e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00845720	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00845850	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00846210	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0084ca40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0084d6e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00852ab0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00852b90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00852ea0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00853df0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00854360	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00854f70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00855060	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00855410	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00855b70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00856310	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00856640	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00856750	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00856ea0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00857b50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00857dd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00859220	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00859310	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00859450	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00859c70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00859cd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085a920	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085aae0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085b570	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085cbe0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085cea0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085ec50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085ed20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085f240	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085fc80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0085fd00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00860aa0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00860ba0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008612f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008622b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00862ac0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008636c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00863a00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00863b40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00864000	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00864740	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00864c50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00864d30	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00865140	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008665e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00866e20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00867d30	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00867e60	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00868290	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00868e20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00869900	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00869e60	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00869f80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086a280	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086c180	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086cae0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086d540	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086d690	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086da40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086e930	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086f1a0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086fba0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0086fcf0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008700d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00870c70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008717f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00871e40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00871f70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00872460	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00873350	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008733f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008747b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00874870	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00874ca0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00875e20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00876620	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00876be0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00876cd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00877330	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00878450	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00878900	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00879750	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00879880	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00879c30	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087ae50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087b370	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087ba90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087bc50	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087c350	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087ce40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087dab0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087e590	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087e690	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087e930	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087f1e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087f240	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0087ff40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008800b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008805f0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00881890	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00882140	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00883520	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00883660	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008838d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008843b0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00884900	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008851c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00885970	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00885aa0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00885dd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00888b70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00888d20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00889e00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0088a040	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0088a660	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0088d480	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0088d7c0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00890560	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008906d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008910e0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00892670	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00892980	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00895060	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00898210	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00898430	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008990d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089acb0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089ade0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089ae00	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089ae40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089bc20	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089c730	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089c7d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089ccd0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0089d320	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008b7ea0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+008c3ab0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00975ee0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00976090	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+009762d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00979980	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097a3d0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097b010	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097bb70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097bba0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097bf70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0097cef0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00986c70	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+0098cc90	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00995b80	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+009dcda0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+009dcdc0	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+009dcf40	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+009dd060	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
+00a4010e	step-verified	G5: runs in step 007aff50 (save 222, step2.trace), whole step 0 differences (game-rules.test.js)
