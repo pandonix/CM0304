@@ -1,8 +1,10 @@
 # W1-H claims: the leg-H rows of w1-ledger.tsv (first run in the TEAM step 00749f85 and the people step 0074a004).
 # Address, name, leg, reason. Rows marked + are not leg H's but ported here: 00401680 (leg E claimed it; type 7 constructor).
+# 004df600 (+J3): leg J3's row, ported in game-db-team.js for the TEAM step.
 # Callees the export has no entry for (00771570, 00797ab0, 00799fc0: reads behind the thunk rows; 00523810) are ported too.
 # The keyed-object group (0099be20 registry entries: 0044a9e0..0044ada0, 00445740, 00445bc0, 00457030, 004f4e00, 006e00f0..006e24f0,
-# 009b0a70..009b3300) is claimed for relay 2.
+# 009b0a70..009b3300) is ported in relay 2 (W1-H2), with callees the export has no entry for: person types 6 and 8
+# (00723220, 00726de0, 0079c470, 0079c8a0, thunks 007232c0, 00726f30), 006e0cc0, 006e0f60, 0049be40, 00401860.
 address	name	leg	reason
 004023e0	VIRTUAL_PLAYER::vf3_off28_004023e0	H	VIRTUAL_PLAYER read thunk
 00404730	FUN_00404730	H	holder element i (vf9)
@@ -131,3 +133,4 @@ address	name	leg	reason
 00a40140	_atexit	H	atexit (stand-in, game-util.js)
 00a405ca	MSVCR71.DLL::__dllonexit	H	exe exit table (atexit stand-in)
 00401680	FUN_00401680	+E	VIRTUAL_PLAYER constructor (type 7); leg E claimed, not ported there
+004df600	FUN_004df600	+J3	TEAM array append (byte count, capacity grown by 5); leg J3 has no port yet

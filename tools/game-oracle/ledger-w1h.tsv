@@ -1,131 +1,132 @@
-# W1-H port ledger (leg H: the people table 00742a00, TEAM table 00746a40 and their classes).
+# W1-H port ledger (leg H: the people table 00742a00, the TEAM table 00746a40 and their classes).
 # Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1h-claims.tsv. Built by w1h_ledger.py.
-# status: todo | ported | step-verified (a whole load step from its snapshot: 0 differences, game-cmp) | fn-verified (not yet)
+# status: todo | ported | fn-verified (traces + targeted cases match, branches covered or argued,
+#   mutants resolved, read check) | step-verified (a whole load step from its snapshot: 0 differences, game-cmp)
 address	name	bytes	js	status	note
-004023e0	VIRTUAL_PLAYER::vf3_off28_004023e0	8	yes	ported	people step not yet 0 differences
-00404730	FUN_00404730	25	yes	ported	people step not yet 0 differences
-00445740	NEWS_FILTER::CLASS_INFO::vf0_00445740	86	no	todo	relay 2
-00445bc0	SQUAD_FILTER::CLASS_INFO::vf0_00445bc0	86	no	todo	relay 2
-0044a9e0	TEAM_FILTER_LIST::CLASS_INFO::vf0_0044a9e0	93	no	todo	relay 2
-0044aa40	FUN_0044aa40	44	no	todo	relay 2
-0044aab0	T_BASE_DEL_STEP_ARRAY_PAVFILTER_J_09::vf1_0044aab0	56	no	todo	relay 2
-0044acd0	NEWS_FILTER_LIST::CLASS_INFO::vf0_0044acd0	93	no	todo	relay 2
-0044ad30	FUN_0044ad30	48	no	todo	relay 2
-0044ada0	NEWS_FILTER_LIST::vf2_off16_0044ada0	44	no	todo	relay 2
-0044bab0	FUN_0044bab0	95	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-00457030	FUN_00457030	100	no	todo	relay 2
-00468500	FUN_00468500	105	yes	ported	people step not yet 0 differences
-004c4640	FUN_004c4640	73	yes	ported	people step not yet 0 differences
-004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	116	yes	ported	people step not yet 0 differences
-004f4e00	TEAM_FILTER_LIST::vf2_off16_004f4e00	69	no	todo	relay 2
-00522aa0	T_STEP_ARRAY_VCONTRACT_CLAUSE_D_02::vf1_00522aa0	120	yes	ported	people step not yet 0 differences
-00522ca0	FUN_00522ca0	45	yes	ported	people step not yet 0 differences
-005cdab0	FUN_005cdab0	75	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-005d9c60	FUN_005d9c60	187	yes	ported	people step not yet 0 differences
-005db8f0	FUN_005db8f0	206	yes	ported	people step not yet 0 differences
-006702b0	FUN_006702b0	75	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-006a4ef0	FUN_006a4ef0	110	yes	ported	people step not yet 0 differences
-006bfab0	FUN_006bfab0	35	yes	ported	people step not yet 0 differences
-006e00f0	FUN_006e00f0	36	no	todo	relay 2
-006e01c0	HIDE_PLAYER_FILTER_RULE::vf2_006e01c0	48	no	todo	relay 2
-006e0b10	FUN_006e0b10	20	no	todo	relay 2
-006e0bc0	NEWS_CATEGORY_FILTER_RULE::vf2_006e0bc0	49	no	todo	relay 2
-006e10f0	FUN_006e10f0	18	no	todo	relay 2
-006e1160	NEWS_FILTER::vf17_006e1160	285	no	todo	relay 2
-006e1450	FUN_006e1450	20	no	todo	relay 2
-006e14f0	NEWS_STATUS_FILTER_RULE::vf2_006e14f0	16	no	todo	relay 2
-006e18f0	FUN_006e18f0	46	no	todo	relay 2
-006e1a80	POSITION_FILTER_RULE::vf2_006e1a80	97	no	todo	relay 2
-006e1f80	FUN_006e1f80	25	no	todo	relay 2
-006e1fb0	SQUAD_FILTER::vf17_006e1fb0	226	no	todo	relay 2
-006e2400	FUN_006e2400	27	no	todo	relay 2
-006e24f0	SQUAD_FILTER_RULE::vf2_006e24f0	59	no	todo	relay 2
-00721ef0	FUN_00721ef0	97	yes	ported	people step not yet 0 differences
-00722910	FUN_00722910	73	yes	ported	people step not yet 0 differences
-00723340	PERSON::vf3_00723340	82	yes	ported	people step not yet 0 differences
-00726ca0	FUN_00726ca0	274	yes	ported	people step not yet 0 differences
-0072a010	FUN_0072a010	125	yes	ported	people step not yet 0 differences
-00734f80	FUN_00734f80	105	yes	ported	people step not yet 0 differences
-0073bbe0	FUN_0073bbe0	52	yes	ported	people step not yet 0 differences
-0073bf10	FUN_0073bf10	254	yes	ported	people step not yet 0 differences
-00741360	FUN_00741360	1412	yes	ported	people step not yet 0 differences
-00742a00	FUN_00742a00	973	yes	ported	people step not yet 0 differences
-00746a40	FUN_00746a40	972	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-0074d220	FUN_0074d220	18	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-0074d760	TEAM_BASE::vf3_0074d760	170	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-007501d0	TEAM::vf3_007501d0	1034	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-00752240	FUN_00752240	154	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-00761720	FUN_00761720	80	yes	ported	people step not yet 0 differences
-00761770	FUN_00761770	1299	yes	ported	people step not yet 0 differences
-00762480	CONTRACT::vf1_00762480	516	yes	ported	people step not yet 0 differences
-00764790	FUN_00764790	54	yes	ported	people step not yet 0 differences
-00764e20	FUN_00764e20	92	yes	ported	people step not yet 0 differences
-00767fc0	FUN_00767fc0	123	yes	ported	people step not yet 0 differences
-0076df50	ACTUAL_PLAYER::read_player_block	1184	yes	ported	people step not yet 0 differences
-0076e5e0	ACTUAL_PLAYER::vf3_off164_0076e5e0	8	yes	ported	people step not yet 0 differences
-0076e5f0	FUN_0076e5f0	416	yes	ported	people step not yet 0 differences
-0076e920	FUN_0076e920	52	yes	ported	people step not yet 0 differences
-0076e960	FUN_0076e960	126	yes	ported	people step not yet 0 differences
-0076e9e0	FUN_0076e9e0	91	yes	ported	people step not yet 0 differences
-0076ee20	FUN_0076ee20	20	yes	ported	people step not yet 0 differences
-0076ee40	FUN_0076ee40	96	yes	ported	people step not yet 0 differences
-0076eed0	FUN_0076eed0	118	yes	ported	people step not yet 0 differences
-00771c80	HUMAN_NON_PLAYER::vf3_off476_00771c80	1807	yes	ported	people step not yet 0 differences
-00771c90	FUN_00771c90	744	yes	ported	people step not yet 0 differences
-00772070	FUN_00772070	100	yes	ported	people step not yet 0 differences
-00775020	FUN_00775020	81	yes	ported	people step not yet 0 differences
-00775650	FIXTURE_NAME::vf2_off4_00775650	196	yes	ported	people step not yet 0 differences
-00782090	FUN_00782090	510	yes	ported	people step not yet 0 differences
-00782360	FUN_00782360	119	yes	ported	people step not yet 0 differences
-00782470	FUN_00782470	165	yes	ported	people step not yet 0 differences
-00782620	FUN_00782620	138	yes	ported	people step not yet 0 differences
-00782930	FUN_00782930	46	yes	ported	people step not yet 0 differences
-00782a40	FUN_00782a40	70	yes	ported	people step not yet 0 differences
-00782a90	FUN_00782a90	234	yes	ported	people step not yet 0 differences
-007834b0	SHORT_FIXTURE::vf2_007834b0	154	yes	ported	people step not yet 0 differences
-00783750	FUN_00783750	158	yes	ported	people step not yet 0 differences
-00785320	FUN_00785320	162	yes	ported	people step not yet 0 differences
-00785460	FUN_00785460	115	yes	ported	people step not yet 0 differences
-0078c380	NATIONAL_TEAM::vf3_0078c380	321	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-0078c840	FUN_0078c840	114	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-0078c980	FUN_0078c980	18	yes	ported	people step not yet 0 differences
-0078c9e0	FUN_0078c9e0	28	yes	ported	people step not yet 0 differences
-0078ca00	TRAINING_CATEGORIES::vf2_0078ca00	1	yes	ported	people step not yet 0 differences
-0078cdf0	FULL_CONTRACT::vf1_0078cdf0	365	yes	ported	people step not yet 0 differences
-0078fc50	FUN_0078fc50	42	yes	ported	people step not yet 0 differences
-0078fca0	CONTRACT_OFFER::vf0_0078fca0	105	yes	ported	people step not yet 0 differences
-0078fec0	FUN_0078fec0	58	yes	ported	people step not yet 0 differences
-0078ff00	FUN_0078ff00	202	yes	ported	people step not yet 0 differences
-00790a80	ACTUAL_NON_PLAYER::vf3_off56_00790a80	8	yes	ported	people step not yet 0 differences
-00796e30	RETIRED_PERSON::vf3_00796e30	90	yes	ported	people step not yet 0 differences
-00797150	FUN_00797150	469	yes	ported	people step not yet 0 differences
-00797860	FUN_00797860	33	yes	ported	people step not yet 0 differences
-00798010	FUN_00798010	272	yes	ported	people step not yet 0 differences
-00798130	OFFICIAL::vf3_off204_00798130	385	yes	ported	people step not yet 0 differences
-00799250	FUN_00799250	142	yes	ported	people step not yet 0 differences
-00799330	FUN_00799330	176	yes	ported	people step not yet 0 differences
-007999d0	FUN_007999d0	136	yes	ported	people step not yet 0 differences
-00799af0	FUN_00799af0	55	yes	ported	people step not yet 0 differences
-0079a2f0	FUN_0079a2f0	295	yes	ported	people step not yet 0 differences
-0079a430	ACTUAL_PLAYER_AND_NON_PLAYER::vf3_off220_0079a430	264	yes	ported	people step not yet 0 differences
-0079a660	FUN_0079a660	101	yes	ported	people step not yet 0 differences
-0079bc60	LOAN_CONTRACT::vf1_0079bc60	80	yes	ported	people step not yet 0 differences
-0079c600	FUN_0079c600	230	yes	ported	people step not yet 0 differences
-007a5490	FUN_007a5490	106	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-007a5a00	FUN_007a5a00	18	yes	ported	people step not yet 0 differences
-007a5a20	FUN_007a5a20	54	yes	ported	people step not yet 0 differences
-007a5b40	FUN_007a5b40	223	yes	ported	people step not yet 0 differences
-007a5c20	PLAYER_BOOKING_COUNT::vf1_007a5c20	66	yes	ported	people step not yet 0 differences
-007d6d00	FUN_007d6d00	59	yes	step-verified	TEAM step 0 differences; traces/cases/mutants pending
-00974330	FUN_00974330	202	yes	ported	people step not yet 0 differences
-00998fb0	FUN_00998fb0	41	yes	ported	people step not yet 0 differences
-0099be20	FUN_0099be20	87	yes	ported	people step not yet 0 differences
-0099be80	FUN_0099be80	88	yes	ported	people step not yet 0 differences
-009b0a70	FILTER::vf2_009b0a70	180	no	todo	relay 2
-009b0b60	FILTER_LIST::vf2_off16_009b0b60	80	no	todo	relay 2
-009b1130	FUN_009b1130	147	no	todo	relay 2
-009b3300	FUN_009b3300	108	no	todo	relay 2
-00a4011a	__onexit	38	no	todo	relay 2
-00a40140	_atexit	18	no	todo	relay 2
-00a405ca	MSVCR71.DLL::__dllonexit	6	no	todo	relay 2
-00401680	FUN_00401680	152	yes	ported	people step not yet 0 differences
+004023e0	VIRTUAL_PLAYER::vf3_off28_004023e0	8	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+00404730	FUN_00404730	25	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00404739:1); 489 open mutants (game-db-people.js#0 line 28: not run)
+00445740	NEWS_FILTER::CLASS_INFO::vf0_00445740	86	yes	step-verified	its load step 0 differences; fn-verified pending: 496 open mutants (game-db-people.js#0 line 28: not run)
+00445bc0	SQUAD_FILTER::CLASS_INFO::vf0_00445bc0	86	yes	step-verified	its load step 0 differences; fn-verified pending: 496 open mutants (game-db-people.js#0 line 28: not run)
+0044a9e0	TEAM_FILTER_LIST::CLASS_INFO::vf0_0044a9e0	93	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0044aa18:1); 496 open mutants (game-db-people.js#0 line 28: not run)
+0044aa40	FUN_0044aa40	44	yes	step-verified	its load step 0 differences; fn-verified pending: 514 open mutants (game-db-people.js#0 line 28: not run)
+0044aab0	T_BASE_DEL_STEP_ARRAY_PAVFILTER_J_09::vf1_0044aab0	56	yes	step-verified	its load step 0 differences; fn-verified pending: 534 open mutants (game-db-people.js#0 line 28: not run)
+0044acd0	NEWS_FILTER_LIST::CLASS_INFO::vf0_0044acd0	93	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0044ad08:1); 496 open mutants (game-db-people.js#0 line 28: not run)
+0044ad30	FUN_0044ad30	48	yes	step-verified	its load step 0 differences; fn-verified pending: 514 open mutants (game-db-people.js#0 line 28: not run)
+0044ada0	NEWS_FILTER_LIST::vf2_off16_0044ada0	44	yes	step-verified	its load step 0 differences; fn-verified pending: 498 open mutants (game-db-people.js#0 line 28: not run)
+0044bab0	FUN_0044bab0	95	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open mutants (game-db-team.js: not mutated)
+00457030	FUN_00457030	100	yes	step-verified	its load step 0 differences; fn-verified pending: 8 open directions (00457052:0 00457056:0 00457056:1 00457070:0 ...); 514 open mutants (game-db-people.js#0 line 28: not run)
+00468500	FUN_00468500	105	yes	step-verified	its load step 0 differences; fn-verified pending: 4 open directions (00468514:0 0046853f:1 00468541:1 00468553:1); 520 open mutants (game-db-people.js#0 line 28: not run)
+004c4640	FUN_004c4640	73	yes	step-verified	its load step 0 differences; fn-verified pending: 542 open mutants (game-db-people.js#0 line 28: not run)
+004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	116	yes	step-verified	its load step 0 differences; fn-verified pending: 6 open directions (004ccaf0:0 004ccaff:0 004ccaff:1 004ccb15:0 ...); 580 open mutants (game-db-people.js#0 line 28: not run)
+004f4e00	TEAM_FILTER_LIST::vf2_off16_004f4e00	69	yes	step-verified	its load step 0 differences; fn-verified pending: 514 open mutants (game-db-people.js#0 line 28: not run)
+00522aa0	T_STEP_ARRAY_VCONTRACT_CLAUSE_D_02::vf1_00522aa0	120	yes	step-verified	its load step 0 differences; fn-verified pending: 5 open directions (00522ac7:0 00522ad2:0 00522ad2:1 00522aea:0 ...); 542 open mutants (game-db-people.js#0 line 28: not run)
+00522ca0	FUN_00522ca0	45	yes	step-verified	its load step 0 differences; fn-verified pending: 516 open mutants (game-db-people.js#0 line 28: not run)
+005cdab0	FUN_005cdab0	75	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open mutants (game-db-team.js: not mutated)
+005d9c60	FUN_005d9c60	187	yes	step-verified	its load step 0 differences; fn-verified pending: 4 open directions (005d9c8c:0 005d9ca6:0 005d9cb7:0 005d9cb7:1); 537 open mutants (game-db-people.js#0 line 28: not run)
+005db8f0	FUN_005db8f0	206	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (005db942:0 005db993:1); 547 open mutants (game-db-people.js#0 line 28: not run)
+006702b0	FUN_006702b0	75	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (006702bd:0); 1 open mutants (game-db-team.js: not mutated)
+006a4ef0	FUN_006a4ef0	110	yes	step-verified	its load step 0 differences; fn-verified pending: 6 open directions (006a4efd:1 006a4f1b:0 006a4f22:0 006a4f22:1 ...); 545 open mutants (game-db-people.js#0 line 28: not run)
+006bfab0	FUN_006bfab0	35	yes	step-verified	its load step 0 differences; fn-verified pending: 496 open mutants (game-db-people.js#0 line 28: not run)
+006e00f0	FUN_006e00f0	36	yes	step-verified	its load step 0 differences; fn-verified pending: 493 open mutants (game-db-people.js#0 line 28: not run)
+006e01c0	HIDE_PLAYER_FILTER_RULE::vf2_006e01c0	48	yes	step-verified	its load step 0 differences; fn-verified pending: 494 open mutants (game-db-people.js#0 line 28: not run)
+006e0b10	FUN_006e0b10	20	yes	step-verified	its load step 0 differences; fn-verified pending: 492 open mutants (game-db-people.js#0 line 28: not run)
+006e0bc0	NEWS_CATEGORY_FILTER_RULE::vf2_006e0bc0	49	yes	step-verified	its load step 0 differences; fn-verified pending: 496 open mutants (game-db-people.js#0 line 28: not run)
+006e10f0	FUN_006e10f0	18	yes	step-verified	its load step 0 differences; fn-verified pending: 481 open mutants (game-db-people.js#0 line 28: not run)
+006e1160	NEWS_FILTER::vf17_006e1160	285	yes	step-verified	its load step 0 differences; fn-verified pending: 522 open mutants (game-db-people.js#0 line 28: not run)
+006e1450	FUN_006e1450	20	yes	step-verified	its load step 0 differences; fn-verified pending: 492 open mutants (game-db-people.js#0 line 28: not run)
+006e14f0	NEWS_STATUS_FILTER_RULE::vf2_006e14f0	16	yes	step-verified	its load step 0 differences; fn-verified pending: 485 open mutants (game-db-people.js#0 line 28: not run)
+006e18f0	FUN_006e18f0	46	yes	step-verified	its load step 0 differences; fn-verified pending: 503 open mutants (game-db-people.js#0 line 28: not run)
+006e1a80	POSITION_FILTER_RULE::vf2_006e1a80	97	yes	step-verified	its load step 0 differences; fn-verified pending: 562 open mutants (game-db-people.js#0 line 28: not run)
+006e1f80	FUN_006e1f80	25	yes	step-verified	its load step 0 differences; fn-verified pending: 486 open mutants (game-db-people.js#0 line 28: not run)
+006e1fb0	SQUAD_FILTER::vf17_006e1fb0	226	yes	step-verified	its load step 0 differences; fn-verified pending: 516 open mutants (game-db-people.js#0 line 28: not run)
+006e2400	FUN_006e2400	27	yes	step-verified	its load step 0 differences; fn-verified pending: 504 open mutants (game-db-people.js#0 line 28: not run)
+006e24f0	SQUAD_FILTER_RULE::vf2_006e24f0	59	yes	step-verified	its load step 0 differences; fn-verified pending: 502 open mutants (game-db-people.js#0 line 28: not run)
+00721ef0	FUN_00721ef0	97	yes	step-verified	its load step 0 differences; fn-verified pending: 502 open mutants (game-db-people.js#0 line 28: not run)
+00722910	FUN_00722910	73	yes	step-verified	its load step 0 differences; fn-verified pending: 20 open directions (0072291a:1 00722920:1 00722924:1 00722928:1 ...); 515 open mutants (game-db-people.js#0 line 28: not run)
+00723340	PERSON::vf3_00723340	82	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00723386:1); 505 open mutants (game-db-people.js#0 line 28: not run)
+00726ca0	FUN_00726ca0	274	yes	step-verified	its load step 0 differences; fn-verified pending: 8 open directions (00726cd9:1 00726ce5:1 00726cf5:1 00726d10:1 ...); 564 open mutants (game-db-people.js#0 line 28: not run)
+0072a010	FUN_0072a010	125	yes	step-verified	its load step 0 differences; fn-verified pending: 530 open mutants (game-db-people.js#0 line 28: not run)
+00734f80	FUN_00734f80	105	yes	step-verified	its load step 0 differences; fn-verified pending: 3 open directions (00734f94:0 00734fc1:1 00734fd3:1); 520 open mutants (game-db-people.js#0 line 28: not run)
+0073bbe0	FUN_0073bbe0	52	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0073bbf5:1); 492 open mutants (game-db-people.js#0 line 28: not run)
+0073bf10	FUN_0073bf10	254	yes	step-verified	its load step 0 differences; fn-verified pending: 13 open directions (0073bf29:1 0073bf44:0 0073bf87:0 0073bf97:0 ...); 585 open mutants (game-db-people.js#0 line 28: not run)
+00741360	FUN_00741360	1412	yes	step-verified	its load step 0 differences; fn-verified pending: 64 open directions (007414a2:1 007414a6:1 007414d4:0 007414d4:1 ...); 803 open mutants (game-db-people.js#0 line 28: not run)
+00742a00	FUN_00742a00	973	yes	step-verified	its load step 0 differences; fn-verified pending: 20 open directions (00742a3c:1 00742a67:0 00742a6e:0 00742a6e:1 ...); 602 open mutants (game-db-people.js#0 line 28: not run)
+00746a40	FUN_00746a40	972	yes	step-verified	its load step 0 differences; fn-verified pending: 26 open directions (00746a7c:1 00746aa7:0 00746aae:0 00746aae:1 ...); 602 open mutants (game-db-people.js#0 line 28: not run)
+0074d220	FUN_0074d220	18	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open mutants (game-db-team.js: not mutated)
+0074d760	TEAM_BASE::vf3_0074d760	170	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (0074d7c8:1 0074d7cc:0); 1 open mutants (game-db-team.js: not mutated)
+007501d0	TEAM::vf3_007501d0	1034	yes	step-verified	its load step 0 differences; fn-verified pending: 9 open directions (007503aa:1 00750456:0 00750480:0 00750480:1 ...); 1 open mutants (game-db-team.js: not mutated)
+00752240	FUN_00752240	154	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open mutants (game-db-team.js: not mutated)
+00761720	FUN_00761720	80	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (0076172b:1 00761733:1); 519 open mutants (game-db-people.js#0 line 28: not run)
+00761770	FUN_00761770	1299	yes	step-verified	its load step 0 differences; fn-verified pending: 16 open directions (007617f2:1 007618d1:1 00761909:1 00761a0b:1 ...); 987 open mutants (game-db-people.js#0 line 28: not run)
+00762480	CONTRACT::vf1_00762480	516	yes	step-verified	its load step 0 differences; fn-verified pending: 8 open directions (007624a8:1 007624b9:1 00762504:1 0076255a:1 ...); 716 open mutants (game-db-people.js#0 line 28: not run)
+00764790	FUN_00764790	54	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (007647b9:0); 506 open mutants (game-db-people.js#0 line 28: not run)
+00764e20	FUN_00764e20	92	yes	step-verified	its load step 0 differences; fn-verified pending: 575 open mutants (game-db-people.js#0 line 28: not run)
+00767fc0	FUN_00767fc0	123	yes	step-verified	its load step 0 differences; fn-verified pending: 5 open directions (0076800c:1 00768041:0 00768041:1 00768045:0 ...); 522 open mutants (game-db-people.js#0 line 28: not run)
+0076df50	ACTUAL_PLAYER::read_player_block	1184	yes	step-verified	its load step 0 differences; fn-verified pending: 37 open directions (0076df92:1 0076dfa8:1 0076dfbe:1 0076dfd4:1 ...); 860 open mutants (game-db-people.js#0 line 28: not run)
+0076e5e0	ACTUAL_PLAYER::vf3_off164_0076e5e0	8	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+0076e5f0	FUN_0076e5f0	416	yes	step-verified	its load step 0 differences; fn-verified pending: 712 open mutants (game-db-people.js#0 line 28: not run)
+0076e920	FUN_0076e920	52	yes	step-verified	its load step 0 differences; fn-verified pending: 498 open mutants (game-db-people.js#0 line 28: not run)
+0076e960	FUN_0076e960	126	yes	step-verified	its load step 0 differences; fn-verified pending: 526 open mutants (game-db-people.js#0 line 28: not run)
+0076e9e0	FUN_0076e9e0	91	yes	step-verified	its load step 0 differences; fn-verified pending: 516 open mutants (game-db-people.js#0 line 28: not run)
+0076ee20	FUN_0076ee20	20	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0076ee28:1); 487 open mutants (game-db-people.js#0 line 28: not run)
+0076ee40	FUN_0076ee40	96	yes	step-verified	its load step 0 differences; fn-verified pending: 499 open mutants (game-db-people.js#0 line 28: not run)
+0076eed0	FUN_0076eed0	118	yes	step-verified	its load step 0 differences; fn-verified pending: 568 open mutants (game-db-people.js#0 line 28: not run)
+00771c80	HUMAN_NON_PLAYER::vf3_off476_00771c80	1807	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+00771c90	FUN_00771c90	744	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00771cbd:1); 919 open mutants (game-db-people.js#0 line 28: not run)
+00772070	FUN_00772070	100	yes	step-verified	its load step 0 differences; fn-verified pending: 523 open mutants (game-db-people.js#0 line 28: not run)
+00775020	FUN_00775020	81	yes	step-verified	its load step 0 differences; fn-verified pending: 500 open mutants (game-db-people.js#0 line 28: not run)
+00775650	FIXTURE_NAME::vf2_off4_00775650	196	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0077568e:0); 544 open mutants (game-db-people.js#0 line 28: not run)
+00782090	FUN_00782090	510	yes	step-verified	its load step 0 differences; fn-verified pending: 509 open mutants (game-db-people.js#0 line 28: not run)
+00782360	FUN_00782360	119	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (00782370:1 007823bb:1); 542 open mutants (game-db-people.js#0 line 28: not run)
+00782470	FUN_00782470	165	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (007824c2:1 007824e4:1); 557 open mutants (game-db-people.js#0 line 28: not run)
+00782620	FUN_00782620	138	yes	step-verified	its load step 0 differences; fn-verified pending: 3 open directions (0078265e:1 00782679:1 00782694:1); 540 open mutants (game-db-people.js#0 line 28: not run)
+00782930	FUN_00782930	46	yes	step-verified	its load step 0 differences; fn-verified pending: 498 open mutants (game-db-people.js#0 line 28: not run)
+00782a40	FUN_00782a40	70	yes	step-verified	its load step 0 differences; fn-verified pending: 547 open mutants (game-db-people.js#0 line 28: not run)
+00782a90	FUN_00782a90	234	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (00782afe:0 00782b67:1); 581 open mutants (game-db-people.js#0 line 28: not run)
+007834b0	SHORT_FIXTURE::vf2_007834b0	154	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (007834ea:1); 541 open mutants (game-db-people.js#0 line 28: not run)
+00783750	FUN_00783750	158	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00783764:0); 551 open mutants (game-db-people.js#0 line 28: not run)
+00785320	FUN_00785320	162	yes	step-verified	its load step 0 differences; fn-verified pending: 542 open mutants (game-db-people.js#0 line 28: not run)
+00785460	FUN_00785460	115	yes	step-verified	its load step 0 differences; fn-verified pending: 565 open mutants (game-db-people.js#0 line 28: not run)
+0078c380	NATIONAL_TEAM::vf3_0078c380	321	yes	step-verified	its load step 0 differences; fn-verified pending: 10 open directions (0078c3ac:1 0078c3c4:1 0078c3da:1 0078c3f0:1 ...); 1 open mutants (game-db-team.js: not mutated)
+0078c840	FUN_0078c840	114	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open mutants (game-db-team.js: not mutated)
+0078c980	FUN_0078c980	18	yes	step-verified	its load step 0 differences; fn-verified pending: 497 open mutants (game-db-people.js#0 line 28: not run)
+0078c9e0	FUN_0078c9e0	28	yes	step-verified	its load step 0 differences; fn-verified pending: 504 open mutants (game-db-people.js#0 line 28: not run)
+0078ca00	TRAINING_CATEGORIES::vf2_0078ca00	1	yes	step-verified	its load step 0 differences; fn-verified pending: 524 open mutants (game-db-people.js#0 line 28: not run)
+0078cdf0	FULL_CONTRACT::vf1_0078cdf0	365	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (0078cece:1 0078cf1c:1); 616 open mutants (game-db-people.js#0 line 28: not run)
+0078fc50	FUN_0078fc50	42	yes	step-verified	its load step 0 differences; fn-verified pending: 514 open mutants (game-db-people.js#0 line 28: not run)
+0078fca0	CONTRACT_OFFER::vf0_0078fca0	105	yes	step-verified	its load step 0 differences; fn-verified pending: 539 open mutants (game-db-people.js#0 line 28: not run)
+0078fec0	FUN_0078fec0	58	yes	step-verified	its load step 0 differences; fn-verified pending: 522 open mutants (game-db-people.js#0 line 28: not run)
+0078ff00	FUN_0078ff00	202	yes	step-verified	its load step 0 differences; fn-verified pending: 556 open mutants (game-db-people.js#0 line 28: not run)
+00790a80	ACTUAL_NON_PLAYER::vf3_off56_00790a80	8	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+00796e30	RETIRED_PERSON::vf3_00796e30	90	yes	step-verified	its load step 0 differences; fn-verified pending: 510 open mutants (game-db-people.js#0 line 28: not run)
+00797150	FUN_00797150	469	yes	step-verified	its load step 0 differences; fn-verified pending: 4 open directions (00797219:1 0079723b:1 00797277:1 007972b7:1); 669 open mutants (game-db-people.js#0 line 28: not run)
+00797860	FUN_00797860	33	yes	step-verified	its load step 0 differences; fn-verified pending: 509 open mutants (game-db-people.js#0 line 28: not run)
+00798010	FUN_00798010	272	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0079803c:1); 570 open mutants (game-db-people.js#0 line 28: not run)
+00798130	OFFICIAL::vf3_off204_00798130	385	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+00799250	FUN_00799250	142	yes	step-verified	its load step 0 differences; fn-verified pending: 3 open directions (00799272:0 007992a0:1 007992b0:1); 528 open mutants (game-db-people.js#0 line 28: not run)
+00799330	FUN_00799330	176	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (007993c0:1); 571 open mutants (game-db-people.js#0 line 28: not run)
+007999d0	FUN_007999d0	136	yes	step-verified	its load step 0 differences; fn-verified pending: 549 open mutants (game-db-people.js#0 line 28: not run)
+00799af0	FUN_00799af0	55	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00799af6:0); 495 open mutants (game-db-people.js#0 line 28: not run)
+0079a2f0	FUN_0079a2f0	295	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0079a31d:1); 593 open mutants (game-db-people.js#0 line 28: not run)
+0079a430	ACTUAL_PLAYER_AND_NON_PLAYER::vf3_off220_0079a430	264	yes	step-verified	its load step 0 differences; fn-verified pending: 477 open mutants (game-db-people.js#0 line 28: not run)
+0079a660	FUN_0079a660	101	yes	step-verified	its load step 0 differences; fn-verified pending: 530 open mutants (game-db-people.js#0 line 28: not run)
+0079bc60	LOAN_CONTRACT::vf1_0079bc60	80	yes	step-verified	its load step 0 differences; fn-verified pending: 514 open mutants (game-db-people.js#0 line 28: not run)
+0079c600	FUN_0079c600	230	yes	step-verified	its load step 0 differences; fn-verified pending: 11 open directions (0079c64f:0 0079c66b:0 0079c66b:1 0079c682:0 ...); 542 open mutants (game-db-people.js#0 line 28: not run)
+007a5490	FUN_007a5490	106	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (007a54a0:1 007a54ae:1); 1 open mutants (game-db-team.js: not mutated)
+007a5a00	FUN_007a5a00	18	yes	step-verified	its load step 0 differences; fn-verified pending: 481 open mutants (game-db-people.js#0 line 28: not run)
+007a5a20	FUN_007a5a20	54	yes	step-verified	its load step 0 differences; fn-verified pending: 499 open mutants (game-db-people.js#0 line 28: not run)
+007a5b40	FUN_007a5b40	223	yes	step-verified	its load step 0 differences; fn-verified pending: 13 open directions (007a5b63:1 007a5b87:1 007a5bab:1 007a5bcf:1 ...); 629 open mutants (game-db-people.js#0 line 28: not run)
+007a5c20	PLAYER_BOOKING_COUNT::vf1_007a5c20	66	yes	step-verified	its load step 0 differences; fn-verified pending: 501 open mutants (game-db-people.js#0 line 28: not run)
+007d6d00	FUN_007d6d00	59	yes	step-verified	its load step 0 differences; fn-verified pending: 3 open directions (007d6d09:1 007d6d10:0 007d6d2f:1); 1 open mutants (game-db-team.js: not mutated)
+00974330	FUN_00974330	202	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (00974349:0); 496 open mutants (game-db-people.js#0 line 28: not run)
+00998fb0	FUN_00998fb0	41	yes	step-verified	its load step 0 differences; fn-verified pending: 501 open mutants (game-db-people.js#0 line 28: not run)
+0099be20	FUN_0099be20	87	yes	step-verified	its load step 0 differences; fn-verified pending: 2 open directions (0099be39:1 0099be58:1); 514 open mutants (game-db-people.js#0 line 28: not run)
+0099be80	FUN_0099be80	88	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0099bec6:1); 507 open mutants (game-db-people.js#0 line 28: not run)
+009b0a70	FILTER::vf2_009b0a70	180	yes	step-verified	its load step 0 differences; fn-verified pending: 568 open mutants (game-db-people.js#0 line 28: not run)
+009b0b60	FILTER_LIST::vf2_off16_009b0b60	80	yes	step-verified	its load step 0 differences; fn-verified pending: 505 open mutants (game-db-people.js#0 line 28: not run)
+009b1130	FUN_009b1130	147	yes	step-verified	its load step 0 differences; fn-verified pending: 528 open mutants (game-db-people.js#0 line 28: not run)
+009b3300	FUN_009b3300	108	yes	step-verified	its load step 0 differences; fn-verified pending: 5 open directions (009b332d:0 009b3332:0 009b3332:1 009b3347:0 ...); 534 open mutants (game-db-people.js#0 line 28: not run)
+00a4011a	__onexit	38		todo	
+00a40140	_atexit	18		todo	
+00a405ca	MSVCR71.DLL::__dllonexit	6		todo	
+00401680	FUN_00401680	152	yes	step-verified	its load step 0 differences; fn-verified pending: 1 open directions (0040168e:1); 567 open mutants (game-db-people.js#0 line 28: not run)

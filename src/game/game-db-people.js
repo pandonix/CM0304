@@ -8,7 +8,8 @@
 //   3 ACTUAL_PLAYER_AND_NON_PLAYER (0x1a4, 0079a2f0), read 00799fc0
 //   4 OFFICIAL (0xe0, 00798010), read 00797ab0
 //   5 RETIRED_PERSON (0x38, 00721ef0), read 00796e30
-//   6 (0x20, 00723220), 8 (0xf0, 00726de0): not in save 222
+//   6 (0x20, 00723220), read 0079c470; 8 (0xf0, 00726de0), read 0079c8a0:
+//     not in save 222, ported for the targeted cases
 //   7 VIRTUAL_PLAYER (0x30, 00401680), read 0072a010
 //   9 HUMAN_NON_PLAYER (0x2a4, 00771c90), read 00771570
 // and type 0 an inline 0x14-byte object. Types 10..12 (TEAM, NATIONAL_TEAM,
@@ -295,6 +296,15 @@
   }
   // 00767fc0: a contract of the type byte (0, 5 full; 1 loan; 2 trial;
   // others none)
+  // 00767fc0 calls operator new (009740c0) for the types 0, 1, 2 and 5;
+  // new's first instruction pushes its caller's esi, which 00767fc0 leaves
+  // as its own caller had it. A port of a caller writes that dword at the
+  // stack address the original's push uses (`at`), because a later frame
+  // reads those bytes uninitialized (0078cdf0's clause local).
+  function makerSavesEsi(R, t, addr, esi) {
+    const k = s8(t);
+    if (k === 0 || k === 1 || k === 2 || k === 5) R.m.w32(addr, esi);
+  }
   function contractMake(R, t) {
     switch (s8(t)) {
       case 0: case 5: { const p = newMem(R, 0x68); return p === 0 ? 0 : u32(R.call(0x00522ca0, p)); }
@@ -585,7 +595,7 @@
     const lookup = (k, v) => { const r = u32(R.call(0x0072f120, m.u32(u32(db + k)), v)); return r === 0 ? 0xffffffff : m.u32(r + 8); };
     try {
       [[1, T1], [2, T2], [4, T3]].forEach(([bit, t]) => {
-        if ((m.u32(GUARD) & bit) === 0) {
+        if ((m.u8(GUARD) & bit) === 0) {          // test byte; or dword when unset
           m.w32(GUARD, m.u32(GUARD) | bit);
           R.call(0x0097ac30, t);
           m.u32(0x00f94ea8);                    // 00a40140 atexit: the stand-in of game-util.js
@@ -758,9 +768,16 @@
         if (!r8(R, s, cnt)) return 0;
         for (let k = 0; s8(k) < s8(m.u8(cnt)); k = (k + 1) & 0xff) {
           if (!r8(R, s, L(0x20))) return 0;
-          const p = u32(R.call(0x00767fc0, 0, m.u32(L(0x20))));
+          // 00767fc0 runs at E - 0x40; when it makes a contract, operator
+          // new (009740c0, entered at E - 0x48) saves this function's esi,
+          // the stream, with its first push at E - 0x4c. Those stack bytes
+          // are where the contract read (entered at E - 0x44) keeps its
+          // 8-byte clause local: 0078cdf0 writes only byte 0 and +4 of it,
+          // so bytes 1..3 of each clause are the stream pointer's.
+          const p = u32(at(R, E, 0x40, () => R.call(0x00767fc0, 0, m.u32(L(0x20)))));
           if (p === 0) continue;
-          if (!(R.vcall(p, 4, s, db) & 0xff)) return 0;
+          makerSavesEsi(R, m.u32(L(0x20)), u32(E - 0x4c), s);
+          if (!(at(R, E, 0x44, () => R.vcall(p, 4, s, db)) & 0xff)) return 0;
           let drop;
           if (m.u8(p + 0xc) === 0 && !(R.call(0x00722910, 0, m.u8(o - 0x78), 1) & 0xff)) drop = true;
           else drop = m.u8(p + 0xc) === 1 && !(R.call(0x00722910, 0, m.u8(o - 0x88), 0) & 0xff);
@@ -1006,9 +1023,14 @@
       r8(R, s, o + 8);
       if (dbv(R, db) >= 0x35) r8(R, s, o + 9);
       r32(R, s, o + 0xc);
-      const p = u32(R.call(0x00767fc0, 0, m.u32(t)));
+      // the original runs 00767fc0 at entry - 0x14 and the contract read at
+      // entry - 0x18; operator new under 00767fc0 saves esi (this offer) at
+      // entry - 0x20, the clause local's place (see commonRead)
+      const E = sp;
+      const p = u32(at(R, E, 0x14, () => R.call(0x00767fc0, 0, m.u32(t))));
+      makerSavesEsi(R, m.u32(t), u32(E - 0x20), o);
       m.w32(o + 4, p);
-      if (p !== 0) R.vcall(p, 4, s, db);
+      if (p !== 0) at(R, E, 0x18, () => R.vcall(p, 4, s, db));
       return 1;
     } finally { R.sp = sp; }
   }
@@ -1643,6 +1665,303 @@
     } finally { R.sp = E; }
   }
 
+  // -- person types 6 and 8 (not in save 222; their constructors are in the
+  // template's switch, ported for the targeted cases) ----------------------------
+  // 00723220 type 6 (0x20): the PERSON part at +0xc (with `top` its text and
+  // flag first), vftables and the displacement d - 8 through the
+  // virtual-base table at +4
+  function type6New(R, o, top) {
+    const m = R.m;
+    if (top & 0xff) {
+      m.w32(o + 4, 0x00c0b9e4); personTop(R, o, 0, 0xc, 0x1c);
+    }
+    m.w32(o, 0x00c0b3c4);
+    vbw(R, o, 4, 4, 0x00c0b1cc);
+    vbw(R, o, 4, 0x10, 0x00c0b1bc);
+    vbw(R, o, 4, 0, 0);
+    m.w32(o, 0x00c0b914);
+    vbw(R, o, 4, 4, 0x00c0b71c);
+    vbw(R, o, 4, 0x10, 0x00c0b708);
+    const d = vbt(R, o + 4, 4);
+    m.w32(u32(d + o), u32(d - 8));
+    return o;
+  }
+  // 0079c470 type 6 read (this = object + 0xc): with a2, 00799af0 and the
+  // PERSON read (their answers not used); 1
+  function type6Read(R, o, s, a2, db, a4, i, a6) {
+    if (a2 & 0xff) {
+      R.call(0x00799af0, o, s, 0, db, a4, i, a6);
+      R.call(0x00723340, u32(vbt(R, o - 8, 4) + o - 8), s, 0, db, a4, i, a6);
+    }
+    return 1;
+  }
+  // 00726de0 type 8 (0xf0): with `top` the PERSON part (+0xd0) and the
+  // NON_PLAYING part (+0xe8) first; the non-player body 00726270 at 0;
+  // vftables, the two displacements, and a SHORT_DATE at +0xbc
+  function type8New(R, o, top) {
+    const m = R.m;
+    if (top & 0xff) {
+      m.w32(o + 4, 0x00c0c4a0); m.w32(o + 0xec, 0x00c0c498);
+      personTop(R, o, 0, 0xd0, 0xe0);
+      m.w32(o + 0xe8, 0x00ab586c);
+      const e = k => u32(vbt(R, o + 0xec, 4) + o + k);
+      m.w32(e(0xec), 0x00ab5674);
+      m.w32(e(0xf8), 0x00ab5660);
+      m.w32(e(0xe8), 0);
+    }
+    R.call(0x00726270, o, 0);
+    m.w32(o, 0x00c0c490);
+    vbw(R, o, 4, 4, 0x00c0c29c);
+    vbw(R, o, 4, 0x10, 0x00c0c288);
+    vbw(R, o, 8, 4, 0x00c0c0cc);
+    let d = vbt(R, o + 4, 4);
+    m.w32(u32(d + o), u32(d - 0xcc));
+    d = vbt(R, o + 4, 8);
+    m.w32(u32(d + o), u32(d - 0xe4));
+    m.w16(o + 0xc0, 0); m.w32(o + 0xbc, VT_SHORT_DATE); m.w16(o + 0xc2, 0x76c);
+    return o;
+  }
+  // 0079c8a0 type 8 read (this = object + 0xd0): with a2, 00799af0 on the
+  // second virtual base, the shared part 00761770 at -0x1c and the PERSON
+  // read (answers not used); 1
+  function type8Read(R, o, s, a2, db, a4, i, a6) {
+    if (a2 & 0xff) {
+      R.call(0x00799af0, u32(vbt(R, o - 0xcc, 8) + o - 0xc0), s, 0, db, a4, i, a6);
+      R.call(0x00761770, u32(o - 0x1c), s, 0, db, a4, i, a6);
+      R.call(0x00723340, u32(vbt(R, o - 0xcc, 4) + o - 0xcc), s, 0, db, a4, i, a6);
+    }
+    return 1;
+  }
+
+  // -- the keyed objects of the 0099be20 registry (filters of the human
+  // manager, read through 0099be80) ----------------------------------------------
+  // A factory (the registry entry's vf0, called with the two keys) makes
+  // the object; the lists hand back their part at +0x10 (whose vf2 is the
+  // read), the filters themselves.
+  const factory = (size, ctor, part) => R => {
+    const q = newMem(R, size);
+    if (q === 0) return 0;
+    const p = u32(R.call(ctor, q));
+    if (part === 0) return p;
+    return p === 0 ? 0 : u32(p + part);
+  };
+  // 0044aa40 TEAM_FILTER_LIST (0x20) / 0044ad30 NEWS_FILTER_LIST (0x1c):
+  // an empty array at +0 (+4 data, +8 count, +0xc capacity), the list part
+  // at +0x10 with its tag at +0x14
+  function teamFilterListNew(R, o) {
+    const m = R.m;
+    m.w32(o + 4, 0); m.w32(o + 8, 0); m.w32(o + 0xc, 0);
+    m.w32(o + 0x10, 0x00ae1f7c); m.w32(o + 0x14, 0x74666c73);
+    m.w32(o, 0x00ae1f4c); m.w32(o + 0x10, 0x00ae1f20);
+    m.w32(o + 0x1c, 0);
+    return o;
+  }
+  function newsFilterListNew(R, o) {
+    const m = R.m;
+    m.w32(o + 4, 0); m.w32(o + 8, 0); m.w32(o + 0xc, 0);
+    m.w32(o + 0x10, 0x00ae1f7c); m.w32(o + 0x14, 0x6e6c7374);
+    m.w32(o, 0x00ae20e8); m.w32(o + 0x10, 0x00ae20bc);
+    m.w32(o + 0x18, 0xffffffff);
+    return o;
+  }
+  // 0044aab0 / 009b3300 (this, v): append a dword; when full the capacity
+  // grows by 10 (0044aab0 through 00457030 without clearing, 009b3300 with
+  // the realloc retry inline); the new element's index
+  function appendGrow10(R, o, v, viaResize) {
+    const m = R.m;
+    const c = m.u32(o + 0xc);
+    if (m.u32(o + 8) === c) {
+      const n = u32(c + 10);
+      m.w32(o + 0xc, n);
+      if (viaResize) R.call(0x00457030, o, n, 0);
+      else {
+        const p = m.u32(o + 4), sz = u32(n * 4);
+        let q = R.realloc(p, sz);
+        while (q === 0 && sz !== 0) { R.call(0x00973fe0, NEW_HANDLER_THIS); q = R.realloc(p, sz); }
+        m.w32(o + 4, q);
+      }
+    }
+    m.w32(u32(m.u32(o + 4) + m.u32(o + 8) * 4), v);
+    const k = u32(m.u32(o + 8) + 1);
+    m.w32(o + 8, k);
+    return u32(k - 1);
+  }
+  // 00457030 (this, n, clear): data resized to n dwords (realloc retried
+  // through the new-handler); with `clear` the dwords from the count to n
+  // zeroed (rep stosd of n - count dwords; skipped when that is 0)
+  function resize4(R, o, n, clear) {
+    const m = R.m;
+    const p = m.u32(o + 4), sz = u32(n * 4);
+    let q = R.realloc(p, sz);
+    while (q === 0 && sz !== 0) { R.call(0x00973fe0, NEW_HANDLER_THIS); q = R.realloc(p, sz); }
+    m.w32(o + 4, q);
+    if (clear & 0xff) {
+      const c = m.u32(o + 8), k = u32(n - c);
+      if (k !== 0) m.fill(u32(q + c * 4), u32(k * 4), 0);
+    }
+  }
+  // 009b0b60 FILTER_LIST read (this = the part at +0x10, stream): a u32
+  // count (read into the stream argument's slot), then that many keyed
+  // objects (0099be80) appended to the array at this - 0x10 (vf1); 0 at a
+  // failed count
+  function filterListRead(R, o, s) {
+    const m = R.m;
+    const sp = R.sp;
+    const cnt = argSlot(R, s);
+    try {
+      if (!r32(R, s, cnt)) return 0;
+      for (let k = 0; k < m.i32(cnt); k++) {
+        const q = u32(R.call(0x0099be80, 0, s));
+        if (q !== 0) R.vcall(u32(o - 0x10), 4, q);
+      }
+      return 1;
+    } finally { R.sp = sp; }
+  }
+  // 004f4e00 TEAM_FILTER_LIST read: the list, then two team references
+  // (0073bf10) at +8, +0xc
+  function teamFilterListRead(R, o, s) {
+    if (!(R.call(0x009b0b60, o, s) & 0xff)) return 0;
+    if (!(R.call(0x0073bf10, 0x00d54ec8, u32(o + 8), s) & 0xff)) return 0;
+    return (R.call(0x0073bf10, 0x00d54ec8, u32(o + 0xc), s) & 0xff) ? 1 : 0;
+  }
+  // 0044ada0 NEWS_FILTER_LIST read: the list, then u32 +8
+  function newsFilterListRead(R, o, s) {
+    if (!(R.call(0x009b0b60, o, s) & 0xff)) return 0;
+    return r32(R, s, o + 8) ? 1 : 0;
+  }
+  // 009b1130 FILTER (base, 0x28): two texts at +4, +0x10, u8 +0x1c,
+  // u32 +0x20, and a fresh rule array at +0x24 (0 when new fails)
+  function filterNew(R, o) {
+    const m = R.m;
+    m.w32(o, 0x00c4a354);
+    R.call(0x0097ac30, u32(o + 4));
+    R.call(0x0097ac30, u32(o + 0x10));
+    m.w8(o + 0x1c, 0); m.w32(o + 0x20, 0);
+    const q = newMem(R, 0x10);
+    if (q !== 0) { m.w32(q + 4, 0); m.w32(q + 8, 0); m.w32(q + 0xc, 0); m.w32(q, 0x00c4a460); }
+    m.w32(o + 0x24, q);
+    return o;
+  }
+  // 006e10f0 NEWS_FILTER, 006e1f80 SQUAD_FILTER (+0x20 = 1)
+  function newsFilterNew(R, o) { R.call(0x009b1130, o); R.m.w32(o, 0x00c0336c); return o; }
+  function squadFilterNew(R, o) { R.call(0x009b1130, o); R.m.w32(o, 0x00c0355c); R.m.w32(o + 0x20, 1); return o; }
+  // 009b0a70 FILTER read (vf2): the two texts (vf2), u8 +0x1c, the rule
+  // array emptied (vf6 1, 1), a u32 count (in the stream argument's slot),
+  // then per rule a tagged key (in the frame's one local), the rule made by
+  // the filter's vf17, its read (vf2) and its append to the array (vf1).
+  // The rule is used without a null check, as in the original.
+  function filterRead(R, o, s) {
+    const m = R.m;
+    const E = frame(R, 0x14);
+    const key = u32(E - 4);
+    const cnt = argSlot(R, s);
+    try {
+      if (!(R.vcall(u32(o + 4), 8, s) & 0xff)) return 0;
+      if (!(R.vcall(u32(o + 0x10), 8, s) & 0xff)) return 0;
+      if (!r8(R, s, o + 0x1c)) return 0;
+      R.vcall(m.u32(o + 0x24), 0x18, 1, 1);
+      if (!r32(R, s, cnt)) return 0;
+      for (let k = 0; k < m.i32(cnt); k++) {
+        if (!r32t(R, s, key)) return 0;
+        const rule = u32(R.vcall(o, 0x44, m.u32(key)));
+        if (!(R.vcall(rule, 8, s) & 0xff)) return 0;
+        R.vcall(m.u32(o + 0x24), 4, rule);
+      }
+      return 1;
+    } finally { R.sp = E; }
+  }
+  // 006e1160 NEWS_FILTER vf17 (key): the rule of the key (unsigned
+  // compares): 'ncfr' 0x0c 006e0b10, 'nsfr' 0x0c 006e1450, 'ncor' 0x18
+  // 006e0f60, 'nclr' 0x10 006e0cc0 (the last two not in save 222); else 0
+  function newsRuleMake(R, k) {
+    k = u32(k);
+    const mk = (n, ctor) => { const q = newMem(R, n); return q === 0 ? 0 : u32(R.call(ctor, q)); };
+    if (k > 0x6e636f72) return k === 0x6e736672 ? mk(0xc, 0x006e1450) : 0;
+    if (k === 0x6e636f72) return mk(0x18, 0x006e0f60);
+    if (k === 0x6e636672) return mk(0xc, 0x006e0b10);
+    if (k === 0x6e636c72) return mk(0x10, 0x006e0cc0);
+    return 0;
+  }
+  // 006e1fb0 SQUAD_FILTER vf17 (key): 'psfr' 0x18 006e18f0, 'sqfr' 0x14
+  // 006e2400, 'vpfr' 0x0c 006e00f0 (0, 0, 0); else 0
+  function squadRuleMake(R, k) {
+    k = u32(k);
+    const mk = (n, f) => { const q = newMem(R, n); return q === 0 ? 0 : u32(f(q)); };
+    if (k === 0x70736672) return mk(0x18, q => R.call(0x006e18f0, q));
+    if (k === 0x73716672) return mk(0x14, q => R.call(0x006e2400, q));
+    if (k === 0x76706672) return mk(0xc, q => R.call(0x006e00f0, q, 0, 0, 0));
+    return 0;
+  }
+  // the rules: constructors (+4 a flag byte) and reads (vf2)
+  // 006e00f0 HIDE_PLAYER_FILTER_RULE (a, b, c): bytes +8..+0xa
+  function hideRuleNew(R, o, a, b, c) {
+    const m = R.m;
+    m.w8(o + 8, a); m.w8(o + 4, 1); m.w32(o, 0x00c0326c); m.w8(o + 9, b); m.w8(o + 0xa, c);
+    return o;
+  }
+  // 006e01c0: three bytes, results ignored; 1
+  function hideRuleRead(R, o, s) { r8(R, s, o + 8); r8(R, s, o + 9); r8(R, s, o + 0xa); return 1; }
+  // 006e0b10 NEWS_CATEGORY_FILTER_RULE, 006e1450 NEWS_STATUS_FILTER_RULE
+  function twoByteRuleNew(R, o, vt) { const m = R.m; m.w8(o + 4, 0); m.w32(o, vt); m.w8(o + 8, 0); m.w8(o + 9, 0); return o; }
+  // 006e0bc0: two bytes; 0 at a failure
+  function newsCategoryRead(R, o, s) { if (!r8(R, s, o + 8)) return 0; return r8(R, s, o + 9) ? 1 : 0; }
+  // 006e14f0: one byte; the read's result
+  function newsStatusRead(R, o, s) { return r8(R, s, o + 8); }
+  // 0049be40 (this, tag): the filter list of the versions before 0x6a
+  // (00771570 makes one tagged 'tlfn' when the list at -0x194 is there): an
+  // empty array at +0, the list part at +0x10, the tag at +0x14; not in
+  // save 222
+  function taggedListNew(R, o, tag) {
+    const m = R.m;
+    m.w32(o + 4, 0); m.w32(o + 8, 0); m.w32(o + 0xc, 0);
+    m.w32(o + 0x10, 0x00ae1f7c); m.w32(o, 0x00aee2f4); m.w32(o + 0x10, 0x00aee2c8);
+    m.w32(o + 0x14, tag);
+    return o;
+  }
+  // 006e0cc0 (the 'nclr' rule, 0x10) and 006e0f60 (the 'ncor' rule,
+  // 0x18: a text at +0xc copied from the one at 00eedc3c); not in save 222
+  function nclrRuleNew(R, o) { const m = R.m; m.w8(o + 4, 0); m.w32(o, 0x00c03330); m.w8(o + 8, 0); m.w32(o + 0xc, 0); return o; }
+  function ncorRuleNew(R, o) {
+    const m = R.m;
+    m.w8(o + 4, 0); m.w32(o, 0x00c0334c); m.w8(o + 8, 2);
+    R.call(0x0097ac50, u32(o + 0xc), 0x00eedc3c);
+    return o;
+  }
+  // 006e18f0 POSITION_FILTER_RULE: a 0xfff position mask at +0xc after
+  // a vtable-like constant at +8; bytes +0x11..+0x16 cleared
+  function positionRuleNew(R, o) {
+    const m = R.m;
+    m.w8(o + 4, 1); m.w32(o, 0x00c03464); m.w32(o + 8, 0x00ab5410); m.w16(o + 0xc, 0xfff);
+    for (let k = 0x11; k <= 0x16; k++) m.w8(o + k, 0);
+    return o;
+  }
+  // 006e1a80: u16 +0xc (result ignored), then its bits spread into the
+  // bytes +0x10..+0x16; 1
+  function positionRuleRead(R, o, s) {
+    const m = R.m;
+    r16(R, s, o + 0xc);
+    const v = m.u16(o + 0xc);
+    m.w8(o + 0x10, v & 1);
+    m.w8(o + 0x11, (v & 0x2006) !== 0 ? 1 : 0);
+    m.w8(o + 0x13, (v >> 6) & 1);
+    m.w8(o + 0x12, (v & 0x38) !== 0 ? 1 : 0);
+    m.w8(o + 0x15, (v >> 9) & 1);
+    m.w8(o + 0x14, ((v & 0xff) >> 7) & 1);
+    m.w8(o + 0x16, (v >> 11) & 1);
+    return 1;
+  }
+  // 006e2400 SQUAD_FILTER_RULE
+  function squadRuleNew(R, o) {
+    const m = R.m;
+    m.w8(o + 4, 1); m.w32(o, 0x00c035b8); m.w32(o + 8, 0); m.w32(o + 0xc, 0); m.w8(o + 0x10, 0); m.w8(o + 0x11, 0);
+    return o;
+  }
+  // 006e24f0: two tagged u32, two bytes, results ignored; 1
+  function squadRuleRead(R, o, s) {
+    r32t(R, s, o + 8); r32t(R, s, o + 0xc); r8(R, s, o + 0x10); r8(R, s, o + 0x11);
+    return 1;
+  }
+
   const PORTS = {
     0x00742a00: (R, c, s, db, a3, k) => tableLoadH(R, 0x00742a00, c, s, db, a3, k),
     0x00746a40: (R, c, s, db, a3, k) => tableLoadH(R, 0x00746a40, c, s, db, a3, k),
@@ -1730,6 +2049,46 @@
     0x0076e9e0: (R, c, s) => optionsRead(R, c, s),
     0x0076e960: (R, c, s) => optionRead(R, c, s),
     0x0079c600: (R, c, s) => textsRead(R, c, s),
+    // person types 6 and 8 (constructors, reads behind their thunks)
+    0x00723220: (R, c, top) => type6New(R, c, top & 0xff),
+    0x00726de0: (R, c, top) => type8New(R, c, top & 0xff),
+    0x007232c0: thunk(0x0079c470), 0x0079c470: type6Read,
+    0x00726f30: thunk(0x0079c8a0), 0x0079c8a0: type8Read,
+    // the keyed objects (0099be20's registry)
+    0x0044a9e0: factory(0x20, 0x0044aa40, 0x10),
+    0x0044acd0: factory(0x1c, 0x0044ad30, 0x10),
+    0x00445740: factory(0x28, 0x006e10f0, 0),
+    0x00445bc0: factory(0x28, 0x006e1f80, 0),
+    0x0044aa40: (R, c) => teamFilterListNew(R, c),
+    0x0044ad30: (R, c) => newsFilterListNew(R, c),
+    0x0044aab0: (R, c, v) => appendGrow10(R, c, v, true),
+    0x009b3300: (R, c, v) => appendGrow10(R, c, v, false),
+    0x00457030: (R, c, n, clear) => resize4(R, c, n, clear),
+    0x009b0b60: (R, c, s) => filterListRead(R, c, s),
+    0x004f4e00: (R, c, s) => teamFilterListRead(R, c, s),
+    0x0044ada0: (R, c, s) => newsFilterListRead(R, c, s),
+    0x009b1130: (R, c) => filterNew(R, c),
+    0x006e10f0: (R, c) => newsFilterNew(R, c),
+    0x006e1f80: (R, c) => squadFilterNew(R, c),
+    0x009b0a70: (R, c, s) => filterRead(R, c, s),
+    0x006e1160: (R, _c, k) => newsRuleMake(R, k),
+    0x006e1fb0: (R, _c, k) => squadRuleMake(R, k),
+    0x006e00f0: (R, c, a, b, d) => hideRuleNew(R, c, a, b, d),
+    0x006e01c0: (R, c, s) => hideRuleRead(R, c, s),
+    0x006e0b10: (R, c) => twoByteRuleNew(R, c, 0x00c03314),
+    0x006e1450: (R, c) => twoByteRuleNew(R, c, 0x00c033d0),
+    0x006e0bc0: (R, c, s) => newsCategoryRead(R, c, s),
+    0x006e14f0: (R, c, s) => newsStatusRead(R, c, s),
+    0x006e18f0: (R, c) => positionRuleNew(R, c),
+    0x006e0cc0: (R, c) => nclrRuleNew(R, c),
+    0x0049be40: (R, c, tag) => taggedListNew(R, c, tag),
+    // 00401860: `xor al, al; ret` (a vftable slot many classes share; the
+    // contract reads call it through vf when the version is old); not in save 222
+    0x00401860: () => 0,
+    0x006e0f60: (R, c) => ncorRuleNew(R, c),
+    0x006e1a80: (R, c, s) => positionRuleRead(R, c, s),
+    0x006e2400: (R, c) => squadRuleNew(R, c),
+    0x006e24f0: (R, c, s) => squadRuleRead(R, c, s),
   };
 
   const api = { PORTS, H_INSTANCES, tableLoadH };

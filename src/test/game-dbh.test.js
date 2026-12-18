@@ -3,8 +3,11 @@
 // each table's whole load step.
 //
 // Fixtures (copy/, save-derived, not in git; tests skip without them):
+//   copy/game-oracle/w1h/<name>.trace  sampled call-level traces of the two
+//       H steps (tools/game-oracle/w1h_trace.py) and their read checks
+//       (<name>.reads.json); targeted cases in w1h/cases
+//       (tools/game-oracle/w1h_cases.py);
 //   copy/game-oracle/steps/222  the step snapshots (w1a_steps.py).
-// Call-level traces (w1h_trace.py) are for the next relay.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -15,11 +18,49 @@ const GS = require('../game/game-state.js');
 const { compare } = require('../game/game-cmp.js');
 const Link = require('../game/game-db-link.js');
 const Load = require('../game/game-load.js');
+const { spec } = require('./game-dbh-spec.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const STEPS = path.join(ROOT, 'copy', 'game-oracle', 'steps', '222');
 // 00994c90 (GetTickCount, leg D) is a game-load.js port
 const register = R => { R.register(Load.PORTS); Link.register(R); };
+const W1H = path.join(ROOT, 'copy', 'game-oracle', 'w1h');
+
+const TRACES = fs.existsSync(W1H) ? fs.readdirSync(W1H).filter(f => f.endsWith('.trace')).sort()
+  .map(f => [f.slice(0, -6), path.join(W1H, f)]) : [];
+if (!TRACES.length) test('W1-H traces', { skip: 'no traces in ' + W1H }, () => {});
+
+for (const [name, file] of TRACES) {
+  test(`H ports equal the original at every recorded call of trace ${name}`, () => {
+    const meta = JSON.parse(fs.readFileSync(file.replace(/\.trace$/, '.json'), 'utf8'));
+    const rf = file.replace(/\.trace$/, '.reads.json');
+    const reads = fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : null;
+    const res = T.check(file, spec, register, { reads });
+    const bad = Object.entries(res).filter(([, r]) => r.ok !== r.calls)
+      .map(([a, r]) => `${(+a).toString(16)}: ${r.calls - r.ok}/${r.calls} ${JSON.stringify(r.bad.slice(0, 2))}`);
+    assert.deepStrictEqual(bad, []);
+    if (meta.rerun_differs) assert.deepStrictEqual(meta.rerun_differs, []);
+    for (const [a, n] of Object.entries(meta.kept || meta.calls)) {
+      if (spec[parseInt(a, 16)]) assert.strictEqual(res[parseInt(a, 16)] && res[parseInt(a, 16)].calls, n, a);
+    }
+    if (reads) assert.ok(Object.keys(reads).length > 0);
+  });
+}
+
+// targeted cases (tools/game-oracle/w1h_cases.py)
+const CASES = path.join(W1H, 'cases');
+const CASE_FILES = fs.existsSync(CASES) ? fs.readdirSync(CASES).filter(f => f.endsWith('.cases')).sort() : [];
+if (CASE_FILES.length) {
+  const { checkCases } = require('./game-dbh-check.js');
+  for (const f of CASE_FILES) {
+    test(`targeted cases ${f}: the port leaves what the original left`, () => {
+      const r = checkCases(path.join(CASES, f), register);
+      assert.ok(r.calls > 0);
+      assert.deepStrictEqual(r.bad, []);
+    });
+  }
+}
+
 const H_STEPS = { '00749f85': 'TEAM', '0074a004': 'people' };
 const haveSteps = fs.existsSync(path.join(STEPS, 'index.json'));
 const idx = haveSteps ? GS.stepIndex(STEPS).records : [];
@@ -48,24 +89,32 @@ test('whole step 00749f85 (TEAM) from its snapshot gives the next snapshot', { s
   assert.deepStrictEqual(bad, []);
 });
 
-// The people step stops at the human manager's keyed objects (0099be20's
-// registry factories and their reads), not ported in the first relay.
-test('whole step 0074a004 (people) from its snapshot gives the next snapshot',
-  { skip: !haveSteps && 'no ' + STEPS, todo: 'keyed objects of 0099be20 not ported (W1-H relay 2)' }, () => {
-    const { eax, after, r } = runStep('0074a004');
-    assert.strictEqual(eax & 0xff, after.meta.eax & 0xff);
-    assert.ok(r.equal);
-  });
+test('whole step 0074a004 (people) from its snapshot gives the next snapshot', { skip: !haveSteps && 'no ' + STEPS }, () => {
+  const { eax, after, got, r } = runStep('0074a004');
+  assert.strictEqual(eax & 0xff, after.meta.eax & 0xff);
+  assert.ok(r.equal, JSON.stringify(r.first.slice(0, 5)));
+  assert.strictEqual(r.dead_bytes_differ, 0);
+  const bad = GS.sameState(after, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
+  assert.deepStrictEqual(bad, []);
+});
 
 // Reverse checks: a fault planted in a port makes the whole step differ.
 const wrap = (R, addr, f) => { const g = R.port(addr); R.register({ [addr]: (R2, ...a) => f(g, R2, ...a) }); };
 const PLANTS = {
   // TEAM: the 7th TEAM_BASE read's first byte field off by one
   '00749f85': R => { let n = 0; wrap(R, 0x0074d760, (g, R2, o, ...a) => { const r = g(R2, o, ...a); if (n++ === 7) R2.m.w8(o + 0x24, R2.m.u8(o + 0x24) ^ 1); return r; }); },
+  // people: the human manager's position rule (keyed objects) off by one bit
+  '0074a004': R => { wrap(R, 0x006e1a80, (g, R2, o, ...a) => { const r = g(R2, o, ...a); R2.m.w8(o + 0x14, R2.m.u8(o + 0x14) ^ 1); return r; }); },
+};
+// people: the stack bytes the clause local starts from (the dword operator
+// new saves) one bit off from the 41st contract read on
+PLANTS['0074a004 stack'] = R => {
+  let n = 0;
+  wrap(R, 0x0078cdf0, (g, R2, o, ...a) => { if (n++ >= 40) R2.m.w8(R2.sp - 7, R2.m.u8(R2.sp - 7) ^ 1); return g(R2, o, ...a); });
 };
 for (const [call, plant] of Object.entries(PLANTS)) {
-  test(`reverse check: a fault planted in step ${call} (${H_STEPS[call]}) is reported`, { skip: !haveSteps && 'no ' + STEPS }, () => {
-    const { r } = runStep(call, plant);
+  test(`reverse check: a fault planted in step ${call} (${H_STEPS[call.split(' ')[0]]}) is reported`, { skip: !haveSteps && 'no ' + STEPS }, () => {
+    const { r } = runStep(call.split(' ')[0], plant);
     assert.ok(!r.equal);
   });
 }
