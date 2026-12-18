@@ -22,6 +22,13 @@
 //   --src: load the ports from another copy of src/ (reverse checks)
 //   --out: write <save>.json there (default copy/game-oracle/w1s/run)
 // Output: one row per step per save (stdout, TSV) and the JSON.
+//
+//   node tools/game-oracle/w1s_steps.js --write-baseline [RUN_JSON]
+// (W1-S3) writes BASELINE (tools/game-oracle/w1s-base222.tsv): the keys of
+// the steps that give 0 differences in RUN_JSON (default: the 222 run in
+// copy/game-oracle/w1s/run/222.json). Step keys only (call address, callee,
+// pass through that call site), no save data. Regenerate only on purpose:
+// src/test/game-steps-multi.test.js fails when a listed step stops giving 0.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -30,9 +37,46 @@ const ROOT = path.join(__dirname, '..', '..');
 const STEPS_DIR = path.join(ROOT, 'copy', 'game-oracle', 'steps');
 
 function hx(v) { return (v >>> 0).toString(16).padStart(8, '0'); }
+const RET_MASK = { al: 0xff, u8: 0xff, u16: 0xffff, u32: 0xffffffff };
+const BASELINE = path.join(__dirname, 'w1s-base222.tsv');
+
+// A step's key: call address and callee, with the pass through that call
+// site (the k-th time it is reached; loops) as a third part. Sets r.key.
+function keyed(rows) {
+  const seen = {};
+  const out = new Map();
+  for (const r of rows) {
+    const b = r.call + '/' + r.callee;
+    seen[b] = (seen[b] || 0) + 1;
+    r.key = `${b}#${seen[b]}`;
+    out.set(r.key, r);
+  }
+  return out;
+}
+
+// the committed baseline: step key -> leg
+function readBaseline(file = BASELINE) {
+  if (!fs.existsSync(file)) return null;
+  const out = new Map();
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line || line.startsWith('#') || line.startsWith('key\t')) continue;
+    const [k, leg] = line.split('\t');
+    out.set(k, leg);
+  }
+  return out;
+}
+function writeBaseline(runJson, file = BASELINE) {
+  const res = JSON.parse(fs.readFileSync(runJson, 'utf8'));
+  if (res.save !== '222') throw new Error('the baseline is written from the 222 run, not ' + res.save);
+  const ok = [...keyed(res.rows)].filter(([, r]) => r.status === 'ok');
+  const head = '# W1-S3: the save-222 steps that give 0 differences (written by w1s_steps.js --write-baseline;\n'
+    + '# src/test/game-steps-multi.test.js fails when one of them stops giving 0). Step keys only.\n';
+  fs.writeFileSync(file, head + 'key\tleg\n' + ok.map(([k, r]) => `${k}\t${r.leg}\n`).join(''));
+  return ok.length;
+}
 
 // The leg setups, keyed by callee. args(meta, esp) -> arguments after ecx;
-// ret: 'al' (low byte), 'u32' or null (not compared).
+// ret: 'al' / 'u8' (low byte), 'u16', 'u32' or null (not compared).
 function legSetups(SRC) {
   const req = p => require(path.join(SRC, p));
   // A leg whose files are not in this copy of src/ (not committed yet) is
@@ -92,23 +136,49 @@ function legSetups(SRC) {
   put('I', regI, ['0072fce0', '0072e070'], four, 'al', ['test/game-dbi-link.js', 'game/game-db-lang.js']);
   // W1-K: the match event configuration
   put('K', regK, ['008ef950'], () => [], 'al', ['test/game-dbk-link.js', 'game/game-events-cfg.js']);
-  // every port (for steps no leg test runs); E's stand-ins only where no port
+  // every port (for steps no leg test runs); E's stand-ins only where no port.
+  // W1-S3: the later legs' ports too, in the order their link files stack
+  // them (game-dbj2-link.js: J1, names, K, stand-ins, J2; then J3, J4 with
+  // its text-read frame kept, L, M1), each only if its files are there.
+  const has = files => !missing(files);
   const regAll = R => {
-    const J1 = {};
-    for (const f of ['game-rules-base', 'game-rules-settings', 'game-rules-transfer', 'game-rules-nations']) {
-      const p = path.join(SRC, 'game', f + '.js');
-      if (!fs.existsSync(p)) continue;
-      const mod = require(p);
-      for (const [a, fn] of Object.entries(mod.PORTS)) if (!(mod.SPEC && mod.SPEC[a] && mod.SPEC[a].pending)) J1[a] = fn;
-    }
     regD(R);
-    const opt = f => (fs.existsSync(path.join(SRC, f)) ? req(f) : {});
-    const extra = Object.assign({}, J1, req('game/game-db-names.js').PORTS, opt('test/game-dbk-link.js').EXTRA,
-      opt('game/game-events-cfg.js').PORTS);
-    R.register(Load.PORTS);
-    Link.register(R, extra);
-    const SI = req('test/game-db-standins.js').STAND_INS;
-    for (const [a, f] of Object.entries(SI)) { try { R.port(+a); } catch (e) { R.register({ [a]: f }); } }
+    if (has(['test/game-dbj2-link.js', 'game/game-rules-groups.js'])) {
+      req('test/game-dbj2-link.js').register(R);
+    } else {
+      const J1 = {};
+      for (const f of ['game-rules-base', 'game-rules-settings', 'game-rules-transfer', 'game-rules-nations']) {
+        const p = path.join(SRC, 'game', f + '.js');
+        if (!fs.existsSync(p)) continue;
+        const mod = require(p);
+        for (const [a, fn] of Object.entries(mod.PORTS)) if (!(mod.SPEC && mod.SPEC[a] && mod.SPEC[a].pending)) J1[a] = fn;
+      }
+      const opt = f => (fs.existsSync(path.join(SRC, f)) ? req(f) : {});
+      const extra = Object.assign({}, J1, req('game/game-db-names.js').PORTS, opt('test/game-dbk-link.js').EXTRA,
+        opt('game/game-events-cfg.js').PORTS);
+      R.register(Load.PORTS);
+      Link.register(R, extra);
+      const SI = req('test/game-db-standins.js').STAND_INS;
+      for (const [a, f] of Object.entries(SI)) { try { R.port(+a); } catch (e) { R.register({ [a]: f }); } }
+    }
+    if (has(['game/game-rules-comps.js'])) R.register(req('game/game-rules-comps.js').PORTS);
+    if (has(['test/game-dbj4-link.js', 'game/game-rules-files.js'])) {
+      // game-dbj4-link.js's own register would register J2 and J3 again on
+      // top of the later ones; its text-read wrap (keepStack) is redone here
+      const g = R.port(0x0097f010);
+      R.register({
+        [0x0097f010]: (R2, ...a) => {
+          const fill = R2.alloca;
+          R2.alloca = function (n) { this.sp = ((this.sp - n) & ~3) >>> 0; return this.sp; };
+          try { return g(R2, ...a); } finally { R2.alloca = fill; }
+        },
+      });
+      R.register(req('game/game-rules-files.js').PORTS);
+    }
+    if (has(['game/game-db-managers.js'])) R.register(req('game/game-db-managers.js').PORTS);
+    if (has(['game/game-db-small-mgrs.js'])) R.register(req('game/game-db-small-mgrs.js').PORTS);
+    if (has(['game/game-db-mgrs2.js'])) R.register(req('game/game-db-mgrs2.js').PORTS);
+    if (has(['test/game-dbe4-spec.js'])) R.register(req('test/game-dbe4-spec.js').EXTRA);
   };
   // every port the runtime has no port for yet (a leg's own registration
   // first, so its stand-ins and choices win)
@@ -124,6 +194,87 @@ function legSetups(SRC) {
   put('J1', regAll, ['007aff50'], m => m.args.slice(0, 1), 'al',
     ['game/game-rules-base.js', 'game/game-rules-settings.js']);
   S['007aff50'].keepDead = true;
+
+  // W1-S3: the legs committed since W1-S2, each with its leg test's setup
+  // (registration, argument count, return width, dead stack kept or not).
+  // The return width comes from the leg's SPEC where its test takes it from
+  // there. A step runs only if the leg's files are in this copy of src/.
+  const specRet = (file, callee) => {
+    const p = path.join(SRC, file);
+    if (!fs.existsSync(p)) return null;
+    const sp = require(p).SPEC[parseInt(callee, 16)];
+    return sp ? sp.ret : null;
+  };
+  const nArgs = n => m => m.args.slice(0, n);
+  const lazy = file => R => req(file).register(R);
+  // W1-E4 (game-dbe4.test.js): the database load 00749ae0 (both passes:
+  // 0043ca92 and the whole DATABASE step 0043c34d), the link pass 007350f0,
+  // the fixed-id pass 0072fec0 and the progress callback 00437c70 (every
+  // call site: the test runs 00749ced, the others call the same function
+  // with the same setup). Six stack words, the low byte of eax.
+  put('E4', lazy('test/game-dbe4-spec.js'), ['00749ae0', '007350f0', '0072fec0', '00437c70'], nArgs(6), 'al',
+    ['test/game-dbe4-spec.js', 'game/game-db-main.js']);
+  // W1-J2 (game-dbj2.test.js): the record-size ctor 007d5000 (dead stack
+  // kept), the five group setups 007a6990 and the link pass 00730ae0; four
+  // stack words, the width of game-rules-groups.js SPEC.
+  const J2F = ['test/game-dbj2-link.js', 'game/game-rules-groups.js'];
+  for (const c of ['007d5000', '007a6990', '00730ae0']) {
+    put('J2', lazy('test/game-dbj2-link.js'), [c], nArgs(4), specRet('game/game-rules-groups.js', c), J2F);
+  }
+  if (S['007d5000']) S['007d5000'].keepDead = true;
+  // J2's load 007b0e80 and body 007b0730: its test splices four callees
+  // from the original's snapshots (W1-J1's 007aff50 among them, for the J1
+  // residue); a one-pass replay cannot splice, so here they run with every
+  // port (J3's and J4's included), dead stack kept, and are compared whole.
+  for (const c of ['007b0e80', '007b0730']) {
+    put('J2', regAll, [c], nArgs(4), specRet('game/game-rules-groups.js', c), J2F);
+    if (S[c]) S[c].keepDead = true;
+  }
+  // W1-J3 (game-dbj3.test.js): COMP_MANAGER::load 007d0dd0, one stack word,
+  // dead stack kept
+  // (a step whose own callee the leg has not ported yet, or marks pending,
+  // is the leg's open work: it stays an 'other' step until the port is in)
+  const ported = (mod, c) => {
+    const p = path.join(SRC, mod);
+    if (!fs.existsSync(p)) return true;          // absent: reported 'skipped'
+    const M = require(p), a = parseInt(c, 16);
+    return !!(M.PORTS && M.PORTS[a]) && !(M.SPEC && M.SPEC[a] && M.SPEC[a].pending);
+  };
+  if (ported('game/game-rules-comps.js', '007d0dd0')) {
+    put('J3', lazy('test/game-dbj3-link.js'), ['007d0dd0'], nArgs(1), 'al',
+      ['test/game-dbj3-link.js', 'game/game-rules-comps.js', 'test/game-dbj2-link.js', 'game/game-rules-groups.js']);
+    S['007d0dd0'].keepDead = true;
+  }
+  // W1-J4 (game-dbj4.test.js): the 51 competition files 007aa150 and the
+  // manager 007f9e00; three stack words, dead stack kept, SPEC width
+  const J4F = ['test/game-dbj4-link.js', 'game/game-rules-files.js', 'test/game-dbj3-link.js', 'game/game-rules-comps.js',
+    'test/game-dbj2-link.js', 'game/game-rules-groups.js'];
+  for (const c of ['007aa150', '007f9e00']) {
+    put('J4', lazy('test/game-dbj4-link.js'), [c], nArgs(3), specRet('game/game-rules-files.js', c), J4F);
+    S[c].keepDead = true;
+  }
+  // W1-L (game-dbl.test.js) and W1-M1 (game-dbm1.test.js) check their whole
+  // steps call by call, from the top call's in to out record of a traced
+  // run; those top calls are the load steps below, so here they run from
+  // the snapshots with the same registration, the SPEC's argument count,
+  // width and dead-stack flag.
+  const legOf = (leg, link, mod, callees, more = []) => {
+    const files = [link, mod, 'test/game-dbj3-link.js', 'game/game-rules-comps.js', 'test/game-dbj2-link.js',
+      'game/game-rules-groups.js', ...more];
+    const absent = missing(files);
+    for (const c of callees.filter(c2 => ported(mod, c2))) {
+      const sp = absent ? {} : require(path.join(SRC, mod)).SPEC[parseInt(c, 16)] || {};
+      put(leg, lazy(link), [c], nArgs(sp.args || 0), sp.ret || null, files);
+      S[c].keepDead = !!sp.keepDead;
+    }
+  };
+  // (W1-S4: L's tactics 006a88d0 is whole since W1-L3)
+  legOf('L', 'test/game-dbl-link.js', 'game/game-db-managers.js', ['006578a0', '006d5600', '005d5550', '006a88d0']);
+  legOf('M1', 'test/game-dbm1-link.js', 'game/game-db-small-mgrs.js', ['0064f630', '0066d250', '00674d30', '006bf870']);
+  // W1-M2 (game-dbm2.test.js): the other 17 manager loads, on top of M1's link
+  legOf('M2', 'test/game-dbm2-link.js', 'game/game-db-mgrs2.js', ['006508f0', '005e1d40', '005ecfa0', '005da650',
+    '006071b0', '005e00e0', '005eb600', '0061d240', '005e9270', '006df250', '005d7d50', '006a5920', '00606530',
+    '006963a0', '00610d40', '006126b0', '00653810'], ['test/game-dbm1-link.js', 'game/game-db-small-mgrs.js']);
   return { S, regAll, fillAll };
 }
 
@@ -214,7 +365,8 @@ function runSave(save, opts = {}) {
       open.delete(i);
       const r = compare(st, got, { limit: 8 });
       const same = GS.sameState(st, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
-      const eaxBad = ret === 'al' ? (eax & 0xff) !== (st.meta.eax & 0xff) : ret === 'u32' ? (eax >>> 0) !== (st.meta.eax >>> 0) : false;
+      const w = RET_MASK[ret] || 0;
+      const eaxBad = ((eax & w) >>> 0) !== ((st.meta.eax & w) >>> 0);
       row.diffs = diffCount(r, same, eaxBad);
       row.status = row.diffs ? 'diff' : 'ok';
       row.ms = ms;
@@ -246,6 +398,11 @@ function main() {
     else if (a === '--only') opt.only = new Set(argv[++i].split(','));
     else if (a === '--out') opt.out = path.resolve(argv[++i]);
     else if (a === '--no-other') opt.other = false;
+    else if (a === '--write-baseline') {
+      const f = argv[i + 1] ? path.resolve(argv[++i]) : path.join(opt.out, '222.json');
+      console.log(`${BASELINE}: ${writeBaseline(f)} steps`);
+      return;
+    }
     else throw new Error('unknown argument ' + a);
   }
   const list = opt.saves.length ? opt.saves : saves();
@@ -261,5 +418,5 @@ function main() {
   }
 }
 
-module.exports = { runSave, saves, legSetups, STEPS_DIR };
+module.exports = { runSave, saves, legSetups, keyed, readBaseline, writeBaseline, BASELINE, STEPS_DIR };
 if (require.main === module) main();
