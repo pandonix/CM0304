@@ -43,18 +43,26 @@ def regions(path):
     """{line number: set of port addresses whose code includes the line};
     lines outside every function map to None (all ports of the file)."""
     src = open(path).read().split('\n')
-    spans, cur = {}, None
+    spans, cur, data = {}, None, set()
     for i, line in enumerate(src, 1):
         m = re.match(r'^  (?:function (\w+)\(|const (\w+) = \()', line)
+        # W1-F3: a module-level table (const NAME = [ or {) is a span of its
+        # own, owned by the ports that use it (F_INSTANCES and TYPES belong
+        # to the table instances only, not to every port of the file)
+        d = re.match(r'^  const (\w+) = [\[{]', line)
         if m:
             cur = m.group(1) or m.group(2)
             spans[cur] = [i, i]
+        elif d and d.group(1) not in ('PORTS', 'api'):
+            cur = d.group(1)
+            spans[cur] = [i, i]
+            data.add(cur)
         elif re.match(r'^  \S', line) and not line.startswith('  }') and not line.startswith('  //'):
             cur = None
         if cur and cur in spans:
             spans[cur][1] = i
     body = {n: '\n'.join(src[a - 1:b]) for n, (a, b) in spans.items()}
-    calls = {n: {k for k in spans if k != n and re.search(r'\b' + k + r'\(', body[n])} for n in spans}
+    calls = {n: {k for k in spans if k != n and re.search(r'\b' + k + (r'\b' if k in data else r'\('), body[n])} for n in spans}
     ports = {}
     text = '\n'.join(src)
     blk = text[text.index('const PORTS'):] if 'const PORTS' in text else ''
@@ -94,6 +102,16 @@ def mutant_state():
         if name not in run:
             for a in ports:
                 open_.setdefault(a, []).append(f'{name}: not mutated')
+    # W1-F3: a mutant with no row (not run yet) counts as open, so a
+    # function is never promoted while part of its file is unmutated
+    have = {(r[0], int(r[1])) for r in rows}
+    for name in owners:
+        if name not in run:
+            continue
+        lst = subprocess.check_output(['node', os.path.join(HERE, 'w1f_mutate.js'), '--file', f'src/game/{name}', '--list'], cwd=ROOT).decode()
+        for m in re.finditer(r'^#(\d+) (\d+): ', lst, re.M):
+            if (name, int(m.group(1))) not in have:
+                rows.append([name, m.group(1), m.group(2), 'open', 'not run'])
     for name, i, ln, verdict, why in rows:
         if name not in owners:
             continue
@@ -131,6 +149,10 @@ def main():
     cover = json.load(open(os.path.join(W1E, 'cover.json')))
     mopen, mcount = mutant_state()
     traced, read_ok, in_cases = run_evidence()
+    steps = {}
+    for nm in ('city', 'club', 'comp', 'nation', 'stadium'):
+        for f in json.load(open(os.path.join(W1E, nm + '.json'))).get('calls', {}):
+            steps.setdefault(f, []).append(nm.upper())
     rows, why = [], {}
     size = {r[0]: r[2] for r in (x.rstrip('\n').split('\t') for x in open(os.path.join(HERE, 'w1-ledger.tsv')) if not x.startswith('#'))}
     for line in open(os.path.join(HERE, 'w1f-claims.tsv')):
@@ -151,7 +173,15 @@ def main():
                 miss.append('no read check (run only by targeted cases)' if addr in in_cases else 'no read check')
         if addr not in ports:
             st, note = 'todo', notes.get(addr, '')
-        elif not miss:
+        elif addr in steps:
+            # G5 (2026-12-17): a row run inside a whole load step that
+            # replays with 0 differences is step-verified; fn-verified is
+            # not given here any more (the coordinator rebuilds it under G5)
+            st = 'step-verified'
+            note = ('run in the ' + ', '.join(steps[addr]) + ' load step' + ('s' if len(steps[addr]) > 1 else '')
+                    + ' (whole step 0 differences, game-dbf.test.js)' + ('; table instance' if addr in roots else '')
+                    + ('; open for fn-level: ' + '; '.join(miss) if miss else ''))
+        elif False and not miss:
             st = 'fn-verified'
             note = (f'traces/cases match; branches covered or argued (w1f-directions.tsv); {mcount.get(addr, 0)} mutants resolved; read check'
                     + (' ; whole load step 0 differences' if addr in roots else ''))

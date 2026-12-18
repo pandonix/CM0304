@@ -288,12 +288,15 @@ if (EMIT || COLLECT) {
   const ids = [];
   if (EMIT) {
     const dl = Number(opt('--deadline', 0));
+    // W1-F3: --alarm S (default 180): the per-mutant limit; full runs (no
+    // --cover) of a surviving mutant run every unit and need more
+    const ALARM = Number(opt('--alarm', 180));
     const lines2 = [];
     for (const i of pick) {                       // --ids too (W1-E3)
       const ua = unitsFor ? unitsFor(mutants[i].pos) : null;
       ids.push(i);
       if (ua && !ua.length) { lines2.push(`echo 'RESULT alive (no check executes it)'`); continue; }
-      lines2.push(`cd ${process.cwd()} && [ $(date +%s) -lt ${dl} ] && perl -e 'alarm 180; exec @ARGV' ${process.execPath} --max-old-space-size=1300 ${__filename}`
+      lines2.push(`cd ${process.cwd()} && [ $(date +%s) -lt ${dl} ] && perl -e 'alarm ${ALARM}; exec @ARGV' ${process.execPath} --max-old-space-size=1300 ${__filename}`
         + ` --file ${TARGET} --only ${i} --child${NO_TRACES ? ' --no-traces' : ''}${ua ? ' --units ' + ua.join(',') : ''} || echo SKIP-OR-FAIL $?`);
     }
     fs.writeFileSync(cmdfile, lines2.join('\n') + '\n');

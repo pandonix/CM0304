@@ -31,6 +31,48 @@ ec.OUT = OUT
 ec.THISCALL_STREAM |= {0x00974250, 0x009742f0}
 
 m32, m8 = ec.m32, ec.m8
+
+# W1-F3, D5 (x87 as on a real PC): an x87 load (fld) of a signalling NaN,
+# with the invalid-operation exception masked (FPCW 027f), loads it made
+# quiet; Unicorn's x87 keeps it signalling. Leg F's fld / fstp copies of
+# stream values are made real-PC here: right after each store the stored
+# value, if a signalling NaN, gets its quiet bit. Nothing else changes.
+#   0075d952: after 0075d94f fstp dword [edx + ecx*4] (the float append)
+#   00974311: after 0097430e fstp qword [esp]   (009742f0, the double
+#             before the byte reversal 009740f0)
+#   00974318: after 00974316 fstp qword [edi]   (009742f0, the result)
+D5_QUIET = {0x0075d952: 4, 0x00974311: 8, 0x00974318: 8}
+
+
+def d5_quiet_hooks(mc):
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_EDX, UC_X86_REG_ECX, UC_X86_REG_ESP, UC_X86_REG_EDI
+
+    def hit(uc, addr, size, _):
+        if addr == 0x0075d952:
+            a = (uc.reg_read(UC_X86_REG_EDX) + 4 * uc.reg_read(UC_X86_REG_ECX)) & 0xffffffff
+            v = u32(mc, a)
+            if v & 0x7f800000 == 0x7f800000 and v & 0x007fffff and not v & 0x00400000:
+                uc.mem_write(a, struct.pack('<I', v | 0x00400000))
+        else:
+            a = uc.reg_read(UC_X86_REG_ESP if addr == 0x00974311 else UC_X86_REG_EDI)
+            hi = u32(mc, a + 4)
+            if hi & 0x7ff00000 == 0x7ff00000 and (hi & 0xfffff or u32(mc, a)) and not hi & 0x00080000:
+                uc.mem_write(a + 4, struct.pack('<I', hi | 0x00080000))
+    for a in D5_QUIET:
+        mc.uc.hook_add(UC_HOOK_CODE, hit, begin=a, end=a)
+    mc.uc.ctl_flush_tb()
+
+
+_invoke = wt.invoke
+
+
+def _invoke_d5(mc, *a, **k):
+    d5_quiet_hooks(mc)
+    return _invoke(mc, *a, **k)
+
+
+wt.invoke = _invoke_d5
 u32 = ec.u32
 
 
@@ -414,6 +456,312 @@ CASES = {
 for _k in RESIZERS:
     CASES[_k + '-z'] = (CASES[_k][0], {'gen': gen_resize_zero, 'stream': False, 'no_plain': 1})
     CASES[_k + '-g'] = (CASES[_k][0], {'gen': gen_resize_grow(_k == '009cddf0'), 'stream': False, 'no_plain': 1})
+
+
+# -- W1-F3: third-relay case sets (new keys; older files unchanged) --
+
+# the stream readers leg F's reads call (all with the stream in ecx and
+# the destination the first stack argument)
+READERS = (0x009741a0, 0x009741b0, 0x009741e0, 0x00974210, 0x00974250, 0x009742a0, 0x009742f0)
+
+
+def probe(c, mods, extra=()):
+    """Run the original on case c with mods (no record written) and note
+    every stream read it makes: (reader, destination, offset of the
+    stream's POS from the call's start). `extra`: more entry addresses
+    noted as (address, None, offset). Offsets here are what the original
+    reads, found by hooking the readers' entries, not guessed."""
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_ECX
+    mc = c.vm()
+    e = c.meta
+    st = ec.stream_of(int(e['f'], 16), e)
+    _, pos0 = ec.stream_room(c.st, st)
+    for kind, *a in mods:
+        if kind == 'mem':
+            mc.uc.mem_write(a[0], bytes.fromhex(a[1]))
+        elif kind == 'eof':
+            fo = mc.files[ec.file_of(mc, st)]
+            fo.pos = len(fo.data)
+    seen = []
+
+    def hit(uc, addr, size, _):
+        esp = uc.reg_read(UC_X86_REG_ESP)
+        if addr in READERS:
+            s, p = uc.reg_read(UC_X86_REG_ECX), u32(mc, esp + 4)
+            if s == st:
+                seen.append((addr, p, u32(mc, st + ec.POS) - pos0))
+        else:
+            seen.append((addr, None, u32(mc, st + ec.POS) - pos0))
+    for a in list(READERS) + list(extra):
+        mc.uc.hook_add(UC_HOOK_CODE, hit, begin=a, end=a)
+    mc.uc.ctl_flush_tb()
+    wt.invoke(mc, int(e['f'], 16), e['ecx'], e['esp'], e.get('edx', 0))
+    seen.append(('end', None, u32(mc, st + ec.POS) - pos0))      # where the call left the stream
+    return seen
+
+
+def off_of(seen, dest):
+    hits = [k for _, p, k in seen if p == dest]
+    if len(hits) != 1:
+        raise SystemExit(f'probe: {len(hits)} reads into {dest:#x}')
+    return hits[0]
+
+
+def gen_club_clamps(c, mc):
+    """CLUB read (007581e0) on record 507 (version 0x93): the bytes read
+    into +0xa0 / +0xa1 (each clamped to 1 unless 1..0x14) at and around
+    both ends; the u32 read into +0xa8 large enough that +0xa8 * 1.25 is
+    outside 32 bits (_ftol keeps the low dword), with +0xb0 read as 0 or
+    0x80000000 (below 1: the product is used). Offsets from probe()."""
+    st = c.meta['w'][1]
+    o = c.meta['ecx']
+    room, pos = ec.stream_room(c.st, st)
+    seen = probe(c, [])
+    a0, a1, a8, b0 = (off_of(seen, o + k) for k in (0xa0, 0xa1, 0xa8, 0xb0))
+    sw = ec.order_swapped(c)
+    b = lambda off, v: ['mem', st + ec.BUF + pos + off, f'{v:02x}']
+    w = lambda off, v: ['mem', st + ec.BUF + pos + off, struct.pack('>I' if sw else '<I', v).hex()]
+    out = []
+    for x, y in ((0x14, 0x15), (0x15, 0x14), (0x13, 0x16), (0, 1), (1, 0), (0x80, 0x7f), (0xff, 0x81)):
+        out.append(([b(a0, x), b(a1, y)], f'+0xa0 byte {x:#x}, +0xa1 byte {y:#x} (at {a0}, {a1})'))
+    for v in (0x80000000, 0x99999999, 0x9999999a, 0xa0000000, 0xc0000000, 0x7fffffff, 0x1f40, 0x1f41, 0x1f3f):
+        for old in (0, 0x80000000):
+            out.append(([w(a8, v), w(b0, old)], f'+0xa8 = {v:#x}, +0xb0 = {old:#x} (at {a8}, {b0})'))
+    return out
+
+
+def gen_club_factory(c, mc):
+    """CLUB read (007581e0) on record 507: the +0xdc loop given one element
+    of factory type 0 (read 00796540: a byte, from version 0x6f a u32) at
+    versions 0x6e / 0x6f / 0x70 / 0x93, and of type 6 (00796420: three u32
+    and three bytes) at 0x93, the stream ended at each of its reads; types
+    2 / 0x0a / 0x80 (no object: the read ends). The loop's place moves
+    with the version (the finance reads before it are version-gated): the
+    u32 read into +0xd4 is found by probe(); it and the list count after
+    it are set to 0, so the loop's u16 count follows at +6 and the type at
+    +8."""
+    st = c.meta['w'][1]
+    o = c.meta['ecx']
+    room, pos = ec.stream_room(c.st, st)
+    sw = ec.order_swapped(c)
+    ver = lambda v: ['mem', ec.VERSION, struct.pack('<H', v).hex()]
+    at = lambda off, fmt, v: ['mem', st + ec.BUF + pos + off, struct.pack(('>' if sw else '<') + fmt, v).hex()]
+    cut = lambda k: [['mem', st + ec.LEN, struct.pack('<i', pos + k).hex()], ['eof']]
+    out = []
+    for v in (0x6e, 0x6f, 0x70, 0x93):
+        d = off_of(probe(c, [ver(v)]), o + 0xd4)
+        head = [ver(v), at(d, 'I', 0), at(d + 4, 'H', 0), at(d + 6, 'H', 1)]
+        t = d + 8
+        for k in (t + 1, t + 2, t + 3, t + 5, t + 6):
+            out.append((head + [at(t, 'B', 0)] + cut(k), f'version {v:#x}: type 0 element, the stream ends at {k - t} after the type'))
+        if v == 0x93:
+            for k in (t + 1, t + 3, t + 5, t + 9, t + 13, t + 14, t + 15, t + 16):
+                out.append((head + [at(t, 'B', 6)] + cut(k), f'type 6 element, the stream ends at {k - t} after the type'))
+            for ty in (2, 0x0a, 0x80):
+                out.append((head + [at(t, 'B', ty)], f'type {ty:#x} (no object)'))
+    return out
+
+
+def gen_nation_floats(c, mc):
+    """NATION read (0075c250), second recorded call, version 0x21: the
+    float read into a local and stored to +0xd2 through _ftol (the first
+    009742a0 read, at 8), and the +0xd4 ring's floats (count byte at 47,
+    floats from 48; the stream cut after the float: read whole at 0x21, this
+    0x93 record's later bytes make runaway counts). Values: NaN
+    (signalling, quiet), infinities, 2^31, 2^32 + 512, 2^63, plain."""
+    st = c.meta['w'][1]
+    room, pos = ec.stream_room(c.st, st)
+    sw = ec.order_swapped(c)
+    ver = ['mem', ec.VERSION, struct.pack('<H', 0x21).hex()]
+    at = lambda off, fmt, v: ['mem', st + ec.BUF + pos + off, struct.pack(('>' if sw else '<') + fmt, v).hex()]
+    cut = lambda k: [['mem', st + ec.LEN, struct.pack('<i', pos + k).hex()], ['eof']]
+    fl = [k for a, _, k in probe(c, [ver] + cut(21)) if a == 0x009742a0]
+    if fl[:2] != [8, 17]:
+        raise SystemExit(f'gen_nation_floats: float reads at {fl[:3]}')
+    out = []
+    for v in FLOATS:
+        out.append(([ver, at(8, 'I', v)] + cut(12), f'version 0x21, the +0xd2 float {v:#010x}, then the end'))
+    for v in FLOATS:
+        out.append(([ver, at(47, 'B', 1), at(48, 'I', v)] + cut(52), f'version 0x21, ring count 1, float {v:#010x}, then the end'))
+    return out
+
+
+FLOATS = [0x7fa00000, 0x7f800001, 0xffbfffff, 0x7fc00000, 0x7f800000, 0xff800000, 0x4f000000, 0xcf000000,
+          0x4f800001, 0xcf800001, 0x5f000000, 0x5effffff, 0x47c35000, 0x406ccccd, 0xc06ccccd, 0x4effffff]
+
+
+def gen_f64(c, mc):
+    """009742f0 (read a double): eight bytes that are NaN (signalling in
+    the high or only the low dword, quiet, negative), an infinity, or that
+    become one after the byte reversal; the stream in either order."""
+    st = c.meta['ecx']
+    room, pos = ec.stream_room(c.st, st)
+    bs = lambda v: struct.unpack('<I', struct.pack('>I', v))[0]
+    pats = [(0, 0x7ff00001), (1, 0x7ff00000), (0, 0x7ff80001), (0, 0x7ff00000), (0, 0xfff40000), (5, 0x7ff7ffff),
+            (bs(0x7ff40000), 0), (bs(0x7ff00000), bs(1)), (bs(0x7ff00001), 0x7ff00001), (bs(0x7ff00000), 0)]
+    out = []
+    for order in (0, 1):
+        for lo, hi in pats:
+            out.append(([m32(st + 4, order), ['mem', st + ec.BUF + pos, struct.pack('<II', lo, hi).hex()]],
+                        f'order {order}, stored dwords {lo:#010x} {hi:#010x}'))
+    return out
+
+
+CASES.update({
+    '007581e0-h': ('club', {'pick': lambda ins: [x for x in ins if x[0] == 507], 'gen': gen_club_clamps, 'no_plain': 1}),
+    '007581e0-t': ('club', {'pick': lambda ins: [x for x in ins if x[0] == 507], 'gen': gen_club_factory, 'no_plain': 1}),
+    '0075c250-f': ('nation', {'pick': lambda ins: ins[1:2], 'gen': gen_nation_floats, 'no_plain': 1}),
+    '009742f0-n': ('club', {'gen': gen_f64, 'stream': False, 'no_plain': 1}),
+    '0075d930-n': ('nation', {'stack': [(1, v) for v in FLOATS], 'stream': False, 'no_plain': 1}),
+    # the ring's write index start + count = 8 (wraps to slot 0)
+    '0075e290-r': ('nation', {'gen': lambda c, mc: [([m8(c.meta['ecx'] + 8, n), m8(c.meta['ecx'] + 0xc, s)], f'count {n}, start {s}')
+                                                    for n, s in ((3, 5), (7, 1), (8, 0), (1, 7), (2, 7))], 'stream': False, 'no_plain': 1}),
+})
+
+
+def pattern(n):
+    """n distinct-looking non-zero bytes (odd), as hex"""
+    return bytes(((k * 29 + 0x5b) & 0xff) | 1 for k in range(n)).hex()
+
+
+def gen_dirty(size):
+    """A constructor run on a block that is not zero: the object's bytes
+    and 16 on each side set to a non-zero pattern (the stand-in heap hands
+    out zero memory, so a store of 0 to the wrong place or a store left
+    out shows only here)."""
+    def gen(c, mc):
+        o = c.meta['ecx']
+        return [([['mem', o - 16, pattern(size + 32)]], f'the block and 16 bytes around it non-zero ({size:#x} bytes)')]
+    return gen
+
+
+def gen_stream_pattern(c, mc):
+    """The record's bytes in the stream (up to 0x200, inside the buffer)
+    set to a non-zero pattern: every field read gets a value whose bytes
+    are all non-zero, so a read to a shifted place shows."""
+    st = ec.stream_of(int(c.meta['f'], 16), c.meta)
+    room, pos = ec.stream_room(c.st, st)
+    n = min(room, 0x200)
+    return [([['mem', st + ec.BUF + pos, pattern(n)]], f'{n} record bytes non-zero'),
+            ([['mem', st + ec.BUF + pos, pattern(n)], m32(st + 4, 1)], f'{n} record bytes non-zero, stored order'),
+            ([['mem', st + ec.BUF + pos, pattern(n)], m32(st + 4, 0)], f'{n} record bytes non-zero, swapped order')]
+
+
+def gen_club_elem_pattern(c, mc):
+    """CLUB read on record 507 (version 0x93 / 0x6e): one +0xdc element of
+    type 6 or 0 whose bytes are a non-zero pattern, the stream ended after
+    it (see gen_club_factory for the offsets)."""
+    st = c.meta['w'][1]
+    o = c.meta['ecx']
+    room, pos = ec.stream_room(c.st, st)
+    sw = ec.order_swapped(c)
+    ver = lambda v: ['mem', ec.VERSION, struct.pack('<H', v).hex()]
+    at = lambda off, fmt, v: ['mem', st + ec.BUF + pos + off, struct.pack(('>' if sw else '<') + fmt, v).hex()]
+    cut = lambda k: [['mem', st + ec.LEN, struct.pack('<i', pos + k).hex()], ['eof']]
+    out = []
+    for v, ty, n in ((0x93, 6, 15), (0x93, 0, 5), (0x6e, 0, 1)):
+        d = off_of(probe(c, [ver(v)]), o + 0xd4)
+        t = d + 8
+        mods = [ver(v), at(d, 'I', 0), at(d + 4, 'H', 0), at(d + 6, 'H', 1), at(t, 'B', ty),
+                ['mem', st + ec.BUF + pos + t + 1, pattern(n)]] + cut(t + 1 + n)
+        out.append((mods, f'version {v:#x}: one type {ty} element, its {n} bytes non-zero, then the end'))
+    return out
+
+
+CASES.update({
+    '0077cfb0-p': ('club', {'gen': gen_stream_pattern, 'no_plain': 1}),
+    '0077a930-p': ('club', {'gen': gen_stream_pattern, 'no_plain': 1}),
+    '00776640-p': ('club', {'gen': gen_stream_pattern, 'no_plain': 1}),
+    '007581e0-u': ('club', {'pick': lambda ins: [x for x in ins if x[0] == 507], 'gen': gen_club_elem_pattern, 'no_plain': 1}),
+    '00752470-v': ('club', {'ver': [0x5a], 'no_plain': 1}),
+    '00755360-d': ('club', {'gen': gen_dirty(0x1e8), 'stream': False, 'no_plain': 1}),
+    '00759a40-d': ('club', {'gen': gen_dirty(0x70), 'stream': False, 'no_plain': 1}),
+    '0075b320-d': ('club', {'gen': gen_dirty(0x138), 'stream': False, 'no_plain': 1}),
+    '007995a0-d': ('club', {'gen': gen_dirty(0xc), 'stream': False, 'no_plain': 1}),
+    '007a1b80-d': ('club', {'gen': gen_dirty(0x144), 'stream': False, 'no_plain': 1}),
+    '00795ef0-d': ('nation', {'gen': gen_dirty(0x44), 'stream': False, 'no_plain': 1}),
+    '0075e720-d': ('nation', {'gen': gen_dirty(0x1ec), 'stream': False, 'no_plain': 1}),
+    '0075e630-d': ('nation', {'gen': gen_dirty(0x14), 'stream': False, 'no_plain': 1}),
+    '004b32c0-d': ('city', {'gen': gen_dirty(0x44), 'stream': False, 'no_plain': 1}),
+    '00401760-d': ('comp', {'gen': gen_dirty(0x68), 'stream': False, 'no_plain': 1}),
+    '00793310-d': ('stadium', {'gen': gen_dirty(0x4c), 'stream': False, 'no_plain': 1}),
+})
+
+
+def gen_club_more(c, mc):
+    """CLUB read on record 507: the +0xac / +0xb0 clamps at and around
+    their bounds; +0xb0 = 1 / 2 (the "below 1" test) with +0xa8 = 20000;
+    the reference value 0x7f00 from a +0x58 entry with +0xa8 = 0 (its
+    2.5 x decides); the version gates 0x59 (+0xa5 kept / cleared, the
+    byte made non-zero), 0x1e (the +0xdc count as a byte: one element of
+    type 1) and 0x37 (the +0x124 count byte made 1, at the place the
+    version reads it or would). Offsets from probe()."""
+    st = c.meta['w'][1]
+    o, esp = c.meta['ecx'], c.meta['esp']
+    room, pos = ec.stream_room(c.st, st)
+    sw = ec.order_swapped(c)
+    ver = lambda v: ['mem', ec.VERSION, struct.pack('<H', v).hex()]
+    at = lambda off, fmt, v: ['mem', st + ec.BUF + pos + off, struct.pack(('>' if sw else '<') + fmt, v).hex()]
+    cut = lambda k: [['mem', st + ec.LEN, struct.pack('<i', pos + k).hex()], ['eof']]
+    seen = probe(c, [])
+    a8, ac, b0, a5 = (off_of(seen, o + k) for k in (0xa8, 0xac, 0xb0, 0xa5))
+    out = []
+    for v in (1499, 1500, 1501):
+        out.append(([at(ac, 'I', v)], f'+0xac = {v}'))
+    for v in (1, 2):
+        out.append(([at(a8, 'I', 20000), at(b0, 'I', v)], f'+0xa8 = 20000, +0xb0 = {v}'))
+    for v in (9999, 10000, 10001):
+        out.append(([at(b0, 'I', v)], f'+0xb0 = {v}'))
+    blk = next(a for a, sz in sorted(mc.sizes.items(), reverse=True)
+               if sz >= 0x200 and not (a <= o + 0x140 and o < a + sz) and not (a <= esp < a + sz) and not (a <= st < a + sz))
+    ent = blk + 0x40
+    refm = [m32(o + 0x5c, blk), m8(o + 0x60, 1), m32(blk, ent), m32(ent + 0x20, 0), m16(ent + 0x48, 0x7f00)]
+    out.append((refm + [at(a8, 'I', 0), at(b0, 'I', 0)], '+0x58 entry id 0 value 0x7f00, +0xa8 = 0, +0xb0 = 0'))
+    for v in (0x58, 0x59, 0x5a):
+        out.append(([ver(v), at(a5, 'B', 7)] + cut(a5 + 1), f'version {v:#x}, +0xa5 byte 7, then the end'))
+    for v in (0x1d, 0x1e):
+        d = off_of(probe(c, [ver(v)]), o + 0xd4)
+        out.append(([ver(v), at(d, 'I', 0), at(d + 4, 'H', 0), at(d + 6, 'B', 1), at(d + 7, 'B', 1), at(d + 8, 'B', 9)] + cut(d + 9),
+                    f'version {v:#x}: +0xdc count byte 1 (a u16 from 0x1e), one type 1 element, then the end'))
+    for v in (0x36, 0x37, 0x38):
+        # record 507 has a2 0 and its +0x124 count 0: below 0x57 the count
+        # is the last byte read
+        end = probe(c, [ver(v)])[-1][2]
+        k = end - 1 if v >= 0x37 else end
+        out.append(([ver(v), at(k, 'B', 1)] + cut(k + 1), f'version {v:#x}: byte {k} (the +0x124 count from 0x37) = 1, then the end'))
+    return out
+
+
+def gen_dirty_fail(c, mc):
+    """The recorded call with the stack below its esp (the frames it and
+    its callees make) set to a non-zero pattern, and the stream ended at
+    the start of each read into a stack local: locals a failed read leaves unset are
+    read from that dead stack, as in the original."""
+    st = ec.stream_of(int(c.meta['f'], 16), c.meta)
+    room, pos = ec.stream_room(c.st, st)
+    esp = c.meta['esp']
+    dirty = ['mem', esp - 0x100, pattern(0x100)]
+    # only the reads into stack locals (a failed one leaves the local as
+    # the dead stack had it)
+    ks = sorted({k for a, p, k in probe(c, [dirty]) if a != 'end' and 0 <= k < room and esp - 0x100 <= p < esp})
+    out = [([dirty], 'stack below esp non-zero')]
+    for k in ks:
+        out.append(([dirty, ['mem', st + ec.LEN, struct.pack('<i', pos + k).hex()], ['eof']], f'stack non-zero, the stream ends at {k}'))
+    return out
+
+
+CASES.update({
+    '007581e0-w': ('club', {'pick': lambda ins: [x for x in ins if x[0] == 507], 'gen': gen_club_more, 'no_plain': 1}),
+    '007581e0-s': ('club', {'pick': lambda ins: [x for x in ins if x[0] == 507], 'gen': gen_dirty_fail, 'no_plain': 1}),
+    # '007a1c10-s' (the same for LEAGUE_BODY_CLUB) is held back: cases 1-5
+    # differ (docs/game-heap.md 23): before the CLUB read the original's
+    # three reads of 007a1c10 leave their frames where the CLUB read's
+    # frame then lies; a later failed read there sees those bytes, the
+    # port (its callees keep their locals in JS) sees the older dead stack
+    '00752470-s': ('club', {'gen': gen_dirty_fail, 'no_plain': 1}),
+    '0075c250-s': ('nation', {'pick': lambda ins: ins[1:2], 'gen': gen_dirty_fail, 'no_plain': 1}),
+})
 
 
 def main():
