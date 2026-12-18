@@ -647,6 +647,8 @@
     0x0043ac70: (R, _, folder) => deleteTemp(R, folder),
     0x007b2580: (R, o) => fixtureCopy(R, o),
   };
+  // W1-Z5: the handling of today's fixtures under 0061c430 (game-matchday.js)
+  Object.assign(PORTS, (node ? require('./game-matchday.js') : root.CMGameMatchday).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from
