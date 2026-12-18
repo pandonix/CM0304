@@ -1,0 +1,64 @@
+# W1-M2 port ledger (leg M2: the remaining small manager loads of 0043bb30, steps of save 222).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1m2-claims.tsv. Written by w1m2_ledger.py.
+# status: todo | step-verified (ported, and every step it runs under is 0 differences from its pre to its post state: .data, heap, allocator, files, caller stack, eax; save 222)
+# tier: A / B from the claims (G5); leg: M2, or +<leg> for a row of another leg (or outside the ledger) ported here
+address	name	leg	bytes	tier	js	status	note
+00410060	FUN_00410060	M2	181	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00413d90	FUN_00413d90	M2	153	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+004213e0	FUN_004213e0	M2	46	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+004235a0	FUN_004235a0	M2	222	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00425a70	FUN_00425a70	M2	725	A	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt; only the path without a person is ported (the only one save 222 takes)
+0042de70	FUN_0042de70	M2	190	B	yes	step-verified	W1-M2: step notes 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+004b7a30	FUN_004b7a30	M2	26	B	yes	step-verified	W1-M2: step hof 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005d2e40	FUN_005d2e40	M2	102	B	yes	step-verified	W1-M2: step hnp 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005d7d50	AWOL_MANAGER::load	M2	1177	B	yes	step-verified	W1-M2: step awol 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005da650	CONTRACT_MANAGER::load	M2	403	B	yes	step-verified	W1-M2: step contract 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005e00e0	FUN_005e00e0	M2	510	B	yes	step-verified	W1-M2: step m5e00 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005e1d40	EDIT_SESSION_MANAGER::load	M2	424	B	yes	step-verified	W1-M2: step edit 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005e5a10	FUN_005e5a10	M2	102	B	yes	step-verified	W1-M2: step finance 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005e9270	FINANCE_MANAGER::load	M2	744	B	yes	step-verified	W1-M2: step finance 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005eb600	FUN_005eb600	M2	758	B	yes	step-verified	W1-M2: step m5eb6 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005ecfa0	FOG_OF_WAR_MANAGER::load	M2	443	B	yes	step-verified	W1-M2: step fog 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005edd80	FUN_005edd80	M2	123	B	yes	step-verified	W1-M2: step hof 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+005edf30	HALL_OF_FAME_ENTRY::vf2_005edf30	M2	1	B	yes	step-verified	W1-M2: step hof 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00606530	FUN_00606530	M2	590	B	yes	step-verified	W1-M2: step hof 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006071b0	HUMAN_NON_PLAYER_MANAGER::load	M2	397	B	yes	step-verified	W1-M2: step hnp 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006081b0	RECOVERY::vf2_006081b0	M2	83	B	yes	step-verified	W1-M2: step injury 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0060bcc0	FUN_0060bcc0	M2	67	B	yes	step-verified	W1-M2: step injury 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0060e770	FUN_0060e770	M2	418	B	yes	step-verified	W1-M2: step injury 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00610d40	INJURY_MANAGER::save	M2	1013	B	yes	step-verified	W1-M2: step injury 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00611a60	FUN_00611a60	M2	82	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006126b0	FUN_006126b0	M2	436	B	yes	step-verified	W1-M2: step m6126 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0061d240	MEDIA_COMMENT_MANAGER::load	M2	825	B	yes	step-verified	W1-M2: step media 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006508f0	NOTES_MANAGER::load	M2	252	B	yes	step-verified	W1-M2: step notes 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006519e0	FUN_006519e0	M2	153	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00651d90	T_ARRAY_PAVACTIVE_OFFICIAL_J::vf8_00651d90	M2	47	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00651df0	T_ARRAY_PAVNATION_OFFICIAL_DATA_J::vf8_00651df0	M2	47	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00652130	OFFICIAL_MANAGER::update_nation_officials	M2	234	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00652220	FUN_00652220	M2	225	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00652310	FUN_00652310	M2	70	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006523b0	FUN_006523b0	M2	486	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00652a20	FUN_00652a20	M2	385	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00652c30	T_STEP_ARRAY_VLEAGUE_OFFICIAL_DATA_J_00::vf1_00652c30	M2	73	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006532f0	FUN_006532f0	M2	132	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006535e0	FUN_006535e0	M2	548	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00653810	FUN_00653810	M2	10	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00679b20	FUN_00679b20	M2	166	B	yes	step-verified	W1-M2: step shortlist 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0067c560	FUN_0067c560	M2	195	B	yes	step-verified	W1-M2: step shortlist 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0067d560	FUN_0067d560	M2	116	A	yes	step-verified	W1-M2: step shortlist 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006963a0	FUN_006963a0	M2	992	B	yes	step-verified	W1-M2: step shortlist 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006a3f90	SIMULATED_LEAGUE::unpack	M2	127	B	yes	step-verified	W1-M2: step simstats 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006a5920	SIMULATED_STATS_MANAGER::create	M2	667	B	yes	step-verified	W1-M2: step simstats 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+006df250	WEATHER_MANAGER::load	M2	433	A	yes	step-verified	W1-M2: step weather 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+007220d0	FUN_007220d0	M2	24	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+007265e0	FUN_007265e0	M2	7	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0072adf0	COMP::vf26_0072adf0	M2	105	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0078a000	FUN_0078a000	M2	65	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00797fe0	FUN_00797fe0	M2	8	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00797ff0	FUN_00797ff0	M2	27	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00798260	OFFICIAL::vf24_off204_00798260	M2	11	B	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+007bb690	ACTUAL_COMP::vf12_007bb690	M2	34	A	yes	step-verified	W1-M2: step officials 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+0081b4c0	FUN_0081b4c0	M2	71	B	yes	step-verified	W1-M2: step simstats 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00a40030	FUN_00a40030	M2	117	A	inline	step-verified	W1-M2: step weather 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00a401f0	MSVCR71.DLL::malloc	M2	6	B	yes	step-verified	W1-M2: step shortlist,weather 0 differences on save 222 + sampled per-call traces with read check (game-dbm2.test.js); per-function verification is background debt
+00722090	FUN_00722090	+M1	24	B	yes	todo	W1-M2: ported; waits for the steps of other legs: other@0043c6b8,other@0043c571
