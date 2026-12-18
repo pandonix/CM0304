@@ -1692,3 +1692,8 @@ DATABASE 整步 `0043c34d`：本棒没有跑。它的被调函数 `00749ae0` 本
 测试 18 项全过（6 个轨迹、6 个整步、6 个反向对照），单进程峰值 1.21 GB，约 17 秒。账本：`w1j2-claims.tsv` 有 tier 列（11 行为 A，其余为 B）；`ledger-w1j2.tsv` 中 58 行为 step-verified，47 行为 todo。
 
 未做：ctor 步（`007d5000` 及其 35 个下属函数：两个文件对象的构造、`007c3660`/`007c2b50` 量记录长度、`007df5f0` 等，`copy/game-oracle/w1j2/ctor.*` 的轨迹已生成）；`load_rule_groups` 本身和 `007b0e80` 的代码；逐函数验证。
+
+## 32. W1-J3：赛事管理读取（J3 路，第一棒）
+
+范围：COMP_MANAGER::load（`007d0dd0`）和它执行到的 J3 函数。移植代码在 `src/game/game-rules-comps.js`（全局名 `CMGameRulesComps`），测试在 `src/test/game-dbj3.test.js`（链接见 `game-dbj3-link.js`：在 `game-dbj2-link.js` 之上加 J3 的移植），规格见 `game-dbj3-spec.js`。`game-db-link.js` 没有改。
+

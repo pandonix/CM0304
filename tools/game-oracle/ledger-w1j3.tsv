@@ -1,0 +1,116 @@
+# W1-J3 port ledger (leg J3: COMP_MANAGER::load 007d0dd0, step 143 of save 222, cut into its part loads).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1j3-claims.tsv. Hand-written by W1-J3.
+# status: todo | step-verified (every part load it runs under: in -> out of the step trace from that state, 0 differences over .data, heap, allocator, files, caller stack, eax; save 222)
+# tier: A / B from the claims (G5)
+address	name	bytes	tier	js	status	note
+00402610	FUN_00402610	21	B	yes	step-verified	W1-J3: sub-steps 007d0b80 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+00419130	FUN_00419130	105	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS,STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+0042a400	T_ARRAY_DD::vf1_0042a400	57	B		todo	not ported yet (later J3 relay)
+0046de10	FUN_0046de10	81	A		todo	not ported yet (later J3 relay)
+0047bd50	FUN_0047bd50	85	A		todo	not ported yet (later J3 relay)
+00481400	FUN_00481400	317	A		todo	not ported yet (later J3 relay)
+00548860	FUN_00548860	105	B	yes	step-verified	W1-J3: sub-steps 007da1e0,STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+005ca220	FUN_005ca220	66	A		todo	not ported yet (later J3 relay)
+0066e100	FUN_0066e100	7	B	yes	step-verified	W1-J3: sub-steps 007d0b80 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+006ddf90	FUN_006ddf90	75	A		todo	not ported yet (later J3 relay)
+00722050	FUN_00722050	24	A		todo	not ported yet (later J3 relay)
+0073a7f0	FUN_0073a7f0	67	B	yes	step-verified	W1-J3: sub-steps STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+0075dbb0	NATION::vf8_0075dbb0	45	A		todo	not ported yet (later J3 relay)
+00789fc0	FUN_00789fc0	63	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007b1650	FUN_007b1650	75	A		todo	not ported yet (later J3 relay)
+007b1d50	FUN_007b1d50	92	A		todo	not ported yet (later J3 relay)
+007b2ee0	FIXTURE::vf1_007b2ee0	526	A		todo	not ported yet (later J3 relay)
+007b3160	RESULT::vf1_007b3160	55	A		todo	not ported yet (later J3 relay)
+007b4600	FIXTURE::vf2_007b4600	391	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007b4790	RESULT::vf2_007b4790	166	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007b4c80	FUN_007b4c80	164	A		todo	not ported yet (later J3 relay)
+007bba00	ACTUAL_COMP::load	2242	B		todo	not ported yet (later J3 relay)
+007c3f20	FUN_007c3f20	75	B	yes	step-verified	W1-J3: sub-steps 007ced10,COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007c7d00	PLAYER_STATS::vf2_007c7d00	1	B		todo	not ported yet (later J3 relay)
+007c8830	FUN_007c8830	54	A		todo	not ported yet (later J3 relay)
+007c88c0	FUN_007c88c0	6	A		todo	not ported yet (later J3 relay)
+007ca740	FUN_007ca740	206	A		todo	not ported yet (later J3 relay)
+007ca810	PLAYER_STATS_INFO::vf2_007ca810	1	B		todo	not ported yet (later J3 relay)
+007cc3a0	FUN_007cc3a0	419	A		todo	not ported yet (later J3 relay)
+007cd5a0	FUN_007cd5a0	850	A		todo	not ported yet (later J3 relay)
+007ce6e0	FUN_007ce6e0	104	B	yes	step-verified	W1-J3: sub-steps 007ced10 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007ced10	T_STREAM_DEL_ARRAY_VMAJOR_FIXTURE_DATE_F::vf2_007ced10	103	B	yes	step-verified	W1-J3: sub-steps 007ced10 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007cf450	FUN_007cf450	206	B	yes	step-verified	W1-J3: sub-steps 007d0b80 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007cf520	T_ARRAY_VFIXTURE_RULES_UPDATE_DAY_F::vf1_007cf520	62	B	yes	step-verified	W1-J3: sub-steps SQUAD_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007cf560	FUN_007cf560	84	B	yes	step-verified	W1-J3: sub-steps SQUAD_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007d0a30	FUN_007d0a30	67	A		todo	not ported yet (later J3 relay)
+007d0b80	FUN_007d0b80	581	A	yes	step-verified	W1-J3: sub-steps 007d0b80 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007d0dd0	COMP_MANAGER::load	547	B		todo	not ported yet (later J3 relay)
+007d5c20	FUN_007d5c20	1036	A	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007da030	FUN_007da030	215	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007da1e0	FUN_007da1e0	447	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007db700	T_STREAM_DEL_ARRAY_VSQUAD_NUMBERS_DATE_F::vf2_007db700	157	B	yes	step-verified	W1-J3: sub-steps SQUAD_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007db990	SQUAD_MANAGER::load	539	B	yes	step-verified	W1-J3: sub-steps SQUAD_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007ded10	T_STEP_ARRAY_VFILE_LLIST_INDEX_J_0GE::vf1_007ded10	108	B		todo	not ported yet (later J3 relay)
+007def60	FUN_007def60	419	A		todo	not ported yet (later J3 relay)
+007dfa40	FUN_007dfa40	942	A		todo	not ported yet (later J3 relay)
+007e1b40	FUN_007e1b40	129	A		todo	not ported yet (later J3 relay)
+007e1d20	FUN_007e1d20	115	A		todo	not ported yet (later J3 relay)
+007e2800	T_STREAM_ARRAY_DD::vf2_007e2800	89	B		todo	not ported yet (later J3 relay)
+007e44d0	FUN_007e44d0	304	A		todo	not ported yet (later J3 relay)
+007e5200	LEAGUE_SETTINGS::vf10_007e5200	1092	A		todo	not ported yet (later J3 relay)
+007e6420	T_STREAM_DEL_ARRAY_VLEAGUE_DATE_D::vf2_007e6420	202	B		todo	not ported yet (later J3 relay)
+007e64f0	FUN_007e64f0	31	A		todo	not ported yet (later J3 relay)
+007e80d0	FUN_007e80d0	127	A		todo	not ported yet (later J3 relay)
+007ed870	FUN_007ed870	203	A		todo	not ported yet (later J3 relay)
+007eda80	LEAGUE_STAGE::vf22_007eda80	652	A		todo	not ported yet (later J3 relay)
+007edf10	HOST_COMP_INFO_YEAR::vf2_007edf10	36	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007edff0	POSSIBLE_HOST::vf2_007edff0	60	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007ee170	HOST_COMP_INFO::vf2_007ee170	189	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007ee940	HOST_COMP_CHOICE::vf2_007ee940	69	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007f03a0	COMP_HOSTS::load	480	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+007f13f0	STAGE::vf22_007f13f0	63	A		todo	not ported yet (later J3 relay)
+007f1690	STAGE_SETTINGS::vf10_007f1690	28	A		todo	not ported yet (later J3 relay)
+007f16b0	FUN_007f16b0	56	A		todo	not ported yet (later J3 relay)
+007f23d0	FUN_007f23d0	105	A		todo	not ported yet (later J3 relay)
+007f2aa0	T_STEP_ARRAY_PAVTEAM_D_02::vf1_007f2aa0	71	B		todo	not ported yet (later J3 relay)
+007f3060	FUN_007f3060	206	A		todo	not ported yet (later J3 relay)
+007f3cd0	FUN_007f3cd0	328	A		todo	not ported yet (later J3 relay)
+007f4310	T_STREAM_DEL_ARRAY_VAVAILABLE_FRIENDLY_TEAM_J::vf2_007f4310	206	B		todo	not ported yet (later J3 relay)
+007f43f0	FUN_007f43f0	73	A		todo	not ported yet (later J3 relay)
+007f6490	FRIENDLY_MANAGER::load	2210	B		todo	not ported yet (later J3 relay)
+007f9970	DISCIPLINE::load	616	B	yes	step-verified	W1-J3: sub-steps DISCIPLINE 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+0080cd50	NATIONAL_TEAMS::load	1049	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+0081f420	FUN_0081f420	45	A		todo	not ported yet (later J3 relay)
+00820430	RESERVES::load	1391	B		todo	not ported yet (later J3 relay)
+008b32e0	STADIUM_CHOICE::vf2_008b32e0	76	B	yes	step-verified	W1-J3: sub-steps STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+008b3f60	STADIUM_MANAGER::load	626	B	yes	step-verified	W1-J3: sub-steps STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+008b8c60	FUN_008b8c60	281	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+008b9bb0	FUN_008b9bb0	205	A		todo	not ported yet (later J3 relay)
+008b9cb0	FUN_008b9cb0	271	A		todo	not ported yet (later J3 relay)
+008ba260	FUN_008ba260	235	A		todo	not ported yet (later J3 relay)
+008bbb10	CHILD_COMP::vf76_008bbb10	93	A		todo	not ported yet (later J3 relay)
+008c20e0	MATCH_STATS::vf1_008c20e0	549	A		todo	not ported yet (later J3 relay)
+008c2750	FUN_008c2750	86	A		todo	not ported yet (later J3 relay)
+008c27b0	MATCH_TEAM_STATS::vf1_008c27b0	927	A		todo	not ported yet (later J3 relay)
+008c3290	MATCH_INCIDENT::vf1_008c3290	134	A		todo	not ported yet (later J3 relay)
+008c3660	FUN_008c3660	133	A		todo	not ported yet (later J3 relay)
+008c3f30	MATCH_PLAYER_STATS::vf1_008c3f30	957	A		todo	not ported yet (later J3 relay)
+008c4690	MATCH_STATS::initialise	513	A		todo	not ported yet (later J3 relay)
+00976160	FUN_00976160	55	A		todo	not ported yet (later J3 relay)
+00977180	FUN_00977180	373	A		todo	not ported yet (later J3 relay)
+00977f10	FUN_00977f10	51	A		todo	not ported yet (later J3 relay)
+00978b90	FUN_00978b90	2400	A		todo	not ported yet (later J3 relay)
+00979560	FUN_00979560	65	A		todo	not ported yet (later J3 relay)
+00979e30	FUN_00979e30	120	A		todo	not ported yet (later J3 relay)
+0097a3f0	FUN_0097a3f0	123	A		todo	not ported yet (later J3 relay)
+0097aeb0	FUN_0097aeb0	339	A		todo	not ported yet (later J3 relay)
+0097b650	FUN_0097b650	412	A		todo	not ported yet (later J3 relay)
+0097bd50	FUN_0097bd50	92	A		todo	not ported yet (later J3 relay)
+0097cf80	FUN_0097cf80	61	A		todo	not ported yet (later J3 relay)
+0097d840	FUN_0097d840	88	A		todo	not ported yet (later J3 relay)
+0097d920	FUN_0097d920	380	A		todo	not ported yet (later J3 relay)
+00985730	ACTUAL_NON_PLAYER::vf2_00985730	5	B		todo	not ported yet (later J3 relay)
+00985780	FUN_00985780	34	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
+00995a50	SI_DATE::vf3_00995a50	34	A		todo	not ported yet (later J3 relay)
+009ad430	FUN_009ad430	52	A		todo	not ported yet (later J3 relay)
+009df3a0	FUN_009df3a0	1194	A		todo	not ported yet (later J3 relay)
+009e19e0	FUN_009e19e0	1604	A		todo	not ported yet (later J3 relay)
+007b24f0	FUN_007b24f0	142	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt; +J2 row (ported here for the fixture part)
+007d7600	FUN_007d7600	153	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt; +J2 row (ported here for the fixture part)
+007bb800	ACTUAL_COMP::vf7_007bb800	29	A	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt; +J2 row (ported here for the fixture part)
