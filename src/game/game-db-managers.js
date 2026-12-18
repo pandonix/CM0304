@@ -691,15 +691,15 @@
   // clearing), the value stored at the count (u8 +8), which goes up by
   // one. Returns the value's index (al zero-extended, less one). No
   // export entry (reached through the vftable 00afcc20 only).
-  def(0x004f00a0, 3, 'u32', (R, a) => {
+  def(0x004f00a0, 3, 'u32', (R, a, v0, v1, v2) => {
     const m = R.m, E = R.sp, S = u32(E - 4);
     a = u32(a);
     at(R, u32(S - 0xc), 0x004f00f0, a, (m.u8(u32(a + 8)) + 1) & 0xff, 0);
     const k = (m.u8(u32(a + 8)) << 24) >> 24;
     const p = u32(m.u32(u32(a + 4)) + k * 0xc);
-    m.w32(p, m.u32(u32(E + 4)));
-    m.w32(u32(p + 4), m.u32(u32(E + 8)));
-    m.w32(u32(p + 8), m.u32(u32(E + 0xc)));
+    m.w32(p, u32(v0));
+    m.w32(u32(p + 4), u32(v1));
+    m.w32(u32(p + 8), u32(v2));
     const n = (m.u8(u32(a + 8)) + 1) & 0xff;
     m.w8(u32(a + 8), n);
     return u32(n - 1);
@@ -1266,8 +1266,8 @@
     m.w32(u32(t + 0x18), 0); m.w16(u32(t + 0x1c), 0); m.w16(u32(t + 0x20), 0); m.w32(u32(t + 0x14), 0x00ab6a50);
     vat(R, u32(S - 0xc), u32(t + 4), 0x18, 1, 1);
     vat(R, u32(S - 0xc), u32(t + 0x14), 0x18, 1, 1);
-    m.w16(u32(t + 0x24), m.u16(u32(E + 8)));
-    m.w32(u32(t + 0x28), m.u32(u32(E + 4)));
+    m.w16(u32(t + 0x24), b & 0xffff);
+    m.w32(u32(t + 0x28), u32(a));
     return t;
   });
   // 004038d0 YEAR_AWARD_HISTORY read (stream): both arrays reset, u16 +0x24
@@ -2987,7 +2987,7 @@
     const WR = { b: [W8, m.u8], w: [W16, m.u16], d: [W32, m.u32], f: [0x00974490, m.u32] };
     const TWO = { r: 0x006ac420, p: 0x007c1710, n: 0x006ac470 };
     for (let k = 1; k <= TC_PARTS.length; k++) {
-      if (!all && m.u8(u32(E + 8)) !== k) continue;
+      if (!all && (kind & 0xff) !== k) continue;
       for (const [c, o] of TC_PARTS[k - 1]) {
         const p = u32(t + o);
         if (WR[c]) r = at(R, u32(S - 8), WR[c][0], s, WR[c][1].call(m, p));

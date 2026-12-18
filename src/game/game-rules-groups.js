@@ -361,7 +361,7 @@
     const old = i8(m.u8(a + 8));
     m.w32(a + 4, blk);
     for (let k = 0; k < u32(n - old); k++) m.w32(u32(blk + 4 * (old + k)), 0);
-    m.w32(u32(m.u32(a + 4) + 4 * i8(m.u8(E + 8))), p);
+    m.w32(u32(m.u32(a + 4) + 4 * i8(b)), p);
     m.w8(a + 8, nb);
   });
 
@@ -519,7 +519,7 @@
     addComp(R, S, g, 0x128, 0x0088b790);
     addComp(R, S, g, 0x13c, 0x0088be20);
     addComp(R, S, g, 0x11c, 0x0088a620);
-    if (i8(R.m.u8(E + 8)) < 2) return;
+    if (i8(level & 0xff) < 2) return;
     addComp(R, S, g, 0x11c, 0x0088a5d0);
     addComp(R, S, g, 0x13c, 0x0088ca10);
   });

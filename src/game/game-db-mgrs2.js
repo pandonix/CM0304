@@ -1410,7 +1410,7 @@
   //   0078a000: grow 1; 00652c30 (vf +4 of the official's pair list):
   //   grow 1, pairs.
   function reallocAppend(addr, grow, pair) {
-    def(addr, pair ? 2 : 1, 'u32', (R, a) => {
+    def(addr, pair ? 2 : 1, 'u32', (R, a, v0, v1) => {
       const m = R.m, E = R.sp;
       a = u32(a);
       const sh = pair ? 3 : 2;
@@ -1421,8 +1421,8 @@
         m.w32(u32(a + 4), u32(at(R, u32(E - 0x10), 0x00401050, 0x00eecc70, m.u32(u32(a + 4)), u32(k << sh))));
       }
       const n = m.u32(u32(a + 8)), d = m.u32(u32(a + 4));
-      m.w32(u32(d + (n << sh)), m.u32(u32(E + 4)));
-      if (pair) m.w32(u32(d + (n << sh) + 4), m.u32(u32(E + 8)));
+      m.w32(u32(d + (n << sh)), u32(v0));
+      if (pair) m.w32(u32(d + (n << sh) + 4), u32(v1));
       m.w32(u32(a + 8), u32(n + 1));
       return n;
     });

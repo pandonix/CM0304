@@ -1782,7 +1782,7 @@
       m.w32(u32(E - 0x10), o);
       if (o) o = u32(at(R, u32(E - 0x24), 0x007f43f0, o));
       if (!o) return 0;
-      if ((at(R, u32(E - 0x28), 0x007f3cd0, o, m.u32(u32(E + 4))) & 0xff) === 0) return 0;
+      if ((at(R, u32(E - 0x28), 0x007f3cd0, o, u32(s)) & 0xff) === 0) return 0;
       vat(R, u32(E - 0x28), m.u32(u32(t + 4)), 4, o);
     }
     return 1;
@@ -1892,7 +1892,7 @@
     at(R, u32(S - 0xc), 0x00730ae0, DB, AR, 1);
     for (let k = 0; k < (m.u32(u32(t + 0x30)) | 0); k++) {
       const o = u32(vat(R, u32(S - 8), u32(t + 0x28), 0x24, k));
-      if (!(vat(R, u32(S - 8), o, 0xf8, m.u32(u32(E + 4))) & 0xff)) return failClose();
+      if (!(vat(R, u32(S - 8), o, 0xf8, u32(folder)) & 0xff)) return failClose();
     }
     if (ver() >= 3) {
       if (!r16(u32(S + 0x34))) return failClose();
@@ -2452,14 +2452,14 @@
     m.w32(u32(t + 0x120), 0);
     m.w8(u32(t + 0x124), 0);
     m.w32(u32(t + 8), a);
-    return resCtor(R, t, E, null, [0x00c417a4, 0x00c41794], m.u32(u32(E + 0x10)), u32(parent), 0x128);
+    return resCtor(R, t, E, null, [0x00c417a4, 0x00c41794], u32(code), u32(parent), 0x128);
   });
   def(0x008b9bb0, 3, 'u32', (R, t, a, parent, code) => {
     const m = R.m, E = R.sp;
     t = u32(t);
     at(R, u32(E - 0x28), 0x008bbac0, t, a, 8);
     m.w32(u32(E - 0x10), t);
-    return resCtor(R, t, E, null, [0x00c4163c, 0x00c4162c], m.u32(u32(E + 0xc)), u32(parent), 0x134);
+    return resCtor(R, t, E, null, [0x00c4163c, 0x00c4162c], u32(code), u32(parent), 0x134);
   });
   // 008b9cb0 (reserve group, the parent's stage record r): +0x130 = r; a
   // local date (00ab53bc, 0 / 1900) set (009773e0) to day i8 r+0x15 of

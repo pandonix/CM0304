@@ -176,7 +176,7 @@
     if (mine === last) { vat(R, sp, it, 0, 1); return 0; }
     if (mine < last) return 0;
     vat(R, sp, u32(t + 0x38), 4, it);
-    if (m.u8(u32(E + 8))) m.w16(u32(t + 0x34), (m.u16(u32(t + 0x34)) + 1) & 0xffff);
+    if (flag & 0xff) m.w16(u32(t + 0x34), (m.u16(u32(t + 0x34)) + 1) & 0xffff);
     return 1;
   });
 
@@ -1754,11 +1754,11 @@
     m.w32(u32(t + 0x1f8), 0); m.w32(u32(t + 0x1fc), 0); m.w32(u32(t + 0x200), 0);
     m.w32(u32(t + 0x1f4), 0x00afc364);
     m.w8(u32(t + 0x48), 1);
-    m.w8(u32(t + 5), m.u8(u32(E + 4)));
+    m.w8(u32(t + 5), kind & 0xff);
     for (const k of [0x30, 0x34, 0x38, 0x3c]) m.w32(u32(t + k), 0);
     m.w8(u32(t + 0x40), 0); m.w8(u32(t + 0x41), 0); m.w8(u32(t + 0x42), 0);
     m.w32(u32(t + 0x44), 0);
-    m.w32(t, m.u32(u32(E + 8)));
+    m.w32(t, u32(w));
     return t;
   });
   // 0078bb20 (stream): read of that assignment (S = E-0x1c): a u16 into
@@ -1962,7 +1962,7 @@
         m.w32(u32(p + 8), 0x00c1a988); m.w32(u32(p + 4), 0);
         o = p;
       }
-      if (!(vat(R, sp, o, 8, m.u32(u32(E + 4))) & 0xff)) { vat(R, sp, o, 0, 1); return 0; }
+      if (!(vat(R, sp, o, 8, u32(s)) & 0xff)) { vat(R, sp, o, 0, 1); return 0; }
       vat(R, sp, u32(t + 0xc), 4, o);
     }
     return 1;
@@ -2127,7 +2127,7 @@
         m.w32(o, 0x00c1d660); m.w32(u32(o + 4), 0); m.w32(u32(o + 0xc), 0); m.w32(u32(o + 8), 0);
         m.w8(u32(o + 0x10), 0); m.w8(u32(o + 0x11), 0); m.w8(u32(o + 0x12), 0);
       }
-      if (!(vat(R, sp, o, 8, m.u32(u32(E + 4))) & 0xff)) return 0;
+      if (!(vat(R, sp, o, 8, u32(s)) & 0xff)) return 0;
       vat(R, sp, u32(t + 8), 4, o);
     }
     return 1;
@@ -2382,8 +2382,9 @@
   });
   // 0071baa0 (stream, x): u16 count; the body runs while the count, as a
   // signed word, is not negative, so one more object than the count
-  // (0x5c bytes, 0071b990 (x), x read back from its slot E+8).
-  def(0x0071baa0, 2, 'u8', (R, t, s) => {
+  // (0x5c bytes, 0071b990 (x); the original reads x from its slot E+8 each
+  // time, which the port takes from the argument: W1-X2).
+  def(0x0071baa0, 2, 'u8', (R, t, s, x) => {
     const m = R.m, E = R.sp, S = u32(E - 0x20), C = u32(E - 0x10);
     t = u32(t); s = u32(s);
     let bl = 1;
@@ -2392,7 +2393,7 @@
     while (i16(m.u16(C)) >= 0) {
       const p = newAt(R, u32(S - 8), 0x5c);
       m.w32(u32(E + 4), p);
-      const o = p ? u32(at(R, u32(S - 8), 0x0071b990, p, m.u32(u32(E + 8)))) : 0;
+      const o = p ? u32(at(R, u32(S - 8), 0x0071b990, p, u32(x))) : 0;
       bl = vat(R, u32(S - 8), o, 8, s) & 0xff;
       if (bl) vat(R, u32(S - 0xc), t, 8, o, 0);
       m.w32(C, u32(m.u32(C) - 1));
@@ -2440,7 +2441,7 @@
     at(R, u32(S - 4), 0x0097ac30, u32(t + 0x18));
     m.w32(u32(t + 0x18), 0x00ab53f8);
     at(R, u32(S - 4), 0x0078c9e0, u32(t + 0x24));
-    at(R, u32(S - 8), 0x0071a6f0, t, m.u32(u32(E + 4)));
+    at(R, u32(S - 8), 0x0071a6f0, t, u32(x));
     return t;
   });
   // 0071b990 (x; 0x5c-byte object constructor): +0 = 00c0a610, two empty
@@ -2456,7 +2457,7 @@
     m.w32(u32(t + 0x20), 0); m.w16(u32(t + 0x24), 0); m.w16(u32(t + 0x28), 0);
     m.w32(u32(t + 0x1c), 0x00af8d04);
     at(R, u32(E - 0x18), 0x0071be60, u32(t + 0x2c));
-    m.w16(u32(t + 0x58), m.u16(u32(E + 4)));
+    m.w16(u32(t + 0x58), x & 0xffff);
     return t;
   });
 
