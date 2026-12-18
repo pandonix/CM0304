@@ -18,6 +18,9 @@ What is counted (口径):
     "b-ready": step-verified rows that meet every b-verified condition but are
     not tier B (build_w1_ledger.py b_check "ok (tier ...)").
 
+  --list also prints why each remaining row is open (the ledger's open_reason:
+  W1-N2's class and note from w1n-inline.tsv, else W1-N0's coverage reason).
+
   copy/venv-oracle/bin/python -I tools/game-oracle/w1_progress.py [--list LEG ...] [--ledger FILE]
 """
 import argparse
@@ -94,7 +97,7 @@ def main():
             rest = [r for r in led if r['leg'] == lg and r['status'] not in DONE]
             print(f'\n# {lg}: {len(rest)} remaining')
             for r in sorted(rest, key=lambda r: -int(r['bytes'])):
-                print(f"{r['address']}\t{r['bytes']}\t{r['status']}\t{r['name']}")
+                print(f"{r['address']}\t{r['bytes']}\t{r['status']}\t{r['name']}\t{r.get('open_reason') or ''}".rstrip('\t'))
 
 
 if __name__ == '__main__':

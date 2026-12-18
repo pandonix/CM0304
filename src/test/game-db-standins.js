@@ -8,6 +8,7 @@
 // (game-stream.js), 009757f0 and 0079e100 (game-util.js) now run as W1-D2's
 // ports, registered by game-db-link.js.
 'use strict';
+const Load = require('../game/game-load.js');
 const u32 = v => v >>> 0;
 
 // DATA_STREAM vf6 (+0x18) reads n bytes; the stream's +4 is its byte order
@@ -16,8 +17,9 @@ const readN = (R, s, p, n) => R.vcall(s, 0x18, p, n) & 0xff;
 
 const STAND_INS = {
   // 009740b0 operator delete: a jump to the CRT free (not traced: no ret of
-  // its own)
-  0x009740b0: (R, _, p) => { R.free(p); },
+  // its own). W1-N2: the same function object as game-load.js's port, so
+  // that the runs registered from here count as our port (w1n_ports.js)
+  0x009740b0: Load.PORTS[0x009740b0],
   // 009742a0 read u32 (byte-swapped unless order 1)
   0x009742a0: (R, s, p) => {
     const ok = readN(R, s, p, 4);
