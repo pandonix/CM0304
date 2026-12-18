@@ -235,7 +235,9 @@
     while (pk8(m, (text + len) >>> 0)) len++;
     sv(0xc, regs.edi); w(0x10, len); w(0x14, text); w(0x18, 0x0097cbf7);
     const ebx = regs.ebx === undefined || regs.ebx === null ? null : (regs.ebx & ~0xff) >>> 0;
-    textCallAt(m, (E - 0x18) >>> 0, 0x0097b4b0, { ebx, ebp: regs.ebp, esi: s >>> 0, edi: regs.edi }, st, text, len, r);
+    // an empty text: 0097b4b0 saves esi, edi and returns (no node state; W1-X3)
+    if (len === 0) { w(0x1c, s); sv(0x20, regs.edi); }
+    else textCallAt(m, (E - 0x18) >>> 0, 0x0097b4b0, { ebx, ebp: regs.ebp, esi: s >>> 0, edi: regs.edi }, st, text, len, r);
     w(0x14, 0x0097cc04);
   }
   // 0097cd70 (a STRING s constructed from a C string), entered at E: SEH
@@ -284,7 +286,11 @@
           return r;
         }
         if (addr === 0x0097cbb0) {
-          const E = R.sp >>> 0, regs = R.regs || {}, st = nodeState(R.m, pk32(R.m, (ecx + 4) >>> 0));
+          // the node's state only where the original reads it (W1-X3): not
+          // for "-" (0097ab00) nor an empty text (0097b4b0 returns at once)
+          const E = R.sp >>> 0, regs = R.regs || {}, t = args[0] >>> 0, c0 = pk8(R.m, t);
+          const dash = c0 === 0x2d && pk8(R.m, (t + 1) >>> 0) === 0 && (ecx >>> 0) !== 0x00eedc54;
+          const st = dash || c0 === 0 ? null : nodeState(R.m, pk32(R.m, (ecx + 4) >>> 0));
           const r = f(R.m, ecx, args, { io });
           setTextAt(R.m, E, regs, ecx, args[0], st, pk32(R.m, (ecx + 4) >>> 0));
           return r;

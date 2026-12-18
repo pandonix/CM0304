@@ -164,15 +164,9 @@ function legSetups(SRC) {
     if (has(['game/game-rules-comps.js'])) R.register(req('game/game-rules-comps.js').PORTS);
     if (has(['test/game-dbj4-link.js', 'game/game-rules-files.js'])) {
       // game-dbj4-link.js's own register would register J2 and J3 again on
-      // top of the later ones; its text-read wrap (keepStack) is redone here
-      const g = R.port(0x0097f010);
-      R.register({
-        [0x0097f010]: (R2, ...a) => {
-          const fill = R2.alloca;
-          R2.alloca = function (n) { this.sp = ((this.sp - n) & ~3) >>> 0; return this.sp; };
-          try { return g(R2, ...a); } finally { R2.alloca = fill; }
-        },
-      });
+      // top of the later ones. (Its text-read wrap, keepStack, is not
+      // needed: since W1-DS the 0097f010 adapter keeps its buffer at fixed
+      // offsets from its entry esp and does not use R.alloca; W1-X3.)
       R.register(req('game/game-rules-files.js').PORTS);
     }
     if (has(['game/game-db-managers.js'])) R.register(req('game/game-db-managers.js').PORTS);

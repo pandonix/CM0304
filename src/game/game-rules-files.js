@@ -47,6 +47,18 @@
     R.regs = Object.assign({}, old, v);
     try { return f(); } finally { R.regs = old; }
   }
+  // The entry esp to model a frame from, as game-stream.js `entry`: E
+  // itself when the caller pushed these stack arguments where the original
+  // has them (E + 4, E + 8, ...); else a frame just below E with the
+  // arguments written there (docs/game-heap.md 43).
+  function keyFrame(R, E, ...args) {
+    let ok = true;
+    for (let i = 0; i < args.length && ok; i++) ok = R.m.u32(u32(E + 4 + 4 * i)) === u32(args[i]);
+    if (ok) return u32(E);
+    const F = u32(E - 4 * args.length - 4);
+    for (let i = 0; i < args.length; i++) R.m.w32(u32(F + 4 + 4 * i), args[i]);
+    return F;
+  }
 
   // -- small containers -------------------------------------------------------------
   // 00450d90 (pointer array {+4 data, +8 i16 count, +0xc i16 capacity};
@@ -210,7 +222,7 @@
       at(R, u32(S - 4), 0x007a6c40, c);
       at(R, u32(S - 4), 0x007a9f00, c);
     }
-    s = m.u32(u32(E + 4));
+    s = u32(s);
     at(R, u32(S - 8), RD_U8, s, u32(c + 0x15));
     vat(R, u32(S - 8), TXT, 8, s);
     if (m.u16(0x00d24740) < 3) at(R, u32(S - 8), RD_U8, s, u32(E + 4));
@@ -225,7 +237,7 @@
       let i = 0;
       do {
         const st = vat(R, u32(S - 8), c, 0x24, i);
-        vat(R, u32(S - 8), u32(st), 0xf8, m.u32(u32(E + 8)));
+        vat(R, u32(S - 8), u32(st), 0xf8, u32(w));
         i = u32(i + 1);
       } while (i16(i) < i8(m.u8(u32(c + 8))));
     }
@@ -344,7 +356,7 @@
   // (007fcc00 with 0, n, 1), then the three byte pairs
   const discSetup = (n, c50, c90, c70) => (R, ecx, i, rules) => {
     const E = R.sp;
-    rules = u32(R.m.u32(u32(E + 8)));
+    rules = u32(rules);
     at(R, u32(E - 0x1c), 0x007fcc00, null, rules, 0, n, 1, 0xffffffff);
     at(R, u32(E - 0x10), 0x007fcc50, rules, c50[0], c50[1]);
     at(R, u32(E - 0x10), 0x007fcc90, rules, c90[0], c90[1]);
@@ -356,10 +368,10 @@
   def(0x0089cd10, 2, null, discSetup(6, [1, 0], [0, 0], [0, 0]));
   // 00889fe0 (index, rules): index byte 0: list 0x14, +0x1a/+0x1b = 4, 2,
   // +0x1c/+0x1d = 0, 2; else list 6, 4, 0 and 0, 0. Then +0x18/+0x19 = 1, 0.
-  def(0x00889fe0, 2, null, (R, ecx, i) => {
+  def(0x00889fe0, 2, null, (R, ecx, i, rules) => {
     const E = R.sp;
-    const rules = u32(R.m.u32(u32(E + 8)));
-    const z = (R.m.u8(u32(E + 4)) === 0);
+    rules = u32(rules);
+    const z = (i & 0xff) === 0;
     at(R, u32(E - 0x1c), 0x007fcc00, null, rules, 0, z ? 0x14 : 6, 1, 0xffffffff);
     at(R, u32(E - 0x10), 0x007fcc70, rules, 4, z ? 2 : 0);
     at(R, u32(E - 0x10), 0x007fcc90, rules, 0, z ? 2 : 0);
@@ -468,27 +480,27 @@
   });
   // 0089d180 (cdecl: index, rules): 007fcef0 with 2000, then a new 00434a50
   // object at the rules' +0x1c.
-  def(0x0089d180, 2, null, (R) => {
+  def(0x0089d180, 2, null, (R, ecx, i, rules) => {
     const m = R.m, E = R.sp;
     at(R, u32(E - 8), 0x007fcef0, null, 0x7d0);
     const o = u32(at(R, u32(E - 0xc), 0x009740c0, null, 0x10));
     if (!o) return 0;
     const r = u32(at(R, u32(E - 4), 0x00434a50, o));
-    if (r) m.w32(u32(m.u32(u32(E + 8)) + 0x1c), r);
+    if (r) m.w32(u32(u32(rules) + 0x1c), r);
     return r;
   });
   // 0088d410 (cdecl: index byte, rules): a new 00434a50 object; index 0:
   // its +0xc = 1 and the rules' +1 = 0; 1 or 2: rules' +1 = 1; else 0;
   // index 4 also adds (0x11, 2) to the object (00774720 with -1). The
   // rules' +0x1c = the object and +0x21 |= 1.
-  def(0x0088d410, 2, null, (R) => {
+  def(0x0088d410, 2, null, (R, ecx, i, rules) => {
     const m = R.m, E = R.sp;
     const o = u32(at(R, u32(E - 8), 0x009740c0, null, 0x10));
     if (!o) return 0;
     const ob = u32(at(R, u32(E - 8), 0x00434a50, o));
     if (!ob) return 0;
-    const al = m.u8(u32(E + 4));
-    const rules = m.u32(u32(E + 8));
+    const al = i & 0xff;
+    rules = u32(rules);
     if (al === 0) { m.w8(u32(ob + 0xc), 1); m.w8(u32(rules + 1), 0); }
     else m.w8(u32(rules + 1), al === 1 || al === 2 ? 1 : 0);
     if (al === 4) at(R, u32(E - 0x18), 0x00774720, ob, 0x11, 2, 0xffffffff);
@@ -670,7 +682,7 @@
           m.w16(u32(o + d + 6), 0x76c);
           m.w16(u32(o + d + 4), 0);
         }
-        if ((at(R, u32(S - 8), 0x007bff20, o, m.u32(u32(E + 4))) & 0xff) === 0) return 0;
+        if ((at(R, u32(S - 8), 0x007bff20, o, u32(s)) & 0xff) === 0) return 0;
         vat(R, u32(S - 8), m.u32(u32(E - 4)), 4, o);
       }
       const k = u32(m.u32(u32(E - 8)) + 1);
@@ -886,13 +898,13 @@
         const slot = i8(m.u8(u32(E - 4))) * 4;
         m.w32(u32(m.u32(u32(t + 0x28)) + slot), ties);
         for (let d = 0; i16(d) < i16(m.u16(u32(rd + 0x28))); d = (d + 1) & 0xffff) {
-          at(R, u32(S2 - 8), 0x008123a0, u32(m.u32(u32(m.u32(u32(t + 0x28)) + slot)) + i16(d) * 0x46), m.u32(u32(E + 4)));
+          at(R, u32(S2 - 8), 0x008123a0, u32(m.u32(u32(m.u32(u32(t + 0x28)) + slot)) + i16(d) * 0x46), s);
         }
         m.w8(u32(E - 4), (m.u8(u32(E - 4)) + 1) & 0xff);
       }
     }
-    at(R, u32(S2 - 8), RD_U8, m.u32(u32(E + 4)), u32(t + 0x2c));
-    at(R, u32(S2 - 8), 0x007f13f0, t, m.u32(u32(E + 4)));
+    at(R, u32(S2 - 8), RD_U8, s, u32(t + 0x2c));
+    at(R, u32(S2 - 8), 0x007f13f0, t, s);
     return 1;
   });
   // 007f12b0 (stream): u8 +0, u8 +1, u16 +2; eax 1, or 0 at the first
@@ -963,7 +975,7 @@
       m.w16(u32(o + 0x16), 0x76c); m.w16(u32(o + 0x14), 0); m.w32(u32(o + 0x10), 0x00add61c); m.w8(u32(o + 0x18), 0);
       m.w32(u32(o + 0x58), 0x00c28584); m.w32(u32(o + 0x5c), 0); m.w8(u32(o + 0x60), 0);
       m.w32(u32(o + 0x6c), 0); m.w8(u32(o + 0x70), 0); m.w32(u32(o + 0x68), 0x00c2878c);
-      if (!(at(R, u32(S - 8), 0x008163c0, o, m.u32(u32(E + 4))) & 0xff)) return 0;
+      if (!(at(R, u32(S - 8), 0x008163c0, o, u32(s)) & 0xff)) return 0;
       vat(R, u32(S - 8), m.u32(u32(m.u32(u32(E - 4)) + 4)), 4, o);
       m.w8(u32(E - 6), (m.u8(u32(E - 6)) + 1) & 0xff);
     }
@@ -1197,7 +1209,7 @@
       }
       m.w32(u32(t + 0x20), p);
       for (let k = 0; i16(k) < i16(m.u16(u32(t + 0x24))); k = (k + 1) & 0xffff) {
-        vat(R, u32(S2 - 8), u32(m.u32(u32(t + 0x20)) + i16(k) * 12), 8, m.u32(u32(E + 4)));
+        vat(R, u32(S2 - 8), u32(m.u32(u32(t + 0x20)) + i16(k) * 12), 8, s);
       }
     }
     if (i8(m.u8(u32(m.u32(u32(t + 0x1c)) + 8))) > 0) {
@@ -1215,12 +1227,12 @@
           m.w32(u32(o + 0x24), 0); m.w32(u32(o + 0x1c), 0); m.w8(u32(o + 0x20), 0);
         }
         m.w32(u32(o + 4), t);
-        if (!(vat(R, u32(S2 - 8), o, 0x58, m.u32(u32(E + 4))) & 0xff)) return 0;
+        if (!(vat(R, u32(S2 - 8), o, 0x58, s) & 0xff)) return 0;
         vat(R, u32(S2 - 8), u32(t + 0x28), 4, o);
         k = (k + 1) | 0;
       } while (i16(k) < i8(m.u8(u32(m.u32(u32(t + 0x1c)) + 8))));
     }
-    at(R, u32(S2 - 8), 0x007f13f0, t, m.u32(u32(E + 4)));
+    at(R, u32(S2 - 8), 0x007f13f0, t, s);
     return 1;
   });
 
@@ -1351,7 +1363,7 @@
     t = u32(t);
     const o = u32(at(R, u32(S - 8), 0x009740c0, null, 0xc));
     m.w32(u32(E - 0x10), o);
-    const nd = o ? u32(at(R, u32(S - 0xc), 0x007d0af0, o, m.u32(u32(E + 4)), m.u32(u32(E + 8)))) : 0;
+    const nd = o ? u32(at(R, u32(S - 0xc), 0x007d0af0, o, u32(src), u32(flag))) : 0;
     if (m.u16(t) === 0) {
       m.w32(u32(t + 4), nd);
       if (!nd) return 0;
@@ -1394,16 +1406,20 @@
   // 007db300 (sorted pointer array {+4 data, +8 i16 count}; key, compare
   // function): binary search, the function called (cdecl) with the slot's
   // address and the key argument's address; ax: the slot found, or where
-  // the key would go.
+  // the key would go. The key's slot (E + 4) is the caller's push: the
+  // compare function reads the key there. A caller that did not push the
+  // arguments (R.call) gets a frame of its own below the entry esp with
+  // the arguments written there (keyFrame), so the caller's locals above
+  // it are not written (docs/game-heap.md 40, 43).
   def(0x007db300, 2, 'u16', (R, t, key, fn) => {
-    const m = R.m, E = R.sp, S = u32(E - 0x10);
+    const m = R.m, E = keyFrame(R, R.sp, key, fn), S = u32(E - 0x10);
     t = u32(t);
     let di = i16((m.u16(u32(t + 8)) - 1) & 0xffff), bx = 0;
     if (di < 0) return bx;
     for (;;) {
       const sum = i16(bx) + i16(di);
       const mid = (sum - (sum >> 31)) >> 1;
-      const r = at(R, u32(S - 0xc), u32(m.u32(u32(E + 8))), null, u32(m.u32(u32(t + 4)) + i16(mid) * 4), u32(E + 4)) | 0;
+      const r = at(R, u32(S - 0xc), u32(fn), null, u32(m.u32(u32(t + 4)) + i16(mid) * 4), u32(E + 4)) | 0;
       if (r === 0) return i16(bx) <= i16(di) ? (mid & 0xffff) : (bx & 0xffff);
       if (r < 0) bx = (mid + 1) & 0xffff;
       else di = (mid - 1) & 0xffff;

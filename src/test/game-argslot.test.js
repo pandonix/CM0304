@@ -17,6 +17,7 @@ const { Runtime } = require('../game/game-rt.js');
 const MGRS2 = require('../game/game-db-mgrs2.js');
 const MANAGERS = require('../game/game-db-managers.js');
 const SMALL = require('../game/game-db-small-mgrs.js');
+const FILES = require('../game/game-rules-files.js');
 
 const u32 = v => v >>> 0;
 const JUNK = 0xa5;           // what another frame left in the slots
@@ -25,7 +26,7 @@ function runtime() {
   const m = new GM.GameMem({ heapBytes: 1 << 20 });
   m.addSegment(GM.STACK, new Uint8Array(0x10000));
   const R = new Runtime(m, null, GM.STACK + 0x8000);
-  R.register(MGRS2.PORTS).register(MANAGERS.PORTS).register(SMALL.PORTS);
+  R.register(MGRS2.PORTS).register(MANAGERS.PORTS).register(SMALL.PORTS).register(FILES.PORTS);
   // msvcr71 realloc (00a3ff4c, cdecl: block, size)
   R.register({ 0x00a3ff4c: (R2, _c, p, n) => R2.realloc(p, n) });
   return R;
@@ -105,6 +106,47 @@ const CASES = [
     return {
       addr: 0x0071a800, ecx: t, args: [0x00777777],
       check: () => assert.deepStrictEqual(seen.splice(0), [0x00777777]),
+    };
+  }],
+  // W1-X3 (section 43): J4 ports from game-rules-files.js
+  ['0088d410 rules set-up (index byte, rules)', R => {
+    const m = R.m, rules = m.alloc(0x24), ob = m.alloc(0x10);
+    R.register({ 0x009740c0: () => ob, 0x00434a50: (_R, o) => o });
+    return {
+      addr: 0x0088d410, ecx: null, args: [0x00000301, rules],
+      check: () => {
+        assert.strictEqual(m.u8(u32(rules + 1)), 1);
+        assert.strictEqual(m.u32(u32(rules + 0x1c)), ob);
+        assert.strictEqual(m.u8(u32(rules + 0x21)), 1);
+        assert.strictEqual(m.u8(u32(ob + 0xc)), 0);
+      },
+    };
+  }],
+  ['0089d180 rules set-up (rules +0x1c = the new object)', R => {
+    const m = R.m, rules = m.alloc(0x24), ob = m.alloc(0x10);
+    R.register({ 0x007fcef0: () => 0, 0x009740c0: () => ob, 0x00434a50: (_R, o) => o });
+    return {
+      addr: 0x0089d180, ecx: null, args: [2, rules],
+      check: (r) => {
+        assert.strictEqual(r, ob);
+        assert.strictEqual(m.u32(u32(rules + 0x1c)), ob);
+      },
+    };
+  }],
+  ['007db300 binary search (compare function and the key slot)', R => {
+    const m = R.m, keys = [10, 20, 30, 40, 50], d = m.alloc(4 * keys.length), a = m.alloc(0x10);
+    keys.forEach((k, i) => m.w32(u32(d + 4 * i), k));
+    m.w32(u32(a + 4), d); m.w16(u32(a + 8), keys.length);
+    const FN = 0x0071d170;
+    R.register({ [FN]: (_R, _c, p, q) => (m.u32(p) | 0) - (m.u32(q) | 0) });
+    const top = R.sp;
+    return {
+      addr: 0x007db300, ecx: a, args: [40, FN],
+      check: (r) => {
+        assert.strictEqual(r & 0xffff, 3);
+        // a caller that did not push keeps its words above the entry esp
+        if (m.u32(u32(top + 4)) !== 40) assert.strictEqual(m.u32(u32(top + 4)), 0xa5a5a5a5);
+      },
     };
   }],
 ];
