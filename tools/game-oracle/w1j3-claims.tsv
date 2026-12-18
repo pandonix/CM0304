@@ -36,7 +36,7 @@ address	name	leg	tier	reason
 007cf560	FUN_007cf560	J3	B	array resize
 007d0a30	FUN_007d0a30	J3	B	array append
 007d0b80	FUN_007d0b80	J3	A	date arithmetic: season years, period modulo tests, day index
-007d0dd0	COMP_MANAGER::load	J3	B	not ported yet: stream / container (mechanical)
+007d0dd0	COMP_MANAGER::load	J3	B	the part loads in order (mechanical)
 007d5c20	FUN_007d5c20	J3	A	fixture filing rules: tag range, competition check, count check
 007da030	FUN_007da030	J3	B	builds the day slots (allocation loop)
 007da1e0	FUN_007da1e0	J3	B	part load: header counts and the fixture lists
@@ -91,7 +91,7 @@ address	name	leg	tier	reason
 00976160	FUN_00976160	J3	A	date arithmetic: month of a day
 00977180	FUN_00977180	J3	B	text search for a set of units
 00977f10	FUN_00977f10	J3	B	text search
-00978b90	FUN_00978b90	J3	A	not ported yet: template engine (keyword dispatch, number formats)
+00978b90	FUN_00978b90	J3	A	template engine (keyword dispatch, number formats)
 00979560	FUN_00979560	J3	B	number key then template fill (forwarder)
 00979e30	FUN_00979e30	J3	A	interned-text hash look-up
 0097a3f0	FUN_0097a3f0	J3	A	text compare cut to the shorter length
@@ -105,8 +105,8 @@ address	name	leg	tier	reason
 00985780	FUN_00985780	J3	B	array clear
 00995a50	SI_DATE::vf3_00995a50	J3	B	record writer (stream fields)
 009ad430	FUN_009ad430	J3	A	colour packing (bit arithmetic) then a u16 write
-009df3a0	FUN_009df3a0	J3	A	not ported yet: grammar rules of one language
-009e19e0	FUN_009e19e0	J3	A	not ported yet: grammar pass by language
+009df3a0	FUN_009df3a0	J3	A	grammar rules of one language
+009e19e0	FUN_009e19e0	J3	A	grammar pass by language
 007b24f0	FUN_007b24f0	+J2	B	constructor (J2 row, not ported there; needed by the fixture part)
 007d7600	FUN_007d7600	+J2	B	constructor (J2 row, not ported there; needed by the fixture part)
 007bb800	ACTUAL_COMP::vf7_007bb800	+J2	A	competition state test (J2 row claimed, not ported; needed by the fixture part)

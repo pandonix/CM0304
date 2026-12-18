@@ -45,7 +45,7 @@ const BLOCKED = new Set(['c01', 'c02', 'c03', 'c06', 'c31']);
 const TRACES = ['c04', 'c10', 'mgr', 'c01', 'c02', 'c03', 'c06', 'c31'];
 // the leg-J3 functions the blocked steps run (not ported yet): a call that
 // reaches one is counted as foreign, not as a difference
-const J3_OPEN = ['007bba00', '007b4c80', '00978b90', '00979560', '0097a3f0', '0097aeb0', '009df3a0', '009e19e0', '007e5200', '007eda80'];
+const J3_OPEN = ['007bba00', '007b4c80', '00978b90', '00979560', '0097a3f0', '0097aeb0', '009df3a0', '009e19e0', '007e5200', '007eda80', '0089d410', '008b6ad0'];
 const tolerate = why => J3_OPEN.some(a => why === '0x' + a + ' not ported');
 
 // the thread block (fs:[0]: W1-J1's ports link their SEH frames there): the

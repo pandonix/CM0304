@@ -2626,7 +2626,7 @@
     at(R, u32(S - 4), FS_CLOSE, FS);
     failClose();
     return 1;
-  }, { keepDead: true, pending: true });
+  }, { keepDead: true });
 
   // -- ACTUAL_COMP::load (007bba00) and the league stage it reads (W1-J3c) -------------
   // 007e1450 (element constructor of 007eda80's array; no ledger row):
@@ -2812,7 +2812,7 @@
     const E = R.sp, buf = u32(E - 0x64);
     swprintfD(R, buf, 0x00c459cc, i16(n));
     return at(R, u32(E - 0x7c), 0x00978b90, t, v, 1, buf, x);
-  }, { pending: true });
+  });
   // 007b4c80 (ACTUAL_COMP; out name): a local RAW_STRING (0097ac30, vftable
   // 00ab53f8) set to the narrow text at 00c21430 (0097cef0); this's vf +8
   // (no stack argument: the 00eeefe4 pushed first is 00979560's third)
@@ -2831,7 +2831,7 @@
     m.w32(L, 0x00ab53f8);
     at(R, u32(S - 4), 0x009c58d0, L);
     at(R, u32(S - 4), 0x0097acb0, L);
-  }, { pending: true });
+  });
   // 007bba00 ACTUAL_COMP::load (folder): the comp's member name (a name
   // object at S+0x480 made empty, 00981770, then 007b4c80); 009824d0 with
   // the byte at 00d0d30c gives the competition list L. The member opened
@@ -2987,7 +2987,7 @@
     m.w8(0x00d247f4, 0x15);
     at(R, u32(S - 4), FS_DTOR, FS);
     return 1;
-  }, { pending: true, keepDead: true });
+  }, { keepDead: true });
 
   // -- text helpers of the grammar pass 009e19e0 (W1-J3c) --------------------------
   // 0097a3f0 (STRING; other STRING): wcscoll (import 00ab5140; the oracle's
@@ -3045,6 +3045,496 @@
     }
     at(R, u32(E - 0x20), 0x0097acb0, u32(E + 8));
   });
+
+  // -- the template engine 00978b90 and its grammar pass (W1-J3d) ---------------------
+  // A STRING is 0xc bytes: vftable +0, text node +4, scratch +8; a node
+  // has the u16 length at +4 and the units at +8.
+  const EMPTY = 0x00eedc3c;               // the shared empty STRING
+  const S_SET = 0x0097ab00, S_DTOR = 0x0097acb0, S_COPY = 0x0097ac50, S_NEW = 0x0097ac30;
+  const S_FROM_C = 0x0097cd70, S_SET_C = 0x0097cef0, S_EQ = 0x0097a7e0, S_SUB = 0x0097cb50;
+  const S_ADD = 0x0097bb70, S_ADD_UNIT = 0x0097bb50;
+  // the "C" locale stand-ins of the imports isupper (00ab50f0) and isdigit
+  // (00ab5148), as gamevm.py has them
+  const isupper = c => (u32(c) >= 0x41 && u32(c) <= 0x5a ? 1 : 0);
+  const isdigit = c => (u32(c) >= 0x30 && u32(c) <= 0x39 ? 4 : 0);
+  // the unit at index i of a node, 0 past its length (an unsigned i above
+  // the length; i == length reads the terminator); the loaded dword keeps
+  // the upper half of the units pointer, as the original's 16-bit load does
+  function unitAt(m, node, i) {
+    if (u32(i) > m.u16(u32(node + 4))) return 0;
+    const d = m.u32(u32(node + 8));
+    return u32((d & 0xffff0000) | m.u16(u32(d + 2 * i)));
+  }
+  // the byte-wise strcmp the compiler inlines (two bytes per round; 0 when
+  // equal)
+  function strcmp8(m, a, b) {
+    for (let k = 0; ; k++) {
+      const x = m.u8(u32(a + k)), y = m.u8(u32(b + k));
+      if (x !== y) return x < y ? -1 : 1;
+      if (!x) return 0;
+    }
+  }
+  // the vowels of the article rule's byte tables (009df854 / 009df894)
+  const vowel = c => [0x41, 0x45, 0x49, 0x4f, 0x55, 0x61, 0x65, 0x69, 0x6f, 0x75].includes(c & 0xffff);
+
+  // 009df3a0 (cdecl; word STRING, next word STRING, suffix STRING): the
+  // grammar rules of language 0 (00eecca8). With S = esp after the
+  // prologue (E - 0x48), a temporary at S+0x18. The word against four
+  // keywords (texts at 00c529e8, 00c529dc, 00c529d0, 00c529cc; 0097a7e0):
+  //  - the first two pick an article from the next word: its first unit a
+  //    vowel, or one of F, H, L (the second: F, H) or one of the units
+  //    0050b1d0 gives (M, N, R, S, X; L too for the second) followed by a
+  //    '.' or an upper-case unit (isupper import 00ab50f0, unit 1 or 0 for
+  //    an empty word) -> the texts at 00c529e4 / 00c529d8, else 00c529e0 /
+  //    00c529d4 (0097cef0 on the word);
+  //  - the other two ask 0097d1d0(next word, the text at 00c120fc, 1): 0
+  //    gives 00c120fc / 00c529c4, else the word is emptied;
+  //  - none: the word is emptied (0097ab00 with the empty STRING).
+  // Then the suffix against two keywords (00c529b8, temporary at S+0x30;
+  // 00c529c0 at S+0x24; flags at S+0x14, the match byte at S+0x13): a
+  // match gives it 00c47f54 when the next word ends in S or s, else
+  // 00c529bc; no match empties it.
+  def(0x009df3a0, 3, null, (R, _c, A, B, C) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x48);
+    A = u32(A); B = u32(B); C = u32(C);
+    const T = u32(S + 0x18);
+    const kw = (s, txt) => {
+      at(R, u32(S - 8), S_FROM_C, s, txt);
+      const r = at(R, u32(S - 8), S_EQ, A, s) & 0xff;
+      at(R, u32(S - 4), S_DTOR, s);
+      return r;
+    };
+    m.w32(u32(S + 0x14), 0);
+    const article = (second, an, a) => {
+      const node = m.u32(u32(B + 4));
+      const c = m.u16(m.u32(u32(node + 8)));
+      let yes = false;
+      if (c - 0x41 >>> 0 <= 0x34 && vowel(c)) yes = true;
+      else {
+        const first = m.u16(m.u32(u32(node + 8)));
+        let hit = first === 0x46 || first === 0x48 || (!second && first === 0x4c);
+        for (const u of second ? [0x4c, 0x4d, 0x4e, 0x52, 0x53, 0x58] : [0x4d, 0x4e, 0x52, 0x53, 0x58]) {
+          if (hit) break;
+          hit = (at(R, u32(S - 8), 0x0050b1d0, u32(B + 4), 0) & 0xffff) === u;
+        }
+        if (hit) {
+          if (m.u16(u32(node + 4)) >= 1 && m.u16(u32(m.u32(u32(node + 8)) + 2)) === 0x2e) yes = true;
+          else yes = isupper(m.u16(u32(node + 4)) >= 1 ? m.u16(u32(m.u32(u32(node + 8)) + 2)) : 0) !== 0;
+        }
+      }
+      at(R, u32(S - 8), S_SET_C, A, yes ? an : a);
+    };
+    const ask = txt => {
+      at(R, u32(S - 8), S_FROM_C, T, 0x00c120fc);
+      const r = at(R, u32(S - 0xc), 0x0097d1d0, B, T, 1) & 0xff;
+      at(R, u32(S - 4), S_DTOR, T);
+      if (r === 0) at(R, u32(S - 8), S_SET_C, A, txt);
+      else at(R, u32(S - 8), S_SET, A, EMPTY);
+    };
+    if (kw(T, 0x00c529e8)) article(false, 0x00c529e4, 0x00c529e0);
+    else if (kw(T, 0x00c529dc)) article(true, 0x00c529d8, 0x00c529d4);
+    else if (kw(T, 0x00c529d0)) ask(0x00c120fc);
+    else if (kw(T, 0x00c529cc)) ask(0x00c529c4);
+    else at(R, u32(S - 8), S_SET, A, EMPTY);
+    at(R, u32(S - 8), S_FROM_C, u32(S + 0x30), 0x00c529b8);
+    let fl = 1;
+    m.w32(u32(S + 0x14), fl);
+    let hit = at(R, u32(S - 8), S_EQ, C, u32(S + 0x30)) & 0xff;
+    if (!hit) {
+      at(R, u32(S - 8), S_FROM_C, u32(S + 0x24), 0x00c529c0);
+      fl = 3;
+      m.w32(u32(S + 0x14), fl);
+      hit = at(R, u32(S - 8), S_EQ, C, u32(S + 0x24)) & 0xff;
+    }
+    m.w8(u32(S + 0x13), hit ? 1 : 0);
+    if (fl & 2) { fl &= ~2; m.w32(u32(S + 0x14), fl); at(R, u32(S - 4), S_DTOR, u32(S + 0x24)); }
+    if (fl & 1) at(R, u32(S - 4), S_DTOR, u32(S + 0x30));
+    if (!m.u8(u32(S + 0x13))) { at(R, u32(S - 8), S_SET, C, EMPTY); return; }
+    const node = m.u32(u32(B + 4));
+    const c = unitAt(m, node, u32(m.u16(u32(node + 4)) - 1)) & 0xffff;
+    at(R, u32(S - 8), S_SET_C, C, c === 0x53 || c === 0x73 ? 0x00c47f54 : 0x00c529bc);
+  });
+
+  // 009e19e0 (thiscall on the template's text; out STRING, three STRINGs
+  // by value: word A, next word B, suffix C, then an i16 n): the grammar
+  // pass. With S = esp after the prologue (E - 0x58): A at S+0x60, B at
+  // S+0x6c, C at S+0x78, n at S+0x84; locals STRINGs at S+0x28, S+0x1c,
+  // S+0x34, a temporary at S+0x40, flags at S+0x14, two bytes at S+0x12 /
+  // S+0x13. The static STRING at 00f91930 is made on first use (guard
+  // 00f9193c bit 0; atexit). A equal (0097a3f0) to the text at 00c52d74:
+  // A cut to its units from 6 on, byte S+0x12 = 1; the same with 00c52d6c
+  // and S+0x13. Two look-ups in the pair table (0097aeb0 with the low half
+  // of n): A -> S+0x28, S+0x34; C -> S+0x34, S+0x1c (the second one's
+  // copy leaves its address in n's own slot). A equal to 00c52d64 or byte
+  // S+0x12 set: 0097c030(B, 0); else A equal to 00c52d5c or byte S+0x13
+  // set: 0097bf70(B, -1); either way, when the matching byte is 0, A is
+  // emptied. Then the language's rules (byte 00eecca8, 0..10: 009df3a0,
+  // 009df320 twice, none twice, 009df8d0, 009e05d0, 009df0b0, 009e0e50,
+  // 009e1570, 009e08f0). The static takes S+0x28 (the empty STRING when it
+  // equals the text at 00c52d54) or A when S+0x28 is empty, and gets B
+  // appended, then S+0x1c (the same test) or C. Language 4 also inserts
+  // marks (0097c380 for the texts at 00c52d4c, 00c52d44, 00c52d3c,
+  // 00c52d34; 0097bd00, 0097bc80). out is copied from the static.
+  // Returns out.
+  def(0x009e19e0, 11, 'u32', (R, t, out) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x58);
+    t = u32(t); out = u32(out);
+    const A = u32(S + 0x60), B = u32(S + 0x6c), C = u32(S + 0x78), TMP = u32(S + 0x40), ST = 0x00f91930;
+    m.w32(u32(S + 0x14), 0);
+    if (!(m.u8(0x00f9193c) & 1)) {
+      m.w32(0x00f9193c, m.u32(0x00f9193c) | 1);
+      at(R, u32(S - 4), S_NEW, ST);
+      // 00a40140 atexit (as game-util.js: the stand-ins keep nothing)
+      m.u32(0x00f94ea8);
+    }
+    at(R, u32(S - 4), S_NEW, u32(S + 0x28));
+    at(R, u32(S - 4), S_NEW, u32(S + 0x1c));
+    at(R, u32(S - 4), S_NEW, u32(S + 0x34));
+    m.w8(u32(S + 0x12), 0); m.w8(u32(S + 0x13), 0);
+    for (const [txt, flag] of [[0x00c52d74, 0x12], [0x00c52d6c, 0x13]]) {
+      at(R, u32(S - 8), S_FROM_C, TMP, txt);
+      const same = at(R, u32(S - 8), 0x0097a3f0, A, TMP) === 0;
+      at(R, u32(S - 4), S_DTOR, TMP);
+      if (!same) continue;
+      const len = m.u16(u32(m.u32(u32(S + 0x64)) + 4));
+      m.w8(u32(S + flag), 1);
+      const r = at(R, u32(S - 0x10), S_SUB, A, TMP, 6, len);
+      at(R, u32(S - 8), S_SET, A, r);
+      at(R, u32(S - 4), S_DTOR, TMP);
+    }
+    // the two look-ups, the STRING copied into the argument slots
+    const n = m.u32(u32(S + 0x84));
+    const i = n & 0xffff;
+    const lookUp = (src, o1, o2) => {
+      const V = u32(S - 0x14);
+      at(R, u32(S - 0x1c), S_COPY, V, src);
+      at(R, u32(S - 0x1c), 0x0097aeb0, t, i, m.u32(V), m.u32(u32(V + 4)), m.u32(u32(V + 8)), o1, o2);
+    };
+    m.w32(u32(S + 0x18), u32(S - 0x14));
+    lookUp(A, u32(S + 0x28), u32(S + 0x34));
+    m.w32(u32(S + 0x84), u32(S - 0x14));
+    lookUp(C, u32(S + 0x34), u32(S + 0x1c));
+    const test = (txt, fl, flag) => {
+      at(R, u32(S - 8), S_FROM_C, TMP, txt);
+      m.w32(u32(S + 0x14), fl);
+      const r = (at(R, u32(S - 8), S_EQ, A, TMP) & 0xff) !== 0 || m.u8(u32(S + flag)) !== 0;
+      m.w32(u32(S + 0x14), 0);
+      at(R, u32(S - 4), S_DTOR, TMP);
+      return r;
+    };
+    let al = -1;
+    if (test(0x00c52d64, 1, 0x12)) { at(R, u32(S - 8), 0x0097c030, B, 0); al = m.u8(u32(S + 0x12)); }
+    else if (test(0x00c52d5c, 2, 0x13)) { at(R, u32(S - 8), 0x0097bf70, B, 0xffffffff); al = m.u8(u32(S + 0x13)); }
+    if (al === 0) at(R, u32(S - 8), S_SET, A, EMPTY);
+    // the language's rules (the ones other than 009df3a0 take register
+    // arguments too: not ported, they stop here)
+    switch (m.u8(0x00eecca8)) {
+      case 0: at(R, u32(S - 0x10), 0x009df3a0, null, A, B, C); break;
+      case 1: case 8: at(R, u32(S - 4), 0x009df320, A); break;
+      case 4: at(R, u32(S - 0x10), 0x009df8d0, B, A, C, n); break;
+      case 5: at(R, u32(S - 8), 0x009e05d0, B, C); break;
+      case 6: at(R, u32(S - 8), 0x009df0b0, A, B); break;
+      case 7: at(R, u32(S - 0xc), 0x009e0e50, A, C, n); break;
+      case 9: at(R, u32(S - 8), 0x009e1570, A, C); break;
+      case 10: at(R, u32(S - 8), 0x009e08f0, A, B); break;
+      default: break;
+    }
+    // the static: S+0x28 (or A), B, S+0x1c (or C)
+    let fl = m.u32(u32(S + 0x14));
+    const pick = (s, bit) => {
+      at(R, u32(S - 8), S_FROM_C, TMP, 0x00c52d54);
+      fl |= bit;
+      m.w32(u32(S + 0x14), fl);
+      return (at(R, u32(S - 8), S_EQ, s, TMP) & 0xff) ? EMPTY : s;
+    };
+    const dropTmp = bit => { if (fl & bit) { fl &= ~bit; m.w32(u32(S + 0x14), fl); at(R, u32(S - 4), S_DTOR, TMP); } };
+    const first = m.u16(u32(m.u32(u32(S + 0x2c)) + 4)) ? pick(u32(S + 0x28), 4) : A;
+    at(R, u32(S - 8), S_SET, ST, first);
+    dropTmp(4);
+    at(R, u32(S - 8), S_ADD, ST, u32(B + 4));
+    const last = m.u16(u32(m.u32(u32(S + 0x20)) + 4)) ? pick(u32(S + 0x1c), 8) : C;
+    at(R, u32(S - 8), S_ADD, ST, u32(last + 4));
+    dropTmp(8);
+    if (m.u8(0x00eecca8) === 4) {
+      // found among the first two: three marks; the last two: an extra
+      // mark first and two; none: nothing
+      let r = -1, j = 0;
+      for (const txt of [0x00c52d4c, 0x00c52d44, 0x00c52d3c, 0x00c52d34]) {
+        at(R, u32(S - 8), S_FROM_C, TMP, txt);
+        r = at(R, u32(S - 0x10), 0x0097c380, ST, TMP, 0, 1) | 0;
+        at(R, u32(S - 4), S_DTOR, TMP);
+        if (r !== -1) break;
+        j++;
+      }
+      const k = j < 2 ? 3 : 2;
+      if (r !== -1) {
+        if (k === 2) at(R, u32(S - 0xc), 0x0097bd00, u32(ST + 4), u32(r), 0x61);
+        at(R, u32(S - 0xc), 0x0097bd00, u32(ST + 4), u32(r + 1), 0x75);
+        for (let j = 0; j < k; j++) at(R, u32(S - 8), 0x0097bc80, ST, u32(r + 2));
+      }
+    }
+    at(R, u32(S - 8), S_COPY, out, ST);
+    m.w32(u32(S + 0x14), m.u32(u32(S + 0x14)) | 0x10);
+    for (const s of [S + 0x34, S + 0x1c, S + 0x28, A, B, C]) at(R, u32(S - 4), S_DTOR, u32(s));
+    return out;
+  });
+
+  // 00978b90 (text; value, i8 kind, wide key, extra): the template engine.
+  // The text is scanned unit by unit; a field is '<' or '[' followed by
+  // '%', the key and a non-digit (isdigit import 00ab5148); it ends at a
+  // space or the matching '>' / ']' (00977f10), a space starting a
+  // narrow type name (up to " >" or " ]", 00977180, copied by 0097a610
+  // into S+0x80). The value is rendered by kind into S+0x14: 1, by the
+  // type name (texts at 00d44314, 00d44318, 00d44320, 00d44328, 00d44330:
+  // 00977a60, 00977b20 with 1 / 0, 00979720, a printf format built by
+  // 00978940 / 00978450 for 0097cf80) or, with no type name matching, the
+  // number (0097d840); 2, a double (with a type name: a format through
+  // 00978940 / 00978b60 / 00978450 for 0097cf80; else 0097cc80); 3, a
+  // STRING (0097ab00); 4, a C string (0097cef0); 5, an object whose vf +0
+  // renders it (its i8 result goes to the word S+0x3c); other kinds, the
+  // text at 00c45bbc (0097cbb0). A '{..}' right before the field names the
+  // word before it (S+0x68), one right after it the suffix (S+0x50,
+  // 00977ed0); the grammar pass 009e19e0 (word, the rendered value,
+  // suffix, the word S+0x3c) gives S+0x5c, appended to the output S+0x28,
+  // wrapped in marks (0097bb30 with 1 / 2, and 00985910's text) when the
+  // extra object's u16 +0xc (00985730) is not 0. A field whose key does
+  // not match appends the units from the field's start up to it
+  // (0097cb50); other units are appended one by one (0097bb50). The text
+  // takes the output. With S = esp after the prologue (E - 0x1128).
+  def(0x00978b90, 4, null, (R, t, v, kind, key, extra) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x1128);
+    t = u32(t); v = u32(v); key = u32(key); extra = u32(extra);
+    const OUT = u32(S + 0x28), VAL = u32(S + 0x14), WORD = u32(S + 0x68), SUF = u32(S + 0x50), PIECE = u32(S + 0x5c);
+    const RAW = 0x00ab53f8;
+    const len16 = () => m.u16(u32(m.u32(u32(t + 4)) + 4));
+    m.w32(u32(S + 0x10), t);
+    m.w32(u32(S + 0x3c), 0);
+    at(R, u32(S - 4), S_NEW, PIECE);
+    at(R, u32(S - 4), S_NEW, VAL);
+    m.w32(VAL, RAW);
+    at(R, u32(S - 4), S_NEW, u32(S + 0x44));
+    m.w32(u32(S + 0x44), RAW);
+    at(R, u32(S - 4), S_NEW, WORD);
+    at(R, u32(S - 4), S_NEW, SUF);
+    const len = len16();
+    m.w32(u32(S + 0x34), len);
+    // wcslen (import 00ab5214, msvcr71's own code in the oracle)
+    m.w32(u32(S - 4), key);
+    const klen = R.wcslen(key);
+    m.w32(u32(S + 0x38), klen);
+    at(R, u32(S - 4), S_NEW, OUT);
+    m.w32(OUT, RAW);
+    at(R, u32(S - 4), S_NEW, u32(S + 0xc0));
+    at(R, u32(S - 4), S_NEW, u32(S + 0xe4));
+    const sub = (tmp, from, to) => at(R, u32(S - 0x10), S_SUB, t, tmp, u32(from), u32(to));
+    for (let i = 0; (i | 0) < (m.u32(u32(S + 0x34)) | 0); i = u32(i + 1)) {
+      at(R, u32(S - 8), S_SET, WORD, EMPTY);
+      at(R, u32(S - 8), S_SET, SUF, EMPTY);
+      const i0 = i;
+      let node = m.u32(u32(t + 4));
+      let c = unitAt(m, node, i) & 0xffff;
+      // kind of step: 'field' (a field may start here), 'unit' (append the
+      // unit at i), 'miss' (append i0..i-1, then the unit at i)
+      let step = 'field';
+      if (c === 0x7b) {
+        if (i !== 0 && ((unitAt(m, node, u32(i - 1)) & 0xffff) === 0x3e || (unitAt(m, node, u32(i - 1)) & 0xffff) === 0x5d)) step = 'unit';
+        else {
+          let end = m.u16(u32(node + 4));
+          for (let k = i + 1; (k | 0) < (end | 0); k++) {
+            if (m.u16(u32(m.u32(u32(node + 8)) + 2 * k)) === 0x7d) { end = k; break; }
+          }
+          if ((end | 0) >= (m.u32(u32(S + 0x34)) | 0)) step = 'unit';
+          else {
+            const r = sub(u32(S + 0xd8), i + 1, end - 1);
+            at(R, u32(S - 8), S_SET, WORD, r);
+            at(R, u32(S - 4), S_DTOR, u32(S + 0xd8));
+            node = m.u32(u32(t + 4));
+            i = u32(end + 1);
+            c = unitAt(m, node, i) & 0xffff;
+          }
+        }
+      }
+      let close = 0, at0 = 0;
+      if (step === 'field') {
+        if (c !== 0x3c && c !== 0x5b) step = 'unit';
+        else if (u32(i + 1) > m.u16(u32(node + 4)) || m.u16(u32(m.u32(u32(node + 8)) + 2 * (i + 1))) !== 0x25) step = 'unit';
+        else {
+          const kl = m.u32(u32(S + 0x38)) | 0;
+          const d = m.u32(u32(node + 8));
+          for (let k = 0; k < kl; k++) {
+            if (m.u16(u32(key + 2 * k)) !== m.u16(u32(d + 2 * (i + 2 + k)))) { step = 'miss'; break; }
+          }
+          at0 = u32(kl + i + 2);
+          if (step === 'field' && isdigit(unitAt(m, node, at0) & 0xffff)) step = 'miss';
+        }
+      }
+      if (step === 'field') {
+        close = c === 0x3c ? 0x3e : 0x5d;
+        const ebx = u32((i0 & 0xffff0000) | close);
+        node = m.u32(u32(t + 4));
+        const c3 = unitAt(m, node, at0) & 0xffff;
+        let pos;
+        if (c3 === 0x20 || c3 === close) {
+          m.w8(u32(S + 0x80), 0);
+          pos = at0;
+        } else {
+          m.w8(u32(S + 0x20), 0x20); m.w8(u32(S + 0x21), close); m.w8(u32(S + 0x22), 0);
+          const e1 = u32(at0 + 1);
+          pos = u32(at(R, u32(S - 0xc), 0x00977180, node, e1, u32(S + 0x20)));
+          const n = u32(pos - e1);
+          at(R, u32(S - 0x10), 0x0097a610, t, e1, u32(S + 0x80), n);
+          m.w8(u32(S + 0x80 + n), 0);
+        }
+        i = u32(at(R, u32(S - 0xc), 0x00977f10, u32(t + 4), pos, ebx));
+        const T = u32(S + 0x80);
+        switch (u32(i8(kind & 0xff) - 1)) {
+          case 0:
+            if (strcmp8(m, T, 0x00d44314) === 0) at(R, u32(S - 0xc), 0x00977a60, null, VAL, v);
+            else if (strcmp8(m, T, 0x00d44318) === 0) at(R, u32(S - 0x10), 0x00977b20, null, VAL, v, 1);
+            else if (strcmp8(m, T, 0x00d44320) === 0) at(R, u32(S - 0x10), 0x00977b20, null, VAL, v, 0);
+            else if (strcmp8(m, T, 0x00d44328) === 0) at(R, u32(S - 0xc), 0x00979720, null, VAL, v);
+            else if (strcmp8(m, T, 0x00d44330) === 0) {
+              const F = u32(S + 0x40), B = u32(S + 0xfc);
+              at(R, u32(S - 8), 0x00978940, F, 0x00c45bcc);
+              at(R, u32(S - 8), 0x00978450, B, F);
+              const p = m.u32(u32(B + 0x808)) || u32(B + 4);
+              at(R, u32(S - 0x10), 0x0097cf80, null, VAL, u32(p + 1), v);
+              if (m.u32(u32(B + 0x808))) at(R, u32(S - 8), 0x009740b0, null, m.u32(u32(B + 0x808)));
+              at(R, u32(S - 4), 0x009786d0, F);
+            } else at(R, u32(S - 8), 0x0097d840, VAL, v);
+            break;
+          case 1: {
+            const lo = m.u32(v), hi = m.u32(u32(v + 4));
+            if (m.u8(T)) {
+              const F = u32(S + 0x24), B = u32(S + 0x90c);
+              at(R, u32(S - 8), 0x00978940, F, 0x00c45bc8);
+              at(R, u32(S - 8), 0x00978b60, F, T);
+              at(R, u32(S - 8), 0x00978b60, F, 0x00c45bc4);
+              at(R, u32(S - 8), 0x00978450, B, F);
+              const p = m.u32(u32(B + 0x808)) || u32(B + 4);
+              at(R, u32(S - 0x14), 0x0097cf80, null, VAL, u32(p + 1), lo, hi);
+              if (m.u32(u32(B + 0x808))) at(R, u32(S - 8), 0x009740b0, null, m.u32(u32(B + 0x808)));
+              at(R, u32(S - 4), 0x009786d0, F);
+            } else at(R, u32(S - 0xc), 0x0097cc80, VAL, lo, hi);
+            break;
+          }
+          case 2: at(R, u32(S - 8), S_SET, VAL, v); break;
+          case 3: at(R, u32(S - 8), S_SET_C, VAL, v); break;
+          case 4: {
+            const r = vat(R, u32(S - 0xc), v, 0, VAL, T);
+            m.w16(u32(S + 0x3c), i8(r & 0xff) & 0xffff);
+            break;
+          }
+          default: at(R, u32(S - 8), 0x0097cbb0, VAL, 0x00c45bbc);
+        }
+        // a suffix name right after the field
+        node = m.u32(u32(t + 4));
+        const e1 = u32(i + 1);
+        if (e1 <= m.u16(u32(node + 4)) && m.u16(u32(m.u32(u32(node + 8)) + 2 * e1)) === 0x7b) {
+          const b = u32(e1 + 1);
+          const end = u32(at(R, u32(S - 0xc), 0x00977ed0, u32(t + 4), b, 0x7d));
+          if ((end | 0) < (m.u32(u32(S + 0x34)) | 0)) {
+            const r = sub(u32(S + 0xb4), b, end - 1);
+            at(R, u32(S - 8), S_SET, SUF, r);
+            at(R, u32(S - 4), S_DTOR, u32(S + 0xb4));
+            i = end;
+          }
+        }
+        // the grammar pass: the word S+0x3c, then the suffix, the value and
+        // the word name copied into the argument slots
+        m.w32(u32(S - 4), m.u32(u32(S + 0x3c)));
+        for (const [V, src, slot] of [[S - 0x10, SUF, S + 0x7c], [S - 0x1c, VAL, S + 0x74], [S - 0x28, WORD, S + 0x78]]) {
+          m.w32(u32(slot), u32(V));
+          at(R, u32(V - 8), S_COPY, u32(V), src);
+        }
+        const w = k => m.u32(u32(S - 0x28 + 4 * k));
+        const r = at(R, u32(S - 0x30), 0x009e19e0, t, u32(S + 0xcc), w(0), w(1), w(2), w(3), w(4), w(5), w(6), w(7), w(8), w(9));
+        at(R, u32(S - 8), S_SET, PIECE, r);
+        at(R, u32(S - 4), S_DTOR, u32(S + 0xcc));
+        if (at(R, u32(S - 4), 0x00985730, extra) & 0xffff) {
+          at(R, u32(S - 0xc), 0x00985910, extra, u32(S + 0x44), 0x4e554c4c);
+          at(R, u32(S - 8), 0x0097bb30, OUT, 1);
+          at(R, u32(S - 8), S_ADD, OUT, u32(S + 0x48));
+          at(R, u32(S - 8), 0x0097bb30, OUT, 2);
+          at(R, u32(S - 8), S_ADD, OUT, u32(PIECE + 4));
+          at(R, u32(S - 8), 0x0097bb30, OUT, 1);
+        } else at(R, u32(S - 8), S_ADD, OUT, u32(PIECE + 4));
+        continue;
+      }
+      if (step === 'miss') {
+        const r = u32(sub(u32(S + 0xf0), i0, i - 1));
+        at(R, u32(S - 8), S_ADD, OUT, r ? u32(r + 4) : 0);
+        at(R, u32(S - 4), S_DTOR, u32(S + 0xf0));
+      }
+      // the unit at i (the loaded dword keeps the node pointer's upper half)
+      node = m.u32(u32(t + 4));
+      const x = u32(i) > m.u16(u32(node + 4)) ? 0 : u32((node & 0xffff0000) | m.u16(u32(m.u32(u32(node + 8)) + 2 * i)));
+      at(R, u32(S - 8), S_ADD_UNIT, OUT, x);
+    }
+    at(R, u32(S - 8), S_SET, t, OUT);
+    at(R, u32(S - 4), S_DTOR, u32(S + 0xe4));
+    at(R, u32(S - 4), S_DTOR, u32(S + 0xc0));
+    m.w32(OUT, RAW);
+    at(R, u32(S - 4), S_DTOR, OUT);
+    at(R, u32(S - 4), S_DTOR, SUF);
+    at(R, u32(S - 4), S_DTOR, WORD);
+    m.w32(u32(S + 0x44), RAW);
+    at(R, u32(S - 4), S_DTOR, u32(S + 0x44));
+    m.w32(VAL, RAW);
+    at(R, u32(S - 4), S_DTOR, VAL);
+    at(R, u32(S - 4), S_DTOR, PIECE);
+  });
+
+  // -- COMP_MANAGER::load (007d0dd0), the whole J3 step (W1-J3d) -----------------------
+  // 007d0dd0 (folder): with S = esp after the prologue (E - 0x49c), a
+  // FILE_STREAM at S+0x54, a reader at S+0xc (vftable 00c25a28, +4 this +
+  // 0x604) and the member name at S+0x18. The member (text at 00c25bf0,
+  // version 1) opened as the part loads open theirs (the FILE_TYPE's
+  // address kept at S+0x14; the name's vftable set back to FILE_TYPE's
+  // after). Cannot: an error line (00c25e58), the reader's vftable set
+  // back, the stream closed again, false. Else the header (vf +0x10 of the
+  // object at +0x5f8), a u16 at +0x600 (009741e0) and the reader (vf +8)
+  // read from it, the stream closed; 007d0b80 with the u16 at 00d54f9e;
+  // then the part loads in order, each with the folder: RESERVES (+0x5e4),
+  // FRIENDLY (+0x5f0), the fixtures (this), match stats (+0x5d4), player
+  // stats (+0x5d8), COMP_HOSTS (+0x5dc), STADIUM (+0x5e0), SQUAD (+0x5e8),
+  // NATIONAL_TEAMS (+0x5ec); the first that fails: false. Last DISCIPLINE
+  // (+0x5f4) gives the result. The reader's vftable set back and the
+  // stream destroyed on the way out.
+  def(0x007d0dd0, 1, 'u8', (R, t, folder) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x49c);
+    t = u32(t); folder = u32(folder);
+    const FS = u32(S + 0x54), NAME = u32(S + 0x18), H = u32(S + 0xc);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    m.w32(H, 0x00c25a28);
+    m.w32(u32(S + 0x10), u32(t + 0x604));
+    m.w32(u32(S + 0x14), u32(S - 0x1c));
+    const ok = openMember(R, S, FS, NAME, folder, 0x00c25bf0, TYPE_DAT, 1);
+    m.w32(NAME, VT_FILE_TYPE0);
+    if (!ok) {
+      at(R, u32(S - 0x10), LOG_ERROR, 0, 1, 0x00c25e58, 0);
+      m.w32(H, VT_FILE_TYPE0);
+      closeAgain(R, u32(S - 4), FS);
+      return 0;
+    }
+    vat(R, u32(S - 8), u32(t + 0x5f8), 0x10, FS);
+    at(R, u32(S - 8), RD_U16B, FS, u32(t + 0x600));
+    vat(R, u32(S - 8), H, 8, FS);
+    at(R, u32(S - 4), FS_CLOSE, FS);
+    at(R, u32(S - 8), 0x007d0b80, t, m.u16(0x00d54f9e));
+    const PARTS = [[0x00820430, 0x5e4], [0x007f6490, 0x5f0], [0x007da1e0, -1], [0x007dfa40, 0x5d4], [0x007cd5a0, 0x5d8],
+      [0x007f03a0, 0x5dc], [0x008b3f60, 0x5e0], [0x007db990, 0x5e8], [0x0080cd50, 0x5ec]];
+    for (const [f, o] of PARTS) {
+      if (at(R, u32(S - 8), f, o < 0 ? t : m.u32(u32(t + o)), folder) & 0xff) continue;
+      m.w32(H, VT_FILE_TYPE0);
+      at(R, u32(S - 4), FS_DTOR, FS);
+      return 0;
+    }
+    const r = at(R, u32(S - 8), 0x007f9970, m.u32(u32(t + 0x5f4)), folder) & 0xff;
+    m.w32(H, VT_FILE_TYPE0);
+    at(R, u32(S - 4), FS_DTOR, FS);
+    return r ? 1 : 0;
+  }, { keepDead: true });
 
   // 007bb800 (+J2: ACTUAL_COMP vf7, flag): flag 0 -> 1; else whether the
   // i16 at +0x94 is not -3 (al)
