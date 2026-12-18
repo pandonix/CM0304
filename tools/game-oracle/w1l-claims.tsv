@@ -49,7 +49,7 @@ address	name	leg	tier	reason
 00531a40	FUN_00531a40	L	B	constructor
 00532120	FUN_00532120	L	B	constructor
 00532170	FUN_00532170	L	B	constructor
-00579740	FUN_00579740	L	A	not looked at yet
+00579740	FUN_00579740	L	B	W1-L4: destructor (vftables set back)
 005b78e0	FUN_005b78e0	L	A	W1-L2: bit search (computation)
 005d3940	FUN_005d3940	L	B	W1-L2: reader / constructor / container (award step)
 005d3af0	FUN_005d3af0	L	B	W1-L2: reader / constructor / container (award step)
@@ -70,28 +70,28 @@ address	name	leg	tier	reason
 006a6350	FUN_006a6350	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 006a7c50	FUN_006a7c50	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 006a88d0	FUN_006a88d0	L	A	W1-L3: manager load, five version gates (tactics step)
-006a9110	FUN_006a9110	L	A	not looked at yet
-006a9260	FUN_006a9260	L	A	not looked at yet
-006a9730	FUN_006a9730	L	A	not looked at yet
-006a9980	TEAM_CONTAINER_HISTORY::vf1_006a9980	L	A	not looked at yet
-006a9c90	TC_LEAGUE_HISTORY::vf1_006a9c90	L	A	not looked at yet
-006a9e70	FUN_006a9e70	L	A	not looked at yet
-006aa4d0	FUN_006aa4d0	L	A	not looked at yet
-006aa9b0	FUN_006aa9b0	L	A	not looked at yet
-006abd40	FUN_006abd40	L	A	not looked at yet
-006abf30	TC_CUP_HISTORY::vf1_006abf30	L	A	not looked at yet
-006ac420	FUN_006ac420	L	A	not looked at yet
-006ac470	FUN_006ac470	L	A	not looked at yet
-006ac4e0	FUN_006ac4e0	L	A	not looked at yet
-006b02a0	FUN_006b02a0	L	A	not looked at yet
-006b0640	FUN_006b0640	L	A	not looked at yet
-006b07f0	FUN_006b07f0	L	A	not looked at yet
-006b0cc0	FUN_006b0cc0	L	A	not looked at yet
-006b1410	FUN_006b1410	L	A	not looked at yet
-006b1c10	FUN_006b1c10	L	A	not looked at yet
-006b2910	FUN_006b2910	L	A	not looked at yet
-006b33a0	FUN_006b33a0	L	A	not looked at yet
-006b4980	TEAM_CONTAINER_RECORD_MANAGER::load	L	A	not looked at yet
+006a9110	FUN_006a9110	L	B	W1-L4: field reset (straight stores; the float is a constant bit pattern, no x87)
+006a9260	FUN_006a9260	L	B	W1-L4: reference reader
+006a9730	FUN_006a9730	L	B	W1-L4: reader (straight sequence)
+006a9980	TEAM_CONTAINER_HISTORY::vf1_006a9980	L	B	W1-L4: writer (size record)
+006a9c90	TC_LEAGUE_HISTORY::vf1_006a9c90	L	B	W1-L4: writer (size record)
+006a9e70	FUN_006a9e70	L	B	W1-L4: constructor (straight stores)
+006aa4d0	FUN_006aa4d0	L	A	W1-L4: record size worked out once (writes a member, measures, removes it)
+006aa9b0	FUN_006aa9b0	L	B	W1-L4: constructor (straight stores, two sub-constructors)
+006abd40	FUN_006abd40	L	A	W1-L4: record size worked out once (writes a member, measures, removes it)
+006abf30	TC_CUP_HISTORY::vf1_006abf30	L	B	W1-L4: writer (size record)
+006ac420	FUN_006ac420	L	B	W1-L4: reference writer (table look-up, tail jump)
+006ac470	FUN_006ac470	L	B	W1-L4: reference writer (table look-up)
+006ac4e0	FUN_006ac4e0	L	B	W1-L4: reference reader
+006b02a0	FUN_006b02a0	L	A	W1-L4: record size worked out once (writes a member, measures, removes it)
+006b0640	FUN_006b0640	L	B	W1-L3/L4: file object constructor (00656a20 template)
+006b07f0	FUN_006b07f0	L	B	W1-L3/L4: file object constructor (00656a20 template)
+006b0cc0	FUN_006b0cc0	L	B	W1-L3/L4: file object constructor (00656a20 template)
+006b1410	FUN_006b1410	L	B	W1-L4: writer (mirror of 006b1c10)
+006b1c10	FUN_006b1c10	L	B	W1-L4: reader (kind byte selects parts; table-driven)
+006b2910	FUN_006b2910	L	A	W1-L4: record size worked out once (writes a member, measures, removes it)
+006b33a0	FUN_006b33a0	L	B	W1-L3/L4: file object constructor (00656a20 template)
+006b4980	TEAM_CONTAINER_RECORD_MANAGER::load	L	A	W1-L4: manager load (two table loops, version gate, failure paths)
 006c2950	FUN_006c2950	L	B	record reader
 006c30a0	FUN_006c30a0	L	B	record reader
 006d0960	T_BASE_DEL_STEP_ARRAY_PAVWORK_PERMIT_J_0BO::vf1_006d0960	L	B	pointer array append
@@ -113,7 +113,7 @@ address	name	leg	tier	reason
 0073e660	FUN_0073e660	L	B	W1-L2: reader / constructor / container (award step)
 0074d2e0	FUN_0074d2e0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 0075f010	FUN_0075f010	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
-007e1c90	FUN_007e1c90	L	A	not looked at yet
+007e1c90	FUN_007e1c90	L	B	W1-L4: writer (answers not looked at)
 008bc2d0	PLAYER_TACTICS::read	L	B	W1-L2: reader (tactics leaf)
 008bc720	FUN_008bc720	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 008bc7e0	FUN_008bc7e0	L	B	W1-L2: container reset (tactics leaf)

@@ -33,19 +33,25 @@ const STEPS_ONLY = process.env.W1L_STEP ? new Set(process.env.W1L_STEP.split(','
 const TEB = 0x0efe0000;
 const addTeb = R => R.m.addSegment(TEB, new Uint8Array(0x1000));
 
-// the steps ported so far: trace name -> the manager load (whole step)
+// the steps ported so far: step -> the manager load (whole step), its
+// label, partial (only the ported callees compared), the trace's name when
+// it is not the step's
 const STEPS = {
   prm: [0x006578a0, 'PERSON_RECORD_MANAGER::load'],
   transfer: [0x006d5600, '006d5600 (transfers)'],
   award: [0x005d5550, 'AWARD_MANAGER::load'],
-  tactics: [0x006a88d0, '006a88d0 (tactics)'],
+  // re-recorded by W1-L4 (tools/game-oracle/w1l_trace.py --step 273 --name
+  // tactics-l4) with relay 3's four ports without an export entry traced too
+  tactics: [0x006a88d0, '006a88d0 (tactics)', false, 'tactics-l4'],
+  tcr: [0x006b4980, 'TEAM_CONTAINER_RECORD_MANAGER::load'],
 };
 
 // Ports the trace cannot compare call by call: 006a6350 ends in a jump to
 // a function that is not traced (004a30b0), so the trace closes its call
 // at a later return (eax and the state of the caller's next call); it is
-// compared inside its callers and the whole step.
-const NOT_PER_CALL = new Set([0x006a6350]);
+// compared inside its callers and the whole step. 006ac420 (W1-L4) ends in
+// a jump to 00738360, likewise not traced.
+const NOT_PER_CALL = new Set([0x006a6350, 0x006ac420]);
 
 // call depths of the traced functions (a pass per depth keeps one call's
 // runtime at a time: see game-dbj2.test.js)
@@ -91,13 +97,29 @@ const PLANTS = {
   // tactics, second: the last TEAM_LAST_TACTICS read (the step's 2792nd)
   // leaves the flag it sets in .data (00d1cf80, 1 after the step) at 0
   tactics_flag: nth(0x006a5e10, 2791, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w32(0x00d1cf80, 0); return r; }),
+  // team container records: the 100th team container read (006b1c10)
+  // leaves its u32 +0x18 (read from the save; nonzero there on save 222,
+  // checked) one bit off
+  tcr: nth(0x006b1c10, 99, (g, R2, hit, t, s) => {
+    const r = g(R2, t, s);
+    if (hit) { PLANTED.tcr = R2.m.u32(t + 0x18); R2.m.w32(t + 0x18, R2.m.u32(t + 0x18) ^ 1); }
+    return r;
+  }),
+  // team container records, second: the team container record size
+  // (006b2910, worked out in this step) one more, so the second file
+  // object's record size (+0x94) differs
+  tcr_size: wrap(0x006b2910, (g, R2) => (g(R2) + 1) >>> 0),
 };
+// the original values the plants changed (a plant in a field that is 0 on
+// the save would show less)
+const PLANTED = {};
+const PLANT_NONZERO = { tcr: true };
 // further plants of a step: name -> the step they go in
-const PLANT_STEP = { award_size: 'award', tactics_flag: 'tactics' };
+const PLANT_STEP = { award_size: 'award', tactics_flag: 'tactics', tcr_size: 'tcr' };
 
-for (const [name, [top, label, partial]] of Object.entries(STEPS)) {
+for (const [name, [top, label, partial, traceName]] of Object.entries(STEPS)) {
   if (STEPS_ONLY && !STEPS_ONLY.has(name)) continue;
-  const FILE = path.join(W1L, name + '.trace');
+  const FILE = path.join(W1L, (traceName || name) + '.trace');
   const HAVE = fs.existsSync(FILE);
   if (PART !== 'plant') {
     test(`L ports equal the original at every recorded call of step ${name} (${label}: ${partial ? 'the ported callees only' : 'the whole step'})`, { skip: !HAVE && 'no ' + FILE }, () => {
@@ -128,6 +150,7 @@ for (const [name, [top, label, partial]] of Object.entries(STEPS)) {
       assert.ok(res[top] && res[top].calls === 1 && res[top].ok === 0, JSON.stringify(res[top]));
       // a difference, not a port missing
       assert.ok(!/not ported|nported/.test(JSON.stringify(res[top].bad)), JSON.stringify(res[top].bad));
+      if (PLANT_NONZERO[pk]) assert.ok(PLANTED[pk], `${pk}: the planted field is 0 on the save`);
     });
   }
 }
