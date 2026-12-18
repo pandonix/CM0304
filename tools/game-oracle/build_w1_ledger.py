@@ -205,7 +205,8 @@ def main():
             if st not in RANK:
                 notes[f'{os.path.basename(p)}: unknown status {st!r}'] += 1
                 continue
-            if RANK[st] > RANK[led[ad]['status']] or st in DONE:
+            # a leg's step-verified never replaces fn-verified (the stronger record)
+            if RANK[st] > RANK[led[ad]['status']] or (st in DONE and led[ad]['status'] != 'fn-verified'):
                 led[ad]['status'] = st
 
     # G5: b-verified (tier B, step-verified, read check, sampled mutants, hook)
