@@ -4,7 +4,7 @@ address	name	leg	tier	reason
 0042a400	T_ARRAY_DD::vf1_0042a400	J3	B	byte array append
 0046de10	FUN_0046de10	J3	B	constructor
 0047bd50	FUN_0047bd50	J3	A	not ported yet: not read closely (unsure: A)
-00481400	FUN_00481400	J3	A	not ported yet: not read closely (unsure: A)
+00481400	FUN_00481400	J3	B	text cut (copy, node release)
 00548860	FUN_00548860	J3	B	reference by index (stream read, range check)
 005ca220	FUN_005ca220	J3	B	record writer (stream fields)
 0066e100	FUN_0066e100	J3	B	destructor
@@ -19,8 +19,8 @@ address	name	leg	tier	reason
 007b3160	RESULT::vf1_007b3160	J3	B	record writer (stream fields)
 007b4600	FIXTURE::vf2_007b4600	J3	B	record reader (stream fields)
 007b4790	RESULT::vf2_007b4790	J3	B	record reader (stream fields)
-007b4c80	FUN_007b4c80	J3	A	not ported yet: not read closely (unsure: A)
-007bba00	ACTUAL_COMP::load	J3	B	not ported yet: stream / container (mechanical)
+007b4c80	FUN_007b4c80	J3	B	name from a template (forwarder)
+007bba00	ACTUAL_COMP::load	J3	B	stream / container (mechanical)
 007c3f20	FUN_007c3f20	J3	B	array append
 007c7d00	PLAYER_STATS::vf2_007c7d00	J3	B	record reader (u16 fields, version gate)
 007c8830	FUN_007c8830	J3	B	clear (delete sub-records)
@@ -49,12 +49,12 @@ address	name	leg	tier	reason
 007e1d20	FUN_007e1d20	J3	B	record reader (stream fields)
 007e2800	T_STREAM_ARRAY_DD::vf2_007e2800	J3	B	stream bytes into an array
 007e44d0	FUN_007e44d0	J3	B	record reader (version gates)
-007e5200	LEAGUE_SETTINGS::vf10_007e5200	J3	A	not ported yet: not read closely (unsure: A)
+007e5200	LEAGUE_SETTINGS::vf10_007e5200	J3	B	record reader (stream fields, version gates)
 007e6420	T_STREAM_DEL_ARRAY_VLEAGUE_DATE_D::vf2_007e6420	J3	B	stream records into an array
 007e64f0	FUN_007e64f0	J3	B	constructor
 007e80d0	FUN_007e80d0	J3	B	record reader
 007ed870	FUN_007ed870	J3	B	constructor
-007eda80	LEAGUE_STAGE::vf22_007eda80	J3	A	not ported yet: not read closely (unsure: A)
+007eda80	LEAGUE_STAGE::vf22_007eda80	J3	B	record reader (stream fields, arrays)
 007edf10	HOST_COMP_INFO_YEAR::vf2_007edf10	J3	B	record reader (stream fields)
 007edff0	POSSIBLE_HOST::vf2_007edff0	J3	B	record reader (stream fields)
 007ee170	HOST_COMP_INFO::vf2_007ee170	J3	B	record reader (stream fields, year list)
@@ -73,13 +73,13 @@ address	name	leg	tier	reason
 007f9970	DISCIPLINE::load	J3	B	part load: stream records into arrays
 0080cd50	NATIONAL_TEAMS::load	J3	B	part load: stream records into arrays
 0081f420	FUN_0081f420	J3	A	code mapping
-00820430	RESERVES::load	J3	B	not ported yet: stream / container (mechanical)
+00820430	RESERVES::load	J3	B	part load: stream records into arrays, constructors
 008b32e0	STADIUM_CHOICE::vf2_008b32e0	J3	B	record reader (references)
 008b3f60	STADIUM_MANAGER::load	J3	B	part load: stream records into arrays
 008b8c60	FUN_008b8c60	J3	B	opens and closes a member
-008b9bb0	FUN_008b9bb0	J3	A	not ported yet: not read closely (unsure: A)
-008b9cb0	FUN_008b9cb0	J3	A	not ported yet: not read closely (unsure: A)
-008ba260	FUN_008ba260	J3	A	not ported yet: not read closely (unsure: A)
+008b9bb0	FUN_008b9bb0	J3	B	constructor (reserve child)
+008b9cb0	FUN_008b9cb0	J3	A	date arithmetic: two dates from day / month bytes, months of them
+008ba260	FUN_008ba260	J3	B	constructor (reserve competition)
 008bbb10	CHILD_COMP::vf76_008bbb10	J3	B	record reader
 008c20e0	MATCH_STATS::vf1_008c20e0	J3	B	record writer (stream fields)
 008c2750	FUN_008c2750	J3	B	destructor
@@ -91,22 +91,22 @@ address	name	leg	tier	reason
 00976160	FUN_00976160	J3	A	date arithmetic: month of a day
 00977180	FUN_00977180	J3	B	text search for a set of units
 00977f10	FUN_00977f10	J3	B	text search
-00978b90	FUN_00978b90	J3	A	not ported yet: not read closely (unsure: A)
-00979560	FUN_00979560	J3	A	not ported yet: not read closely (unsure: A)
+00978b90	FUN_00978b90	J3	A	not ported yet: template engine (keyword dispatch, number formats)
+00979560	FUN_00979560	J3	B	number key then template fill (forwarder)
 00979e30	FUN_00979e30	J3	A	interned-text hash look-up
-0097a3f0	FUN_0097a3f0	J3	A	not ported yet: not read closely (unsure: A)
-0097aeb0	FUN_0097aeb0	J3	A	not ported yet: not read closely (unsure: A)
-0097b650	FUN_0097b650	J3	A	not ported yet: not read closely (unsure: A)
-0097bd50	FUN_0097bd50	J3	A	not ported yet: not read closely (unsure: A)
+0097a3f0	FUN_0097a3f0	J3	A	text compare cut to the shorter length
+0097aeb0	FUN_0097aeb0	J3	A	table look-up of text pairs
+0097b650	FUN_0097b650	J3	A	interned text with variants (modulo pick, formatting)
+0097bd50	FUN_0097bd50	J3	B	node for a narrow text (forwarder)
 0097cf80	FUN_0097cf80	J3	B	text from a formatted number
 0097d840	FUN_0097d840	J3	A	number to text: ready-text tables or formatting
-0097d920	FUN_0097d920	J3	A	not ported yet: not read closely (unsure: A)
+0097d920	FUN_0097d920	J3	A	text set from narrow text, markup cut (index arithmetic)
 00985730	ACTUAL_NON_PLAYER::vf2_00985730	J3	B	accessor
 00985780	FUN_00985780	J3	B	array clear
 00995a50	SI_DATE::vf3_00995a50	J3	B	record writer (stream fields)
 009ad430	FUN_009ad430	J3	A	colour packing (bit arithmetic) then a u16 write
-009df3a0	FUN_009df3a0	J3	A	not ported yet: not read closely (unsure: A)
-009e19e0	FUN_009e19e0	J3	A	not ported yet: not read closely (unsure: A)
+009df3a0	FUN_009df3a0	J3	A	not ported yet: grammar rules of one language
+009e19e0	FUN_009e19e0	J3	A	not ported yet: grammar pass by language
 007b24f0	FUN_007b24f0	+J2	B	constructor (J2 row, not ported there; needed by the fixture part)
 007d7600	FUN_007d7600	+J2	B	constructor (J2 row, not ported there; needed by the fixture part)
 007bb800	ACTUAL_COMP::vf7_007bb800	+J2	A	competition state test (J2 row claimed, not ported; needed by the fixture part)

@@ -8,7 +8,7 @@ address	name	bytes	tier	js	status	note
 0042a400	T_ARRAY_DD::vf1_0042a400	57	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 0046de10	FUN_0046de10	81	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 0047bd50	FUN_0047bd50	85	A		todo	ported in src/game/game-text.js (W1-C); not this leg's port; its part load 00820430 is not ported yet
-00481400	FUN_00481400	317	A		todo	not ported yet (later J3 relay)
+00481400	FUN_00481400	317	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 00548860	FUN_00548860	105	B	yes	step-verified	W1-J3: sub-steps 007da1e0,STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 005ca220	FUN_005ca220	66	B	yes	step-verified	W1-J3b: sub-steps 007dfa40 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 0066e100	FUN_0066e100	7	B	yes	step-verified	W1-J3: sub-steps 007d0b80 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
@@ -23,8 +23,8 @@ address	name	bytes	tier	js	status	note
 007b3160	RESULT::vf1_007b3160	55	B	yes	step-verified	W1-J3b: sub-steps 007dfa40 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007b4600	FIXTURE::vf2_007b4600	391	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007b4790	RESULT::vf2_007b4790	166	B	yes	step-verified	W1-J3: sub-steps 007da1e0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
-007b4c80	FUN_007b4c80	164	A		todo	not ported yet (later J3 relay)
-007bba00	ACTUAL_COMP::load	2242	B		todo	not ported yet (later J3 relay)
+007b4c80	FUN_007b4c80	164	B	yes	todo	W1-J3c: ported, pending (spec left out): reaches 00978b90 / 009e19e0 / 009df3a0, not ported yet; not compared
+007bba00	ACTUAL_COMP::load	2242	B	yes	todo	W1-J3c: ported, pending (spec left out): reaches 00978b90 / 009e19e0 / 009df3a0, not ported yet; not compared
 007c3f20	FUN_007c3f20	75	B	yes	step-verified	W1-J3: sub-steps 007ced10,COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007c7d00	PLAYER_STATS::vf2_007c7d00	1	B	yes	step-verified	W1-J3b: sub-steps 007cd5a0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007c8830	FUN_007c8830	54	B	yes	step-verified	W1-J3b: sub-steps 007cd5a0 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
@@ -53,12 +53,12 @@ address	name	bytes	tier	js	status	note
 007e1d20	FUN_007e1d20	115	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 007e2800	T_STREAM_ARRAY_DD::vf2_007e2800	89	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 007e44d0	FUN_007e44d0	304	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
-007e5200	LEAGUE_SETTINGS::vf10_007e5200	1092	A		todo	not ported yet (later J3 relay)
+007e5200	LEAGUE_SETTINGS::vf10_007e5200	1092	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 007e6420	T_STREAM_DEL_ARRAY_VLEAGUE_DATE_D::vf2_007e6420	202	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 007e64f0	FUN_007e64f0	31	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 007e80d0	FUN_007e80d0	127	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 007ed870	FUN_007ed870	203	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
-007eda80	LEAGUE_STAGE::vf22_007eda80	652	A		todo	not ported yet (later J3 relay)
+007eda80	LEAGUE_STAGE::vf22_007eda80	652	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 007edf10	HOST_COMP_INFO_YEAR::vf2_007edf10	36	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007edff0	POSSIBLE_HOST::vf2_007edff0	60	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 007ee170	HOST_COMP_INFO::vf2_007ee170	189	B	yes	step-verified	W1-J3: sub-steps COMP_HOSTS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
@@ -77,13 +77,13 @@ address	name	bytes	tier	js	status	note
 007f9970	DISCIPLINE::load	616	B	yes	step-verified	W1-J3: sub-steps DISCIPLINE 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 0080cd50	NATIONAL_TEAMS::load	1049	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 0081f420	FUN_0081f420	45	A	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
-00820430	RESERVES::load	1391	B		todo	not ported yet (later J3 relay)
+00820430	RESERVES::load	1391	B	yes	todo	W1-J3c: ported, pending (spec left out): reaches 00978b90 / 009e19e0 / 009df3a0, not ported yet; not compared
 008b32e0	STADIUM_CHOICE::vf2_008b32e0	76	B	yes	step-verified	W1-J3: sub-steps STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 008b3f60	STADIUM_MANAGER::load	626	B	yes	step-verified	W1-J3: sub-steps STADIUM_MANAGER 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 008b8c60	FUN_008b8c60	281	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
-008b9bb0	FUN_008b9bb0	205	A		todo	not ported yet (later J3 relay)
-008b9cb0	FUN_008b9cb0	271	A		todo	not ported yet (later J3 relay)
-008ba260	FUN_008ba260	235	A		todo	not ported yet (later J3 relay)
+008b9bb0	FUN_008b9bb0	205	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
+008b9cb0	FUN_008b9cb0	271	A	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
+008ba260	FUN_008ba260	235	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 008bbb10	CHILD_COMP::vf76_008bbb10	93	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 008c20e0	MATCH_STATS::vf1_008c20e0	549	B	yes	step-verified	W1-J3b: sub-steps 007dfa40 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 008c2750	FUN_008c2750	86	B	yes	step-verified	W1-J3b: sub-steps 007dfa40 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
@@ -96,15 +96,15 @@ address	name	bytes	tier	js	status	note
 00977180	FUN_00977180	373	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 00977f10	FUN_00977f10	51	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 00978b90	FUN_00978b90	2400	A		todo	not ported yet (later J3 relay)
-00979560	FUN_00979560	65	A		todo	not ported yet (later J3 relay)
+00979560	FUN_00979560	65	B	yes	todo	W1-J3c: ported, pending (spec left out): reaches 00978b90 / 009e19e0 / 009df3a0, not ported yet; not compared
 00979e30	FUN_00979e30	120	A	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
-0097a3f0	FUN_0097a3f0	123	A		todo	not ported yet (later J3 relay)
-0097aeb0	FUN_0097aeb0	339	A		todo	not ported yet (later J3 relay)
-0097b650	FUN_0097b650	412	A		todo	not ported yet (later J3 relay)
-0097bd50	FUN_0097bd50	92	A		todo	not ported yet (later J3 relay)
+0097a3f0	FUN_0097a3f0	123	A	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
+0097aeb0	FUN_0097aeb0	339	A	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
+0097b650	FUN_0097b650	412	A	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
+0097bd50	FUN_0097bd50	92	B	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 0097cf80	FUN_0097cf80	61	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 0097d840	FUN_0097d840	88	A	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
-0097d920	FUN_0097d920	380	A		todo	not ported yet (later J3 relay)
+0097d920	FUN_0097d920	380	A	yes	todo	W1-J3c: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not complete (00978b90 chain), so not step-verified
 00985730	ACTUAL_NON_PLAYER::vf2_00985730	5	B	yes	todo	W1-J3b: ported; equal at every sampled call of the step trace with read check (game-dbj3.test.js); its part load 00820430 RESERVES is not ported yet, so not step-verified
 00985780	FUN_00985780	34	B	yes	step-verified	W1-J3: sub-steps NATIONAL_TEAMS 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
 00995a50	SI_DATE::vf3_00995a50	34	B	yes	step-verified	W1-J3b: sub-steps 007dfa40 0 differences on save 222 + sampled per-call traces with read check (game-dbj3.test.js); per-function verification is background debt
