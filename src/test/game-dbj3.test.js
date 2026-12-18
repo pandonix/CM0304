@@ -44,6 +44,9 @@ const PARTS = {
   0x007d0b80: '007d0b80 (day lists)',
   0x007da1e0: '007da1e0 (fixtures)',
   0x007ced10: '007ced10 (major fixture dates, the vf +0x10 at 007d0eca)',
+  0x007cd5a0: '007cd5a0 (player stats)',
+  0x007dfa40: '007dfa40 (match stats)',
+  0x007f6490: 'FRIENDLY_MANAGER::load',
 };
 
 // call depths of the traced functions (a pass per depth keeps one call's
@@ -122,6 +125,14 @@ const PLANTS = {
   0x007da1e0: nth(0x007b4600, 9, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w8(t + 0x15, R2.m.u8(t + 0x15) ^ 1); return r; }),
   // 007d0b80: the 7th day-list append goes to the next day's list
   0x007d0b80: nth(0x007cf450, 6, (g, R2, hit, t, pp, flag) => g(R2, hit ? t + 0x10 : t, pp, flag)),
+  // 007cd5a0: the 1000th player stats record read leaves its u8 +0x26 one
+  // bit off
+  // 007dfa40: the 5th id appended to a match stats array one bit off
+  0x007dfa40: nth(0x007ded10, 4, (g, R2, hit, a, item) => g(R2, a, hit ? (item ^ 1) >>> 0 : item)),
+  // FRIENDLY_MANAGER: the 5th byte appended to the i16-count array one
+  // bit off
+  0x007f6490: nth(0x006ddf90, 4, (g, R2, hit, a, item) => { if (hit) R2.m.w8(item, R2.m.u8(item) ^ 1); return g(R2, a, item); }),
+  0x007cd5a0: nth(0x007ca810, 999, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w8(t + 0x26, R2.m.u8(t + 0x26) ^ 1); return r; }),
 };
 if (PART !== 'trace') {
   for (const [a, plant] of Object.entries(PLANTS)) {
