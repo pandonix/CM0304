@@ -2262,6 +2262,33 @@
     return u32(k - 1);
   });
 
+  // -- W1-J4b: two virtual reads with no export entry ---------------------------------------
+  // 0089d410 (stream; vf +0x98 of two competition classes under
+  // 007bba00): one u8 into +0x11c; returns the read's eax as it is.
+  def(0x0089d410, 1, 'u8', (R, t, s) => {
+    const E = R.sp;
+    return at(R, u32(E - 8), RD_U8, u32(s), u32(u32(t) + 0x11c));
+  });
+  // 008b6ad0 (stream; vf +8 of a league stage part under 007e5200): a
+  // club reference (0073bbe0) into +4; on failure false. Before version
+  // 0x12 (the i8 at 00d247f4) the bytes +8 and +9 are cleared, else each
+  // is read as a u8 (false if one fails). True. The high bytes of eax
+  // are the last callee's.
+  def(0x008b6ad0, 1, 'u8', (R, t, s) => {
+    const m = R.m, S = u32(R.sp - 8);
+    t = u32(t); s = u32(s);
+    let r = at(R, u32(S - 0xc), 0x0073bbe0, DB, u32(t + 4), s);
+    if (!(r & 0xff)) return lowByte(r, 0);
+    if (i8(m.u8(0x00d247f4)) < 0x12) {
+      m.w8(u32(t + 9), 0); m.w8(u32(t + 8), 0);
+      return lowByte(r, 1);
+    }
+    r = at(R, u32(S - 8), RD_U8, s, u32(t + 8));
+    if (!(r & 0xff)) return lowByte(r, 0);
+    r = at(R, u32(S - 8), RD_U8, s, u32(t + 9));
+    return lowByte(r, r & 0xff ? 1 : 0);
+  });
+
   // the top-level steps read stack bytes their callees leave behind (the
   // dead stack below the caller's frame is the original's, not filled)
   SPEC[0x007aa150].keepDead = SPEC[0x007f9e00].keepDead = true;

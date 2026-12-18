@@ -18,7 +18,9 @@ const path = require('path');
 const T = require('./game-trace.js');
 const GS = require('../game/game-state.js');
 const { compare } = require('../game/game-cmp.js');
-const { register } = require('./game-dbj2-link.js');
+// leg J4's link: leg J2's ports, then J3's and J4's (the load steps run
+// them since W1-J4b instead of splicing them)
+const { register } = require('./game-dbj4-link.js');
 const { SPEC } = require('../game/game-rules-groups.js');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -29,9 +31,8 @@ const ONLY = process.env.W1J2_ONLY ? new Set(process.env.W1J2_ONLY.split(',')) :
 // the steps: name -> pre record number (save 222)
 const J2_STEPS = { load: 121, body: 126, ctor: 129, setup1: 131, setup2: 133, setup3: 135, setup4: 137, setup5: 139, cfg: 141 };
 const want = n => !ONLY || ONLY.has(n);
-// not checked call by call: they reach other legs' unported functions
-// (007d0dd0, 007aa150, 007f9e00); their whole steps (load, body) run with
-// those calls spliced from the original (below)
+// not checked call by call (whole runs of the load: their whole steps
+// below cover them)
 const TRACE_SKIP = new Set([0x007b0e80, 0x007b0730]);
 const PART = process.env.W1J2_PART || 'all';     // trace | step | all
 // the thread block (fs:[0]: W1-J1's ports link their SEH frames there); a
@@ -85,9 +86,16 @@ function stateAt(k) {
   return cache[1];
 }
 
-// Calls of the load steps (load: 007b0e80, body: 007b0730) into other legs'
-// functions not ported yet (W1-J3's 007d0dd0, W1-J4's 007aa150 and
-// 007f9e00): each is replaced by the original's own effect. The runtime's
+// Calls of the load steps (load: 007b0e80, body: 007b0730) spliced from the
+// original: each is replaced by the original's own effect. Since W1-J4b
+// leg J3's 007d0dd0 runs ported. Leg J4's 007aa150 and 007f9e00 stay
+// spliced: each competition step is 0 differences from its own snapshot
+// (game-dbj4.test.js), but run one after another the original's dead stack
+// carries bytes from one competition to the next that the ports do not
+// write (return addresses and saved registers of leaf frames: e.g. the
+// days-in-month call 009770e0 under the date set 009773e0, and the
+// registers 005024d0 saves under 004fd6d0), and 00806a10 copies one of them
+// into each period entry (docs/game-heap.md 33.x W1-J4b). The runtime's
 // state at the call is first compared with the call's pre snapshot (and
 // ecx with the original's), then the call's post snapshot is loaded into
 // the runtime (heap, allocator, data, files, and the stack below the call's
@@ -97,7 +105,7 @@ const SPLICED = new Set(['load', 'body']);
 // callees its ports copy 89 bytes (+5 / +0xb of 45 group records) from dead
 // stack that hold other bytes than the original's (the known J1 residue,
 // docs/game-heap.md section 28), so the original's effect is used here.
-const SPLICE = [0x007d0dd0, 0x007aa150, 0x007f9e00, 0x007aff50];
+const SPLICE = [0x007aa150, 0x007f9e00, 0x007aff50];
 function loadInto(R, st) {
   const m = R.m, h = st.regions.heap;
   if (h.len > m.heap.bytes.length) throw new Error('splice: heap too small');
@@ -182,10 +190,15 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'tra
 }
 
 // Reverse checks: a fault planted in a port makes the whole step differ.
+const PLANTED = [];             // values a plant changed (must be nonzero)
 const wrap = (R, addr, f) => { const g = R.port(addr); R.register({ [addr]: (R2, ...a) => f(g, R2, ...a) }); };
 const PLANTS = {
-  // load: the first selected group's level flag 0 instead of 1 (007a6d40)
-  load: R => { let n = 0; wrap(R, 0x007a6d40, (g, R2, t, v) => g(R2, t, n++ === 0 ? 0 : v)); },
+  // load: the first competition built (007bb480) with its n one bit off;
+  // the value planted on must be nonzero. (Until W1-J4b: the first
+  // selected group's level flag 0 instead of 1 at 007a6d40, seen at the
+  // 007d0dd0 splice; run through, that fault takes the error-line path
+  // 00981500, not ported, and the run stops instead of differing.)
+  load: R => { let k = 0; wrap(R, 0x007bb480, (g, R2, t, id, ty, n) => { if (k++ === 0) { PLANTED.push(n); n = (n ^ 1) >>> 0; } return g(R2, t, id, ty, n); }); },
   // body: the manager's own second competition (007ce3f0, id 0x1bf7a) built
   // with n 0 instead of -1. (First choice, 007b7bc0 answering 0 at its 3rd
   // call in 007d01d0, was not reported: that competition is not linked.)
@@ -213,8 +226,10 @@ for (const [name, plant] of Object.entries(PLANTS).filter(([n]) => want(n.split(
     // (a fault that changes the allocations can then make the run fail
     // after the splice: the mismatch must have been seen before that)
     const splices = [];
+    PLANTED.length = 0;
     let r = null;
     try { ({ r } = runStep(name.split(' ')[0], plant, splices)); } catch (e) { if (!SPLICED.has(name)) throw e; }
     assert.ok((r && !r.equal) || splices.some(x => !x.equal));
+    assert.ok(PLANTED.every(v => v !== 0), 'planted on a zero value');
   });
 }

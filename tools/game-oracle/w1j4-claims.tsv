@@ -121,3 +121,5 @@ address	name	leg	tier	reason
 008b9980	CUP_FATE_ACTION_SET_CONTINENTAL_CUP::vf2_008b9980	J4	B	reader
 008bad60	FUN_008bad60	J4	B	reader
 00964700	FUN_00964700	J4	B	container
+0089d410	FUN_0089d410	J4	B	reader (vf +0x98 of two competition classes; no export entry and no W1 ledger row; W1-J4b)
+008b6ad0	FUN_008b6ad0	J4	A	reader with a version gate (stage part vf +8; no export entry and no W1 ledger row; W1-J4b)

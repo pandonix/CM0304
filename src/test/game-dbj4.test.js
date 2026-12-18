@@ -6,9 +6,8 @@
 //
 // The steps: 007b0730 calls 007aa150 once per competition (51 calls, pre
 // records 147, 149, .., 247: c01 .. c51) and then 007f9e00 (pre record
-// 249: mgr). BLOCKED lists the competition steps that run leg-J3 functions
-// not ported yet (ACTUAL_COMP::load 007bba00 and the league settings
-// 007e5200 / 007eda80 with their callees); they are not replayed whole.
+// 249: mgr). Every step is replayed whole (W1-J4b: c01, c02, c03, c06 and
+// c31 run leg-J3 functions, ported since, and two virtual reads of J4b).
 //
 // Fixtures (copy/, save-derived, not in git; tests skip without them):
 //   copy/game-oracle/steps/222  the step snapshots (w1a_steps.py);
@@ -39,14 +38,12 @@ const want = n => !ONLY || ONLY.has(n);
 const J4_STEPS = {};
 for (let i = 0; i < 51; i++) J4_STEPS['c' + String(i + 1).padStart(2, '0')] = 147 + 2 * i;
 J4_STEPS.mgr = 249;
-// steps that run unported leg-J3 functions (see the head comment)
-const BLOCKED = new Set(['c01', 'c02', 'c03', 'c06', 'c31']);
 // the traces recorded (tools/game-oracle/w1j4_trace.py --table <name>)
 const TRACES = ['c04', 'c10', 'mgr', 'c01', 'c02', 'c03', 'c06', 'c31'];
-// the leg-J3 functions the blocked steps run (not ported yet): a call that
-// reaches one is counted as foreign, not as a difference
-const J3_OPEN = ['007bba00', '007b4c80', '00978b90', '00979560', '0097a3f0', '0097aeb0', '009df3a0', '009e19e0', '007e5200', '007eda80', '0089d410', '008b6ad0'];
-const tolerate = why => J3_OPEN.some(a => why === '0x' + a + ' not ported');
+// other legs' functions still unported that a traced call may reach (a
+// call that reaches one is counted as foreign): none since W1-J4b
+const OPEN = [];
+const tolerate = why => OPEN.some(a => why === '0x' + a + ' not ported');
 
 // the thread block (fs:[0]: W1-J1's ports link their SEH frames there): the
 // snapshot's in the whole steps, a zeroed page in the traces
@@ -91,7 +88,7 @@ function runStep(name, plant) {
 }
 
 for (const name of Object.keys(J4_STEPS).filter(want).filter(() => PART === 'all' || PART === 'step')) {
-  const why = !haveSteps ? 'no ' + STEPS : BLOCKED.has(name) ? 'runs unported leg-J3 functions' : false;
+  const why = !haveSteps && 'no ' + STEPS;
   test(`whole step ${name} (pre record ${J4_STEPS[name]}) from its snapshot gives the next snapshot`, { skip: why }, () => {
     const { eax, err, after, got, r, meta } = runStep(name);
     assert.strictEqual(err, null, err && err.stack);
@@ -143,6 +140,13 @@ for (const name of TRACES.filter(want).filter(() => PART === 'all' || PART === '
 
 // Reverse checks: a fault planted in a port makes the whole step differ.
 const wrap = (R, addr, f) => { const g = R.port(addr); R.register({ [addr]: (R2, ...a) => f(g, R2, ...a) }); };
+const PLANTED = [];             // values the W1-J4b plants changed
+const RW = { 1: ['u8', 'w8'], 2: ['u16', 'w16'], 4: ['u32', 'w32'] };
+const after = (addr, k, off, w) => nth(addr, k, (g, R2, hit, t, ...a) => {
+  const r = g(R2, t, ...a);
+  if (hit) { const p = u32x(t + off), v = R2.m[RW[w][0]](p); PLANTED.push(v); R2.m[RW[w][1]](p, v ^ 1); }
+  return r;
+});
 const nth = (addr, k, f) => R => { let n = 0; wrap(R, addr, (g, R2, ...a) => f(g, R2, n++ === k, ...a)); };
 const PLANTS = {
   // c04: the settings' u16 +8 read one bit off
@@ -152,14 +156,32 @@ const PLANTS = {
   c10: nth(0x007a6190, 0, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w8(u32x(t) + 0xc, R2.m.u8(u32x(t) + 0xc) ^ 1); return r; }),
   // c07: the settings' u8 +6 read one bit off
   c07: nth(0x007a6190, 0, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w8(u32x(t) + 6, R2.m.u8(u32x(t) + 6) ^ 1); return r; }),
+  // W1-J4b (the steps made whole): one field the call wrote, one bit off
+  // after the k-th call; the field's value must be nonzero on save 222.
+  // c01: ACTUAL_COMP::load's (007bba00, leg J3) u16 +0x7c (0089d410's byte
+  // +0x11c is 0 on save 222)
+  c01: after(0x007bba00, 0, 0x7c, 2),
+  // c02: ACTUAL_COMP::load's (007bba00, leg J3) u16 +0x7c
+  c02: after(0x007bba00, 0, 0x7c, 2),
+  // c03: the same in c03
+  c03: after(0x007bba00, 0, 0x7c, 2),
+  // c06: the 3rd team statistics record read (007bca60): the year of its
+  // first dated record's first date (u16 +0x2a; a flipped reference +0
+  // faults instead)
+  c06: after(0x007bca60, 2, 0x2a, 2),
+  // c31: the stage part read 008b6ad0: its club reference +4
+  c31: after(0x008b6ad0, 0, 4, 4),
   // mgr: the 2nd item appended with its tag byte one bit off
   mgr: nth(0x004cbf10, 1, (g, R2, hit, t, v) => { if (hit) R2.m.w8(v, R2.m.u8(v) ^ 1); return g(R2, t, v); }),
 };
 function u32x(v) { return v >>> 0; }
 for (const [name, plant] of Object.entries(PLANTS).filter(([n]) => want(n) && (PART === 'all' || PART === 'plant'))) {
   test(`reverse check: a fault planted in step ${name} is reported`, { skip: !haveSteps && 'no ' + STEPS }, () => {
+    PLANTED.length = 0;
     const { err, r } = runStep(name, plant);
     assert.strictEqual(err, null, err && err.stack);
     assert.ok(!r.equal);
+    if (['c01', 'c02', 'c03', 'c06', 'c31'].includes(name)) assert.strictEqual(PLANTED.length, 1, 'the plant did not fire');
+    assert.ok(PLANTED.every(v => v !== 0), 'planted on a zero value: ' + PLANTED);
   });
 }
