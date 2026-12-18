@@ -173,7 +173,7 @@ address	name	bytes	leg	status	source
 004cbf10	FUN_004cbf10	71	J4	todo	load
 004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	116	H	step-verified	load
 004d1a80	FUN_004d1a80	107	M1	todo	load
-004d48e0	FUN_004d48e0	357	E	claimed	load
+004d48e0	FUN_004d48e0	357	+E	step-verified	load
 004df600	FUN_004df600	71	+J3	claimed	load
 004e08a0	FUN_004e08a0	99	E	fn-verified	load
 004e2ad0	FUN_004e2ad0	105	M1	todo	load
@@ -438,7 +438,7 @@ address	name	bytes	leg	status	source
 00721a20	LANGUAGE::vf3_00721a20	168	E	fn-verified	load
 00721ef0	FUN_00721ef0	97	H	step-verified	load
 00722010	FUN_00722010	24	L	todo	load
-00722030	FUN_00722030	24	I	todo	load
+00722030	FUN_00722030	24	I	step-verified	load
 00722050	FUN_00722050	24	J3	todo	load
 00722090	FUN_00722090	24	M2	todo	load
 007220b0	FUN_007220b0	24	E	claimed	load
@@ -484,7 +484,7 @@ address	name	bytes	leg	status	source
 0072f9d0	FUN_0072f9d0	35	E	fn-verified	load
 0072fce0	FUN_0072fce0	471	I	step-verified	load
 0072fec0	FUN_0072fec0	1267	E	claimed	load
-007303c0	FUN_007303c0	641	I	todo	load
+007303c0	FUN_007303c0	641	I	step-verified	load
 007306d0	FUN_007306d0	395	J1	step-verified	load
 00730ae0	FUN_00730ae0	807	J2	todo	load
 007316e0	FUN_007316e0	107	E	claimed	load
@@ -523,7 +523,7 @@ address	name	bytes	leg	status	source
 0073bc20	FUN_0073bc20	56	L	todo	load
 0073bf10	FUN_0073bf10	254	H	step-verified	load
 0073d170	FUN_0073d170	89	I	step-verified	load
-0073d1d0	FUN_0073d1d0	126	I	todo	load
+0073d1d0	FUN_0073d1d0	126	I	step-verified	load
 0073d250	FUN_0073d250	158	E	fn-verified	load
 0073d8b0	FUN_0073d8b0	27	E	fn-verified	load
 0073e660	FUN_0073e660	52	L	todo	load
@@ -693,7 +693,7 @@ address	name	bytes	leg	status	source
 00785320	FUN_00785320	162	H	step-verified	load
 00785460	FUN_00785460	115	H	step-verified	load
 007855a0	FUN_007855a0	65	E	claimed	load
-007856d0	FUN_007856d0	153	I	todo	load
+007856d0	FUN_007856d0	153	I	step-verified	load
 007860d0	FUN_007860d0	129	M1	todo	load
 00786160	FUN_00786160	74	M1	todo	load
 00786340	FUN_00786340	16	M1	todo	load
