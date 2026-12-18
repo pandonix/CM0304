@@ -58,7 +58,7 @@ address	name	bytes	leg	tier	status	source	b_check
 0040cff0	FUN_0040cff0	45	L	B	step-verified	load	no mutant sample
 0040d020	FUN_0040d020	496	L	B	step-verified	load	no mutant sample
 0040f330	FUN_0040f330	423	I	B	step-verified	load	no mutant sample
-0040fb70	FUN_0040fb70	96	M1	B	claimed	load	
+0040fb70	FUN_0040fb70	96	M1	B	step-verified	load; covered (W1-N0)	no mutant sample
 00410060	FUN_00410060	181	M2	B	step-verified	load	no mutant sample
 00413d90	FUN_00413d90	153	M2	B	step-verified	load	no mutant sample
 00418140	T_ARRAY_PAVTEAM_D::vf8_00418140	50	E	B	step-verified	load	no read check; no mutant sample
@@ -84,8 +84,8 @@ address	name	bytes	leg	tier	status	source	b_check
 00423200	T_ARRAY_PAVNON_PLAYER_D::vf8_00423200	50	E	B	step-verified	load	no read check; no mutant sample
 004235a0	FUN_004235a0	222	M2	B	step-verified	load	no mutant sample
 00425a70	FUN_00425a70	725	M2	A	step-verified	load	no mutant sample
-00428120	FUN_00428120	24	D		ported	load	
-00429b40	MATCH_SERVER_GAME::vf11_00429b40	5	D		ported	load	
+00428120	FUN_00428120	24	D		step-verified	load; covered (W1-N0)	no mutant sample
+00429b40	MATCH_SERVER_GAME::vf11_00429b40	5	D		step-verified	load; covered (W1-N0)	no mutant sample
 0042a400	T_ARRAY_DD::vf1_0042a400	57	J3	B	step-verified	load	no mutant sample
 0042de70	FUN_0042de70	190	M2	B	step-verified	load	no mutant sample
 0042e2a0	FUN_0042e2a0	96	E		fn-verified	load	
@@ -117,14 +117,14 @@ address	name	bytes	leg	tier	status	source	b_check
 00436be0	FUN_00436be0	26	D		ported	load	
 00437ba0	FUN_00437ba0	195	D		ported	load	
 00437c90	FUN_00437c90	149	D		ported	load	
-00437d30	FUN_00437d30	319	D		ported	load	
+00437d30	FUN_00437d30	319	D		step-verified	load; covered (W1-N0)	no mutant sample
 00439a40	FUN_00439a40	167	D		ported	load	
 0043a280	T_BASE_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf1_0043a280	107	D		ported	load	
 0043a3e0	FUN_0043a3e0	157	D		ported	load	
 0043a640	T_DEL_STEP_ARRAY_PAVFILE_DESC_J_0CI::vf10_0043a640	39	D		ported	load	
 0043a670	FUN_0043a670	81	D		ported	load	
 0043ab80	FUN_0043ab80	157	D		ported	load	
-0043ac70	FUN_0043ac70	269	D		ported	load	
+0043ac70	FUN_0043ac70	269	D		step-verified	load; covered (W1-N0)	no mutant sample
 0043bb30	FUN_0043bb30	4716	D		claimed	load	
 00445740	NEWS_FILTER::CLASS_INFO::vf0_00445740	86	H		step-verified	load	no mutant sample
 00445bc0	SQUAD_FILTER::CLASS_INFO::vf0_00445bc0	86	H		step-verified	load	no mutant sample
@@ -140,7 +140,7 @@ address	name	bytes	leg	tier	status	source	b_check
 00457030	FUN_00457030	100	H		step-verified	load	no mutant sample
 004570d0	FUN_004570d0	423	I	B	step-verified	load	no mutant sample
 00458790	FUN_00458790	110	L	B	step-verified	load	no mutant sample
-00458d10	FUN_00458d10	160	K		ported	load	not step-verified; 3/20 sampled mutants open
+00458d10	FUN_00458d10	160	K		step-verified	load; covered (W1-N0)	3/20 sampled mutants open
 00459740	FUN_00459740	162	L	B	step-verified	load	no mutant sample
 00461390	FUN_00461390	51	J1		step-verified	load	no mutant sample
 00461440	FUN_00461440	109	E		fn-verified	load	
@@ -175,20 +175,20 @@ address	name	bytes	leg	tier	status	source	b_check
 004ccad0	T_BASE_DEL_LOOP_ARRAY_PAVPLAYER_MATCH_FORM_D_0BE::vf1_004ccad0	116	H		step-verified	load	no mutant sample
 004d1a80	FUN_004d1a80	107	M1	B	step-verified	load	no mutant sample
 004d48e0	FUN_004d48e0	357	+E	B	step-verified	load	no mutant sample
-004df600	FUN_004df600	71	+J3		claimed	load	
+004df600	FUN_004df600	71	+J3		step-verified	load; covered (W1-N0)	no read check; no mutant sample
 004e08a0	FUN_004e08a0	99	E		fn-verified	load	
 004e2ad0	FUN_004e2ad0	105	M1	B	step-verified	load	no mutant sample
 004e55a0	FUN_004e55a0	5	E	B	step-verified	load	no read check; no mutant sample
 004f00f0	FUN_004f00f0	120	L	B	step-verified	load	no mutant sample
 004f4e00	TEAM_FILTER_LIST::vf2_off16_004f4e00	69	H		step-verified	load	no mutant sample
-004f94a0	FUN_004f94a0	68	K		ported	load	not step-verified; 7/20 sampled mutants open
+004f94a0	FUN_004f94a0	68	K		step-verified	load; covered (W1-N0)	7/20 sampled mutants open
 004fd6d0	FUN_004fd6d0	133	J4	B	step-verified	load	no mutant sample
 005024d0	FUN_005024d0	39	+J4	B	step-verified	load	no mutant sample
 005081e0	FUN_005081e0	160	M1	B	step-verified	load	no mutant sample
 00508280	FUN_00508280	159	M1	B	step-verified	load	no mutant sample
 00509050	TRAINING_ACTIVITY::vf0_00509050	30	M1	B	step-verified	load	no mutant sample
 00509070	FUN_00509070	87	M1	B	step-verified	load	no mutant sample
-0050b1d0	FUN_0050b1d0	29	K		ported	load	not step-verified; 1/14 sampled mutants open
+0050b1d0	FUN_0050b1d0	29	K		step-verified	load; covered (W1-N0)	1/14 sampled mutants open
 0050b2e0	FUN_0050b2e0	125	M1	B	step-verified	load	no mutant sample
 0051ed30	FUN_0051ed30	92	L	B	step-verified	load	no mutant sample
 00522aa0	T_STEP_ARRAY_VCONTRACT_CLAUSE_D_02::vf1_00522aa0	120	H		step-verified	load	no mutant sample
@@ -212,7 +212,7 @@ address	name	bytes	leg	tier	status	source	b_check
 005536a0	CONTRACT_DECISION_NEWS::vf23_005536a0	491	M1	B	step-verified	load	no mutant sample
 0055e930	MANAGER_APPOINTED_NEWS::vf23_0055e930	124	M1	B	step-verified	load	no mutant sample
 0056f830	MEDIA_TRANSFER_SPECULATION_NEWS::vf23_0056f830	644	M1	B	step-verified	load	no mutant sample
-00579740	FUN_00579740	416	L	A	claimed	load	
+00579740	FUN_00579740	416	L	B	step-verified	load	no mutant sample
 00582410	TRANSFER_OFFER_ACCEPTED_NEWS::vf23_00582410	153	M1	B	step-verified	load	no mutant sample
 00583120	TRANSFER_OFFER_REJECTED_NEWS::vf23_00583120	296	M1	B	step-verified	load	no mutant sample
 00583ac0	TRANSFER_OFFER_CONTRACT_NEWS::vf23_00583ac0	136	M1	B	step-verified	load	no mutant sample
@@ -226,7 +226,7 @@ address	name	bytes	leg	tier	status	source	b_check
 005ca220	FUN_005ca220	66	J3	B	step-verified	load	no mutant sample
 005cc8d0	FUN_005cc8d0	129	M1	B	step-verified	load	no mutant sample
 005cdab0	FUN_005cdab0	75	H		step-verified	load	no mutant sample
-005cf410	FUN_005cf410	110	M1	B	claimed	load	
+005cf410	FUN_005cf410	110	M1	B	step-verified	load; covered (W1-N0)	no mutant sample
 005d2e40	FUN_005d2e40	102	M2	B	step-verified	load	no mutant sample
 005d2f30	FUN_005d2f30	103	D		ported	load	
 005d3940	FUN_005d3940	419	L	B	step-verified	load	no mutant sample
@@ -264,8 +264,8 @@ address	name	bytes	leg	tier	status	source	b_check
 006126b0	FUN_006126b0	436	M2	B	step-verified	load	no mutant sample
 006179c0	FUN_006179c0	19	J4	B	step-verified	load	no mutant sample
 0061a5b0	FUN_0061a5b0	75	J1		step-verified	load	no mutant sample
-0061c430	FUN_0061c430	1258	D		ported	load	
-0061c970	FUN_0061c970	619	D		ported	load	
+0061c430	FUN_0061c430	1258	D		step-verified	load; covered (W1-N0)	no mutant sample
+0061c970	FUN_0061c970	619	D		step-verified	load; covered (W1-N0)	no mutant sample
 0061d240	MEDIA_COMMENT_MANAGER::load	825	M2	B	step-verified	load	no mutant sample
 00621780	FUN_00621780	254	M1	B	step-verified	load	no mutant sample
 00621ae0	MEDIA_MANAGER::vf2_00621ae0	14	D		ported	load	
@@ -345,31 +345,31 @@ address	name	bytes	leg	tier	status	source	b_check
 006a6350	FUN_006a6350	32	L	B	step-verified	load	no mutant sample
 006a7c50	FUN_006a7c50	92	L	B	step-verified	load	no mutant sample
 006a88d0	FUN_006a88d0	1286	L	A	step-verified	load	no mutant sample
-006a9110	FUN_006a9110	328	L	A	claimed	load	
-006a9260	FUN_006a9260	63	L	A	claimed	load	
-006a9730	FUN_006a9730	217	L	A	claimed	load	
-006a9980	TEAM_CONTAINER_HISTORY::vf1_006a9980	138	L	A	claimed	load	
-006a9c90	TC_LEAGUE_HISTORY::vf1_006a9c90	88	L	A	claimed	load	
+006a9110	FUN_006a9110	328	L	B	step-verified	load	no mutant sample
+006a9260	FUN_006a9260	63	L	B	step-verified	load	no mutant sample
+006a9730	FUN_006a9730	217	L	B	step-verified	load	no mutant sample
+006a9980	TEAM_CONTAINER_HISTORY::vf1_006a9980	138	L	B	step-verified	load	no mutant sample
+006a9c90	TC_LEAGUE_HISTORY::vf1_006a9c90	88	L	B	step-verified	load	no mutant sample
 006a9e10	FUN_006a9e10	91	J2	B	step-verified	load	no mutant sample
-006a9e70	FUN_006a9e70	162	L	A	claimed	load	
-006aa4d0	FUN_006aa4d0	487	L	A	claimed	load	
+006a9e70	FUN_006a9e70	162	L	B	step-verified	load	no mutant sample
+006aa4d0	FUN_006aa4d0	487	L	A	step-verified	load	no mutant sample
 006aa6f0	FUN_006aa6f0	97	I	B	step-verified	load	no mutant sample
-006aa9b0	FUN_006aa9b0	1062	L	A	claimed	load	
-006abd40	FUN_006abd40	492	L	A	claimed	load	
-006abf30	TC_CUP_HISTORY::vf1_006abf30	130	L	A	claimed	load	
-006ac420	FUN_006ac420	66	L	A	claimed	load	
-006ac470	FUN_006ac470	106	L	A	claimed	load	
-006ac4e0	FUN_006ac4e0	69	L	A	claimed	load	
-006b02a0	FUN_006b02a0	435	L	A	claimed	load	
-006b0640	FUN_006b0640	419	L	A	claimed	load	
-006b07f0	FUN_006b07f0	419	L	A	claimed	load	
-006b0cc0	FUN_006b0cc0	419	L	A	claimed	load	
-006b1410	FUN_006b1410	2041	L	A	claimed	load	
-006b1c10	FUN_006b1c10	1999	L	A	claimed	load	
-006b2910	FUN_006b2910	501	L	A	claimed	load	
-006b33a0	FUN_006b33a0	419	L	A	claimed	load	
+006aa9b0	FUN_006aa9b0	1062	L	B	step-verified	load	no mutant sample
+006abd40	FUN_006abd40	492	L	A	step-verified	load	no mutant sample
+006abf30	TC_CUP_HISTORY::vf1_006abf30	130	L	B	step-verified	load	no mutant sample
+006ac420	FUN_006ac420	66	L	B	step-verified	load	no mutant sample
+006ac470	FUN_006ac470	106	L	B	step-verified	load	no mutant sample
+006ac4e0	FUN_006ac4e0	69	L	B	step-verified	load	no mutant sample
+006b02a0	FUN_006b02a0	435	L	A	step-verified	load	no mutant sample
+006b0640	FUN_006b0640	419	L	B	step-verified	load	no mutant sample
+006b07f0	FUN_006b07f0	419	L	B	step-verified	load	no mutant sample
+006b0cc0	FUN_006b0cc0	419	L	B	step-verified	load	no mutant sample
+006b1410	FUN_006b1410	2041	L	B	step-verified	load	no mutant sample
+006b1c10	FUN_006b1c10	1999	L	B	step-verified	load	no mutant sample
+006b2910	FUN_006b2910	501	L	A	step-verified	load	no mutant sample
+006b33a0	FUN_006b33a0	419	L	B	step-verified	load	no mutant sample
 006b3870	FUN_006b3870	478	D		ported	load	
-006b4980	TEAM_CONTAINER_RECORD_MANAGER::load	1791	L	A	claimed	load	
+006b4980	TEAM_CONTAINER_RECORD_MANAGER::load	1791	L	A	step-verified	load	no mutant sample
 006b6130	FUN_006b6130	47	D		ported	load	
 006bedf0	FUN_006bedf0	503	M1	A	step-verified	load	no mutant sample
 006bf6f0	FUN_006bf6f0	90	M1	B	step-verified	load	no mutant sample
@@ -441,7 +441,7 @@ address	name	bytes	leg	tier	status	source	b_check
 00722010	FUN_00722010	24	L	B	step-verified	load	no mutant sample
 00722030	FUN_00722030	24	I	B	step-verified	load	no mutant sample
 00722050	FUN_00722050	24	J3	B	step-verified	load	no mutant sample
-00722090	FUN_00722090	24	+M1	B	claimed	load	
+00722090	FUN_00722090	24	+M1	B	step-verified	load; covered (W1-N0)	no mutant sample
 007220b0	FUN_007220b0	24	E	B	step-verified	load	no read check; no mutant sample
 007220d0	FUN_007220d0	24	M2	B	step-verified	load	no mutant sample
 007220f0	FUN_007220f0	24	E	B	step-verified	load	no read check; no mutant sample
@@ -510,7 +510,7 @@ address	name	bytes	leg	tier	status	source	b_check
 00731f30	FUN_00731f30	107	E	B	step-verified	load	no read check; no mutant sample
 00731fa0	FUN_00731fa0	43	E	B	step-verified	load	no read check; no mutant sample
 00732240	FUN_00732240	52	J1		step-verified	load	no mutant sample
-00733cc0	FUN_00733cc0	89	M1	B	claimed	load	
+00733cc0	FUN_00733cc0	89	M1	B	step-verified	load; covered (W1-N0)	no mutant sample
 00734f80	FUN_00734f80	105	H		step-verified	load	no mutant sample
 00734ff0	FUN_00734ff0	105	L	B	step-verified	load	no mutant sample
 007350f0	FUN_007350f0	421	E	B	step-verified	load	no read check; no mutant sample
@@ -971,14 +971,14 @@ address	name	bytes	leg	tier	status	source	b_check
 007d4590	FUN_007d4590	32	J4	A	step-verified	load	no mutant sample
 007d5000	FUN_007d5000	900	J2	B	step-verified	load	no mutant sample
 007d5c20	FUN_007d5c20	1036	J3	A	step-verified	load	no mutant sample
-007d6480	FUN_007d6480	737	D		ported	load	
+007d6480	FUN_007d6480	737	D		step-verified	load; covered (W1-N0)	no mutant sample
 007d6840	T_ARRAY_VFIXTURE_GROUP_D::vf1_007d6840	127	J2	B	step-verified	load	no mutant sample
 007d6bf0	T_ARRAY_VFIXTURE_GROUP_D::vf7_007d6bf0	32	J2	B	step-verified	load	no mutant sample
 007d6d00	FUN_007d6d00	59	H		step-verified	load	no mutant sample
 007d6d40	FUN_007d6d40	261	J2	A	step-verified	load	no mutant sample
-007d7150	FUN_007d7150	96	D		ported	load	
+007d7150	FUN_007d7150	96	D		step-verified	load; covered (W1-N0)	no mutant sample
 007d7600	FUN_007d7600	153	+J2	B	step-verified	load	no mutant sample
-007d9b40	FUN_007d9b40	680	D		ported	load	
+007d9b40	FUN_007d9b40	680	D		step-verified	load; covered (W1-N0)	no mutant sample
 007da030	FUN_007da030	215	J3	B	step-verified	load	no mutant sample
 007da1e0	FUN_007da1e0	447	J3	B	step-verified	load	no mutant sample
 007db300	FUN_007db300	114	J4	A	step-verified	load	no mutant sample
@@ -991,7 +991,7 @@ address	name	bytes	leg	tier	status	source	b_check
 007e1440	FUN_007e1440	9	J4	B	step-verified	load	no mutant sample
 007e17d0	FUN_007e17d0	142	J4	B	step-verified	load	no mutant sample
 007e1b40	FUN_007e1b40	129	J3	B	step-verified	load	no mutant sample
-007e1c90	FUN_007e1c90	140	L	A	claimed	load	
+007e1c90	FUN_007e1c90	140	L	B	step-verified	load	no mutant sample
 007e1d20	FUN_007e1d20	115	J3	B	step-verified	load	no mutant sample
 007e2800	T_STREAM_ARRAY_DD::vf2_007e2800	89	J3	B	step-verified	load	no mutant sample
 007e3de0	FUN_007e3de0	18	J4	B	step-verified	load	no mutant sample
@@ -1051,7 +1051,7 @@ address	name	bytes	leg	tier	status	source	b_check
 007fedd0	FUN_007fedd0	132	J2	B	step-verified	load	no mutant sample
 007ff200	eur_setup_comps	151	J2	B	step-verified	load	no mutant sample
 007ff3a0	EUR_SEEDING::vf8_007ff3a0	240	J4	A	step-verified	load	no mutant sample
-007ffc20	FUN_007ffc20	104	+		claimed	load	not step-verified; 16/20 sampled mutants open
+007ffc20	FUN_007ffc20	104	+		step-verified	load; covered (W1-N0)	16/20 sampled mutants open
 00800d40	T_ARRAY_VOFFSET_DATE_D::vf1_00800d40	55	J4	B	step-verified	load	no mutant sample
 00802d80	FUN_00802d80	178	J4	B	step-verified	load	no mutant sample
 00803180	T_STREAM_DEL_ARRAY_VEURO_NATION_F::vf2_00803180	103	J4	B	step-verified	load	no mutant sample
@@ -1437,11 +1437,11 @@ address	name	bytes	leg	tier	status	source	b_check
 008c5260	FUN_008c5260	112	L	B	step-verified	load	no mutant sample
 008c52d0	FUN_008c52d0	156	L	B	step-verified	load	no mutant sample
 008c5410	FUN_008c5410	123	L	B	step-verified	load	no mutant sample
-008ea0c0	FUN_008ea0c0	110	K		ported	load	not step-verified; 3/13 sampled mutants open
-008ef400	T_DEL_ARRAY_PAVEVENT_TEXT_F::vf10_008ef400	31	K		ported	load	not step-verified; 8/15 sampled mutants open
-008ef420	FUN_008ef420	90	K		ported	load	not step-verified; 3/12 sampled mutants open
-008ef6d0	FUN_008ef6d0	111	K		ported	load	not step-verified; 4/20 sampled mutants open
-008ef780	FUN_008ef780	269	K		ported	load	not step-verified; 7/20 sampled mutants open
+008ea0c0	FUN_008ea0c0	110	K		step-verified	load; covered (W1-N0)	3/13 sampled mutants open
+008ef400	T_DEL_ARRAY_PAVEVENT_TEXT_F::vf10_008ef400	31	K		step-verified	load; covered (W1-N0)	8/15 sampled mutants open
+008ef420	FUN_008ef420	90	K		step-verified	load; covered (W1-N0)	3/12 sampled mutants open
+008ef6d0	FUN_008ef6d0	111	K		step-verified	load; covered (W1-N0)	4/20 sampled mutants open
+008ef780	FUN_008ef780	269	K		step-verified	load; covered (W1-N0)	7/20 sampled mutants open
 008ef950	MATCH_EVENT_HANDLER::load_config	6218	K		step-verified	load	8/20 sampled mutants open
 0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	14	L	B	step-verified	load	no mutant sample
 00964700	FUN_00964700	20	J4	B	step-verified	load	no mutant sample
@@ -1455,16 +1455,16 @@ address	name	bytes	leg	tier	status	source	b_check
 009742a0	FUN_009742a0	71	F		step-verified	load	no mutant sample
 009742f0	FUN_009742f0	51	F		step-verified	load	no mutant sample
 00974330	FUN_00974330	202	H		step-verified	load	no mutant sample
-00974400	FUN_00974400	15	D		ported	load	
+00974400	FUN_00974400	15	D		step-verified	load; covered (W1-N0)	no mutant sample
 00974410	FUN_00974410	35	J2	B	step-verified	load	no mutant sample
-00974440	FUN_00974440	67	D		ported	load	
+00974440	FUN_00974440	67	D		step-verified	load; covered (W1-N0)	no mutant sample
 00974490	FUN_00974490	73	J2	B	step-verified	load	no mutant sample
 009744e0	FUN_009744e0	49	L	A	step-verified	load	no mutant sample
 009745f0	FUN_009745f0	62	D		fn-verified	load	
 009746d0	DATA_STREAM::vf6_009746d0	44	D		fn-verified	load	
 00974700	DATA_STREAM::vf8_00974700	44	D		fn-verified	load	
 00974730	FILE_STREAM::vf1_00974730	33	D		fn-verified	load	
-009747d0	FUN_009747d0	100	K		ported	load	not step-verified
+009747d0	FUN_009747d0	100	K		step-verified	load; covered (W1-N0)	ok (tier untiered)
 009748e0	FUN_009748e0	303	D		fn-verified	load	
 00974a30	FILE_STREAM::vf5_00974a30	437	D		fn-verified	load	
 00974bf0	FILE_STREAM::vf7_00974bf0	381	D		fn-verified	load	
@@ -1476,7 +1476,7 @@ address	name	bytes	leg	tier	status	source	b_check
 00975390	FUN_00975390	167	D		fn-verified	load	
 00975440	FILE_STREAM::vf2_00975440	76	I	B	step-verified	load	no mutant sample
 00975490	FILE_STREAM::vf3_00975490	78	J2	B	step-verified	load	no mutant sample
-009754e0	FUN_009754e0	273	K		ported	load	not step-verified; 7/20 sampled mutants open
+009754e0	FUN_009754e0	273	K		step-verified	load; covered (W1-N0)	7/20 sampled mutants open
 009757f0	SI_SHORT_DATE::vf4_009757f0	37	D		ported	load	
 00975820	SI_SHORT_DATE::vf3_00975820	43	J2	B	step-verified	load	no mutant sample
 00975bd0	FUN_00975bd0	77	D		ported	load	
@@ -1496,14 +1496,14 @@ address	name	bytes	leg	tier	status	source	b_check
 00979560	FUN_00979560	65	J3	B	step-verified	load	no mutant sample
 009797b0	FUN_009797b0	68	+		claimed	load	not step-verified; 6/16 sampled mutants open
 00979980	FUN_00979980	183	J1		step-verified	load	no mutant sample
-00979ab0	FUN_00979ab0	38	K		ported	load	not step-verified
+00979ab0	FUN_00979ab0	38	K		step-verified	load; covered (W1-N0)	ok (tier untiered)
 00979c80	FUN_00979c80	338	M1	A	step-verified	load	no mutant sample
 00979e30	FUN_00979e30	120	J3	A	step-verified	load	no mutant sample
 00979eb0	FUN_00979eb0	130	M1	A	step-verified	load	no mutant sample
 00979f90	FUN_00979f90	79	C		fn-verified	load	
 00979fe0	FUN_00979fe0	71	M1	A	step-verified	load	no mutant sample
 0097a030	RAW_STRING::vf1_0097a030	105	C		fn-verified	load	
-0097a0f0	FUN_0097a0f0	379	K		ported	load	not step-verified; 3/20 sampled mutants open
+0097a0f0	FUN_0097a0f0	379	K		step-verified	load; covered (W1-N0)	3/20 sampled mutants open
 0097a3d0	FUN_0097a3d0	30	J1		step-verified	load	no mutant sample
 0097a3f0	FUN_0097a3f0	123	J3	A	step-verified	load	no mutant sample
 0097a690	FUN_0097a690	15	C		fn-verified	load	
@@ -1525,12 +1525,12 @@ address	name	bytes	leg	tier	status	source	b_check
 0097b580	FUN_0097b580	193	C		fn-verified	load	
 0097b650	FUN_0097b650	412	J3	A	step-verified	load	no mutant sample
 0097b7f0	FUN_0097b7f0	433	M1	A	step-verified	load	no mutant sample
-0097ba10	FUN_0097ba10	85	+		claimed	load	not step-verified; 5/20 sampled mutants open
-0097bb50	FUN_0097bb50	22	+		claimed	load	not step-verified; 2/8 sampled mutants open
+0097ba10	FUN_0097ba10	85	+		step-verified	load; covered (W1-N0)	5/20 sampled mutants open
+0097bb50	FUN_0097bb50	22	+		step-verified	load; covered (W1-N0)	2/8 sampled mutants open
 0097bb70	FUN_0097bb70	35	J1		step-verified	load	no mutant sample
 0097bba0	FUN_0097bba0	214	J1		step-verified	load	no mutant sample
 0097bd50	FUN_0097bd50	92	J3	B	step-verified	load	no mutant sample
-0097bde0	FUN_0097bde0	41	K		ported	load	not step-verified; 1/18 sampled mutants open
+0097bde0	FUN_0097bde0	41	K		step-verified	load; covered (W1-N0)	1/18 sampled mutants open
 0097bf70	FUN_0097bf70	178	J1		step-verified	load	no mutant sample
 0097c320	FUN_0097c320	82	M1	B	step-verified	load	no mutant sample
 0097c730	FUN_0097c730	465	M1	A	step-verified	load	no mutant sample
@@ -1552,7 +1552,7 @@ address	name	bytes	leg	tier	status	source	b_check
 0097f010	RAW_STRING::vf2_0097f010	355	C		fn-verified	load	
 0097f180	FUN_0097f180	55	D		ported	load	
 0097f1f0	MESSAGE::unpack	136	D		ported	load	
-0097f3d0	MESSAGE::vf7_0097f3d0	83	D		ported	load	
+0097f3d0	MESSAGE::vf7_0097f3d0	83	D		step-verified	load; covered (W1-N0)	no mutant sample
 0097f4b0	MESSAGE::unpack	181	D		ported	load	
 0097f590	FUN_0097f590	29	D		ported	load	
 0097f5b0	FUN_0097f5b0	24	D		fn-verified	load	

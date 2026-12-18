@@ -13,6 +13,9 @@ Status, highest wins:
   2. a claims table tools/game-oracle/w1*-claims.tsv (leg running): `claimed`,
      and the claims' leg overrides the computed one (C/D split by address);
   3. otherwise `todo`.
+  Then (W1-N0) step coverage: a row below step-verified that
+  tools/game-oracle/w1n-cover.tsv marks `covered` becomes step-verified,
+  source "covered (W1-N0)" (w1n_cover.py; never replaces fn-verified).
 
 Tier (decision G5, W1-T): the `tier` column (A / B) of the claims table, or of
 the leg ledger; blank when the leg has none ("untiered": treated as V-A).
@@ -102,6 +105,15 @@ def sampled():
     return out
 
 
+def cover_rows(path=None):
+    """{address: verdict} from tools/game-oracle/w1n-cover.tsv (W1-N0); empty
+    when the file is absent."""
+    p = path or os.path.join(HERE, 'w1n-cover.tsv')
+    if not os.path.exists(p):
+        return {}
+    return {int(r['address'], 16): r['verdict'] for r in tsv(p)}
+
+
 def multi_save(ad):
     """Hook for G5 condition 1 beyond save 222 (stream W1-S): True / False once
     W1-S writes its results; None (not required yet) until then."""
@@ -149,6 +161,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--boot', help='TSV (entry, name, bytes) of W1-B boot functions, once measured')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--cover', help='step coverage TSV (default tools/game-oracle/w1n-cover.tsv; W1-N0)')
     a = ap.parse_args()
 
     callee = {}
@@ -180,6 +193,7 @@ def main():
                            'status': 'todo', 'source': 'boot'}
 
     notes = collections.Counter()
+    notes_cov = collections.Counter()
     outside = collections.defaultdict(list)
     for p in sorted(glob.glob(os.path.join(HERE, 'w1*-claims.tsv'))):
         for r in tsv(p):
@@ -208,6 +222,19 @@ def main():
             # a leg's step-verified never replaces fn-verified (the stronger record)
             if RANK[st] > RANK[led[ad]['status']] or (st in DONE and led[ad]['status'] != 'fn-verified'):
                 led[ad]['status'] = st
+
+    # W1-N0 (designated change): step coverage as one more source. A row that
+    # tools/game-oracle/w1n-cover.tsv (w1n_cover.py) marks `covered` - every
+    # run of it on save 222 lies inside a 0-difference step of
+    # w1s-base222.tsv whose port run calls it as our port - becomes
+    # step-verified, source "covered (W1-N0)". Only rows below
+    # step-verified move: fn-verified (and any other verified status a leg
+    # recorded) is never replaced.
+    for ad, v in cover_rows(a.cover).items():
+        if ad in led and v == 'covered' and RANK[led[ad]['status']] < RANK['step-verified']:
+            led[ad]['status'] = 'step-verified'
+            led[ad]['source'] += '; covered (W1-N0)'
+            notes_cov['covered (W1-N0)'] += 1
 
     # G5: b-verified (tier B, step-verified, read check, sampled mutants, hook)
     reads, read_legs = read_checked()
@@ -241,6 +268,8 @@ def main():
     print(f'{len(led)} functions -> {os.path.relpath(a.out, ROOT)}')
     for k, v in outside.items():
         print(f'note: {k}: {len(v)} outside the load set, not counted (start-up only; W1-B --boot): {" ".join(v)}')
+    for k, v in notes_cov.items():
+        print(f'{k}: {v} rows raised to step-verified')
     for k, v in notes.items():
         print(f'warning: {k}: {v}')
     return 1 if notes else 0
