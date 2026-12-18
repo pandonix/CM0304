@@ -22,6 +22,19 @@ never covered, so a function that also runs there stays open
 (`outside-steps`). --outside-ok (for comparison only, not the ledger rule)
 ignores those runs when the function has at least one covered step run.
 
+W1-N1 (--whole FILE): the whole-load check (src/test/game-load-whole.js,
+its --json output) runs 0043bb30 itself as our port, from the first step
+record to the loaded game. When it gives 0 differences, a run outside
+every step is covered by the pseudo-step `0043bb30/whole#1`, provided the
+whole run called that address as our port outside the steps
+(ours_outside), not only a test-side function (test_outside: reason
+`stand-in 0043bb30/whole#1`; neither: `not-called 0043bb30/whole#1`).
+Steps the whole run took from snapshots (its `spliced`, a temporary
+option until W1-DS) do not matter here: their functions are judged by
+their own steps (step-not-0), and the code between the steps did run.
+A whole run that does not give 0 leaves the outside runs open
+(`whole-not-0`).
+
 Inputs (save-derived, gitignored, copy/game-oracle/w1n/):
   calls-222.json  per-step function entries of the original (w1n_calls.py, Unicorn)
   ports-222.json  per-step ports the JS runs (w1n_ports.js, w1s_steps.js's runner
@@ -32,7 +45,9 @@ Output (committed; addresses and step keys only): tools/game-oracle/w1n-cover.ts
   stand-in <key>, not-called <key> (an ok step whose port does not reach it
   through the runtime: inlined, or only below a test-side callee).
 
-  copy/venv-oracle/bin/python -I tools/game-oracle/w1n_cover.py [--baseline F] [--ports F] [--out F]
+  whole-222.json  (optional, --whole) the whole-load check's result (W1-N1)
+
+  copy/venv-oracle/bin/python -I tools/game-oracle/w1n_cover.py [--baseline F] [--ports F] [--out F] [--whole F]
 build_w1_ledger.py reads the output (covered -> step-verified, "covered (W1-N0)").
 """
 import argparse
@@ -76,7 +91,10 @@ def squash(keys):
     return ';'.join(out)
 
 
-def cover(calls, ports, base, outside_ok=False):
+WHOLE_KEY = '0043bb30/whole#1'
+
+
+def cover(calls, ports, base, outside_ok=False, whole=None):
     """{address: (innermost keys, credited_by keys, verdict, reasons)}"""
     recs = {r['n']: r for r in calls['records']}
     pre = {n: r for n, r in recs.items() if r['kind'] == 'pre'}
@@ -88,6 +106,9 @@ def cover(calls, ports, base, outside_ok=False):
     ok = {k for k, r in port.items() if r['status'] == 'ok' and k in base}
     ours = {k: set(int(a, 16) for a in r['ours']) for k, r in port.items()}
     test = {k: set(int(a, 16) for a in r['test']) for k, r in port.items()}
+
+    w_ours = {int(a, 16) for a in (whole or {}).get('ours_outside', [])}
+    w_test = {int(a, 16) for a in (whole or {}).get('test_outside', [])}
 
     def chain(n):
         while n != -1:
@@ -103,7 +124,16 @@ def cover(calls, ports, base, outside_ok=False):
         inner, by, why = set(), set(), collections.OrderedDict()
         for n in sorted(ns):
             if n == -1:
-                if not outside_ok:
+                if whole is not None:
+                    if whole.get('status') != 'ok' or whole.get('diffs') != 0:
+                        why.setdefault('whole-not-0', WHOLE_KEY)
+                    elif ad in w_ours:
+                        by.add(WHOLE_KEY)
+                    elif ad in w_test:
+                        why.setdefault('stand-in', WHOLE_KEY)
+                    else:
+                        why.setdefault('not-called', WHOLE_KEY)
+                elif not outside_ok:
                     why.setdefault('outside-steps', '')
                 continue
             inner.add(pre[n]['key'])
@@ -140,13 +170,15 @@ def main():
     ap.add_argument('--baseline', default=BASELINE)
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--outside-ok', action='store_true', help='comparison only: ignore runs outside every step')
+    ap.add_argument('--whole', help='W1-N1: the whole-load result (game-load-whole.js --json) crediting runs outside the steps')
     a = ap.parse_args()
     calls = json.load(open(a.calls))
     ports = json.load(open(a.ports))
     base = read_baseline(a.baseline)
     port_keys = {r['key'] for r in ports['rows']}
     port_ok = {r['key'] for r in ports['rows'] if r['status'] == 'ok'}
-    res, ok = cover(calls, ports, base, a.outside_ok)
+    whole = json.load(open(a.whole)) if a.whole else None
+    res, ok = cover(calls, ports, base, a.outside_ok, whole)
     with open(a.out, 'w') as f:
         f.write('# W1-N0: functions the load-game runs on save 222, credited by step coverage (w1n_cover.py).\n'
                 '# steps: the innermost load steps the original runs the function in (call/callee#passes);\n'
@@ -162,6 +194,9 @@ def main():
     print(f'{len(res)} functions: {dict(n)} -> {os.path.relpath(a.out, ROOT)}')
     print(f'steps: {len(port_keys)}; ok in the port run {len(port_ok)}; in the baseline {len(base)}; '
           f'both {len(ok)}')
+    if whole is not None:
+        print(f"whole load: {whole.get('status')}, {whole.get('diffs')} differences; spliced (temporary): "
+              f"{', '.join(whole.get('spliced', [])) or 'none'}")
     if port_ok - base:
         print('ok in the port run, not in the baseline:', squash(port_ok - base))
     if base - port_ok:
