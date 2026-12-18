@@ -1,5 +1,5 @@
 address	name	leg	tier	reason
-004014b0	FUN_004014b0	L	A	not looked at yet
+004014b0	FUN_004014b0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 004019e0	FUN_004019e0	L	B	W1-L2: reader / constructor / container (award step)
 00401c40	AWARD_PERSON::vf1_00401c40	L	A	W1-L2: double pushed with fld/fstp (D5)
 00401fb0	AWARD_DATA::vf1_00401fb0	L	B	W1-L2: reader / constructor / container (award step)
@@ -27,20 +27,20 @@ address	name	leg	tier	reason
 0040cef0	YEAR_AWARD_HISTORY::vf1_0040cef0	L	B	W1-L2: reader / constructor / container (award step)
 0040cff0	FUN_0040cff0	L	B	W1-L2: reader / constructor / container (award step)
 0040d020	FUN_0040d020	L	B	W1-L2: reader / constructor / container (award step)
-0041b2a0	FUN_0041b2a0	L	A	not looked at yet
-0041b310	HUMAN_TACTICS_DATA::vf2_0041b310	L	A	not looked at yet
-0041b4a0	FUN_0041b4a0	L	A	not looked at yet
-0041b850	FUN_0041b850	L	A	not looked at yet
-0041b9e0	FUN_0041b9e0	L	A	not looked at yet
-0041bba0	FUN_0041bba0	L	A	not looked at yet
-0041bc10	TACTICS_INFO::vf0_0041bc10	L	A	not looked at yet
-0041bd60	FUN_0041bd60	L	A	not looked at yet
-0041c0d0	FUN_0041c0d0	L	A	not looked at yet
-0041c1d0	FUN_0041c1d0	L	A	not looked at yet
-0041c480	FUN_0041c480	L	A	not looked at yet
+0041b2a0	FUN_0041b2a0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041b310	HUMAN_TACTICS_DATA::vf2_0041b310	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041b4a0	FUN_0041b4a0	L	A	W1-L3: search by key (tactics step)
+0041b850	FUN_0041b850	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041b9e0	FUN_0041b9e0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041bba0	FUN_0041bba0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041bc10	TACTICS_INFO::vf0_0041bc10	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041bd60	FUN_0041bd60	L	A	W1-L3: find-or-add (tactics step)
+0041c0d0	FUN_0041c0d0	L	A	W1-L3: loop with stack-residue index (tactics step)
+0041c1d0	FUN_0041c1d0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0041c480	FUN_0041c480	L	A	W1-L3: virtual-base dispatch (tactics step)
 00458790	FUN_00458790	L	B	W1-L2: reader / constructor / container (award step)
 00459740	FUN_00459740	L	B	W1-L2: reader / constructor / container (award step)
-0047a2a0	FUN_0047a2a0	L	A	not looked at yet
+0047a2a0	FUN_0047a2a0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 004c4890	FUN_004c4890	L	B	destructor (vftables reset)
 004f00f0	FUN_004f00f0	L	B	value array resize
 005024d0	FUN_005024d0	+J4	B	slot delete (J4 row, run by the transfer step)
@@ -65,11 +65,11 @@ address	name	leg	tier	reason
 00656a20	FUN_00656a20	L	B	file object constructor
 006578a0	PERSON_RECORD_MANAGER::load	L	A	manager load (count loop, version gate)
 0066ba00	FUN_0066ba00	L	B	slot delete
-006a5e10	TEAM_LAST_TACTICS::vf2_006a5e10	L	A	not looked at yet
-006a6000	FUN_006a6000	L	A	not looked at yet
-006a6350	FUN_006a6350	L	A	not looked at yet
-006a7c50	FUN_006a7c50	L	A	not looked at yet
-006a88d0	FUN_006a88d0	L	A	not looked at yet
+006a5e10	TEAM_LAST_TACTICS::vf2_006a5e10	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+006a6000	FUN_006a6000	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+006a6350	FUN_006a6350	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+006a7c50	FUN_006a7c50	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+006a88d0	FUN_006a88d0	L	A	W1-L3: manager load, five version gates (tactics step)
 006a9110	FUN_006a9110	L	A	not looked at yet
 006a9260	FUN_006a9260	L	A	not looked at yet
 006a9730	FUN_006a9730	L	A	not looked at yet
@@ -97,8 +97,8 @@ address	name	leg	tier	reason
 006d0960	T_BASE_DEL_STEP_ARRAY_PAVWORK_PERMIT_J_0BO::vf1_006d0960	L	B	pointer array append
 006d0ea0	T_DEL_STEP_ARRAY_PAVTRANSFER_OFFER_J_0DC::vf10_006d0ea0	L	B	slot delete
 006d5600	FUN_006d5600	L	A	manager load (version gates, many failure paths)
-00711580	FUN_00711580	L	A	not looked at yet
-007115c0	FUN_007115c0	L	A	not looked at yet
+00711580	FUN_00711580	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+007115c0	FUN_007115c0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 00713840	COOWN_OFFER::vf4_00713840	L	B	offer reader
 00713db0	FULL_TRANSFER_OFFER::vf4_00713db0	L	B	offer reader (stack-residue value)
 00715560	FUN_00715560	L	B	constructor
@@ -106,38 +106,38 @@ address	name	leg	tier	reason
 00719770	TRANSFER_OFFER::vf4_00719770	L	A	offer reader (version gates on a global byte)
 00719e40	FUN_00719e40	L	B	constructor
 00722010	FUN_00722010	L	B	dynamic cast
-00726690	FUN_00726690	L	A	not looked at yet
+00726690	FUN_00726690	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 0072c4a0	FUN_0072c4a0	L	B	W1-L2: reader / constructor / container (award step)
 00734ff0	FUN_00734ff0	L	B	W1-L2: reader / constructor / container (award step)
 0073bc20	FUN_0073bc20	L	B	reference writer
 0073e660	FUN_0073e660	L	B	W1-L2: reader / constructor / container (award step)
-0074d2e0	FUN_0074d2e0	L	A	not looked at yet
-0075f010	FUN_0075f010	L	A	not looked at yet
+0074d2e0	FUN_0074d2e0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+0075f010	FUN_0075f010	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 007e1c90	FUN_007e1c90	L	A	not looked at yet
 008bc2d0	PLAYER_TACTICS::read	L	B	W1-L2: reader (tactics leaf)
-008bc720	FUN_008bc720	L	A	not looked at yet
+008bc720	FUN_008bc720	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 008bc7e0	FUN_008bc7e0	L	B	W1-L2: container reset (tactics leaf)
 008bc8c0	TEAM_TACTICS::vf2_008bc8c0	L	B	W1-L2: reader (tactics leaf)
-008bd120	FUN_008bd120	L	A	not looked at yet
-008bd1b0	FUN_008bd1b0	L	A	not looked at yet
+008bd120	FUN_008bd120	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008bd1b0	FUN_008bd1b0	L	A	W1-L3: formation table with recursion (tactics step)
 008be6c0	FUN_008be6c0	L	B	W1-L2: constructor (tactics leaf)
-008beab0	TACTICS::TACTICS	L	A	not looked at yet
-008bef10	FUN_008bef10	L	A	not looked at yet
+008beab0	TACTICS::TACTICS	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008bef10	FUN_008bef10	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 008bf960	FUN_008bf960	L	A	W1-L2: bit-mask rules (computation)
-008bfa70	FUN_008bfa70	L	A	not looked at yet
-008bfcf0	TACTIC_ROLES::vf2_008bfcf0	L	A	not looked at yet
-008bfe80	FUN_008bfe80	L	A	not looked at yet
+008bfa70	FUN_008bfa70	L	A	W1-L3: bit-rule walk (tactics step)
+008bfcf0	TACTIC_ROLES::vf2_008bfcf0	L	A	W1-L3: reader with duplicate removal and count quirk (tactics step)
+008bfe80	FUN_008bfe80	L	A	W1-L3: copy with duplicate removal (tactics step)
 008c00b0	FUN_008c00b0	L	A	W1-L2: bit-mask rules (computation)
-008c0270	FUN_008c0270	L	A	not looked at yet
-008c0400	FUN_008c0400	L	A	not looked at yet
-008c04e0	FUN_008c04e0	L	A	not looked at yet
-008c06e0	FUN_008c06e0	L	A	not looked at yet
-008c0790	TACTICS::read	L	A	not looked at yet
-008c4f90	FUN_008c4f90	L	A	not looked at yet
-008c50a0	TACTICS_INFO::vf2_008c50a0	L	A	not looked at yet
-008c5260	FUN_008c5260	L	A	not looked at yet
-008c52d0	FUN_008c52d0	L	A	not looked at yet
-008c5410	FUN_008c5410	L	A	not looked at yet
+008c0270	FUN_008c0270	L	A	W1-L3: bit rules (tactics step)
+008c0400	FUN_008c0400	L	A	W1-L3: bit rules (tactics step)
+008c04e0	FUN_008c04e0	L	A	W1-L3: bit rules (tactics step)
+008c06e0	FUN_008c06e0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008c0790	TACTICS::read	L	A	W1-L3: reader with fix-ups and rule calls (tactics step)
+008c4f90	FUN_008c4f90	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008c50a0	TACTICS_INFO::vf2_008c50a0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008c5260	FUN_008c5260	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008c52d0	FUN_008c52d0	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
+008c5410	FUN_008c5410	L	B	W1-L3: reader / constructor / container / accessor (tactics step)
 0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	L	B	W1-L2: reader / constructor / container (award step)
 009744e0	FUN_009744e0	L	A	W1-L2: double written; byte-swap branch (x87) unported
 00977690	FUN_00977690	L	B	W1-L2: text setter (tactics leaf)

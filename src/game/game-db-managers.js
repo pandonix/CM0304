@@ -1864,6 +1864,922 @@
     return u32(t);
   });
 
+
+  // -- tactics (006a88d0): W1-L3, the rest of the step ---------------------------
+  const { i16, i8 } = B;
+  const REF_PERSON_DB = (R, sp, out, s) => at(R, sp, REF_PERSON, DB, u32(out), u32(s));
+  const ARR_CTOR = 0x00a400ac, ARR_DTOR = 0x00a3ffce, TEXT_CTOR = 0x0097ac30, TEXT_DTOR = 0x00401290;
+  const TEXT_COPY = 0x0097ab00, TEXT_SET = 0x0097cef0, FREE_DATA = 0x00a3ff52;
+  const REALLOC = 0x00a3ff4c, REALLOC_WAIT = 0x00973fe0, REALLOC_HEAP = 0x00eecc70;
+  // the address of the virtual base of the object at p (+4: the offset
+  // table, its +4 the base's offset from p + 4)
+  const VT_BASE = 0x00ab534c;                 // the common base vftable
+  const vbase = (m, p) => u32(p + m.u32(u32(m.u32(u32(p + 4)) + 4)) + 4);
+
+  // 008c0270 (no arguments): for each of the 11 player entries (from +0x74,
+  // 0x52 bytes apart) six 008bf960 calls on its 64-bit word, entered
+  // alternately at E-0x2c and E-0x4c (masks in argument order after p).
+  const TAC_RULES2 = [
+    [0x8000, 0, 0x800000, 0, 0x8000, 0, 0], [1, 0, 0x40, 0, 1, 0, 0],
+    [0x1000000, 0, 0, 8, 0x1000000, 0, 0], [0x80, 0, 0x4000, 0, 0x80, 0, 0],
+    [0, 0x10, 0, 0x400, 0, 0x10, 0], [0, 0x800, 0, 0x20000, 0, 0x800, 0],
+  ];
+  def(0x008c0270, 0, null, (R, t) => {
+    const E = R.sp;
+    for (let i = 0; i < 11; i++) {
+      const p = u32(t + 0x74 + 0x52 * i);
+      TAC_RULES2.forEach((a, k) => at(R, u32(E - (k & 1 ? 0x4c : 0x2c)), 0x008bf960, null, p, ...a));
+    }
+  });
+  // 008bfa70 (cdecl; a u32 word at p, masks a, b, c, a byte flag): the
+  // 32-bit form of 008bf960. ia, ib, ic are the lowest set bits (-1 when
+  // none, as signed bytes); the low byte of b's stack slot is set to 1 (the
+  // "still" byte, kept in a register after). ia > ib: c's bits set. Else
+  // the mask walks from a for ib - ia + 1 bits over a copy of *p: when all
+  // its bits are set, the still byte is set and the flag is 0, the still
+  // byte is cleared if `inside`; otherwise the bits are cleared if
+  // `inside`. *p written back; then c's bits set when the still byte is
+  // set, or `inside` with the flag.
+  const low32 = v => { for (let i = 0; i < 32; i++) if ((v >>> i) & 1) return i; return -1; };
+  def(0x008bfa70, 5, null, (R, _, p, a, b, c, flag) => {
+    const m = R.m, E = R.sp;
+    p = u32(p); a = u32(a); c = u32(c);
+    const ia = low32(a), ib = low32(u32(b));
+    m.w8(u32(E + 8), 1);
+    const ic = low32(c);
+    const inside = ic >= ia && ic <= ib;
+    const set = () => m.w32(p, u32(m.u32(p) | c));
+    if (ia > ib) { set(); return; }
+    let n = (ib - ia + 1) & 0xff, w = m.u32(p), still = 1, lo = a;
+    do {
+      if (u32(w & lo) === lo && still && (flag & 0xff) === 0) {
+        if (inside) still = 0;
+      } else if (inside) w = u32(w & ~lo);
+      lo = u32(lo << 1);
+      n = (n - 1) | 0;
+    } while (n !== 0);
+    m.w32(p, w);
+    if (still || (inside && (flag & 0xff))) set();
+  });
+  // 008c0400 (no arguments): nine 008bfa70 calls on the u32 at +0x3ba,
+  // entered at E-0x1c, E-0x30, E-0x44, E-0x58 in turn.
+  const TAC_RULES3 = [
+    [1, 8, 1, 0], [0x200, 0x800, 0x200, 0], [0x1000, 0x4000, 0x1000, 0], [0x8000, 0x10000, 0x8000, 0],
+    [0x20000, 0x40000, 0x20000, 0], [0x80000, 0x100000, 0x80000, 0], [0x200000, 0x2000000, 0x200000, 0],
+    [0x10, 0x100, 0x10, 0], [0x4000000, 0x8000000, 0x4000000, 0],
+  ];
+  def(0x008c0400, 0, null, (R, t) => {
+    const E = R.sp, p = u32(t + 0x3ba);
+    TAC_RULES3.forEach((a, k) => at(R, u32(E - 0x1c - 0x14 * (k & 3)), 0x008bfa70, null, p, ...a));
+  });
+  // 008c04e0 (no arguments): six 008bf960 calls on the 64-bit word at
+  // +0x3be, entered alternately at E-0x28 and E-0x48.
+  const TAC_RULES4 = [
+    [1, 0, 0x20, 0, 1, 0, 0], [0x40, 0, 0x800, 0, 0x40, 0, 0], [0x1000, 0, 0x40000, 0, 0x1000, 0, 0],
+    [0x80000, 0, 0x2000000, 0, 0x80000, 0, 0], [0x4000000, 0, 0x20000000, 0, 0x4000000, 0, 0],
+    [0x40000000, 0, 0, 2, 0x40000000, 0, 0],
+  ];
+  def(0x008c04e0, 0, null, (R, t) => {
+    const E = R.sp, p = u32(t + 0x3be);
+    TAC_RULES4.forEach((a, k) => at(R, u32(E - (k & 1 ? 0x48 : 0x28)), 0x008bf960, null, p, ...a));
+  });
+  // 008beab0 TACTICS constructor (0x3c8 bytes): vftable 00ab5650; three
+  // texts at +6, +0x12, +0x1e (0097ac30, then vftable 00ab53f8); 11
+  // PLAYER_TACTICS from +0x30 (00a400ac, 0x52 bytes, 008be6c0 / 0081afc0,
+  // entered at S-0x18); the team part at +0x3b6 (vftable 00beaf7c, +0x3ba =
+  // 0); the texts set (+6 by 00977690, +0x12 and +0x1e by 0097cef0); u32
+  // +0x2a, u8 +0x2e, u16 +4 = 0, u8 +0x3c6 = 1, u8 +0x2f = 10. Returns this.
+  def(0x008beab0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x20);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00ab5650);
+    for (const k of [6, 0x12, 0x1e]) {
+      at(R, u32(S - 4), TEXT_CTOR, u32(t + k));
+      m.w32(u32(t + k), 0x00ab53f8);
+    }
+    at(R, u32(S - 0x18), ARR_CTOR, 0, u32(t + 0x30), 0x52, 0xb, 0x008be6c0, 0x0081afc0);
+    m.w32(u32(t + 0x3b6), 0x00beaf7c);
+    m.w32(u32(t + 0x3ba), 0);
+    at(R, u32(S - 0xc), 0x00977690, u32(t + 6), 0x00c41aa4, 0);
+    at(R, u32(S - 8), TEXT_SET, u32(t + 0x12), 0x00c41aa0);
+    at(R, u32(S - 8), TEXT_SET, u32(t + 0x1e), 0x00ab6849);
+    m.w32(u32(t + 0x2a), 0);
+    m.w8(u32(t + 0x2e), 0);
+    m.w16(u32(t + 4), 0);
+    m.w8(u32(t + 0x3c6), 1);
+    m.w8(u32(t + 0x2f), 0xa);
+    return t;
+  });
+  // 008c0790 TACTICS::read (stream): the three texts (vf +8), u32 +0x2a, u8
+  // +0x2e, the 11 PLAYER_TACTICS (vf +8, entered at S-0x14), the team part
+  // +0x3b6 (vf +8); then each player's u16 +0x36 (+0x66 + 0x52 i) that is
+  // 0 takes its u16 +0x34; when u8 +0x3c6 is set, 008c00b0, 008c0270,
+  // 008c0400, 008c04e0. A failed read: al 0, the rest of eax the reader's.
+  def(0x008c0790, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    let r;
+    const bad = () => !ok8(r);
+    for (const k of [6, 0x12, 0x1e]) { r = vat(R, u32(S - 8), u32(t + k), 8, s); if (bad()) return r & 0xffffff00; }
+    r = at(R, u32(S - 8), RD_U32, s, u32(t + 0x2a)); if (bad()) return r & 0xffffff00;
+    r = at(R, u32(S - 8), RD_U8, s, u32(t + 0x2e)); if (bad()) return r & 0xffffff00;
+    for (let i = 0; i < 11; i++) { r = vat(R, u32(S - 0x14), u32(t + 0x30 + 0x52 * i), 8, s); if (bad()) return r & 0xffffff00; }
+    r = vat(R, u32(S - 0x14), u32(t + 0x3b6), 8, s); if (bad()) return r & 0xffffff00;
+    for (let i = 0; i < 11; i++) {
+      const a = u32(t + 0x66 + 0x52 * i);
+      if (m.u16(a) === 0) m.w16(a, m.u16(u32(a - 2)));
+    }
+    if (m.u8(u32(t + 0x3c6)) !== 0) {
+      for (const f of [0x008c00b0, 0x008c0270, 0x008c0400, 0x008c04e0]) r = at(R, u32(S - 0x10), f, t);
+      return (u32(r) & 0xffffff00 | 1) >>> 0;
+    }
+    return 1;
+  });
+  // 008bfcf0 TACTIC_ROLES vf +8 (stream): 008bc7e0 first. A u16 (E-0x14,
+  // its result not looked at): not negative, it is the first list's count
+  // and 7 lists are read, else 8 lists each with its own u16 count (E-0x18;
+  // also not checked). Each list: u32 values (E-0x10, copied to E-4), each
+  // appended to the list at +4 + 0xc i (vf +4); when that gives an index
+  // (not -1), the first other entry equal to the value is removed (vf +0x10
+  // (k, 1, 1)). Counters in the frame: the list (E-0x1b), its value (E-0xc,
+  // a dword), the number of lists E-0x1a, the "first count read" flag
+  // E-0x19. Then u32 +0x64 and 11 bytes +0x68. al.
+  def(0x008bfcf0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x2c);
+    t = u32(t); s = u32(s);
+    const NL = u32(E - 0x1a), F = u32(E - 0x19), BL = u32(E - 0x1b), C = u32(E - 0x18), C0 = u32(E - 0x14);
+    const V = u32(E - 0x10), J = u32(E - 0xc), X = u32(E - 4);
+    m.w32(u32(E - 8), t);
+    m.w32(C, 0);
+    m.w32(V, 0);
+    m.w8(F, 0);
+    m.w8(NL, 8);
+    at(R, u32(S - 4), 0x008bc7e0, t);
+    at(R, u32(S - 8), RD_U16, s, C0);
+    if (i16(m.u16(C0)) >= 0) { m.w8(F, 1); m.w8(NL, 7); }
+    let bl = 0, r;
+    m.w8(BL, 0);
+    if (i8(m.u8(NL)) > 0) {
+      do {
+        if (m.u8(F) !== 0 && bl === 0) m.w32(C, m.u32(C0));
+        else at(R, u32(S - 8), RD_U16, s, C);
+        m.w32(J, 0);
+        if (i16(m.u16(C)) > 0) {
+          let j = 0;
+          do {
+            r = at(R, u32(S - 8), RD_U32, s, V);
+            if (!ok8(r)) return r & 0xffffff00;
+            const v = m.u32(V);
+            m.w32(X, v);
+            if (i8(bl) >= 0 && i8(bl) < 8) {
+              const L = u32(t + 4 + 0xc * i8(bl));
+              const ix = vat(R, u32(S - 8), L, 4, v) & 0xffff;
+              if (ix !== 0xffff && i16(m.u16(u32(L + 8))) > 0) {
+                let k = 0;
+                do {
+                  if (u32(vat(R, u32(S - 8), L, 0x24, k)) === m.u32(X) && (k & 0xffff) !== ix) {
+                    vat(R, u32(S - 0x10), L, 0x10, k, 1, 1);
+                    break;
+                  }
+                  k++;
+                } while (i16(k) < i16(m.u16(u32(L + 8))));
+              }
+            }
+            j = u32(m.u32(J) + 1);
+            m.w32(J, j);
+          } while (i16(j) < i16(m.u16(C)));
+        }
+        bl = (bl + 1) & 0xff;
+        m.w8(BL, bl);
+      } while (i8(bl) < i8(m.u8(NL)));
+    }
+    r = at(R, u32(S - 8), RD_U32, s, u32(t + 0x64));
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let k = 0; k < 11; k++) {
+      r = at(R, u32(S - 8), RD_U8, s, u32(t + 0x68 + k));
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    return (u32(r) & 0xffffff00 | 1) >>> 0;
+  });
+  // 008bfe80 (source): TACTIC_ROLES copied from another: 008bc7e0 first,
+  // u32 +0x64 and the 11 bytes +0x68 copied; then each of the 8 lists
+  // (+4 + 0xc i) reset (vf +0x18 (1, 1)) and the source's values appended
+  // one by one (vf +0x24 of the source list, vf +4), with the same
+  // duplicate removal as the read. The list number is kept in the low byte
+  // of the argument's stack slot (E+4), source - this at E-8, the value
+  // number at E-0xc. Returns this.
+  def(0x008bfe80, 1, 'u32', (R, t, src) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x1c);
+    t = u32(t); src = u32(src);
+    m.w32(u32(E - 4), t);
+    at(R, u32(S - 4), 0x008bc7e0, t);
+    m.w32(u32(t + 0x64), m.u32(u32(src + 0x64)));
+    m.w32(u32(E - 8), u32(src - t));
+    for (let k = 0; k < 11; k++) m.w8(u32(t + 0x68 + k), m.u8(u32(src + 0x68 + k)));
+    for (let bl = 0; bl < 8; bl++) {
+      m.w8(u32(E + 4), bl);
+      const L = u32(t + 4 + 0xc * bl), SL = u32(src + 4 + 0xc * bl);
+      vat(R, u32(S - 0xc), L, 0x18, 1, 1);
+      let j = 0;
+      for (;;) {
+        m.w32(u32(E - 0xc), j);
+        if (!(i16(j) < i16(m.u16(u32(SL + 8))))) break;
+        const v = u32(vat(R, u32(S - 8), SL, 0x24, j));
+        const ix = vat(R, u32(S - 8), L, 4, v) & 0xffff;
+        if (ix !== 0xffff && i16(m.u16(u32(L + 8))) > 0) {
+          let k = 0;
+          do {
+            if (u32(vat(R, u32(S - 8), L, 0x24, k)) === v && (k & 0xffff) !== ix) {
+              vat(R, u32(S - 0x10), L, 0x10, k, 1, 1);
+              break;
+            }
+            k++;
+          } while (i16(k) < i16(m.u16(u32(L + 8))));
+        }
+        j = u32(m.u32(u32(E - 0xc)) + 1);
+      }
+    }
+    return t;
+  });
+  // 008c06e0 TACTIC_ROLES constructor: vftable 00c423b4, the 8 lists at +4
+  // (00a400ac: 0xc bytes, 0061cf90 / 0041b850, entered at S-0x18), then
+  // 008bc7e0. Returns this.
+  def(0x008c06e0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00c423b4);
+    at(R, u32(S - 0x18), ARR_CTOR, 0, u32(t + 4), 0xc, 8, 0x0061cf90, 0x0041b850);
+    at(R, u32(S - 4), 0x008bc7e0, t);
+    return t;
+  });
+  // 008c50a0 TACTICS_INFO vf +8 (stream): 23 u32 from +4, the roles +0x60,
+  // the text +0x49c and the TACTICS +0xd4 (vf +8 each), the person
+  // reference +0x4a8 (00741360) and the database reference +0x4ac
+  // (0073bf10). al: the last one's result.
+  def(0x008c50a0, 1, 'u8', (R, t, s) => {
+    const E = R.sp, S = u32(E - 0xc);
+    t = u32(t); s = u32(s);
+    let r;
+    for (let i = 0; i < 0x17; i++) {
+      r = at(R, u32(S - 8), RD_U32, s, u32(t + 4 + 4 * i));
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    for (const k of [0x60, 0x49c, 0xd4]) {
+      r = vat(R, u32(S - 8), u32(t + k), 8, s);
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    r = REF_PERSON_DB(R, u32(S - 0xc), u32(t + 0x4a8), s);
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0xc), REF_DB, DB, u32(t + 0x4ac), s);
+    return (u32(r) & 0xffffff00 | (ok8(r) ? 1 : 0)) >>> 0;
+  });
+  // 008c52d0 (no arguments): the TACTICS +0xd4 given formation 3 (008bef10
+  // with a byte 3 at E-1, the low... top byte of the pushed ecx), the roles
+  // +0x60 reset (008bc7e0), +4..+0x5c and +0xc4 = -1, the text +0x49c set
+  // (00977690), +0x4a8 = +0x4ac = 0.
+  def(0x008c52d0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t);
+    m.w32(u32(E - 4), t);
+    m.w8(u32(E - 1), 3);
+    at(R, u32(S - 8), 0x008bef10, u32(t + 0xd4), u32(E - 1));
+    at(R, u32(S - 4), 0x008bc7e0, u32(t + 0x60));
+    for (let k = 4; k <= 0x5c; k += 4) m.w32(u32(t + k), 0xffffffff);
+    m.w32(u32(t + 0xc4), 0xffffffff);
+    at(R, u32(S - 0xc), 0x00977690, u32(t + 0x49c), 0x00c4275c, 0);
+    m.w32(u32(t + 0x4a8), 0);
+    m.w32(u32(t + 0x4ac), 0);
+  });
+  // 008c5410 TACTICS_INFO constructor (0x4b0 bytes): vftable 00acee84, the
+  // roles +0x60 (008c06e0), the TACTICS +0xd4 (008beab0), the text +0x49c
+  // (0097ac30, vftable 00ab53f8), then 008c52d0. Returns this.
+  def(0x008c5410, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00acee84);
+    at(R, u32(S - 4), 0x008c06e0, u32(t + 0x60));
+    at(R, u32(S - 4), 0x008beab0, u32(t + 0xd4));
+    at(R, u32(S - 4), TEXT_CTOR, u32(t + 0x49c));
+    m.w32(u32(t + 0x49c), 0x00ab53f8);
+    at(R, u32(S - 4), 0x008c52d0, t);
+    return t;
+  });
+  // 008bd1b0 (cdecl; TACTICS, pointer to a formation byte): the u16 +0x34
+  // of players 1..10 (+0xb6 + 0x52 (i - 1)) from the formation's row below
+  // (formation 0: all 0); u16 +0x64 = 0 for formation 0, else 1; then each
+  // player's u16 +0x36 takes its +0x34. Another formation byte (10, or
+  // above 12): the low byte of the pointer's own stack slot (E+8) set to 3
+  // and the function run again on it (entered at E-0xc).
+  const FORMATIONS = {
+    0: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    1: [0x202, 0x104, 0x404, 0x88, 0x808, 0x110, 0x210, 0x410, 0x140, 0x440],
+    2: [0x204, 0x104, 0x404, 0x88, 0x808, 0x110, 0x210, 0x410, 0x140, 0x440],
+    3: [0x104, 0x404, 0x84, 0x804, 0x90, 0x810, 0x110, 0x410, 0x140, 0x440],
+    4: [0x104, 0x404, 0x84, 0x804, 0x110, 0x410, 0x210, 0x240, 0x140, 0x440],
+    5: [0x104, 0x404, 0x84, 0x804, 0x110, 0x410, 0xc0, 0x840, 0x140, 0x440],
+    6: [0x104, 0x404, 0x204, 0x210, 0x110, 0x410, 0x90, 0x810, 0x140, 0x440],
+    7: [0x104, 0x404, 0x84, 0x804, 0x208, 0x410, 0x110, 0x220, 0x140, 0x440],
+    8: [0x104, 0x404, 0x84, 0x804, 0x90, 0x810, 0x110, 0x410, 0x210, 0x240],
+    9: [0x104, 0x404, 0x204, 0x810, 0x90, 0x410, 0x110, 0x140, 0x440, 0x240],
+    11: [0x104, 0x404, 0x204, 0x810, 0x90, 0x410, 0x110, 0x120, 0x420, 0x240],
+    12: [0x104, 0x404, 0x84, 0x804, 0x210, 0x410, 0x110, 0x120, 0x420, 0x240],
+  };
+  def(0x008bd1b0, 2, null, (R, _, t, p) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const f = m.u8(u32(p));
+    const row = FORMATIONS[f];
+    if (!row) {
+      m.w8(u32(E + 8), 3);
+      at(R, u32(E - 0xc), 0x008bd1b0, null, t, u32(E + 8));
+      return;
+    }
+    row.forEach((v, i) => m.w16(u32(t + 0xb6 + 0x52 * i), v));
+    m.w16(u32(t + 0x64), f === 0 ? 0 : 1);
+    for (let i = 0; i < 11; i++) m.w16(u32(t + 0x66 + 0x52 * i), m.u16(u32(t + 0x64 + 0x52 * i)));
+  });
+  // 008bef10 (pointer to a formation byte): 008bd1b0 (this, pointer),
+  // entered at E-0xc.
+  def(0x008bef10, 1, null, (R, t, p) => { at(R, u32(R.sp - 0xc), 0x008bd1b0, null, u32(t), u32(p)); });
+  // 008bc720 PLAYER_TACTICS copy (source): the 24 byte pairs +4..+0x33
+  // (a pass counter 2..0 in the frame's E-4), u16 +0x34 / +0x36 / +0x38,
+  // u8 +0x3a / +0x3b, +0x3c..+0x48, u8 +0x4c..+0x50. Returns this.
+  def(0x008bc720, 1, 'u32', (R, t, src) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); src = u32(src);
+    for (let i = 4; i < 0x34; i++) m.w8(u32(t + i), m.u8(u32(src + i)));
+    m.w32(u32(E - 4), 0);
+    for (const k of [0x34, 0x36, 0x38]) m.w16(u32(t + k), m.u16(u32(src + k)));
+    for (const k of [0x3a, 0x3b]) m.w8(u32(t + k), m.u8(u32(src + k)));
+    for (const k of [0x3c, 0x40, 0x44, 0x48]) m.w32(u32(t + k), m.u32(u32(src + k)));
+    for (const k of [0x4c, 0x4d, 0x4e, 0x4f, 0x50]) m.w8(u32(t + k), m.u8(u32(src + k)));
+    return t;
+  });
+  // 008bd120 TACTICS copy (source): the three texts (0097ab00, entered at
+  // S-8), u32 +0x2a, u8 +0x2e / +0x2f, +0x3ba, +0x3be, +0x3c2, then the 11
+  // players (008bc720). Returns this.
+  def(0x008bd120, 1, 'u32', (R, t, src) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x10);
+    t = u32(t); src = u32(src);
+    for (const k of [6, 0x12, 0x1e]) at(R, u32(S - 8), TEXT_COPY, u32(t + k), u32(src + k));
+    m.w32(u32(t + 0x2a), m.u32(u32(src + 0x2a)));
+    m.w8(u32(t + 0x2e), m.u8(u32(src + 0x2e)));
+    m.w8(u32(t + 0x2f), m.u8(u32(src + 0x2f)));
+    for (const k of [0x3ba, 0x3be, 0x3c2]) m.w32(u32(t + k), m.u32(u32(src + k)));
+    for (let i = 0; i < 11; i++) at(R, u32(S - 8), 0x008bc720, u32(t + 0x30 + 0x52 * i), u32(src + 0x30 + 0x52 * i));
+    return t;
+  });
+  // 004014b0 TACTICS destructor: vftable 00ab5650, +0x3b6's set back to the
+  // base one (00ab534c), the 11 players destroyed (00a3ffce, entered at
+  // S-0x14), the texts +0x1e, +0x12, +6 (00401290), vftable 00ab534c.
+  def(0x004014b0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00ab5650);
+    m.w32(u32(t + 0x3b6), VT_BASE);
+    at(R, u32(S - 0x14), ARR_DTOR, 0, u32(t + 0x30), 0x52, 0xb, 0x0081afc0);
+    for (const k of [0x1e, 0x12, 6]) at(R, u32(S - 4), TEXT_DTOR, u32(t + k));
+    m.w32(t, VT_BASE);
+  });
+  // 0041b9e0 TACTIC_ROLES destructor: the 8 lists (00a3ffce with 0041b850),
+  // vftable 00ab534c.
+  def(0x0041b9e0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    at(R, u32(S - 0x14), ARR_DTOR, 0, u32(t + 4), 0xc, 8, 0x0041b850);
+    m.w32(t, VT_BASE);
+  });
+  // 0041b850 (the roles' list destructor): vftable 00acee28, the data (+4)
+  // freed (00a3ff52) and cleared, u16 +8 = 0.
+  def(0x0041b850, 0, null, (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(t, 0x00acee28);
+    const d = m.u32(u32(t + 4));
+    if (d) {
+      at(R, u32(E - 0xc), FREE_DATA, null, d);
+      m.w32(u32(t + 4), 0);
+    }
+    m.w16(u32(t + 8), 0);
+  });
+  // 0041bba0 TACTICS_INFO destructor: vftable 00acee84, the text +0x49c
+  // (00401290), the TACTICS +0xd4 (004014b0), the roles +0x60 (0041b9e0),
+  // vftable 00ab534c.
+  def(0x0041bba0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00acee84);
+    at(R, u32(S - 4), TEXT_DTOR, u32(t + 0x49c));
+    at(R, u32(S - 4), 0x004014b0, u32(t + 0xd4));
+    at(R, u32(S - 4), 0x0041b9e0, u32(t + 0x60));
+    m.w32(t, VT_BASE);
+  });
+  // 0041bc10 TACTICS_INFO vf +0 (flags): destroyed (0041bba0), freed
+  // (009740b0) when bit 0 is set. Returns this.
+  def(0x0041bc10, 1, 'u32', (R, t, fl) => {
+    const E = R.sp;
+    t = u32(t);
+    at(R, u32(E - 8), 0x0041bba0, t);
+    if (fl & 1) at(R, u32(E - 0xc), FREE, null, t);
+    return t;
+  });
+  // 008c4f90 (value): +0x4ac = value.
+  def(0x008c4f90, 1, null, (R, t, v) => { R.m.w32(u32(t + 0x4ac), u32(v)); });
+  // 008c5260 TACTICS_INFO copy (source): +4..+0x5c, the roles (008bfe80),
+  // the TACTICS (008bd120), the text (0097ab00), +0x4a8, +0x4ac. Returns
+  // this.
+  def(0x008c5260, 1, 'u32', (R, t, src) => {
+    const m = R.m, E = R.sp, S = u32(E - 0xc);
+    t = u32(t); src = u32(src);
+    for (let k = 4; k <= 0x5c; k += 4) m.w32(u32(t + k), m.u32(u32(src + k)));
+    at(R, u32(S - 8), 0x008bfe80, u32(t + 0x60), u32(src + 0x60));
+    at(R, u32(S - 8), 0x008bd120, u32(t + 0xd4), u32(src + 0xd4));
+    at(R, u32(S - 8), TEXT_COPY, u32(t + 0x49c), u32(src + 0x49c));
+    m.w32(u32(t + 0x4a8), m.u32(u32(src + 0x4a8)));
+    m.w32(u32(t + 0x4ac), m.u32(u32(src + 0x4ac)));
+    return t;
+  });
+  // 006a6000 (cdecl, no arguments): 009824d0 on the byte at 00d0d317
+  // (entered at E-8).
+  def(0x006a6000, 0, 'u32', (R) => u32(at(R, u32(R.sp - 8), 0x009824d0, null, R.m.u8(0x00d0d317))));
+  // 006a6350 (index): an index in 0..u16 +0x10 (signed) goes on to vf +0x24
+  // of +8 (a jump: entered at E, the index rewritten in its slot); else 0.
+  def(0x006a6350, 1, 'u32', (R, t, ix) => {
+    t = u32(t); ix = u32(ix);
+    if (i16(ix) < 0 || i16(ix) >= i16(R.m.u16(u32(t + 0x10)))) return 0;
+    return u32(vat(R, R.sp, u32(t + 8), 0x24, ix));
+  });
+  // 0041b2a0 (source TACTICS_INFO): a new 0x4b0-byte TACTICS_INFO (008c5410,
+  // operator new entered at S-8, its pointer at E-0x10), copied from the
+  // source (008c5260) and appended to +4 (vf +4). eax: the append's.
+  def(0x0041b2a0, 1, 'u32', (R, t, src) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t);
+    const p = u32(newAt(R, u32(S - 8), 0x4b0, { edi: t }));
+    m.w32(u32(E - 0x10), p);
+    const o = p ? u32(at(R, u32(S - 4), 0x008c5410, p)) : 0;
+    at(R, u32(S - 8), 0x008c5260, o, u32(src));
+    return u32(vat(R, u32(S - 8), u32(t + 4), 4, o));
+  });
+  // 0041b310 HUMAN_TACTICS_DATA vf +8 (stream): the u16 global 00d0c170, a
+  // person reference (E-0x14) whose 00722090 cast goes to +0x14 (0 when
+  // none); +4 reset and a u16 count (E-0x18) of new TACTICS_INFO (008c5410,
+  // each read by its vf +8, appended by vf +4; the new block's pointer is
+  // kept in the stream argument's own slot, E+4); +0x18 reset and a u16
+  // count of u16 values, each read into E+4 (cleared first) and appended as
+  // a dword. Then the global 00d0c170 = 1; al. A failed read: al 0 (a
+  // TACTICS_INFO whose read failed is not freed).
+  def(0x0041b310, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x24);
+    t = u32(t); s = u32(s);
+    const C = u32(E - 0x18), PR = u32(E - 0x14);
+    m.w32(u32(E - 0x10), t);
+    m.w32(C, 0);
+    m.w32(PR, 0);
+    let r = at(R, u32(S - 8), RD_U16, s, 0x00d0c170);
+    if (!ok8(r)) return r & 0xffffff00;
+    r = REF_PERSON_DB(R, u32(S - 0xc), PR, s);
+    if (!ok8(r)) return r & 0xffffff00;
+    const pp = m.u32(PR);
+    m.w32(u32(t + 0x14), pp ? u32(at(R, u32(S - 4), 0x00722090, pp)) : 0);
+    const L4 = u32(t + 4), L18 = u32(t + 0x18);
+    vat(R, u32(S - 0x10), L4, 0x18, 1, 1);
+    r = at(R, u32(S - 0xc), RD_U16, s, C);
+    if (!ok8(r)) return r & 0xffffff00;
+    if (i16(m.u16(C)) > 0) {
+      let i = 0, esi = t;
+      do {
+        const p = u32(newAt(R, u32(S - 0xc), 0x4b0, { esi, edi: L4 }));
+        m.w32(u32(E + 4), p);
+        esi = p ? u32(at(R, u32(S - 8), 0x008c5410, p)) : 0;
+        r = vat(R, u32(S - 0xc), esi, 8, s);
+        if (!ok8(r)) return r & 0xffffff00;
+        vat(R, u32(S - 0xc), L4, 4, esi);
+        i++;
+      } while (i16(i) < i16(m.u16(C)));
+    }
+    vat(R, u32(S - 0x10), L18, 0x18, 1, 1);
+    r = at(R, u32(S - 0xc), RD_U16, s, C);
+    if (!ok8(r)) return r & 0xffffff00;
+    if (i16(m.u16(C)) > 0) {
+      let i = 0;
+      do {
+        m.w32(u32(E + 4), 0);
+        r = at(R, u32(S - 0xc), RD_U16, s, u32(E + 4));
+        if (!ok8(r)) return r & 0xffffff00;
+        r = vat(R, u32(S - 0xc), L18, 4, m.u32(u32(E + 4)));
+        i++;
+      } while (i16(i) < i16(m.u16(C)));
+    }
+    m.w16(0x00d0c170, 1);
+    return (u32(r) & 0xffffff00 | 1) >>> 0;
+  });
+  // 0041b4a0 (key object): with a key and +0x14 set, the first entry of +4
+  // (vf +0x24) whose +0x4ac object has the same vf +8 value as the key's;
+  // else 0. The result (E-8) and the count (E-4) are kept in the frame.
+  def(0x0041b4a0, 1, 'u32', (R, t, a) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t); a = u32(a);
+    if (!a || !m.u32(u32(t + 0x14))) return 0;
+    const n = m.u16(u32(t + 0xc));
+    m.w32(u32(E - 8), 0);
+    m.w32(u32(E - 4), n);
+    if (i16(n) <= 0) return 0;
+    let i = 0;
+    do {
+      const e = u32(vat(R, u32(S - 8), u32(t + 4), 0x24, i));
+      if (e) {
+        const c = m.u32(u32(e + 0x4ac));
+        if (c) {
+          const k = u32(vat(R, u32(S - 4), c, 8));
+          if (k === u32(vat(R, u32(S - 4), a, 8))) { m.w32(u32(E - 8), e); return e; }
+        }
+      }
+      i++;
+    } while (i16(i) < i16(n));
+    return m.u32(u32(E - 8));
+  });
+  // 0041bd60 (key object): with a key and +0x14 set, 0041b4a0's entry when
+  // there is one; else a TACTICS_INFO built in the frame (E-0x4bc: 008c5410,
+  // +0x4a8 = the +0x14 object's virtual base or 0, +0x4ac = the key, the
+  // TACTICS copied from 006a6350 (006a6000 (), 0)), added (0041b2a0, then
+  // 0041bc30, not ported) and destroyed (0041bba0).
+  def(0x0041bd60, 1, 'u32', (R, t, a) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4c4);
+    t = u32(t); a = u32(a);
+    if (!a || !m.u32(u32(t + 0x14))) return 0;
+    const f = u32(at(R, u32(S - 8), 0x0041b4a0, t, a));
+    if (f) return f;
+    const L = u32(S + 8);
+    m.w32(u32(S - 8), 0);
+    const o = u32(at(R, u32(S - 0xc), 0x006a6000, null));
+    const x = u32(at(R, u32(S - 0xc), 0x006a6350, o, 0));
+    at(R, u32(S - 8), 0x008c5410, L);
+    const q = m.u32(u32(t + 0x14));
+    m.w32(u32(L + 0x4a8), q ? vbase(m, q) : 0);
+    at(R, u32(S - 0xc), 0x008c4f90, L, a);
+    at(R, u32(S - 0xc), 0x008bd120, u32(L + 0xd4), x);
+    const r = u32(at(R, u32(S - 0xc), 0x0041b2a0, t, L));
+    const e = u32(at(R, u32(S - 0xc), 0x0041bc30, t, r));
+    at(R, u32(S - 8), 0x0041bba0, L);
+    return e;
+  });
+  // 0041c0d0 (object): with +0x14 set and an object, for each of its u8
+  // +0x60 (signed) entries of +0x58 (vf +0x24; the index is the frame's
+  // E-4 dword: the pushed ecx with the counter in its low byte) 0041bd60.
+  // The count is kept in the low byte of the argument's slot (E+4).
+  def(0x0041c0d0, 1, null, (R, t, p) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); p = u32(p);
+    m.w32(u32(E - 4), t);
+    if (!m.u32(u32(t + 0x14)) || !p) return;
+    const n = m.u8(u32(p + 0x60));
+    m.w8(u32(E + 4), n);
+    m.w8(u32(E - 4), 0);
+    if (i8(n) <= 0) return;
+    let bl = 0;
+    do {
+      let a = 0;
+      if (i8(bl) < i8(m.u8(u32(p + 0x60)))) a = u32(vat(R, u32(E - 0x18), u32(p + 0x58), 0x24, m.u32(u32(E - 4))));
+      at(R, u32(E - 0x18), 0x0041bd60, t, a);
+      bl = (bl + 1) & 0xff;
+      m.w8(u32(E - 4), bl);
+    } while (i8(bl) < i8(m.u8(u32(E + 4))));
+  });
+  // 0041c480 (no arguments): with +0x14 set, its virtual base's vf +0x84;
+  // non-zero: 0041c0d0 with that result's +0x1c; else vf +0x98, non-zero:
+  // 0041c0d0 with it. Each vf called again for the value.
+  def(0x0041c480, 0, null, (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    if (!m.u32(u32(t + 0x14))) return;
+    const vb = () => vbase(m, m.u32(u32(t + 0x14)));
+    if (u32(vat(R, u32(E - 8), vb(), 0x84))) {
+      const r = u32(vat(R, u32(E - 8), vb(), 0x84));
+      at(R, u32(E - 0xc), 0x0041c0d0, t, m.u32(u32(r + 0x1c)));
+      return;
+    }
+    if (u32(vat(R, u32(E - 8), vb(), 0x98))) {
+      const r = u32(vat(R, u32(E - 8), vb(), 0x98));
+      at(R, u32(E - 0xc), 0x0041c0d0, t, r);
+    }
+  });
+  // 0041c1d0 HUMAN_TACTICS_DATA constructor (0x24 bytes): vftable 00aceef4,
+  // the list +4 (vftable 00aceec4, +8 = 0, u16 +0xc / +0x10 = 0), +0x14 =
+  // 0, the list +0x18 (vftable 00acedd0, +0x1c = 0, u16 +0x20 = 0) reset
+  // (vf +0x18 (1, 1)). Then one default entry: a TACTICS_INFO in the frame
+  // (S+0x10 = E-0x4bc: 008c5410, +0x4a8 = 0, 008c4f90 (0)) whose TACTICS
+  // is copied from 006a6350 (006a6000 (), 0), added by 0041b2a0; 0 appended
+  // to +0x18; the frame's TACTICS_INFO destroyed. Returns this.
+  def(0x0041c1d0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4cc);
+    t = u32(t);
+    m.w32(u32(S + 0xc), t);
+    m.w32(t, 0x00aceef4);
+    m.w32(u32(t + 8), 0);
+    m.w16(u32(t + 0xc), 0);
+    m.w16(u32(t + 0x10), 0);
+    m.w32(u32(t + 4), 0x00aceec4);
+    const L18 = u32(t + 0x18);
+    m.w32(L18, 0x00acedd0);
+    m.w32(u32(L18 + 4), 0);
+    m.w16(u32(L18 + 8), 0);
+    m.w32(u32(t + 0x14), 0);
+    vat(R, u32(S - 0xc), L18, 0x18, 1, 1);
+    const L = u32(S + 0x10);
+    at(R, u32(S - 4), 0x008c5410, L);
+    m.w32(u32(L + 0x4a8), 0);
+    at(R, u32(S - 8), 0x008c4f90, L, 0);
+    m.w32(u32(S - 4), 0);
+    const o = u32(at(R, u32(S - 8), 0x006a6000, null));
+    const x = u32(at(R, u32(S - 8), 0x006a6350, o, 0));
+    at(R, u32(S - 8), 0x008bd120, u32(L + 0xd4), x);
+    at(R, u32(S - 8), 0x0041b2a0, t, L);
+    vat(R, u32(S - 8), L18, 4, 0);
+    at(R, u32(S - 4), 0x0041bba0, L);
+    return t;
+  });
+  // 006a7c50 TEAM_LAST_TACTICS constructor (0x4bc bytes; value): vftable
+  // 00bfe974, a TACTICS_INFO at +0xc (008c5410), +4 = value, +8 = 0, u8
+  // +0x4a6 = 0. Returns this.
+  def(0x006a7c50, 1, 'u32', (R, t, v) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    m.w32(u32(E - 0x10), t);
+    m.w32(t, 0x00bfe974);
+    at(R, u32(S - 4), 0x008c5410, u32(t + 0xc));
+    m.w32(u32(t + 4), u32(v));
+    m.w32(u32(t + 8), 0);
+    m.w8(u32(t + 0x4a6), 0);
+    return t;
+  });
+  // 006a5e10 TEAM_LAST_TACTICS vf +8 (stream): the u32 global 00d1cf80, two
+  // database references +4, +8 (0073bf10), the TACTICS_INFO +0xc (vf +8);
+  // then the global = 1 and eax = 1. A failure: al 0.
+  def(0x006a5e10, 1, 'u8', (R, t, s) => {
+    const E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    let r = at(R, u32(S - 8), RD_U32, s, 0x00d1cf80);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (const k of [4, 8]) {
+      r = at(R, u32(S - 0xc), REF_DB, DB, u32(t + k), s);
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    r = vat(R, u32(S - 8), u32(t + 0xc), 8, s);
+    if (!ok8(r)) return r & 0xffffff00;
+    R.m.w32(0x00d1cf80, 1);
+    return 1;
+  });
+  // A grow-on-full reallocation of the data at +4 to size bytes (00a3ff4c,
+  // cdecl, entered at rsp; while it fails and size is not 0, 00973fe0 on
+  // 00eecc70 entered at wsp, then again).
+  function regrow(R, rsp, wsp, d, size) {
+    let p = u32(at(R, rsp, REALLOC, null, d, size));
+    while (p === 0 && size !== 0) {
+      at(R, wsp, REALLOC_WAIT, REALLOC_HEAP);
+      p = u32(at(R, rsp, REALLOC, null, d, size));
+    }
+    return p;
+  }
+  // 0047a2a0 (value; pointer array with i16 count +8 and u16 capacity +0xc):
+  // when full the capacity grows by 5 (reallocated, entered at E-0x18 /
+  // E-0x10). The value stored, the count incremented; returns it - 1.
+  // 0065d500 (no export entry) is the same with a growth of 2.
+  const ptrAppend = grow => (R, t, v) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const cap = m.u16(u32(t + 0xc));
+    if (m.u16(u32(t + 8)) === cap) {
+      const nc = (cap + grow) & 0xffff, size = u32(i16(nc) << 2);
+      m.w16(u32(t + 0xc), nc);
+      m.w32(u32(t + 4), regrow(R, u32(E - 0x18), u32(E - 0x10), m.u32(u32(t + 4)), size));
+    }
+    const n = i16(m.u16(u32(t + 8)));
+    m.w32(u32(m.u32(u32(t + 4)) + 4 * n), u32(v));
+    m.w16(u32(t + 8), (n + 1) & 0xffff);
+    return u32(i16((n + 1) & 0xffff) - 1);
+  };
+  def(0x0047a2a0, 1, 'u32', ptrAppend(5));
+  def(0x0065d500, 1, 'u32', ptrAppend(2));
+  // 007115c0 (count, clear flag; u16 array): the data at +4 reallocated to
+  // 2 x count bytes (entered at E-0x1c / E-0x14); with the flag, the new
+  // entries past u16 +8 cleared.
+  def(0x007115c0, 2, null, (R, t, n, flag) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const c = i16(n), size = u32(c + c);
+    const d = regrow(R, u32(E - 0x1c), u32(E - 0x14), m.u32(u32(t + 4)), size);
+    m.w32(u32(t + 4), d);
+    if ((flag & 0xff) !== 0) {
+      const k = i16(m.u16(u32(t + 8)));
+      const bytes = u32((c - k) * 2);
+      if (bytes) for (let i = 0; i < bytes; i++) m.w8(u32(d + 2 * k + i), 0);
+    }
+  });
+  // 00711580 (value; u16 array, i16 count +8): grown to count + 1 (007115c0,
+  // no clearing, entered at E-0x10), the value's low half stored, the count
+  // incremented; returns it - 1.
+  def(0x00711580, 1, 'u32', (R, t, v) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    at(R, u32(E - 0x10), 0x007115c0, t, (m.u16(u32(t + 8)) + 1) & 0xffff, 0);
+    const n = i16(m.u16(u32(t + 8)));
+    m.w16(u32(m.u32(u32(t + 4)) + 2 * n), u32(v) & 0xffff);
+    m.w16(u32(t + 8), (n + 1) & 0xffff);
+    return u32(i16((n + 1) & 0xffff) - 1);
+  });
+  // 0061cf90 (the roles' list constructor; no export entry): vftable
+  // 00acee28, +4 = 0, u16 +8 = 0. Returns this.
+  def(0x0061cf90, 0, 'u32', (R, t) => {
+    t = u32(t);
+    R.m.w32(t, 0x00acee28);
+    R.m.w32(u32(t + 4), 0);
+    R.m.w16(u32(t + 8), 0);
+    return t;
+  });
+  // 0076d980 (a this-adjusting thunk; no export entry): this moved back by
+  // the dword before it and on by 0xcc, then a jump to 00726690 (entered
+  // at E).
+  def(0x0076d980, 0, 'u32', (R, t) => {
+    t = u32(t);
+    return u32(at(R, R.sp, 0x00726690, u32(t - R.m.u32(u32(t - 4)) + 0xcc)));
+  });
+  // 0076d9d0 (the same kind of thunk, the virtual base's vf +0x98): on to
+  // 0075f010 (entered at E).
+  def(0x0076d9d0, 0, 'u32', (R, t) => {
+    t = u32(t);
+    return u32(at(R, R.sp, 0x0075f010, u32(t - R.m.u32(u32(t - 4)) + 0xcc)));
+  });
+  // 00726690 (a virtual base's vf +0x84): the dword 0x8c bytes before it.
+  def(0x00726690, 0, 'u32', (R, t) => R.m.u32(u32(t - 0x8c)));
+  // 0074d2e0: 0 when u8 +0x24 is set, else +0x1c.
+  def(0x0074d2e0, 0, 'u32', (R, t) => (R.m.u8(u32(t + 0x24)) ? 0 : R.m.u32(u32(t + 0x1c))));
+  // 0075f010 (a virtual base's vf +0x98): the object 0x7c bytes before it;
+  // none: 0, else a jump to 0074d2e0 on it (entered at E).
+  def(0x0075f010, 0, 'u32', (R, t) => {
+    const c = R.m.u32(u32(t - 0x7c));
+    return c ? u32(at(R, R.sp, 0x0074d2e0, c)) : 0;
+  });
+
+  // 006a88d0 (tactics load; folder). With E the entry esp, S = E-0x4a8:
+  // this at S+0x20, the FILE_STREAM at S+0x24 (its version u16 at S+0x44e),
+  // the name text at S+0x460. The stream built; the global 00d54f2c 0: the
+  // stream closed again, false; its table's count (+8) not positive:
+  // destroyed (not closed), false. The lists +8 and +0x18 reset; the member
+  // 00bfe8d4 opened (openMember; the FILE_TYPE's address kept at S+0x14);
+  // not opened: destroyed, false (no error line). A u16 count (S+0x1c) of
+  // 0x3c8-byte TACTICS (008beab0, read by vf +8, appended to +8; the
+  // counter at S+0x14, the new block at S+0x10). Version 8 on: u8 +0x38
+  // read; before: +0x38 = 0, at version 7 it is 1 when 008bd080 (7) of the
+  // first TACTICS gives 0x220, then 006a8590. Before versions 6 and 7 with
+  // fewer than 0x1d TACTICS, three / two named defaults (006a5e90 with a
+  // text by value at S-0x3c). A u16 count (S+0x18): from version 4 that many
+  // 0x24-byte HUMAN_TACTICS_DATA (0041c1d0, vf +8, 0041c480, appended to
+  // +0x18); before, the other loop (009824d0, 0041c2e0; a null entry: the
+  // stream closed again, false). Version 5 on: a u16 count (S+0x14) of
+  // 0x4bc-byte TEAM_LAST_TACTICS (006a7c50 (0), vf +8, appended to +0x28
+  // after it is reset); before, 006a7de0. Then closed twice; true. Any
+  // failed read: destroyed, false. Not ported (save 222 does not reach
+  // them): 008bd080, 006a8590, 006a5e90, 0041c2e0, 006a7de0.
+  def(0x006a88d0, 1, 'u8', (R, t, folder) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4a8);
+    t = u32(t);
+    const FS = u32(S + 0x24), NAME = u32(S + 0x460), N = u32(S + 0x1c), I = u32(S + 0x14), P = u32(S + 0x10);
+    const C = u32(S + 0x18);
+    m.w32(u32(S + 0x20), t);
+    m.w32(N, 0);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    const fail = () => at(R, u32(S - 4), FS_DTOR, FS) & 0xffffff00;
+    const shut = () => { m.w32(FS, VT_FILE_STREAM); return at(R, u32(S - 4), FS_CLOSE, FS) & 0xffffff00; };
+    const g = m.u32(0x00d54f2c);
+    if (g === 0) return shut();
+    if ((m.u32(u32(m.u32(g) + 8)) | 0) <= 0) return fail();
+    const L8 = u32(t + 8), L18 = u32(t + 0x18), L28 = u32(t + 0x28);
+    vat(R, u32(S - 0xc), L8, 0x18, 1, 1);
+    vat(R, u32(S - 0xc), L18, 0x18, 1, 1);
+    m.w32(I, u32(S - 0x1c));
+    if (!openMember(R, S, FS, NAME, folder, 0x00bfe8d4)) return fail();
+    if (!ok8(at(R, u32(S - 8), RD_U16, FS, N))) return fail();
+    m.w32(I, 0);
+    let edi = 0;
+    if (i16(m.u16(N)) > 0) {
+      let i = 0;
+      do {
+        const p = u32(newAt(R, u32(S - 8), 0x3c8, { esi: L8, edi }));
+        m.w32(P, p);
+        edi = p ? u32(at(R, u32(S - 4), 0x008beab0, p)) : 0;
+        if (!edi) return fail();
+        if (!ok8(vat(R, u32(S - 8), edi, 8, FS))) return fail();
+        vat(R, u32(S - 8), L8, 4, edi);
+        i = u32(m.u32(I) + 1);
+        m.w32(I, i);
+      } while (i16(i) < i16(m.u16(N)));
+    }
+    const ver = () => m.u16(u32(S + 0x44e));
+    if (ver() >= 8) {
+      if (!ok8(at(R, u32(S - 8), RD_U8, FS, u32(t + 0x38)))) return fail();
+    } else {
+      const v = ver();
+      m.w8(u32(t + 0x38), 0);
+      if (v === 7) {
+        const a = u32(vat(R, u32(S - 8), L8, 0x24, 1));
+        if ((at(R, u32(S - 8), 0x008bd080, a, 7) & 0xffff) === 0x220) m.w8(u32(t + 0x38), 1);
+      }
+      at(R, u32(S - 4), 0x006a8590, t);
+    }
+    const named = nm => {
+      const T = u32(S - 0x3c);
+      m.w32(P, T);
+      at(R, u32(S - 0x44), SET_NAME, T, nm);
+      at(R, u32(S - 0x40), 0x006a5e90, t);
+    };
+    if (ver() < 6 && i16(m.u16(N)) < 0x1d) for (const nm of [0x00bfeb10, 0x00bfeb08, 0x00bfeb00]) named(nm);
+    if (ver() < 7 && i16(m.u16(N)) < 0x1d) for (const nm of [0x00bfeaf4, 0x00bfeaec]) named(nm);
+    m.w32(C, 0);
+    if (!ok8(at(R, u32(S - 8), RD_U16, FS, C))) return fail();
+    let esi = 0x1d;
+    if (ver() >= 4) {
+      vat(R, u32(S - 0xc), L18, 0x18, 1, 1);
+      if (i16(m.u16(C)) > 0) {
+        let i = 0;
+        do {
+          const p = u32(newAt(R, u32(S - 8), 0x24, { esi, edi: i }));
+          m.w32(P, p);
+          esi = p ? u32(at(R, u32(S - 4), 0x0041c1d0, p)) : 0;
+          if (!esi) return fail();
+          if (!ok8(vat(R, u32(S - 8), esi, 8, FS))) return fail();
+          at(R, u32(S - 4), 0x0041c480, esi);
+          vat(R, u32(S - 8), L18, 4, esi);
+          i++;
+        } while (i < i16(m.u16(C)));
+      }
+    } else if (i16(m.u16(C)) > 0) {
+      let i, n;
+      do {
+        const tbl = u32(at(R, u32(S - 8), 0x009824d0, null, m.u8(0x00d0d30d)));
+        n = m.u32(C);
+        i = 0;
+        if (i16(n) > 0) {
+          do {
+            const p = u32(newAt(R, u32(S - 8), 0x24, { esi, edi: i }));
+            m.w32(P, p);
+            let o = 0;
+            if (p) {
+              const a = u32(vat(R, u32(S - 8), u32(tbl + 8), 0x24, i));
+              o = u32(at(R, u32(S - 8), 0x0041c2e0, p, a));
+            }
+            esi = o;
+            if (!o) return shut();
+            at(R, u32(S - 4), 0x0041c480, o);
+            vat(R, u32(S - 8), L18, 4, o);
+            n = m.u32(C);
+            i++;
+          } while (i < i16(n));
+        }
+        i++;
+      } while (i < i16(n));
+    }
+    if (ver() < 5) {
+      at(R, u32(S - 4), 0x006a7de0, t);
+    } else {
+      const K = u32(S + 0x14);
+      m.w32(K, 0);
+      if (!ok8(at(R, u32(S - 8), RD_U16, FS, K))) return fail();
+      vat(R, u32(S - 0xc), L28, 0x18, 1, 1);
+      if (i16(m.u16(K)) > 0) {
+        let i = 0;
+        do {
+          const p = u32(newAt(R, u32(S - 8), 0x4bc, { esi, edi: L28 }));
+          m.w32(P, p);
+          esi = p ? u32(at(R, u32(S - 8), 0x006a7c50, p, 0)) : 0;
+          if (!esi) return fail();
+          if (!ok8(vat(R, u32(S - 8), esi, 8, FS))) return fail();
+          vat(R, u32(S - 8), L28, 4, esi);
+          i++;
+        } while (i16(i) < i16(m.u16(K)));
+      }
+    }
+    at(R, u32(S - 4), FS_CLOSE, FS);
+    m.w32(FS, VT_FILE_STREAM);
+    const r = at(R, u32(S - 4), FS_CLOSE, FS);
+    return (u32(r) & 0xffffff00 | 1) >>> 0;
+  });
+
+  // -- TEAM_CONTAINER_RECORD_MANAGER::load (006b4980): W1-L3 started it -----------
+  // The four 0xac-byte file objects it builds (from version 3) are the same
+  // template as 00656a20 (instruction for instruction); their record sizes
+  // come from 006abd40, 006b2910, 006aa4d0 and 006b02a0 (not ported yet).
+  def(0x006b0640, 20, 'u32', (R, t) => fileObject(R, t, 0x006abd40));
+  def(0x006b33a0, 20, 'u32', (R, t) => fileObject(R, t, 0x006b2910));
+  def(0x006b07f0, 20, 'u32', (R, t) => fileObject(R, t, 0x006aa4d0));
+  def(0x006b0cc0, 20, 'u32', (R, t) => fileObject(R, t, 0x006b02a0));
+
   const api = { PORTS: P, SPEC, openMember, closeAgain };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbManagers = api;

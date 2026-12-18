@@ -38,9 +38,14 @@ const STEPS = {
   prm: [0x006578a0, 'PERSON_RECORD_MANAGER::load'],
   transfer: [0x006d5600, '006d5600 (transfers)'],
   award: [0x005d5550, 'AWARD_MANAGER::load'],
-  // not whole yet: only the ported leaves are compared at their calls
-  tactics: [0x006a88d0, '006a88d0 (tactics)', 'partial'],
+  tactics: [0x006a88d0, '006a88d0 (tactics)'],
 };
+
+// Ports the trace cannot compare call by call: 006a6350 ends in a jump to
+// a function that is not traced (004a30b0), so the trace closes its call
+// at a later return (eax and the state of the caller's next call); it is
+// compared inside its callers and the whole step.
+const NOT_PER_CALL = new Set([0x006a6350]);
 
 // call depths of the traced functions (a pass per depth keeps one call's
 // runtime at a time: see game-dbj2.test.js)
@@ -48,7 +53,7 @@ function groups(file, spec, want) {
   const d = new Map();
   for (const rec of T.records(file)) {
     const e = rec.header.meta;
-    if (e.ev !== 'in' || !spec[parseInt(e.f, 16)]) continue;
+    if (e.ev !== 'in' || !spec[parseInt(e.f, 16)] || NOT_PER_CALL.has(parseInt(e.f, 16))) continue;
     const f = parseInt(e.f, 16);
     if (!d.has(f)) d.set(f, new Set());
     d.get(f).add(e.depth);
@@ -80,9 +85,15 @@ const PLANTS = {
   // awards, second: the award entry size (00402e10, worked out in this
   // step) one more, so the team award file's record size (+0x94) differs
   award_size: wrap(0x00402e10, (g, R2) => (g(R2) + 1) >>> 0),
+  // tactics: the 100th TACTICS read leaves its u32 +0x2a (read from the
+  // save) one bit off
+  tactics: nth(0x008c0790, 99, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w32(t + 0x2a, R2.m.u32(t + 0x2a) ^ 1); return r; }),
+  // tactics, second: the last TEAM_LAST_TACTICS read (the step's 2792nd)
+  // leaves the flag it sets in .data (00d1cf80, 1 after the step) at 0
+  tactics_flag: nth(0x006a5e10, 2791, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w32(0x00d1cf80, 0); return r; }),
 };
 // further plants of a step: name -> the step they go in
-const PLANT_STEP = { award_size: 'award' };
+const PLANT_STEP = { award_size: 'award', tactics_flag: 'tactics' };
 
 for (const [name, [top, label, partial]] of Object.entries(STEPS)) {
   if (STEPS_ONLY && !STEPS_ONLY.has(name)) continue;
@@ -102,7 +113,7 @@ for (const [name, [top, label, partial]] of Object.entries(STEPS)) {
       assert.deepStrictEqual(meta.rerun_differs, []);
       for (const [a, n] of Object.entries(meta.kept)) {
         const f = parseInt(a, 16);
-        if (spec[f] && (!ONLY || ONLY.has(f))) assert.strictEqual(res[f] && res[f].calls, n, a);
+        if (spec[f] && !NOT_PER_CALL.has(f) && (!ONLY || ONLY.has(f))) assert.strictEqual(res[f] && res[f].calls, n, a);
       }
       // the manager load is the whole step: called once, compared
       if (!partial && (!ONLY || ONLY.has(top))) assert.strictEqual(res[top] && res[top].ok, 1, label);
