@@ -222,17 +222,33 @@
     return L;
   }
   // 009891b0: fopen a file of a folder (folder, FILE_NAME, FILE_TYPE, mode)
+  // Frame (W1-DS2, as the original): the narrow path object L is at the
+  // entry esp E - 0x810 and is not filled (its inline buffer past the path
+  // keeps what the stack held: 007c3660 later writes such bytes into a
+  // file, so a 0xcd fill there showed in the whole load). Below L the
+  // pushes: type, name and the return 009891cc for 0097fc00 (ecx =
+  // folder); the path and the return 009891d6 for 009890e0; the caller's
+  // esi (register shadow; unknown is not written), the mode, the path and
+  // the return 009891f6 for fopen. (The free of a heap path, paths over
+  // 0x800 units, is not given a frame: no save reaches it.)
   function fopenIn(R, folder, name, type, mode) {
-    const sp = R.sp;
-    const L = R.alloca(0x810);
-    const w = filePath(R, folder, name, type);
-    narrowPath(R, L, w);
-    const buf = R.m.u32(L + 0x808) || u32(L + 4);
-    const f = R.fopen(u32(buf + 1), mode);
-    const heap = R.m.u32(L + 0x808);
-    if (heap) R.free(heap);
-    R.sp = sp;
-    return f;
+    const m = R.m, sp = R.sp, E = u32(sp);
+    const L = u32(E - 0x810);
+    R.sp = u32(E - 0x820);
+    try {
+      m.w32(u32(E - 0x814), type); m.w32(u32(E - 0x818), name); m.w32(u32(E - 0x81c), 0x009891cc);
+      const w = filePath(R, folder, name, type);
+      m.w32(u32(E - 0x814), w); m.w32(u32(E - 0x818), 0x009891d6);
+      narrowPath(R, L, w);
+      const buf = m.u32(L + 0x808) || u32(L + 4);
+      const esi = R.regs ? R.regs.esi : undefined;
+      if (esi !== undefined && esi !== null) m.w32(u32(E - 0x814), esi);
+      m.w32(u32(E - 0x818), mode); m.w32(u32(E - 0x81c), u32(buf + 1)); m.w32(u32(E - 0x820), 0x009891f6);
+      const f = R.fopen(u32(buf + 1), mode);
+      const heap = m.u32(L + 0x808);
+      if (heap) R.free(heap);
+      return f;
+    } finally { R.sp = sp; }
   }
 
   // 00981560: FILE_NAME from a C string (at most 0x1a units, each byte

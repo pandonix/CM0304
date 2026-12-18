@@ -407,13 +407,37 @@
 
   // The open functions' file: 009891b0 (game-files.js) with the mode's
   // string, then once with "w+b" for the shared modes.
-  function openFile(R, folder, name, ftype, modes, mode, s) {
+  // Frame (W1-DS2): 009748e0 and 009750a0 open alike: an SEH frame (state
+  // E-4 = 0, handler 00a87ff8 at E-8, the previous fs:[0] at E-0xc when the
+  // TEB is mapped; not linked: nothing below reads it), ebx, ebp, esi, edi
+  // saved (register shadow), then 009891b0 entered at E-0x30 with its
+  // pushes (folder, name, the by-value file type's address, the mode
+  // string) and ebp = folder, edi = name, esi = the stream, bl = 1 for the
+  // shared modes. The path object of 009891b0 sits 0x810 below that: a
+  // file opened under 0099b730 leaves its path there for later frames.
+  const TEB = 0x0efe0000;
+  function openFrame(R, E) {
+    const m = R.m;
+    m.w32(u32(E - 4), 0); m.w32(u32(E - 8), 0x00a87ff8);
+    if (m.segments.some(g => g.base === TEB)) m.w32(u32(E - 0xc), m.u32(TEB));
+    save(R, E - 0x10, 'ebx'); save(R, E - 0x14, 'ebp'); save(R, E - 0x18, 'esi'); save(R, E - 0x1c, 'edi');
+  }
+  function fopenAt(R, E, sp, ret, folder, name, ftype, mstr, s, shared) {
+    const m = R.m;
+    m.w32(u32(sp + 4), folder); m.w32(u32(sp + 8), name); m.w32(u32(sp + 0xc), ftype); m.w32(u32(sp + 0x10), mstr);
+    const b = reg(R, 'ebx');
+    const regs = { ebp: u32(folder), edi: u32(name), esi: u32(s), ebx: b === null ? null : u32((b & ~0xff) | (shared ? 1 : 0)) };
+    return callAt(R, sp, ret, () => withRegs(R, regs, () => R.call(0x009891b0, 0, folder, name, ftype, mstr)));
+  }
+  function openFile(R, folder, name, ftype, modes, mode, s, rets) {
+    const E = u32(R.sp);
     const shared = mode === 2 || mode === 5;
-    let f = R.call(0x009891b0, 0, folder, name, ftype, modes[mode]);
+    openFrame(R, E);
+    let f = fopenAt(R, E, E - 0x30, rets[0], folder, name, ftype, modes[mode], s, shared);
     R.m.w32(s + 0xc, f);
     if (f) return [f, false];
     if (!shared) return [0, false];
-    f = R.call(0x009891b0, 0, folder, name, ftype, MODE_CREATE);
+    f = fopenAt(R, E, E - 0x30, rets[1], folder, name, ftype, MODE_CREATE, s, shared);
     R.m.w32(s + 0xc, f);
     return [f, true];
   }
@@ -425,7 +449,7 @@
     mode = u32(mode);
     if (mode > 5) return 0;
     m.w8(s + 0x42c, 0);
-    const [f] = openFile(R, folder, name, ftype, MODE_OPEN_FILE, mode, s);
+    const [f] = openFile(R, folder, name, ftype, MODE_OPEN_FILE, mode, s, [0x0097495f, 0x0097497e]);
     if (!f) return 0;
     order &= 0xff;
     m.w32(s + MODE, mode);
@@ -448,7 +472,7 @@
     const m = R.m;
     mode = u32(mode);
     if (mode > 5) return 0;
-    let [f, created] = openFile(R, folder, name, ftype, MODE_OPEN_DATA, mode, s);
+    let [f, created] = openFile(R, folder, name, ftype, MODE_OPEN_DATA, mode, s, [0x0097510a, 0x00975129]);
     if (!f) return 0;
     ver &= 0xffff;
     const ext = (extra << 16) >> 16;
@@ -480,8 +504,11 @@
     if (c === 0xfeff) m.w32(s + 4, 1);
     else if (c === 0xfffe) m.w32(s + 4, 0);
     else {
+      // the fclose's argument stays pushed (E-0x20): 009891b0 at E-0x34
+      const E = u32(R.sp);
+      m.w32(u32(E - 0x20), m.u32(s + 0xc)); m.w32(u32(E - 0x24), 0x009752e8);
       R.fclose(m.u32(s + 0xc));
-      m.w32(s + 0xc, R.call(0x009891b0, 0, folder, name, ftype, MODE_REOPEN));
+      m.w32(s + 0xc, fopenAt(R, E, E - 0x34, 0x00975301, folder, name, ftype, MODE_REOPEN, s, false));
       m.w32(s + 4, 0xffffffff);
     }
     m.w32(s + POS, 0); m.w32(s + LEN, 0);

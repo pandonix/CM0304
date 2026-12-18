@@ -20,7 +20,7 @@
 // entry esp and ecx are only reported (the by-value structures pushed keep
 // a few bytes the original never writes; a few callees ignore ecx).
 //
-// --splice KEYS (temporary, until W1-DS lands; reported in the output):
+// --splice KEYS (a locating aid; the test splices nothing since W1-DS2):
 // the listed steps (call/callee#k, e.g. 0043c385/007b0e80#1) are not run:
 // at the call our state must equal the pre record (the differences are
 // reported), and the post record's whole state is loaded in their place.
@@ -270,6 +270,7 @@ function run(opt) {
     const st = rp.to(when === 'pre' ? s.n : s.post);
     const bad = quick(st, R.m, R.env);
     const row = { key: s.key, when, bad };
+    if (opt.onCheck) opt.onCheck(when, s, R, st);    // tools (w1ds2_deep.js): look at the dead stack
     if (when === 'pre') {
       const lo = R.sp;
       row.frame = stackDiff(st, R.m, Math.max(lo, (E - 0xf68) >>> 0), E);

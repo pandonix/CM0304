@@ -59,20 +59,22 @@ const NOT222 = 'not on 222';
 const J4_3_6 = 'J4 competition file';
 const KNOWN = {
   '2003-221': {
-    // J2's load and body (its test splices four callees from the original)
-    // run every port here, J3's and J4's included
-    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through J4\'s competition files)', '0089d410'),
-    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through J4\'s competition files)', '0089d410'),
-    // three of the five competition files game-dbj4.test.js skips (BLOCKED
-    // c01 c02 c31; c03 and c06 give 0 since W1-J3d)
+    // W1-DS2: J2's load and body give 0 here (game-db-managers.js's
+    // 005024d0, registered after J4's, now saves esi and edi too)
   },
   '2003-240': {
+    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
+    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c02)', '007bff20', NOT222),
+    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c02)', '007bff20', NOT222),
     '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
     '0043c449/006d5600#1': L_TRANSFER,
     '007b0925/007aa150#6': stop('J4', J4_3_6 + ' c06', '007e4af0', NOT222),
     '0043c416/0064f630#1': stop('M1', 'NEWS::load', '005227f0', NOT222),
   },
   '2004-005': {
+    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
+    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c02)', '007e4b20', NOT222),
+    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c02)', '007e4b20', NOT222),
     '007b0925/007aa150#2': stop('J4', 'competition file c02', '007e4b20', 'not reached on 222 (since W1-J4b)'),
     '0043c449/006d5600#1': L_TRANSFER,
     '00749d80/00742e10#1': 'stopped: F, CLUB read reaches 00796050 (vf1 of a club option list, empty in 2003 saves)',
@@ -85,6 +87,9 @@ const KNOWN = {
     '0043c76d/005d5550#1': stop('L', 'AWARD_MANAGER::load', '004022a0', NOT222),
   },
   '2007-205': {
+    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
+    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through group setup 5)', '00891240', NOT222),
+    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through group setup 5)', '00891240', NOT222),
     '007b0925/007aa150#1': stop('J4', 'competition file c01', '007bff20', 'not reached on 222 (since W1-J4b)'),
     '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
     '0043c449/006d5600#1': L_TRANSFER,
@@ -101,6 +106,9 @@ const KNOWN = {
     '0043c76d/005d5550#1': stop('L', 'AWARD_MANAGER::load', '005d4ae0', NOT222),
   },
   '2023-017': {
+    // W1-DS2: J2's load and body (0 on 222 now) run these saves' competition files
+    '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through c01)', '007bff20', NOT222),
+    '007b115d/007b0730#1': stop('J2', 'the rule-group body (through c01)', '007bff20', NOT222),
     '007b0925/007aa150#1': stop('J4', 'competition file c01', '007bff20', 'not reached on 222 (since W1-J4b)'),
     '007b0925/007aa150#2': stop('J4', 'competition file c02', '007bff20', 'not reached on 222 (since W1-J4b)'),
     '007b0925/007aa150#31': stop('J4', 'competition file c31', '007bff20', 'not reached on 222 (since W1-J4b)'),

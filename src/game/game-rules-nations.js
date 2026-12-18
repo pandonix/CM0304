@@ -2552,7 +2552,9 @@
     m.w8(eax + 0x14, (ebx & 0xff));
     m.w8(eax + 0x10, (ebx & 0xff));
     m.w16(eax + 0x12, 0xffff);
-    eax = at(R, E - 0x20, 0x00820ae0, ecx, 4, 0x1fa73, 0, 0xffffffff);
+    // W1-DS2: the second call too (esi, edi unchanged): 007a61e0 below
+    // copies the high byte of this saved esi (the whole load showed it)
+    eax = B.withRegs(R, { esi, edi }, () => at(R, E - 0x20, 0x00820ae0, ecx, 4, 0x1fa73, 0, 0xffffffff));
     ecx = esi;
     m.w8(eax + 0x14, (ebx & 0xff));
     m.w8(eax + 0x10, (ebx & 0xff));

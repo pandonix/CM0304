@@ -655,8 +655,16 @@
   // 006d0ea0, 0066ba00, 005024d0 (+J4) (a slot's address): the object in
   // the slot, if any, destroyed (00719570 / 004f6860 / 0066e100), freed,
   // the slot cleared.
+  // W1-DS2: all three push esi, edi first (005024d0's saved edi is later
+  // copied by 00806a10 into the period entries); the caller's values come
+  // from the register shadow R.regs, unknown ones are not written (as
+  // game-rules-files.js's 005024d0, which this registration replaces).
   const dropSlot = dtor => (R, a, pp) => {
     const m = R.m, E = R.sp, S = u32(E - 8);
+    for (const [o, r] of [[4, 'esi'], [8, 'edi']]) {
+      const v = R.regs ? R.regs[r] : undefined;
+      if (v !== undefined && v !== null) m.w32(u32(E - o), v);
+    }
     pp = u32(pp);
     const o = m.u32(pp);
     if (o === 0) return 0;
