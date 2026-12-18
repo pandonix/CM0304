@@ -141,7 +141,7 @@ test('the W1-D modules load as browser scripts (globals CMGameRt, CMGameStream, 
   const vm = require('vm');
   const ctx = vm.createContext({});
   for (const f of ['core/mem', 'game/game-mem', 'game/game-env', 'game/game-rt', 'game/game-stream', 'game/game-files', 'game/game-cm4',
-    'game/game-util', 'game/game-folders', 'core/crt', 'game/game-rules-base', 'game/game-matchday', 'game/game-matchday-b4a', 'game/game-matchday-b7', 'game/game-load']) {
+    'game/game-util', 'game/game-folders', 'core/crt', 'game/game-rules-base', 'game/game-matchday', 'game/game-matchday-b3', 'game/game-matchday-b4a', 'game/game-matchday-b7', 'game/game-load']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8'), ctx, { filename: f });
   }
   for (const g of ['CMGameRt', 'CMGameStream', 'CMGameFiles', 'CMGameCm4', 'CMGameUtil', 'CMGameFolders', 'CMGameLoad']) assert.ok(ctx[g], g);
