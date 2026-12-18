@@ -10,7 +10,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 00401110	FUN_00401110	81	D		fn-verified	load		
 00401170	FUN_00401170	70	D		fn-verified	load		
 004011c0	FILE_STREAM::vf4_004011c0	8	D		fn-verified	load		
-00401230	FUN_00401230	4	+		claimed	load	not step-verified	gap: port called (runtime) in the J2 steps 0043c385/007b0e80#1 and 007b115d/007b0730#1, not 0 yet (dead stack, W1-DS2); every other run covered
+00401230	FUN_00401230	4	+		step-verified	load; covered (W1-N0)	ok (tier untiered)	
 00401290	FUN_00401290	79	C		fn-verified	load		
 00401370	FUN_00401370	90	E		fn-verified	load		
 004014b0	FUN_004014b0	132	L	B	step-verified	load	no mutant sample	
@@ -388,7 +388,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 006d0ea0	T_DEL_STEP_ARRAY_PAVTRANSFER_OFFER_J_0DC::vf10_006d0ea0	39	L	B	step-verified	load	no mutant sample	
 006d5600	FUN_006d5600	3847	L	A	step-verified	load	no mutant sample	
 006dc560	FUN_006dc560	6	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
-006dcc10	FUN_006dcc10	9	D		ported	load		gap: port called in the J2 step 007b115d/007b0730#1 (not 0 yet, W1-DS2); the run outside the steps is covered
+006dcc10	FUN_006dcc10	9	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 006ddf90	FUN_006ddf90	75	J3	B	step-verified	load	no mutant sample	
 006df250	WEATHER_MANAGER::load	433	M2	A	step-verified	load	no mutant sample	
 006e00f0	FUN_006e00f0	36	H		step-verified	load	no mutant sample	
@@ -589,7 +589,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 00757e60	T_ARRAY_VRELATIONSHIP_D::vf1_00757e60	57	F		step-verified	load	no mutant sample	
 00757ea0	FUN_00757ea0	114	F		step-verified	load	no mutant sample	
 00758080	T_ARRAY_PAVTRANSFER_INFO_F::vf8_00758080	53	E	B	step-verified	load	no read check; no mutant sample	
-00758100	FUN_00758100	103	D		ported	load		gap: port called in the J2 steps (not 0 yet, W1-DS2)
+00758100	FUN_00758100	103	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 007581e0	CLUB::vf3_007581e0	1576	F		step-verified	load	no mutant sample	
 00759a40	FUN_00759a40	166	F		step-verified	load	no mutant sample	
 00759b10	FUN_00759b10	205	I	B	step-verified	load	no mutant sample	
@@ -793,7 +793,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 0079dc40	FUN_0079dc40	198	I	B	step-verified	load	no mutant sample	
 0079dd10	FUN_0079dd10	170	I	B	step-verified	load	no mutant sample	
 0079ddc0	FUN_0079ddc0	198	I	B	step-verified	load	no mutant sample	
-0079e100	FUN_0079e100	44	D		ported	load		gap: port called in the J2 step 007b115d/007b0730#1 (845 runs, not 0 yet, W1-DS2); 1.48 M other runs covered
+0079e100	FUN_0079e100	44	D		step-verified	load; covered (W1-N0)	no mutant sample	
 0079e770	FUN_0079e770	118	E		fn-verified	load		
 0079e7f0	FUN_0079e7f0	169	I	B	step-verified	load	no mutant sample	
 0079e8a0	FUN_0079e8a0	169	I	B	step-verified	load	no mutant sample	
@@ -895,7 +895,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 007af030	FUN_007af030	103	J2	A	step-verified	load	no mutant sample	
 007aff50	FUN_007aff50	1037	J1		step-verified	load	no mutant sample	
 007b0730	RULE_GROUP_MANAGER::load_rule_groups	641	J2	A	step-verified	load	no mutant sample	
-007b0af0	FUN_007b0af0	97	D		ported	load		gap: port called in the J2 steps (not 0 yet, W1-DS2)
+007b0af0	FUN_007b0af0	97	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 007b0b80	RULE_GROUP_MANAGER::vf2_007b0b80	76	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 007b0e80	RULE_GROUP_MANAGER::load	806	J2	A	step-verified	load	no mutant sample	
 007b1650	FUN_007b1650	75	J3	B	step-verified	load	no mutant sample	
@@ -1450,7 +1450,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 009740c0	FUN_009740c0	45	D		fn-verified	load		
 009741a0	DATA_STREAM::read_u8	15	D		fn-verified	load		
 009741b0	DATA_STREAM::read_u16	39	D		step-verified	load; covered (W1-N0)	no mutant sample	
-009741e0	FUN_009741e0	37	D		ported	load		gap: port called in the J2 step 0043c385/007b0e80#1 (not 0 yet, W1-DS2)
+009741e0	FUN_009741e0	37	D		step-verified	load; covered (W1-N0)	no mutant sample	
 00974210	DATA_STREAM::read_u32	62	D		fn-verified	load		
 00974250	FUN_00974250	65	F		step-verified	load	no mutant sample	
 009742a0	FUN_009742a0	71	F		step-verified	load	no mutant sample	
@@ -1564,7 +1564,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 0097f770	FUN_0097f770	38	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 0097f7a0	FOLDER::vf8_0097f7a0	32	D		step-verified	load; covered (W1-N0)	no mutant sample	
 0097f8c0	FOLDER::vf3_0097f8c0	123	D		fn-verified	load		
-0097f940	FOLDER::vf4_0097f940	159	D		ported	load		gap: port called in the J2 step 0043c385/007b0e80#1 (not 0 yet, W1-DS2); its other run is covered
+0097f940	FOLDER::vf4_0097f940	159	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 0097f9e0	FUN_0097f9e0	153	D		fn-verified	load		
 0097fa80	FUN_0097fa80	107	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 0097fb60	FOLDER::vf7_0097fb60	146	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
@@ -1590,7 +1590,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 00981d60	FUN_00981d60	330	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 00981eb0	FUN_00981eb0	105	D		step-verified	load; covered (W1-N0)	no read check; no mutant sample	
 00981f20	FUN_00981f20	27	D		step-verified	load; covered (W1-N0)	no mutant sample	
-009824d0	FUN_009824d0	25	D		ported	load		gap: port called in the J2 step 007b115d/007b0730#1 (not 0 yet, W1-DS2); all other runs covered
+009824d0	FUN_009824d0	25	D		step-verified	load; covered (W1-N0)	no mutant sample	
 00982670	RANDOM::mt_twist	168	D		step-verified	load; inlined in 00982980 (W1-N2)	no read check; no mutant sample	
 00982720	RANDOM::get	102	E	A	step-verified	load	no read check; no mutant sample	
 00982790	random_below	8	E	A	step-verified	load	no read check; no mutant sample	
@@ -1668,7 +1668,7 @@ address	name	bytes	leg	tier	status	source	b_check	open_reason
 009c68d0	T_COMMON_STRING_SCRATCH_HEAP_G::vf2_009c68d0	48	C		fn-verified	load		
 009c6b20	FUN_009c6b20	541	C		fn-verified	load		
 009c7630	FUN_009c7630	157	D		step-verified	load; inlined in 00980200 (W1-N2)	no mutant sample	
-009c9640	FUN_009c9640	47	D		ported	load		gap: port called in the J2 steps (159 runs, not 0 yet, W1-DS2); 23654 other runs covered
+009c9640	FUN_009c9640	47	D		step-verified	load; covered (W1-N0)	no mutant sample	
 009cddf0	FUN_009cddf0	112	F		step-verified	load	no mutant sample	
 009dcda0	FUN_009dcda0	24	J1		step-verified	load	no mutant sample	
 009dcdc0	FUN_009dcdc0	114	J1		step-verified	load	no mutant sample	
