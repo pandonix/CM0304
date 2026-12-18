@@ -15,7 +15,7 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'copy', 'game-oracle', 'w1l')
-DONE = {'prm': 'PERSON_RECORD_MANAGER::load', 'transfer': '006d5600 (transfers)'}
+DONE = {'prm': 'PERSON_RECORD_MANAGER::load', 'transfer': '006d5600 (transfers)', 'award': 'AWARD_MANAGER::load'}
 STEPS = ['transfer', 'tcr', 'tactics', 'award', 'prm']
 
 

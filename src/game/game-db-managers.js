@@ -319,7 +319,9 @@
   // 00becf48 / 00becf44 run through 0097cd70 / 0097bb70 on a local text at
   // S+0x14, the result set back, 009817b0); +0x94 = 006543f0(). Returns
   // this.
-  def(0x00656a20, 20, 'u32', (R, t) => {
+  def(0x00656a20, 20, 'u32', (R, t) => fileObject(R, t, 0x006543f0));
+  // the template itself; sizeFn gives +0x94 (entered at S-4, no arguments)
+  function fileObject(R, t, sizeFn) {
     const E = R.sp, S = u32(E - 0x38);
     t = u32(t);
     const m = R.m;
@@ -347,10 +349,10 @@
       at(R, u32(S - 4), 0x0097acb0, TMP);
       at(R, u32(S - 8), 0x009817b0, N, L);
     }
-    m.w32(u32(t + 0x94), at(R, u32(S - 4), 0x006543f0, null));
+    m.w32(u32(t + 0x94), at(R, u32(S - 4), sizeFn, null));
     at(R, u32(S - 4), 0x0097acb0, L);
     return t;
-  });
+  }
   // 006578a0 PERSON_RECORD_MANAGER::load (folder). Every person's history
   // dropped first (00657780). The manager's file object at +8: a new
   // 0xac-byte object (00656a20 with the text from 009800e0 on 00eee4e0, a
@@ -969,6 +971,897 @@
     at(R, u32(S - 4), FS_CLOSE, FS);
     closeAgain(R, u32(S - 4), FS);
     return 1;
+  });
+
+  // -- AWARD_MANAGER::load (005d5550) and the awards -----------------------------
+  // fld qword / fstp qword: the 8 bytes unchanged, except that a signalling
+  // NaN comes out quiet (bit 51 set). Returns [lo, hi].
+  function fldFstp(lo, hi) {
+    if ((hi & 0x7ff00000) === 0x7ff00000 && ((hi & 0xfffff) !== 0 || lo !== 0) && (hi & 0x80000) === 0) hi = (hi | 0x80000) >>> 0;
+    return [u32(lo), u32(hi)];
+  }
+  // a double copied from src to dst with fld / fstp
+  function copyDbl(m, dst, src) {
+    const [lo, hi] = fldFstp(m.u32(src), m.u32(u32(src + 4)));
+    m.w32(dst, lo); m.w32(u32(dst + 4), hi);
+  }
+  const AWARD_DBL = 0x00ab5ee0;          // the double an award entry starts from
+  // an AWARD_PERSON entry (0x30 bytes) at p, as 00402dc0 builds it: the
+  // double +0x28 from 00ab5ee0, vftable 00ab60bc, +4..+0xc = 0, u8 +0x10 /
+  // +0x11 = 0, nine u16 +0x12..+0x22 = 0 (+0x24 not written). vt: false
+  // leaves the vftable alone (00402090).
+  function awardEntry(m, p, vt) {
+    copyDbl(m, u32(p + 0x28), AWARD_DBL);
+    if (vt !== false) m.w32(p, 0x00ab60bc);
+    m.w32(u32(p + 4), 0); m.w32(u32(p + 8), 0); m.w32(u32(p + 0xc), 0);
+    m.w8(u32(p + 0x10), 0); m.w8(u32(p + 0x11), 0);
+    for (let k = 0x12; k <= 0x22; k += 2) m.w16(u32(p + k), 0);
+  }
+  const ok8 = v => (v & 0xff) !== 0;
+  // 00402dc0 AWARD_PERSON constructor (also the element constructor of
+  // the 0x17-entry arrays). Returns this.
+  def(0x00402dc0, 0, 'u32', (R, t) => { awardEntry(R.m, u32(t)); return u32(t); });
+  // 00402090 (no arguments): the 0x17 entries at +0x30 (0x30 bytes each)
+  // reset as above but for their vftables. Returns nothing used.
+  def(0x00402090, 0, null, (R, t) => {
+    for (let i = 0; i < 0x17; i++) awardEntry(R.m, u32(t + 0x30 + 0x30 * i), false);
+  });
+  // 00403580 TEAM_AWARD_DATA vf +0xc: a tail jump to 00402090.
+  def(0x00403580, 0, null, (R, t) => { at(R, R.sp, 0x00402090, t); });
+  // 00403070 (base award constructor; kind byte, word): vftable 00ab60cc,
+  // +4 = the word, u8 +8 = the kind, +0xc = -1, two dates (+0x10, +0x18:
+  // vftable 00ab53bc, 0, 1900). Returns this.
+  def(0x00403070, 2, 'u32', (R, t, kind, w) => {
+    const m = R.m;
+    t = u32(t);
+    m.w32(t, 0x00ab60cc); m.w32(u32(t + 0xc), 0xffffffff);
+    m.w32(u32(t + 0x10), VT_DATE0); m.w16(u32(t + 0x16), 0x76c); m.w16(u32(t + 0x14), 0);
+    m.w16(u32(t + 0x1e), 0x76c); m.w16(u32(t + 0x1c), 0); m.w32(u32(t + 0x18), VT_DATE0);
+    m.w8(u32(t + 8), kind & 0xff); m.w32(u32(t + 4), u32(w));
+    return t;
+  });
+  // 0040ae20 (an array object): +4 = 0, u16 +8 / +0xc = 0, vftable
+  // 00ab6960, then its vf +0x18 (1, 1) called through the vftable's slot in
+  // memory (00ab6978), u16 +0x10 = -1. Returns this.
+  def(0x0040ae20, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(u32(t + 4), 0); m.w16(u32(t + 8), 0); m.w16(u32(t + 0xc), 0);
+    m.w32(t, 0x00ab6960);
+    at(R, u32(E - 0x20), m.u32(0x00ab6978), t, 1, 1);
+    m.w16(u32(t + 0x10), 0xffff);
+    return t;
+  });
+  // 0040bff0 YEAR_AWARD_DATA constructor (kind 1, 0x38 bytes): +0xc = -1,
+  // two dates (+0x10, +0x18), u8 +8 = 1, +4 = 0, vftable 00ab6af0, the array
+  // at +0x20 (0040ae20), +0x34 = 0. Returns this.
+  def(0x0040bff0, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    m.w32(u32(t + 0xc), 0xffffffff); m.w16(u32(t + 0x14), 0);
+    m.w32(u32(t + 0x10), VT_DATE0); m.w16(u32(t + 0x16), 0x76c);
+    m.w32(u32(t + 0x18), VT_DATE0); m.w16(u32(t + 0x1e), 0x76c); m.w16(u32(t + 0x1c), 0);
+    m.w8(u32(t + 8), 1); m.w32(u32(t + 4), 0);
+    m.w32(t, 0x00ab6af0);
+    at(R, u32(E - 0x1c), 0x0040ae20, u32(t + 0x20));
+    m.w32(u32(t + 0x34), 0);
+    return t;
+  });
+  // 00402360 GOAL_AWARD_DATA vf +0xc: vf +0x18 (1, 1) of the arrays at
+  // +0x20 and +0x30.
+  def(0x00402360, 0, null, (R, t) => {
+    const E = R.sp;
+    vat(R, u32(E - 0x10), u32(t + 0x20), 0x18, 1, 1);
+    vat(R, u32(E - 0x10), u32(t + 0x30), 0x18, 1, 1);
+  });
+  // 0095b240 YEAR_GOAL_AWARD_DATA vf +0xc: vf +0x18 (1, 1) of the array at
+  // +0x20 only.
+  def(0x0095b240, 0, null, (R, t) => { vat(R, u32(R.sp - 0xc), u32(t + 0x20), 0x18, 1, 1); });
+  // 005d5090 / 005d51d0 (kinds 3 and 4, 0x40 bytes): the base (00403070
+  // with the kind and 0), vftable 00bed1c0 / 00bed1ec, two arrays (+0x20
+  // vftable 00bed00c, +0x30 vftable 00bed03c; +4 = 0, u16 +8 / +0xc = 0),
+  // then the reset vf +0xc called directly (00402360 / 0095b240). Returns
+  // this.
+  function goalAward(kind, vt, reset) {
+    return (R, t) => {
+      const m = R.m, E = R.sp, S = u32(E - 0x18);
+      t = u32(t);
+      at(R, u32(S - 0xc), 0x00403070, t, kind, 0);
+      m.w32(t, vt);
+      m.w32(u32(t + 0x24), 0); m.w16(u32(t + 0x28), 0); m.w16(u32(t + 0x2c), 0); m.w32(u32(t + 0x20), 0x00bed00c);
+      m.w32(u32(t + 0x34), 0); m.w16(u32(t + 0x38), 0); m.w16(u32(t + 0x3c), 0); m.w32(u32(t + 0x30), 0x00bed03c);
+      at(R, u32(S - 4), reset, t);
+      return t;
+    };
+  }
+  def(0x005d5090, 0, 'u32', goalAward(3, 0x00bed1c0, 0x00402360));
+  def(0x005d51d0, 0, 'u32', goalAward(4, 0x00bed1ec, 0x0095b240));
+  // 00459740 TEAM_AWARD_DATA constructor (kind 2, 0x498 bytes): the base
+  // (00403070 with 2 and 0), vftable 00ae3ddc, two dates (+0x20, +0x28),
+  // 0x17 AWARD_PERSON entries at +0x30 (vector constructor 00a400ac with
+  // 00402dc0), the array at +0x480 (0040ae20), then the reset 00403580.
+  // Returns this.
+  def(0x00459740, 0, 'u32', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    at(R, u32(S - 0xc), 0x00403070, t, 2, 0);
+    m.w32(t, 0x00ae3ddc);
+    m.w32(u32(t + 0x20), VT_DATE0); m.w16(u32(t + 0x26), 0x76c); m.w16(u32(t + 0x24), 0);
+    m.w32(u32(t + 0x28), VT_DATE0); m.w16(u32(t + 0x2e), 0x76c); m.w16(u32(t + 0x2c), 0);
+    at(R, u32(S - 0x18), 0x00a400ac, 0, u32(t + 0x30), 0x30, 0x17, 0x00402dc0, 0x0081afc0);
+    at(R, u32(S - 4), 0x0040ae20, u32(t + 0x480));
+    at(R, u32(S - 4), 0x00403580, t);
+    return t;
+  });
+
+  // 00458790 (pointer array: data +4, u16 count +8, u16 room +0xc; value):
+  // full: room + 10, the block resized with msvcr71 realloc (retrying
+  // through the new handler 00973fe0 while it gives 0 for a size above 0).
+  // The value stored at the count, which goes up by one. Returns the old
+  // count (sign-extended).
+  def(0x00458790, 1, 'u32', (R, a, v) => {
+    const m = R.m, E = R.sp;
+    a = u32(a);
+    const c = m.u16(u32(a + 0xc));
+    if (m.u16(u32(a + 8)) === c) {
+      const old = m.u32(u32(a + 4));
+      const n = (c + 10) & 0xffff;
+      const bytes = u32(((n << 16) >> 16) << 2);
+      m.w16(u32(a + 0xc), n);
+      let q = u32(at(R, u32(E - 0x18), 0x00a3ff4c, null, old, bytes));
+      while (q === 0 && bytes !== 0) {
+        at(R, u32(E - 0x10), 0x00973fe0, 0x00eecc70);
+        q = u32(at(R, u32(E - 0x18), 0x00a3ff4c, null, old, bytes));
+      }
+      m.w32(u32(a + 4), q);
+    }
+    const k = (m.u16(u32(a + 8)) << 16) >> 16;
+    m.w32(u32(m.u32(u32(a + 4)) + k * 4), u32(v));
+    m.w16(u32(a + 8), (m.u16(u32(a + 8)) + 1) & 0xffff);
+    return u32(((m.u16(u32(a + 8)) << 16) >> 16) - 1);
+  });
+
+  // 00734ff0 (database; out, stream, table): out = 0; a text stream goes
+  // to 0072fb10 (not reached: unported). Else a u16 index read into the
+  // out argument's own stack slot (its high half stays): -1 is none (true),
+  // below -1 false, at or past the table's count (+8 of the table's first
+  // word) false, else out = 00404730 (the table's record). True (al).
+  def(0x00734ff0, 3, 'u8', (R, db, out, s, tbl) => {
+    const m = R.m, E = R.sp;
+    out = u32(out); s = u32(s); tbl = u32(tbl);
+    m.w32(out, 0);
+    if (m.u8(u32(s + 8)) === 0) return at(R, u32(E - 0x14), 0x0072fb10, db, out, s, tbl);
+    const r = at(R, u32(E - 0xc), RD_U16, s, u32(E + 4));
+    if (!ok8(r)) return r & 0xffffff00;
+    const v = (m.u16(u32(E + 4)) << 16) >> 16;
+    if (v === -1) return 1;
+    if (v < 0 || v >= (m.u32(u32(m.u32(tbl) + 8)) | 0)) return 0;
+    m.w32(out, u32(at(R, u32(E - 0xc), 0x00404730, tbl, v)));
+    return 1;
+  });
+  // 0073e660 (database; out, stream): out = 0; a binary stream (byte +8
+  // set) reads through 00734ff0 with the table at the database's +0xc;
+  // else the tail jump to 0073bc60 (the text form, not reached: unported).
+  def(0x0073e660, 2, 'u8', (R, db, out, s) => {
+    const m = R.m, E = R.sp;
+    out = u32(out); s = u32(s);
+    m.w32(out, 0);
+    if (m.u8(u32(s + 8)) === 0) return at(R, E, 0x0073bc60, db, out, s);
+    return at(R, u32(E - 0x14), 0x00734ff0, db, out, s, m.u32(u32(db + 0xc)));
+  });
+  // 0072c4a0 (database; object, stream): the object's +8 (-1 for none)
+  // written as a u32.
+  def(0x0072c4a0, 2, 'u8', (R, db, o, s) => {
+    o = u32(o);
+    return at(R, u32(R.sp - 8), W32, u32(s), o ? R.m.u32(u32(o + 8)) : 0xffffffff);
+  });
+  // 009744e0 (stream; a double by value): written as 8 bytes through the
+  // stream's vf +0x20 from the argument's own slots. A stream whose +4 is
+  // not 1 swaps the bytes first (009740f0, not reached: unported).
+  def(0x009744e0, 2, 'u8', (R, s) => {
+    const m = R.m, E = R.sp;
+    s = u32(s);
+    if (m.u32(u32(s + 4)) !== 1) throw new Error('009744e0: byte-swapped double (009740f0) not ported');
+    return vat(R, u32(E - 0x10), s, 0x20, u32(E + 4), 8);
+  });
+
+  // 004047f0 AWARD_PERSON read (stream): a u32 read into the slot the
+  // constructor's ecx was pushed to (-1 first). -2: the person reference
+  // (00741360), club (0073bf10), +0xc (0073e660), u8 +0x10 / +0x11, nine
+  // u16 +0x12..+0x22, the double +0x28 (009742f0); al. Other values: the
+  // older form (004047b0 for an index of 0 or more, else 0, into +4;
+  // 00731520 / 00731590 / 00731600 reading into the stream argument's own
+  // slot; then +8, +0xc and the same plain fields; eax 1): not reached on
+  // the saves seen, its callees unported.
+  def(0x004047f0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0xc);
+    t = u32(t); s = u32(s);
+    const L = u32(E - 4);
+    m.w32(L, 0xffffffff);
+    let r = at(R, u32(S - 8), RD_U32, s, L);
+    if (!ok8(r)) return r & 0xffffff00;
+    const v = m.u32(L) | 0;
+    const tail = () => {
+      for (const k of [0x10, 0x11]) { r = at(R, u32(S - 8), RD_U8, s, u32(t + k)); if (!ok8(r)) return false; }
+      for (let k = 0x12; k <= 0x22; k += 2) { r = at(R, u32(S - 8), RD_U16, s, u32(t + k)); if (!ok8(r)) return false; }
+      r = at(R, u32(S - 8), 0x009742f0, s, u32(t + 0x28));
+      return ok8(r);
+    };
+    if (v === -2) {
+      for (const [fn, k] of [[REF_PERSON, 4], [REF_DB, 8], [0x0073e660, 0xc]]) {
+        r = at(R, u32(S - 0xc), fn, DB, u32(t + k), s);
+        if (!ok8(r)) return r & 0xffffff00;
+      }
+      return tail() ? (r & 0xffffff00 | 1) >>> 0 : r & 0xffffff00;
+    }
+    const p = v >= 0 ? u32(at(R, u32(S - 8), 0x004047b0, DB, v)) : 0;
+    m.w32(u32(t + 4), p);
+    for (const fn of [0x00731520, 0x00731590, 0x00731600]) {
+      if (!ok8(at(R, u32(S - 0xc), fn, DB, u32(E + 4), s))) return 0;
+    }
+    if (!ok8(at(R, u32(S - 0xc), REF_DB, DB, u32(t + 8), s))) return 0;
+    if (!ok8(at(R, u32(S - 0xc), 0x0073e660, DB, u32(t + 0xc), s))) return 0;
+    return tail() ? 1 : 0;
+  });
+  // 004036f0 (a list of award entries; stream): u16 +0x10, then a u16
+  // count into the slot of the pushed ecx (cleared first); per entry a new
+  // AWARD_PERSON (0x30 bytes, built inline as 00402dc0), read by its vf +8
+  // and appended by the list's vf +4. A failed read leaks the entry: false.
+  def(0x004036f0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    const L = u32(E - 4), sp = u32(E - 0x18), sp2 = u32(E - 0x1c);
+    m.w32(L, 0);
+    let r = at(R, sp, RD_U16, s, u32(t + 0x10));
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, sp, RD_U16, s, L);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; ((i << 16) >> 16) < ((m.u16(L) << 16) >> 16); i = (i + 1) & 0xffff) {
+      const p = u32(newAt(R, sp2, 0x30));
+      if (!p) throw new Error('004036f0: operator new gave 0 (the original crashes)');
+      awardEntry(m, p);
+      r = vat(R, sp2, p, 8, s);
+      if (!ok8(r)) return r & 0xffffff00;
+      vat(R, sp2, t, 4, p);
+    }
+    return 1;
+  });
+  // 00402020 AWARD_DATA read (stream): +4 (0073e660), u8 +8, u32 +0xc, the
+  // dates +0x10 and +0x18 (their vf +0x10). eax 1, or 0 at the first
+  // failure.
+  def(0x00402020, 1, 'u32', (R, t, s) => {
+    const E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    if (!ok8(at(R, u32(S - 0xc), 0x0073e660, DB, u32(t + 4), s))) return 0;
+    if (!ok8(at(R, u32(S - 8), RD_U8, s, u32(t + 8)))) return 0;
+    if (!ok8(at(R, u32(S - 8), RD_U32, s, u32(t + 0xc)))) return 0;
+    if (!ok8(vat(R, u32(S - 8), u32(t + 0x10), 0x10, s))) return 0;
+    if (!ok8(vat(R, u32(S - 8), u32(t + 0x18), 0x10, s))) return 0;
+    return 1;
+  });
+  // 004021a0 YEAR_AWARD_DATA vf +0xc: the history at +0x34, if any, has its
+  // two arrays reset (vf +0x18 (1, 1)), u16 +0x24 and +0x28 cleared, and is
+  // deleted (vf +0 with 1); +0x34 = 0.
+  def(0x004021a0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t);
+    const h = m.u32(u32(t + 0x34));
+    if (h === 0) return;
+    vat(R, u32(S - 0xc), u32(h + 4), 0x18, 1, 1);
+    vat(R, u32(S - 0xc), u32(h + 0x14), 0x18, 1, 1);
+    m.w16(u32(h + 0x24), 0); m.w32(u32(h + 0x28), 0);
+    const c = m.u32(u32(t + 0x34));
+    if (c) vat(R, u32(S - 8), c, 0, 1);
+    m.w32(u32(t + 0x34), 0);
+  });
+  // 0040cb30 YEAR_AWARD_HISTORY constructor (0x2c bytes; word, u16):
+  // vftable 00ab6b1c, two arrays (+4 vftable 00ab6a20, +0x14 vftable
+  // 00ab6a50; +4 = 0, u16 +8 / +0xc = 0) reset (vf +0x18 (1, 1)), u16 +0x24
+  // = the second argument, +0x28 = the first. Returns this.
+  def(0x0040cb30, 2, 'u32', (R, t, a, b) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t);
+    m.w32(t, 0x00ab6b1c);
+    m.w32(u32(t + 8), 0); m.w16(u32(t + 0xc), 0); m.w16(u32(t + 0x10), 0); m.w32(u32(t + 4), 0x00ab6a20);
+    m.w32(u32(t + 0x18), 0); m.w16(u32(t + 0x1c), 0); m.w16(u32(t + 0x20), 0); m.w32(u32(t + 0x14), 0x00ab6a50);
+    vat(R, u32(S - 0xc), u32(t + 4), 0x18, 1, 1);
+    vat(R, u32(S - 0xc), u32(t + 0x14), 0x18, 1, 1);
+    m.w16(u32(t + 0x24), m.u16(u32(E + 8)));
+    m.w32(u32(t + 0x28), m.u32(u32(E + 4)));
+    return t;
+  });
+  // 004038d0 YEAR_AWARD_HISTORY read (stream): both arrays reset, u16 +0x24
+  // and +0x28 cleared, then read: u16 +0x24, +0x28 (0073e660), a u16 count
+  // (the frame's E-8, cleared first) of AWARD_PERSON entries (00402dc0, vf
+  // +8; a failed one deleted, vf +0 with 1) appended to +0x14, then a u16
+  // count of 0xc-byte triples (person 00741360, +4 0073e660, person +8;
+  // a failed one freed) appended to +4. al.
+  def(0x004038d0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t); s = u32(s);
+    const A = u32(t + 4), B = u32(t + 0x14), N = u32(E - 8);
+    m.w32(u32(E - 4), A);
+    vat(R, u32(S - 0xc), A, 0x18, 1, 1);
+    vat(R, u32(S - 0xc), B, 0x18, 1, 1);
+    m.w16(u32(t + 0x24), 0); m.w32(u32(t + 0x28), 0);
+    let r = at(R, u32(S - 8), RD_U16, s, u32(t + 0x24));
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0xc), 0x0073e660, DB, u32(t + 0x28), s);
+    if (!ok8(r)) return r & 0xffffff00;
+    m.w32(N, 0);
+    r = at(R, u32(S - 8), RD_U16, s, N);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; ((i << 16) >> 16) < ((m.u16(N) << 16) >> 16); i = (i + 1) & 0xffff) {
+      const p0 = u32(newAt(R, u32(S - 8), 0x30));
+      const p = p0 ? u32(at(R, u32(S - 4), 0x00402dc0, p0)) : 0;
+      r = vat(R, u32(S - 8), p, 8, s);
+      if (!ok8(r)) { r = vat(R, u32(S - 8), p, 0, 1); return r & 0xffffff00; }
+      vat(R, u32(S - 8), B, 4, p);
+    }
+    r = at(R, u32(S - 8), RD_U16, s, N);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; ((i << 16) >> 16) < ((m.u16(N) << 16) >> 16); i = (i + 1) & 0xffff) {
+      const p = u32(newAt(R, u32(S - 8), 0xc));
+      if (p) { m.w32(p, 0); m.w32(u32(p + 4), 0); m.w32(u32(p + 8), 0); }
+      const fail = () => { const x = at(R, u32(S - 8), FREE, null, p); return x & 0xffffff00; };
+      r = at(R, u32(S - 0xc), REF_PERSON, DB, p, s);
+      if (!ok8(r)) return fail();
+      r = at(R, u32(S - 0xc), 0x0073e660, DB, u32(p + 4), s);
+      if (!ok8(r)) return fail();
+      r = at(R, u32(S - 0xc), REF_PERSON, DB, u32(p + 8), s);
+      if (!ok8(r)) return fail();
+      vat(R, u32(S - 8), m.u32(u32(E - 4)), 4, p);
+    }
+    return 1;
+  });
+  // 0040cd70 YEAR_AWARD_DATA read (stream): its reset (vf +0xc), the base
+  // read (00402020), a flag byte (the frame's E-0xd, cleared first); set: a
+  // history at +0x34 (a new 0x2c-byte 0040cb30 with +4 and 10, its pointer
+  // kept in the stream argument's slot; one already there goes to
+  // 00401560, not reached: unported) read by its vf +8. al.
+  def(0x0040cd70, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18);
+    t = u32(t); s = u32(s);
+    vat(R, u32(S - 4), t, 0xc);
+    let r = at(R, u32(S - 8), 0x00402020, t, s);
+    if (!ok8(r)) return r & 0xffffff00;
+    const F = u32(S + 0xb);
+    m.w8(F, 0);
+    r = at(R, u32(S - 8), RD_U8, s, F);
+    if (!ok8(r)) return r & 0xffffff00;
+    if (m.u8(F) === 0) return (r & 0xffffff00 | 1) >>> 0;
+    if (m.u32(u32(t + 0x34)) === 0) {
+      const p = u32(newAt(R, u32(S - 8), 0x2c));
+      m.w32(u32(E + 4), p);
+      m.w32(u32(t + 0x34), p ? u32(at(R, u32(S - 0xc), 0x0040cb30, p, m.u32(u32(t + 4)), 0xa)) : 0);
+    } else at(R, u32(S - 4), 0x00401560, m.u32(u32(t + 0x34)));
+    r = vat(R, u32(S - 8), m.u32(u32(t + 0x34)), 8, s);
+    return ok8(r) ? (r & 0xffffff00 | 1) >>> 0 : r & 0xffffff00;
+  });
+  // 00404ba0 TEAM_AWARD_DATA read (stream): its reset (vf +0xc), the base
+  // read (00402020), the dates +0x20 / +0x28 (vf +0x10), the 0x17 entries
+  // at +0x30 (each its vf +8), then the list at +0x480 (004036f0), whose
+  // answer is not looked at. al.
+  def(0x00404ba0, 1, 'u8', (R, t, s) => {
+    const E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    vat(R, u32(S - 4), t, 0xc);
+    let r = at(R, u32(S - 8), 0x00402020, t, s);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (const k of [0x20, 0x28]) {
+      r = vat(R, u32(S - 8), u32(t + k), 0x10, s);
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    for (let i = 0; i < 0x17; i++) {
+      r = vat(R, u32(S - 0x14), u32(t + 0x30 * (i + 1)), 8, s);
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    r = at(R, u32(S - 0x14), 0x004036f0, u32(t + 0x480), s);
+    return (r & 0xffffff00 | 1) >>> 0;
+  });
+  // 00403da0 GOAL_AWARD_DATA read (stream; kinds 3 and 4): the base read
+  // (00402020), then a u16 count (the frame's E-0x18, cleared first) of
+  // 0x24-byte entries (built inline, read by 004022a0) appended to +0x20,
+  // and a u16 count of 0x14-byte entries (0041b020, read by vf +8) appended
+  // to +0x30. al. The entry reads are not reached on the saves seen
+  // (counts 0): unported.
+  def(0x00403da0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x1c);
+    t = u32(t); s = u32(s);
+    m.w32(u32(S + 8), t);
+    let r = at(R, u32(S - 8), 0x00402020, t, s);
+    if (!ok8(r)) return r & 0xffffff00;
+    const N = u32(E - 0x18), S2 = u32(S - 0xc);
+    m.w32(N, 0);
+    r = at(R, u32(S - 0xc), RD_U16, s, N);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; ((i << 16) >> 16) < ((m.u16(N) << 16) >> 16); i = (i + 1) & 0xffff) {
+      const p = u32(newAt(R, u32(S2 - 8), 0x24));
+      if (p) {
+        m.w32(u32(p + 0x1c), VT_DATE0);
+        for (const k of [8, 0x14, 0, 0xc, 0x10, 0x18]) m.w32(u32(p + k), 0);
+        m.w8(u32(p + 4), 0); m.w16(u32(p + 0x22), 0x76c); m.w16(u32(p + 0x20), 0);
+      }
+      r = at(R, u32(S2 - 8), 0x004022a0, p, s);
+      if (!ok8(r)) return r & 0xffffff00;
+      vat(R, u32(S2 - 8), u32(t + 0x20), 4, p);
+    }
+    r = at(R, u32(S2 - 8), RD_U16, s, N);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; ((i << 16) >> 16) < ((m.u16(N) << 16) >> 16); i = (i + 1) & 0xffff) {
+      const p0 = u32(newAt(R, u32(S2 - 8), 0x14));
+      const p = p0 ? u32(at(R, u32(S2 - 4), 0x0041b020, p0)) : 0;
+      r = vat(R, u32(S2 - 8), p, 8, s);
+      if (!ok8(r)) return r & 0xffffff00;
+      vat(R, u32(S2 - 8), u32(t + 0x30), 4, p);
+    }
+    return 1;
+  });
+
+  // -- the record sizes of the two award files (worked out once) ------------------
+  // The three size functions write a blank record to a member of the folder
+  // 009800e0 makes from 00eee4e0 (file type 00ab6258, version 1, mode 4),
+  // keep the stream position after the write in a global (-1 until then),
+  // close the stream, remove the member and clean up. Cannot open: an error
+  // line, the clean-up, 0 (the global stays -1).
+  // the open: 0, 1, 4 pushed at S-4..S-0xc, a FILE_TYPE (type 00ab6258) at
+  // S-0x1c (its address kept at ftPtr), 009750a0 entered at S-0x28. al.
+  function openSized(R, S, FS, NAME, F, ftPtr) {
+    const m = R.m;
+    m.w32(u32(S - 4), 0); m.w32(u32(S - 8), 1); m.w32(u32(S - 0xc), 4);
+    const ft = u32(S - 0x1c);
+    m.w32(ftPtr, ft);
+    m.w32(ft, VT_FILE_TYPE0);
+    m.w32(ft, VT_FILE_TYPE);
+    at(R, u32(S - 0x24), FT_INIT, ft, 0x00ab6258);
+    m.w32(u32(S - 0x20), NAME); m.w32(u32(S - 0x24), F);
+    const sp = R.sp;
+    R.sp = u32(S - 0x28);
+    try { return R.call(FS_OPEN, FS, F, NAME, ft, 4, 1, 0) & 0xff; } finally { R.sp = sp; }
+  }
+  // after the write: the position kept at G, the stream closed, a FILE_TYPE
+  // at FT2 (00401090 entered at S-8) and the member removed (00980720 at
+  // S-0xc)
+  function sizedDone(R, S, FS, NAME, F, FT2, G) {
+    const m = R.m;
+    m.w32(G, at(R, u32(S - 4), FS_POS, FS));
+    at(R, u32(S - 4), FS_CLOSE, FS);
+    m.w32(FT2, VT_FILE_TYPE);
+    at(R, u32(S - 8), FT_INIT, FT2, 0x00ab6258);
+    at(R, u32(S - 0xc), MEMBER_REMOVE, F, NAME, FT2);
+  }
+  // 00402e10 (no arguments): an AWARD_PERSON entry's size, kept at
+  // 00d0baac. The blank entry (as 00402dc0, at S+8) is written by its vf +4
+  // after its fields are cleared again; the clean-up sets the vftables of
+  // the FILE_TYPE, the name and the entry to 00ab534c.
+  def(0x00402e10, 0, 'u32', (R) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4dc), G = 0x00d0baac;
+    if (m.u32(G) !== 0xffffffff) return m.u32(G);
+    const F = u32(S + 0x38), FS = u32(S + 0x94), NAME = u32(S + 0x58), REC = u32(S + 8), FT2 = u32(S + 0x44);
+    at(R, u32(S - 8), FOLDER_OF, F, 0x00eee4e0);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    awardEntry(m, REC);
+    at(R, u32(S - 8), SET_NAME, NAME, 0x00ab6260);
+    const ok = openSized(R, S, FS, NAME, F, u32(S + 0x54));
+    if (!ok) {
+      at(R, u32(S - 0x10), LOG_ERROR, 0, 1, 0x00ab6224, 0);
+      m.w32(NAME, VT_FILE_TYPE0); m.w32(REC, VT_FILE_TYPE0);
+      at(R, u32(S - 4), FS_DTOR, FS);
+      at(R, u32(S - 4), TEXT_FREE, F);
+      return 0;
+    }
+    awardEntry(m, REC, false);
+    vat(R, u32(S - 8), REC, 4, FS);
+    sizedDone(R, S, FS, NAME, F, FT2, G);
+    m.w32(FT2, VT_FILE_TYPE0); m.w32(NAME, VT_FILE_TYPE0); m.w32(REC, VT_FILE_TYPE0);
+    at(R, u32(S - 4), FS_DTOR, FS);
+    at(R, u32(S - 4), TEXT_FREE, F);
+    return m.u32(G);
+  });
+  // 004030c0 (no arguments): a base award's size, kept at 00d0bab0. The
+  // blank record at S+0x10 (vftable 00ab60cc, +0xc = -1, two dates, +4 = 0,
+  // u8 +8 = -1; the kind and word set again before the write) is written by
+  // its vf +4; the clean-up sets the dates' vftables back too.
+  def(0x004030c0, 0, 'u32', (R) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4d4), G = 0x00d0bab0;
+    if (m.u32(G) !== 0xffffffff) return m.u32(G);
+    const F = u32(S + 0x30), FS = u32(S + 0x8c), NAME = u32(S + 0x50), REC = u32(S + 0x10), FT2 = u32(S + 0x3c);
+    at(R, u32(S - 8), FOLDER_OF, F, 0x00eee4e0);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    m.w32(REC, 0x00ab60cc); m.w32(u32(REC + 0xc), 0xffffffff);
+    m.w32(u32(REC + 0x10), VT_DATE0); m.w16(u32(REC + 0x16), 0x76c); m.w16(u32(REC + 0x14), 0);
+    m.w32(u32(REC + 0x18), VT_DATE0); m.w16(u32(REC + 0x1e), 0x76c); m.w16(u32(REC + 0x1c), 0);
+    m.w32(u32(REC + 4), 0); m.w8(u32(REC + 8), 0xff);
+    at(R, u32(S - 8), SET_NAME, NAME, 0x00ab626c);
+    const ok = openSized(R, S, FS, NAME, F, u32(S + 0x4c));
+    const cleanUp = () => {
+      m.w32(NAME, VT_FILE_TYPE0);
+      m.w32(u32(REC + 0x18), VT_DATE0); m.w32(u32(REC + 0x10), VT_DATE0); m.w32(REC, VT_FILE_TYPE0);
+      at(R, u32(S - 4), FS_DTOR, FS);
+      at(R, u32(S - 4), TEXT_FREE, F);
+    };
+    if (!ok) {
+      at(R, u32(S - 0x10), LOG_ERROR, 0, 1, 0x00ab6224, 0);
+      cleanUp();
+      return 0;
+    }
+    m.w32(u32(REC + 4), 0); m.w8(u32(REC + 8), 0xff);
+    vat(R, u32(S - 8), REC, 4, FS);
+    sizedDone(R, S, FS, NAME, F, FT2, G);
+    m.w32(FT2, VT_FILE_TYPE0);
+    cleanUp();
+    return m.u32(G);
+  });
+  // 00403560 (no arguments): a TEAM_AWARD_DATA record's size: 0x17 entry
+  // sizes (00402e10) + 8 + the base size (004030c0).
+  def(0x00403560, 0, 'u32', (R) => {
+    const sp = u32(R.sp - 8);
+    const a = u32(at(R, sp, 0x00402e10, null));
+    const b = u32(at(R, sp, 0x004030c0, null));
+    return u32(Math.imul(a, 0x17) + 8 + b);
+  });
+  // 00402b00 (an entry of the history's three: 0x1c bytes; reached only
+  // through 00a400ac): vftable 00ab6218, +4..+0x18 = 0. Returns this.
+  def(0x00402b00, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    m.w32(t, 0x00ab6218);
+    for (let k = 4; k <= 0x18; k += 4) m.w32(u32(t + k), 0);
+    return t;
+  });
+  // 0040cff0 (the 0x60-byte year-award history record): the three
+  // entries' fields (+4..+0x18 of each, from +4, 0x1c apart) cleared, u16
+  // +0x58 and +0x5c = 0. eax is this + 0x60.
+  def(0x0040cff0, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 0x18; k += 4) m.w32(u32(t + 8 + 0x1c * i + k), 0);
+    m.w16(u32(t + 0x58), 0); m.w32(u32(t + 0x5c), 0);
+    return u32(t + 0x60);
+  });
+  // 00402b20 (constructor of that record): vftable 00ab5eac, the three
+  // entries at +4 (vector constructor 00a400ac with 00402b00), cleared
+  // (0040cff0). Returns this.
+  def(0x00402b20, 0, 'u32', (R, t) => {
+    const E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    R.m.w32(t, 0x00ab5eac);
+    at(R, u32(S - 0x18), 0x00a400ac, 0, u32(t + 4), 0x1c, 3, 0x00402b00, 0x0081afc0);
+    at(R, u32(S - 4), 0x0040cff0, t);
+    return t;
+  });
+  // 004019e0 (its destructor): vftable 00ab5eac, the entries destroyed
+  // (00a3ffce with 0081afc0), vftable 00ab534c.
+  def(0x004019e0, 0, null, (R, t) => {
+    const E = R.sp, S = u32(E - 0x14);
+    t = u32(t);
+    R.m.w32(t, 0x00ab5eac);
+    at(R, u32(S - 0x14), 0x00a3ffce, 0, u32(t + 4), 0x1c, 3, 0x0081afc0);
+    R.m.w32(t, VT_FILE_TYPE0);
+  });
+  // 0040ce50 (an entry written; stream): +4's +8 (-1 for none) as a u32,
+  // +8 / +0xc / +0x10 (0072c4a0), +0x14 (007388a0 with 0, 0), u32 +0x18.
+  // eax 1, or 0 at the first failure.
+  def(0x0040ce50, 1, 'u32', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    const p = m.u32(u32(t + 4));
+    if (!ok8(at(R, u32(S - 8), W32, s, p ? m.u32(u32(p + 8)) : 0xffffffff))) return 0;
+    for (const k of [8, 0xc, 0x10]) if (!ok8(at(R, u32(S - 0xc), 0x0072c4a0, DB, m.u32(u32(t + k)), s))) return 0;
+    if (!ok8(at(R, u32(S - 0x14), 0x007388a0, DB, m.u32(u32(t + 0x14)), s, 0, 0))) return 0;
+    if (!ok8(at(R, u32(S - 8), W32, s, m.u32(u32(t + 0x18))))) return 0;
+    return 1;
+  });
+  // 0040cef0 (the history record written; stream): u16 +0x58, +0x5c
+  // (0073bc20), the three entries (vf +4). al.
+  def(0x0040cef0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    let r = at(R, u32(S - 8), W16, s, m.u16(u32(t + 0x58)));
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0xc), 0x0073bc20, DB, m.u32(u32(t + 0x5c)), s);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (let i = 0; i < 3; i++) {
+      r = vat(R, u32(S - 0xc), u32(t + 4 + 0x1c * i), 4, s);
+      if (!ok8(r)) return r & 0xffffff00;
+    }
+    return (r & 0xffffff00 | 1) >>> 0;
+  });
+  // 0040d020 (no arguments): the year-award history record's size, kept
+  // at 00d0bf1c (the record 00402b20 at S+0x5c, cleared again by 0040cff0
+  // before its vf +4 write, destroyed by 004019e0).
+  def(0x0040d020, 0, 'u32', (R) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x504), G = 0x00d0bf1c;
+    if (m.u32(G) !== 0xffffffff) return m.u32(G);
+    const F = S, FS = u32(S + 0xbc), REC = u32(S + 0x5c), NAME = u32(S + 0x20), FT2 = u32(S + 0xc);
+    at(R, u32(S - 8), FOLDER_OF, F, 0x00eee4e0);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    at(R, u32(S - 4), 0x00402b20, REC);
+    at(R, u32(S - 8), SET_NAME, NAME, 0x00ab6b30);
+    const ok = openSized(R, S, FS, NAME, F, u32(S + 0x1c));
+    if (!ok) {
+      at(R, u32(S - 0x10), LOG_ERROR, 0, 1, 0x00ab6224, 0);
+      m.w32(NAME, VT_FILE_TYPE0);
+      at(R, u32(S - 4), 0x004019e0, REC);
+      at(R, u32(S - 4), FS_DTOR, FS);
+      at(R, u32(S - 4), TEXT_FREE, F);
+      return 0;
+    }
+    at(R, u32(S - 4), 0x0040cff0, REC);
+    vat(R, u32(S - 8), REC, 4, FS);
+    sizedDone(R, S, FS, NAME, F, FT2, G);
+    m.w32(FT2, VT_FILE_TYPE0); m.w32(NAME, VT_FILE_TYPE0);
+    at(R, u32(S - 4), 0x004019e0, REC);
+    at(R, u32(S - 4), FS_DTOR, FS);
+    at(R, u32(S - 4), TEXT_FREE, F);
+    return m.u32(G);
+  });
+  // 00401c40 AWARD_PERSON write (stream): -2, the person (0072c4d0 with
+  // 0), the club (007388a0 with 0, 0), +0xc (0073bc20), u8 +0x10 / +0x11,
+  // nine u16, then the double +0x28 pushed with fld / fstp and written by
+  // 009744e0. al.
+  def(0x00401c40, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    let r = at(R, u32(S - 8), W32, s, 0xfffffffe);
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0x10), 0x0072c4d0, DB, m.u32(u32(t + 4)), s, 0);
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0x14), 0x007388a0, DB, m.u32(u32(t + 8)), s, 0, 0);
+    if (!ok8(r)) return r & 0xffffff00;
+    r = at(R, u32(S - 0xc), 0x0073bc20, DB, m.u32(u32(t + 0xc)), s);
+    if (!ok8(r)) return r & 0xffffff00;
+    for (const k of [0x10, 0x11]) { r = at(R, u32(S - 8), W8, s, m.u8(u32(t + k))); if (!ok8(r)) return r & 0xffffff00; }
+    for (let k = 0x12; k <= 0x22; k += 2) { r = at(R, u32(S - 8), W16, s, m.u16(u32(t + k))); if (!ok8(r)) return r & 0xffffff00; }
+    const [lo, hi] = fldFstp(m.u32(u32(t + 0x28)), m.u32(u32(t + 0x2c)));
+    r = at(R, u32(S - 0xc), 0x009744e0, s, lo, hi);
+    return ok8(r) ? 1 : 0;
+  });
+  // 00401fb0 base award write (stream): +4 (0073bc20), u8 +8, u32 +0xc,
+  // the dates +0x10 / +0x18 (vf +0xc). eax 1, or 0 at the first failure.
+  def(0x00401fb0, 1, 'u32', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    if (!ok8(at(R, u32(S - 0xc), 0x0073bc20, DB, m.u32(u32(t + 4)), s))) return 0;
+    if (!ok8(at(R, u32(S - 8), W8, s, m.u8(u32(t + 8))))) return 0;
+    if (!ok8(at(R, u32(S - 8), W32, s, m.u32(u32(t + 0xc))))) return 0;
+    if (!ok8(vat(R, u32(S - 8), u32(t + 0x10), 0xc, s))) return 0;
+    if (!ok8(vat(R, u32(S - 8), u32(t + 0x18), 0xc, s))) return 0;
+    return 1;
+  });
+  // 005d3940 / 005d3af0 (the award files' objects; 20 stack words): the
+  // template of 00656a20 with the record size from 0040d020 (the history
+  // file) / 00403560 (the team award file).
+  def(0x005d3940, 20, 'u32', (R, t) => fileObject(R, t, 0x0040d020));
+  def(0x005d3af0, 20, 'u32', (R, t) => fileObject(R, t, 0x00403560));
+
+  // 005d5550 AWARD_MANAGER::load (folder). The member named at 00becdb8
+  // opened (as the other manager loads; cannot open: an error line, the
+  // stream closed again, false). From version 2 (the stream's u16 at
+  // S+0x45a): the list at +8 reset (vf +0x18 (1, 1)); a u16 count (S+0x20,
+  // cleared first) of awards, each a kind byte (S+0x13, -1 first) choosing
+  // the object: 0 0x278 bytes (005d4ae0, not reached: unported), 1 0x38
+  // (0040bff0), 2 0x498 (00459740), 3 / 4 0x40 (005d5090 / 005d51d0), other
+  // kinds nothing; each read by its vf +8 (failed: deleted, vf +0 with 1,
+  // false) and appended (vf +4 of the list). Then the two shortlists at
+  // +0x18 and +0x2c (004036f0); the stream closed. A failure: the stream
+  // destroyed, false. Before version 2 nothing is read and the stream is
+  // not closed before it is destroyed. Then the two file objects: +0x40 a
+  // new 0xac-byte 005d3940 (name 00bed2b0), +0x44 a new 005d3af0 (name
+  // 00bed2a0), each with the folder text from 009800e0 on 00eee4e0 (freed
+  // after; the flags word S+0x14) and a FILE_TYPE of type 00ab6258 by
+  // value. The stream destroyed; true (al).
+  def(0x005d5550, 1, 'u8', (R, t, folder) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x4b4);
+    t = u32(t);
+    const FS = u32(S + 0x30), NAME = u32(S + 0x46c), FL = u32(S + 0x14);
+    m.w32(FL, 0);
+    at(R, u32(S - 4), FS_CTOR, FS);
+    if (!openMember(R, S, FS, NAME, folder, 0x00becdb8)) {
+      at(R, u32(S - 0x10), LOG_ERROR, 0, 1, 0x00bed2c0, 0);
+      closeAgain(R, u32(S - 4), FS);
+      return 0;
+    }
+    const fail = () => { const r = at(R, u32(S - 4), FS_DTOR, FS); return r & 0xffffff00; };
+    if (m.u16(u32(S + 0x45a)) >= 2) {
+      const LIST = u32(t + 8), N = u32(S + 0x20), K = u32(S + 0x13), I = u32(S + 0x1c);
+      m.w8(K, 0xff);
+      vat(R, u32(S - 0xc), LIST, 0x18, 1, 1);
+      m.w32(N, 0);
+      if (!ok8(at(R, u32(S - 8), RD_U16, FS, N))) return fail();
+      m.w32(I, 0);
+      if (((m.u16(N) << 16) >> 16) > 0) {
+        do {
+          if (!ok8(at(R, u32(S - 8), RD_U8, FS, K))) return fail();
+          const kind = m.u8(K);
+          const make = { 0: [0x278, 0x005d4ae0], 1: [0x38, 0x0040bff0], 2: [0x498, 0x00459740], 3: [0x40, 0x005d5090], 4: [0x40, 0x005d51d0] }[kind];
+          if (make) {
+            const o = u32(newAt(R, u32(S - 8), make[0]));
+            m.w32(u32(S + 0x18), o);
+            const p = o ? u32(at(R, u32(S - 4), make[1], o)) : 0;
+            if (!ok8(vat(R, u32(S - 8), p, 8, FS))) {
+              vat(R, u32(S - 8), p, 0, 1);
+              return fail();
+            }
+            vat(R, u32(S - 8), LIST, 4, p);
+          }
+          m.w32(I, u32(m.u32(I) + 1));
+        } while (((m.u16(I) << 16) >> 16) < ((m.u16(N) << 16) >> 16));
+      }
+      if (!ok8(at(R, u32(S - 8), 0x004036f0, u32(t + 0x18), FS))) return fail();
+      if (!ok8(at(R, u32(S - 8), 0x004036f0, u32(t + 0x2c), FS))) return fail();
+      at(R, u32(S - 4), FS_CLOSE, FS);
+    }
+    const TXT = u32(S + 0x24);
+    for (const [k, fn, name, bit] of [[0x40, 0x005d3940, 0x00bed2b0, 1], [0x44, 0x005d3af0, 0x00bed2a0, 2]]) {
+      const o = u32(newAt(R, u32(S - 8), 0xac));
+      m.w32(u32(S + 0x18), o);
+      let r = 0;
+      if (o) {
+        const ft = u32(S - 0x10);
+        m.w32(u32(S + 0x1c), ft);
+        m.w32(ft, VT_FILE_TYPE0);
+        m.w32(ft, VT_FILE_TYPE);
+        at(R, u32(S - 0x18), FT_INIT, ft, 0x00ab6258);
+        const nm = u32(S - 0x4c);
+        m.w32(u32(S + 0x20), nm);
+        at(R, u32(S - 0x54), SET_NAME, nm, name);
+        const txt = at(R, u32(S - 0x54), FOLDER_OF, TXT, 0x00eee4e0);
+        m.w32(FL, bit === 1 ? 1 : (m.u32(FL) | 2) >>> 0);
+        r = u32(at(R, u32(S - 0x54), fn, o, txt));
+      }
+      m.w32(u32(t + k), r);
+      if (m.u32(FL) & bit) {
+        if (bit === 1) m.w32(FL, (m.u32(FL) & ~1) >>> 0);
+        at(R, u32(S - 4), TEXT_FREE, TXT);
+      }
+    }
+    const r = at(R, u32(S - 4), FS_DTOR, FS);
+    return (r & 0xffffff00 | 1) >>> 0;
+  });
+
+  // -- tactics (006a88d0): the leaf ports so far ----------------------------------
+  // 005b78e0 (cdecl; a 64-bit mask lo, hi): the index of its lowest set bit
+  // (0..63) in al, 0xff when none; the rest of eax is the caller's.
+  def(0x005b78e0, 2, 'u8', (R, _, lo, hi) => {
+    lo = u32(lo); hi = u32(hi);
+    for (let i = 0; i < 32; i++) if ((lo >>> i) & 1) return i;
+    for (let i = 0; i < 32; i++) if ((hi >>> i) & 1) return 32 + i;
+    return 0xff;
+  });
+  // 008bf960 (cdecl; a 64-bit word at p, masks a / b / c (lo, hi each),
+  // a byte flag): with ia, ib, ic the lowest-bit indexes (005b78e0, as
+  // signed bytes), `inside` = ia <= ic <= ib, kept in the low byte of the
+  // stack slot of a's lo (which held ib before). ia > ib: c's bits set.
+  // Else the mask walks from a for ib - ia + 1 bits (a u8 count in the
+  // frame's E-4): while a byte (E-5, 1 at first) is set, the flag is 0 and
+  // the bit is set in p, that byte is cleared when `inside`; otherwise,
+  // when `inside`, the bit is cleared in p. After: the byte still set, or
+  // `inside` and the flag set: c's bits set in p.
+  def(0x008bf960, 8, null, (R, _, p, aLo, aHi, bLo, bHi, cLo, cHi, flag) => {
+    const m = R.m, E = R.sp;
+    p = u32(p);
+    const idx = (lo, hi, sp) => (at(R, u32(sp), 0x005b78e0, null, u32(lo), u32(hi)) << 24) >> 24;
+    const ia = idx(aLo, aHi, E - 0x20);
+    const ib = idx(bLo, bHi, E - 0x28);
+    m.w8(u32(E + 8), ib & 0xff);
+    m.w8(u32(E - 5), 1);
+    const ic = idx(cLo, cHi, E - 0x30);
+    const inside = ic >= ia && ic <= ib ? 1 : 0;
+    m.w8(u32(E + 8), inside);
+    const set = () => {
+      m.w32(p, u32(m.u32(p) | u32(cLo)));
+      m.w32(u32(p + 4), u32(m.u32(u32(p + 4)) | u32(cHi)));
+    };
+    if (ia > ib) { set(); return; }
+    m.w32(u32(E - 4), (ib - ia + 1) & 0xff);
+    let lo = u32(aLo), hi = u32(aHi);
+    do {
+      const w0 = m.u32(p), w1 = m.u32(u32(p + 4));
+      if ((w0 & lo) >>> 0 === lo && (w1 & hi) >>> 0 === hi && m.u8(u32(E - 5)) !== 0 && (flag & 0xff) === 0) {
+        if (m.u8(u32(E + 8)) !== 0) m.w8(u32(E - 5), 0);
+      } else if (m.u8(u32(E + 8)) !== 0) {
+        m.w32(p, u32(~lo & w0)); m.w32(u32(p + 4), u32(~hi & w1));
+      }
+      hi = u32((hi << 1) | (lo >>> 31)); lo = u32(lo << 1);
+      m.w32(u32(E - 4), u32(m.u32(u32(E - 4)) - 1));
+    } while (m.u32(u32(E - 4)) !== 0);
+    if (m.u8(u32(E - 5)) !== 0 || (m.u8(u32(E + 8)) !== 0 && (flag & 0xff) !== 0)) set();
+  });
+  // 008c00b0 (no arguments): for each of the 11 player entries (from +0x6c,
+  // 0x52 bytes apart) fifteen 008bf960 calls on its 64-bit word, with fixed
+  // masks (the table below, in argument order after p), entered alternately
+  // at E-0x2c and E-0x4c.
+  const TAC_RULES = [
+    [1, 0, 0x10, 0, 1, 0, 0], [0x800, 0, 0x4000, 0, 0x800, 0, 0],
+    [0x1000000, 0, 0x2000000, 0, 0x1000000, 0, 0], [0x4000000, 0, 0x10000000, 0, 0x4000000, 0, 0],
+    [0x20000000, 0, 0, 2, 0x20000000, 0, 0], [0, 0x100, 0, 0x200, 0, 0x100, 0],
+    [0x80, 0, 0x400, 0, 0x80, 0, 0], [0, 4, 0, 8, 0, 4, 0],
+    [0, 0x400, 0, 0x800, 0, 0x400, 0], [0, 0x10, 0, 0x20, 0, 0x10, 0],
+    [0, 0x40, 0, 0x80, 0, 0x40, 0], [0x20, 0, 0x40, 0, 0x20, 0, 0],
+    [0x40000, 0, 0x800000, 0, 0x800000, 0, 0], [0x8000, 0, 0x20000, 0, 0x8000, 0, 0],
+    [0, 0x1000, 0, 0x8000, 0, 0x1000, 0],
+  ];
+  def(0x008c00b0, 0, null, (R, t) => {
+    const E = R.sp;
+    for (let i = 0; i < 11; i++) {
+      const p = u32(t + 0x6c + 0x52 * i);
+      TAC_RULES.forEach((a, k) => at(R, u32(E - (k & 1 ? 0x4c : 0x2c)), 0x008bf960, null, p, ...a));
+    }
+  });
+  // 008be6c0 PLAYER_TACTICS constructor (0x52 bytes): vftable 00c41ab0,
+  // +4..+0x33 cleared, u16 +0x34 / +0x36 / +0x38 and u8 +0x3a / +0x3b = 0,
+  // +0x3c..+0x48 = 0, u8 +0x4c / +0x4d / +0x4e / +0x4f = -1, u8 +0x50 = 1
+  // (+0x51 not written). Returns this.
+  def(0x008be6c0, 0, 'u32', (R, t) => {
+    const m = R.m;
+    t = u32(t);
+    m.w32(t, 0x00c41ab0);
+    for (let k = 4; k < 0x34; k += 4) m.w32(u32(t + k), 0);
+    for (const k of [0x34, 0x36, 0x38]) m.w16(u32(t + k), 0);
+    m.w8(u32(t + 0x3a), 0); m.w8(u32(t + 0x3b), 0);
+    for (const k of [0x3c, 0x40, 0x44, 0x48]) m.w32(u32(t + k), 0);
+    for (const k of [0x4c, 0x4d, 0x4e, 0x4f]) m.w8(u32(t + k), 0xff);
+    m.w8(u32(t + 0x50), 1);
+    return t;
+  });
+  // 008bc2d0 PLAYER_TACTICS::read (stream): 2 x 3 x 4 byte pairs (+4 on,
+  // counters in the frame: E-5, E-6 and E-4 = 3 x the first), u16 +0x34 /
+  // +0x36, u8 +0x3b, 8 bytes +0x3c (00974330), u8 +0x4d / +0x4c, 8 bytes
+  // +0x44, u8 +0x4e / +0x4f / +0x50. al.
+  def(0x008bc2d0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x18), sp = u32(S - 8);
+    t = u32(t); s = u32(s);
+    let r;
+    const rd = (fn, k) => { r = at(R, sp, fn, s, u32(t + k)); return ok8(r); };
+    m.w8(u32(E - 5), 0);
+    for (let i = 0; i < 2; i++) {
+      m.w8(u32(E - 5), i);
+      m.w8(u32(E - 6), 0);
+      m.w32(u32(E - 4), i * 3);
+      for (let j = 0; j < 3; j++) {
+        m.w8(u32(E - 6), j);
+        for (let k = 0; k < 4; k++) {
+          const x = (i * 3 + j) * 4 + k;
+          if (!rd(RD_U8, x * 2 + 4) || !rd(RD_U8, x * 2 + 5)) return r & 0xffffff00;
+        }
+      }
+      m.w8(u32(E - 6), 3);
+    }
+    m.w8(u32(E - 5), 2);
+    for (const [fn, k] of [[RD_U16, 0x34], [RD_U16, 0x36], [RD_U8, 0x3b], [0x00974330, 0x3c], [RD_U8, 0x4d], [RD_U8, 0x4c],
+      [0x00974330, 0x44], [RD_U8, 0x4e], [RD_U8, 0x4f]]) {
+      if (!rd(fn, k)) return r & 0xffffff00;
+    }
+    rd(RD_U8, 0x50);
+    return ((r & 0xffffff00) | (ok8(r) ? 1 : 0)) >>> 0;
+  });
+  // 008bc8c0 TEAM_TACTICS vf +8 (stream): u32 +4, then 8 bytes +8
+  // (00974330). al.
+  def(0x008bc8c0, 1, 'u8', (R, t, s) => {
+    const E = R.sp, S = u32(E - 8);
+    t = u32(t); s = u32(s);
+    const r = at(R, u32(S - 8), RD_U32, s, u32(t + 4));
+    if (!ok8(r)) return r;
+    const r2 = at(R, u32(S - 8), 0x00974330, s, u32(t + 8));
+    return ((r2 & 0xffffff00) | (ok8(r2) ? 1 : 0)) >>> 0;
+  });
+  // 008bc7e0 (no arguments): the eight arrays at +4 (0xc bytes apart)
+  // reset (vf +0x18 (1, 1)); +0x64, +0x68, +0x6c = -1, u16 +0x70 = -1, u8
+  // +0x72 = -1.
+  def(0x008bc7e0, 0, null, (R, t) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    for (let i = 0; i < 8; i++) vat(R, u32(E - 0x18), u32(t + 4 + 0xc * i), 0x18, 1, 1);
+    m.w32(u32(t + 0x64), 0xffffffff);
+    m.w32(u32(t + 0x68), 0xffffffff); m.w32(u32(t + 0x6c), 0xffffffff);
+    m.w16(u32(t + 0x70), 0xffff); m.w8(u32(t + 0x72), 0xff);
+  });
+  // 00977690 (text; narrow text, pick): 0097d920 with the same two
+  // arguments. Returns this.
+  def(0x00977690, 2, 'u32', (R, t, a, b) => {
+    at(R, u32(R.sp - 0x10), 0x0097d920, u32(t), u32(a), u32(b));
+    return u32(t);
   });
 
   const api = { PORTS: P, SPEC, openMember, closeAgain };

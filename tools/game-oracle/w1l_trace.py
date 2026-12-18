@@ -34,8 +34,9 @@ import w1g_trace as gt                       # noqa: E402
 
 # ported callees the export has no function entry for (no ledger row)
 # 004f00a0: vf +4 of the 0xc-byte value array (vftable 00afcc20); 0071a270:
-# offer kind 7's read (vftable 00afcabc)
-EXTRA = {0x004f00a0, 0x0071a270}
+# offer kind 7's read (vftable 00afcabc); 00402b00: the year-award history
+# entry constructor (reached only through 00a400ac)
+EXTRA = {0x004f00a0, 0x0071a270, 0x00402b00}
 STEPS = {'transfer': 261, 'tcr': 271, 'tactics': 273, 'award': 291, 'prm': 297}
 gt.configure(os.path.join(HERE, 'w1l-claims.tsv'), os.path.join(gt.wt.gamevm.OUT, 'w1l'), 'L',
              {k: k for k in STEPS}, extra=EXTRA)

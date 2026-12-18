@@ -1,32 +1,32 @@
 address	name	leg	tier	reason
 004014b0	FUN_004014b0	L	A	not looked at yet
-004019e0	FUN_004019e0	L	A	not looked at yet
-00401c40	AWARD_PERSON::vf1_00401c40	L	A	not looked at yet
-00401fb0	AWARD_DATA::vf1_00401fb0	L	A	not looked at yet
-00402020	AWARD_DATA::vf2_00402020	L	A	not looked at yet
-00402090	FUN_00402090	L	A	not looked at yet
-004021a0	YEAR_AWARD_DATA::vf3_004021a0	L	A	not looked at yet
-00402360	GOAL_AWARD_DATA::vf3_00402360	L	A	not looked at yet
-00402b20	FUN_00402b20	L	A	not looked at yet
-00402dc0	FUN_00402dc0	L	A	not looked at yet
-00402e10	FUN_00402e10	L	A	not looked at yet
-00403070	FUN_00403070	L	A	not looked at yet
-004030c0	FUN_004030c0	L	A	not looked at yet
-00403560	FUN_00403560	L	A	not looked at yet
-00403580	TEAM_AWARD_DATA::vf3_00403580	L	A	not looked at yet
-004036f0	FUN_004036f0	L	A	not looked at yet
-004038d0	AWARD_SHORTLIST::vf2_004038d0	L	A	not looked at yet
-00403da0	FUN_00403da0	L	A	not looked at yet
-004047f0	AWARD_PERSON::vf2_004047f0	L	A	not looked at yet
-00404ba0	TEAM_AWARD_DATA::vf2_00404ba0	L	A	not looked at yet
-0040ae20	FUN_0040ae20	L	A	not looked at yet
-0040bff0	FUN_0040bff0	L	A	not looked at yet
-0040cb30	FUN_0040cb30	L	A	not looked at yet
-0040cd70	YEAR_AWARD_DATA::vf2_0040cd70	L	A	not looked at yet
-0040ce50	YEAR_AWARD_HISTORY_ENTRY::vf1_0040ce50	L	A	not looked at yet
-0040cef0	YEAR_AWARD_HISTORY::vf1_0040cef0	L	A	not looked at yet
-0040cff0	FUN_0040cff0	L	A	not looked at yet
-0040d020	FUN_0040d020	L	A	not looked at yet
+004019e0	FUN_004019e0	L	B	W1-L2: reader / constructor / container (award step)
+00401c40	AWARD_PERSON::vf1_00401c40	L	A	W1-L2: double pushed with fld/fstp (D5)
+00401fb0	AWARD_DATA::vf1_00401fb0	L	B	W1-L2: reader / constructor / container (award step)
+00402020	AWARD_DATA::vf2_00402020	L	B	W1-L2: reader / constructor / container (award step)
+00402090	FUN_00402090	L	A	W1-L2: double copied with fld/fstp (D5)
+004021a0	YEAR_AWARD_DATA::vf3_004021a0	L	B	W1-L2: reader / constructor / container (award step)
+00402360	GOAL_AWARD_DATA::vf3_00402360	L	B	W1-L2: reader / constructor / container (award step)
+00402b20	FUN_00402b20	L	B	W1-L2: reader / constructor / container (award step)
+00402dc0	FUN_00402dc0	L	A	W1-L2: double copied with fld/fstp (D5)
+00402e10	FUN_00402e10	L	A	W1-L2: double copied with fld/fstp (D5); record size global
+00403070	FUN_00403070	L	B	W1-L2: reader / constructor / container (award step)
+004030c0	FUN_004030c0	L	B	W1-L2: reader / constructor / container (award step)
+00403560	FUN_00403560	L	A	W1-L2: size arithmetic
+00403580	TEAM_AWARD_DATA::vf3_00403580	L	B	W1-L2: reader / constructor / container (award step)
+004036f0	FUN_004036f0	L	A	W1-L2: double copied with fld/fstp (D5)
+004038d0	AWARD_SHORTLIST::vf2_004038d0	L	B	W1-L2: reader / constructor / container (award step)
+00403da0	FUN_00403da0	L	B	W1-L2: reader / constructor / container (award step)
+004047f0	AWARD_PERSON::vf2_004047f0	L	B	W1-L2: reader / constructor / container (award step)
+00404ba0	TEAM_AWARD_DATA::vf2_00404ba0	L	B	W1-L2: reader / constructor / container (award step)
+0040ae20	FUN_0040ae20	L	B	W1-L2: reader / constructor / container (award step)
+0040bff0	FUN_0040bff0	L	B	W1-L2: reader / constructor / container (award step)
+0040cb30	FUN_0040cb30	L	B	W1-L2: reader / constructor / container (award step)
+0040cd70	YEAR_AWARD_DATA::vf2_0040cd70	L	B	W1-L2: reader / constructor / container (award step)
+0040ce50	YEAR_AWARD_HISTORY_ENTRY::vf1_0040ce50	L	B	W1-L2: reader / constructor / container (award step)
+0040cef0	YEAR_AWARD_HISTORY::vf1_0040cef0	L	B	W1-L2: reader / constructor / container (award step)
+0040cff0	FUN_0040cff0	L	B	W1-L2: reader / constructor / container (award step)
+0040d020	FUN_0040d020	L	B	W1-L2: reader / constructor / container (award step)
 0041b2a0	FUN_0041b2a0	L	A	not looked at yet
 0041b310	HUMAN_TACTICS_DATA::vf2_0041b310	L	A	not looked at yet
 0041b4a0	FUN_0041b4a0	L	A	not looked at yet
@@ -38,8 +38,8 @@ address	name	leg	tier	reason
 0041c0d0	FUN_0041c0d0	L	A	not looked at yet
 0041c1d0	FUN_0041c1d0	L	A	not looked at yet
 0041c480	FUN_0041c480	L	A	not looked at yet
-00458790	FUN_00458790	L	A	not looked at yet
-00459740	FUN_00459740	L	A	not looked at yet
+00458790	FUN_00458790	L	B	W1-L2: reader / constructor / container (award step)
+00459740	FUN_00459740	L	B	W1-L2: reader / constructor / container (award step)
 0047a2a0	FUN_0047a2a0	L	A	not looked at yet
 004c4890	FUN_004c4890	L	B	destructor (vftables reset)
 004f00f0	FUN_004f00f0	L	B	value array resize
@@ -50,12 +50,12 @@ address	name	leg	tier	reason
 00532120	FUN_00532120	L	B	constructor
 00532170	FUN_00532170	L	B	constructor
 00579740	FUN_00579740	L	A	not looked at yet
-005b78e0	FUN_005b78e0	L	A	not looked at yet
-005d3940	FUN_005d3940	L	A	not looked at yet
-005d3af0	FUN_005d3af0	L	A	not looked at yet
-005d5090	FUN_005d5090	L	A	not looked at yet
-005d51d0	FUN_005d51d0	L	A	not looked at yet
-005d5550	AWARD_MANAGER::load	L	A	not looked at yet
+005b78e0	FUN_005b78e0	L	A	W1-L2: bit search (computation)
+005d3940	FUN_005d3940	L	B	W1-L2: reader / constructor / container (award step)
+005d3af0	FUN_005d3af0	L	B	W1-L2: reader / constructor / container (award step)
+005d5090	FUN_005d5090	L	B	W1-L2: reader / constructor / container (award step)
+005d51d0	FUN_005d51d0	L	B	W1-L2: reader / constructor / container (award step)
+005d5550	AWARD_MANAGER::load	L	A	W1-L2: manager load; version gate
 00653ee0	PERSON_HISTORY::vf1_00653ee0	L	B	record writer (empty record, for the size)
 00654280	FUN_00654280	L	B	constructor
 006543f0	FUN_006543f0	L	A	record size, worked out once (writes a member, measures, removes it)
@@ -107,27 +107,27 @@ address	name	leg	tier	reason
 00719e40	FUN_00719e40	L	B	constructor
 00722010	FUN_00722010	L	B	dynamic cast
 00726690	FUN_00726690	L	A	not looked at yet
-0072c4a0	FUN_0072c4a0	L	A	not looked at yet
-00734ff0	FUN_00734ff0	L	A	not looked at yet
+0072c4a0	FUN_0072c4a0	L	B	W1-L2: reader / constructor / container (award step)
+00734ff0	FUN_00734ff0	L	B	W1-L2: reader / constructor / container (award step)
 0073bc20	FUN_0073bc20	L	B	reference writer
-0073e660	FUN_0073e660	L	A	not looked at yet
+0073e660	FUN_0073e660	L	B	W1-L2: reader / constructor / container (award step)
 0074d2e0	FUN_0074d2e0	L	A	not looked at yet
 0075f010	FUN_0075f010	L	A	not looked at yet
 007e1c90	FUN_007e1c90	L	A	not looked at yet
-008bc2d0	PLAYER_TACTICS::read	L	A	not looked at yet
+008bc2d0	PLAYER_TACTICS::read	L	B	W1-L2: reader (tactics leaf)
 008bc720	FUN_008bc720	L	A	not looked at yet
-008bc7e0	FUN_008bc7e0	L	A	not looked at yet
-008bc8c0	TEAM_TACTICS::vf2_008bc8c0	L	A	not looked at yet
+008bc7e0	FUN_008bc7e0	L	B	W1-L2: container reset (tactics leaf)
+008bc8c0	TEAM_TACTICS::vf2_008bc8c0	L	B	W1-L2: reader (tactics leaf)
 008bd120	FUN_008bd120	L	A	not looked at yet
 008bd1b0	FUN_008bd1b0	L	A	not looked at yet
-008be6c0	FUN_008be6c0	L	A	not looked at yet
+008be6c0	FUN_008be6c0	L	B	W1-L2: constructor (tactics leaf)
 008beab0	TACTICS::TACTICS	L	A	not looked at yet
 008bef10	FUN_008bef10	L	A	not looked at yet
-008bf960	FUN_008bf960	L	A	not looked at yet
+008bf960	FUN_008bf960	L	A	W1-L2: bit-mask rules (computation)
 008bfa70	FUN_008bfa70	L	A	not looked at yet
 008bfcf0	TACTIC_ROLES::vf2_008bfcf0	L	A	not looked at yet
 008bfe80	FUN_008bfe80	L	A	not looked at yet
-008c00b0	FUN_008c00b0	L	A	not looked at yet
+008c00b0	FUN_008c00b0	L	A	W1-L2: bit-mask rules (computation)
 008c0270	FUN_008c0270	L	A	not looked at yet
 008c0400	FUN_008c0400	L	A	not looked at yet
 008c04e0	FUN_008c04e0	L	A	not looked at yet
@@ -138,6 +138,6 @@ address	name	leg	tier	reason
 008c5260	FUN_008c5260	L	A	not looked at yet
 008c52d0	FUN_008c52d0	L	A	not looked at yet
 008c5410	FUN_008c5410	L	A	not looked at yet
-0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	L	A	not looked at yet
-009744e0	FUN_009744e0	L	A	not looked at yet
-00977690	FUN_00977690	L	A	not looked at yet
+0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	L	B	W1-L2: reader / constructor / container (award step)
+009744e0	FUN_009744e0	L	A	W1-L2: double written; byte-swap branch (x87) unported
+00977690	FUN_00977690	L	B	W1-L2: text setter (tactics leaf)

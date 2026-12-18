@@ -37,6 +37,9 @@ const addTeb = R => R.m.addSegment(TEB, new Uint8Array(0x1000));
 const STEPS = {
   prm: [0x006578a0, 'PERSON_RECORD_MANAGER::load'],
   transfer: [0x006d5600, '006d5600 (transfers)'],
+  award: [0x005d5550, 'AWARD_MANAGER::load'],
+  // not whole yet: only the ported leaves are compared at their calls
+  tactics: [0x006a88d0, '006a88d0 (tactics)', 'partial'],
 };
 
 // call depths of the traced functions (a pass per depth keeps one call's
@@ -71,14 +74,22 @@ const PLANTS = {
   prm: nth(0x00655960, 999, (g, R2, hit, t, s, v) => { const r = g(R2, t, s, v); if (hit) R2.m.w16(t + 0x9c, R2.m.u16(t + 0x9c) ^ 1); return r; }),
   // transfers: the 10th offer's base read leaves its u32 +0x14 one bit off
   transfer: nth(0x00719770, 9, (g, R2, hit, t, s, mg) => { const r = g(R2, t, s, mg); if (hit) R2.m.w32(t + 0x14, R2.m.u32(t + 0x14) ^ 1); return r; }),
+  // awards: the 100th award entry read leaves its u16 +0x12 one bit off
+  // (a field the read sets from the save)
+  award: nth(0x004047f0, 99, (g, R2, hit, t, s) => { const r = g(R2, t, s); if (hit) R2.m.w16(t + 0x12, R2.m.u16(t + 0x12) ^ 1); return r; }),
+  // awards, second: the award entry size (00402e10, worked out in this
+  // step) one more, so the team award file's record size (+0x94) differs
+  award_size: wrap(0x00402e10, (g, R2) => (g(R2) + 1) >>> 0),
 };
+// further plants of a step: name -> the step they go in
+const PLANT_STEP = { award_size: 'award' };
 
-for (const [name, [top, label]] of Object.entries(STEPS)) {
+for (const [name, [top, label, partial]] of Object.entries(STEPS)) {
   if (STEPS_ONLY && !STEPS_ONLY.has(name)) continue;
   const FILE = path.join(W1L, name + '.trace');
   const HAVE = fs.existsSync(FILE);
   if (PART !== 'plant') {
-    test(`L ports equal the original at every recorded call of step ${name} (${label}: the whole step)`, { skip: !HAVE && 'no ' + FILE }, () => {
+    test(`L ports equal the original at every recorded call of step ${name} (${label}: ${partial ? 'the ported callees only' : 'the whole step'})`, { skip: !HAVE && 'no ' + FILE }, () => {
       const { spec } = require('./game-dbl-spec.js');
       const meta = JSON.parse(fs.readFileSync(FILE.replace(/\.trace$/, '.json'), 'utf8'));
       const rf = FILE.replace(/\.trace$/, '.reads.json');
@@ -94,14 +105,15 @@ for (const [name, [top, label]] of Object.entries(STEPS)) {
         if (spec[f] && (!ONLY || ONLY.has(f))) assert.strictEqual(res[f] && res[f].calls, n, a);
       }
       // the manager load is the whole step: called once, compared
-      if (!ONLY || ONLY.has(top)) assert.strictEqual(res[top] && res[top].ok, 1, label);
+      if (!partial && (!ONLY || ONLY.has(top))) assert.strictEqual(res[top] && res[top].ok, 1, label);
       assert.ok(reads && Object.keys(reads).length > 0);
     });
   }
-  if (PART !== 'trace' && PLANTS[name]) {
-    test(`reverse check: a fault planted in step ${name} (${label}) is reported`, { skip: !HAVE && 'no ' + FILE }, () => {
+  const plants = Object.keys(PLANTS).filter(k => (PLANT_STEP[k] || k) === name);
+  if (PART !== 'trace') for (const pk of plants) {
+    test(`reverse check: a fault planted in step ${name} (${label}${pk !== name ? ', ' + pk : ''}) is reported`, { skip: !HAVE && 'no ' + FILE }, () => {
       const { spec } = require('./game-dbl-spec.js');
-      const res = T.check(FILE, spec, R => { register(R); PLANTS[name](R); }, { hook: addTeb, only: [top] });
+      const res = T.check(FILE, spec, R => { register(R); PLANTS[pk](R); }, { hook: addTeb, only: [top] });
       assert.ok(res[top] && res[top].calls === 1 && res[top].ok === 0, JSON.stringify(res[top]));
       // a difference, not a port missing
       assert.ok(!/not ported|nported/.test(JSON.stringify(res[top].bad)), JSON.stringify(res[top].bad));
