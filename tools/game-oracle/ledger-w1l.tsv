@@ -1,0 +1,147 @@
+# W1-L port ledger (leg L: the big manager loads of 0043bb30, steps of save 222).
+# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1l-claims.tsv. Written by w1l_ledger.py.
+# status: todo | step-verified (ported, and every step it runs under is 0 differences from its pre to its post state: .data, heap, allocator, files, caller stack, eax; save 222)
+# tier: A / B from the claims (G5)
+address	name	bytes	tier	js	status	note
+004014b0	FUN_004014b0	132	A		todo	not ported yet (later L relay)
+004019e0	FUN_004019e0	83	A		todo	not ported yet (later L relay)
+00401c40	AWARD_PERSON::vf1_00401c40	345	A		todo	not ported yet (later L relay)
+00401fb0	AWARD_DATA::vf1_00401fb0	104	A		todo	not ported yet (later L relay)
+00402020	AWARD_DATA::vf2_00402020	102	A		todo	not ported yet (later L relay)
+00402090	FUN_00402090	82	A		todo	not ported yet (later L relay)
+004021a0	YEAR_AWARD_DATA::vf3_004021a0	73	A		todo	not ported yet (later L relay)
+00402360	GOAL_AWARD_DATA::vf3_00402360	31	A		todo	not ported yet (later L relay)
+00402b20	FUN_00402b20	96	A		todo	not ported yet (later L relay)
+00402dc0	FUN_00402dc0	71	A		todo	not ported yet (later L relay)
+00402e10	FUN_00402e10	593	A		todo	not ported yet (later L relay)
+00403070	FUN_00403070	69	A		todo	not ported yet (later L relay)
+004030c0	FUN_004030c0	499	A		todo	not ported yet (later L relay)
+00403560	FUN_00403560	23	A		todo	not ported yet (later L relay)
+00403580	TEAM_AWARD_DATA::vf3_00403580	5	A		todo	not ported yet (later L relay)
+004036f0	FUN_004036f0	204	A		todo	not ported yet (later L relay)
+004038d0	AWARD_SHORTLIST::vf2_004038d0	367	A		todo	not ported yet (later L relay)
+00403da0	FUN_00403da0	379	A		todo	not ported yet (later L relay)
+004047f0	AWARD_PERSON::vf2_004047f0	677	A		todo	not ported yet (later L relay)
+00404ba0	TEAM_AWARD_DATA::vf2_00404ba0	122	A		todo	not ported yet (later L relay)
+0040ae20	FUN_0040ae20	86	A		todo	not ported yet (later L relay)
+0040bff0	FUN_0040bff0	118	A		todo	not ported yet (later L relay)
+0040cb30	FUN_0040cb30	144	A		todo	not ported yet (later L relay)
+0040cd70	YEAR_AWARD_DATA::vf2_0040cd70	210	A		todo	not ported yet (later L relay)
+0040ce50	YEAR_AWARD_HISTORY_ENTRY::vf1_0040ce50	147	A		todo	not ported yet (later L relay)
+0040cef0	YEAR_AWARD_HISTORY::vf1_0040cef0	102	A		todo	not ported yet (later L relay)
+0040cff0	FUN_0040cff0	45	A		todo	not ported yet (later L relay)
+0040d020	FUN_0040d020	496	A		todo	not ported yet (later L relay)
+0041b2a0	FUN_0041b2a0	111	A		todo	not ported yet (later L relay)
+0041b310	HUMAN_TACTICS_DATA::vf2_0041b310	396	A		todo	not ported yet (later L relay)
+0041b4a0	FUN_0041b4a0	139	A		todo	not ported yet (later L relay)
+0041b850	FUN_0041b850	40	A		todo	not ported yet (later L relay)
+0041b9e0	FUN_0041b9e0	77	A		todo	not ported yet (later L relay)
+0041bba0	FUN_0041bba0	105	A		todo	not ported yet (later L relay)
+0041bc10	TACTICS_INFO::vf0_0041bc10	30	A		todo	not ported yet (later L relay)
+0041bd60	FUN_0041bd60	232	A		todo	not ported yet (later L relay)
+0041c0d0	FUN_0041c0d0	90	A		todo	not ported yet (later L relay)
+0041c1d0	FUN_0041c1d0	230	A		todo	not ported yet (later L relay)
+0041c480	FUN_0041c480	121	A		todo	not ported yet (later L relay)
+00458790	FUN_00458790	110	A		todo	not ported yet (later L relay)
+00459740	FUN_00459740	162	A		todo	not ported yet (later L relay)
+0047a2a0	FUN_0047a2a0	110	A		todo	not ported yet (later L relay)
+004c4890	FUN_004c4890	33	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+004f00f0	FUN_004f00f0	120	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+005024d0	FUN_005024d0	39	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+0051ed30	FUN_0051ed30	92	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+0052b9d0	FUN_0052b9d0	85	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00531a40	FUN_00531a40	18	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00532120	FUN_00532120	18	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00532170	FUN_00532170	22	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00579740	FUN_00579740	416	A		todo	not ported yet (later L relay)
+005b78e0	FUN_005b78e0	52	A		todo	not ported yet (later L relay)
+005d3940	FUN_005d3940	419	A		todo	not ported yet (later L relay)
+005d3af0	FUN_005d3af0	419	A		todo	not ported yet (later L relay)
+005d5090	FUN_005d5090	117	A		todo	not ported yet (later L relay)
+005d51d0	FUN_005d51d0	117	A		todo	not ported yet (later L relay)
+005d5550	AWARD_MANAGER::load	1146	A		todo	not ported yet (later L relay)
+00653ee0	PERSON_HISTORY::vf1_00653ee0	202	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00654280	FUN_00654280	151	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006543f0	FUN_006543f0	469	A	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00654960	FUN_00654960	684	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00654f30	FUN_00654f30	108	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00655960	FUN_00655960	661	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00656a20	FUN_00656a20	419	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006578a0	PERSON_RECORD_MANAGER::load	671	A	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+0066ba00	FUN_0066ba00	39	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006a5e10	TEAM_LAST_TACTICS::vf2_006a5e10	1	A		todo	not ported yet (later L relay)
+006a6000	FUN_006a6000	17	A		todo	not ported yet (later L relay)
+006a6350	FUN_006a6350	32	A		todo	not ported yet (later L relay)
+006a7c50	FUN_006a7c50	92	A		todo	not ported yet (later L relay)
+006a88d0	FUN_006a88d0	1286	A		todo	not ported yet (later L relay)
+006a9110	FUN_006a9110	328	A		todo	not ported yet (later L relay)
+006a9260	FUN_006a9260	63	A		todo	not ported yet (later L relay)
+006a9730	FUN_006a9730	217	A		todo	not ported yet (later L relay)
+006a9980	TEAM_CONTAINER_HISTORY::vf1_006a9980	138	A		todo	not ported yet (later L relay)
+006a9c90	TC_LEAGUE_HISTORY::vf1_006a9c90	88	A		todo	not ported yet (later L relay)
+006a9e70	FUN_006a9e70	162	A		todo	not ported yet (later L relay)
+006aa4d0	FUN_006aa4d0	487	A		todo	not ported yet (later L relay)
+006aa9b0	FUN_006aa9b0	1062	A		todo	not ported yet (later L relay)
+006abd40	FUN_006abd40	492	A		todo	not ported yet (later L relay)
+006abf30	TC_CUP_HISTORY::vf1_006abf30	130	A		todo	not ported yet (later L relay)
+006ac420	FUN_006ac420	66	A		todo	not ported yet (later L relay)
+006ac470	FUN_006ac470	106	A		todo	not ported yet (later L relay)
+006ac4e0	FUN_006ac4e0	69	A		todo	not ported yet (later L relay)
+006b02a0	FUN_006b02a0	435	A		todo	not ported yet (later L relay)
+006b0640	FUN_006b0640	419	A		todo	not ported yet (later L relay)
+006b07f0	FUN_006b07f0	419	A		todo	not ported yet (later L relay)
+006b0cc0	FUN_006b0cc0	419	A		todo	not ported yet (later L relay)
+006b1410	FUN_006b1410	2041	A		todo	not ported yet (later L relay)
+006b1c10	FUN_006b1c10	1999	A		todo	not ported yet (later L relay)
+006b2910	FUN_006b2910	501	A		todo	not ported yet (later L relay)
+006b33a0	FUN_006b33a0	419	A		todo	not ported yet (later L relay)
+006b4980	TEAM_CONTAINER_RECORD_MANAGER::load	1791	A		todo	not ported yet (later L relay)
+006c2950	FUN_006c2950	147	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006c30a0	FUN_006c30a0	130	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006d0960	T_BASE_DEL_STEP_ARRAY_PAVWORK_PERMIT_J_0BO::vf1_006d0960	67	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006d0ea0	T_DEL_STEP_ARRAY_PAVTRANSFER_OFFER_J_0DC::vf10_006d0ea0	39	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+006d5600	FUN_006d5600	3847	A	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00711580	FUN_00711580	50	A		todo	not ported yet (later L relay)
+007115c0	FUN_007115c0	111	A		todo	not ported yet (later L relay)
+00713840	COOWN_OFFER::vf4_00713840	81	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00713db0	FULL_TRANSFER_OFFER::vf4_00713db0	373	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00715560	FUN_00715560	99	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+007191f0	LOAN_OFFER::vf4_007191f0	110	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00719770	TRANSFER_OFFER::vf4_00719770	480	A	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00719e40	FUN_00719e40	114	B	yes	step-verified	W1-L: step transfer 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00722010	FUN_00722010	24	B	yes	step-verified	W1-L: step prm 0 differences on save 222 + sampled per-call traces with read check (game-dbl.test.js); per-function verification is background debt
+00726690	FUN_00726690	7	A		todo	not ported yet (later L relay)
+0072c4a0	FUN_0072c4a0	40	A		todo	not ported yet (later L relay)
+00734ff0	FUN_00734ff0	105	A		todo	not ported yet (later L relay)
+0073bc20	FUN_0073bc20	56	B	yes	todo	W1-L: ported; its step prm,award not verified yet
+0073e660	FUN_0073e660	52	A		todo	not ported yet (later L relay)
+0074d2e0	FUN_0074d2e0	14	A		todo	not ported yet (later L relay)
+0075f010	FUN_0075f010	15	A		todo	not ported yet (later L relay)
+007e1c90	FUN_007e1c90	140	A		todo	not ported yet (later L relay)
+008bc2d0	PLAYER_TACTICS::read	318	A		todo	not ported yet (later L relay)
+008bc720	FUN_008bc720	178	A		todo	not ported yet (later L relay)
+008bc7e0	FUN_008bc7e0	62	A		todo	not ported yet (later L relay)
+008bc8c0	TEAM_TACTICS::vf2_008bc8c0	49	A		todo	not ported yet (later L relay)
+008bd120	FUN_008bd120	138	A		todo	not ported yet (later L relay)
+008bd1b0	FUN_008bd1b0	886	A		todo	not ported yet (later L relay)
+008be6c0	FUN_008be6c0	95	A		todo	not ported yet (later L relay)
+008beab0	TACTICS::TACTICS	240	A		todo	not ported yet (later L relay)
+008bef10	FUN_008bef10	17	A		todo	not ported yet (later L relay)
+008bf960	FUN_008bf960	260	A		todo	not ported yet (later L relay)
+008bfa70	FUN_008bfa70	217	A		todo	not ported yet (later L relay)
+008bfcf0	TACTIC_ROLES::vf2_008bfcf0	383	A		todo	not ported yet (later L relay)
+008bfe80	FUN_008bfe80	296	A		todo	not ported yet (later L relay)
+008c00b0	FUN_008c00b0	443	A		todo	not ported yet (later L relay)
+008c0270	FUN_008c0270	194	A		todo	not ported yet (later L relay)
+008c0400	FUN_008c0400	210	A		todo	not ported yet (later L relay)
+008c04e0	FUN_008c04e0	174	A		todo	not ported yet (later L relay)
+008c06e0	FUN_008c06e0	96	A		todo	not ported yet (later L relay)
+008c0790	TACTICS::read	233	A		todo	not ported yet (later L relay)
+008c4f90	FUN_008c4f90	13	A		todo	not ported yet (later L relay)
+008c50a0	TACTICS_INFO::vf2_008c50a0	152	A		todo	not ported yet (later L relay)
+008c5260	FUN_008c5260	112	A		todo	not ported yet (later L relay)
+008c52d0	FUN_008c52d0	156	A		todo	not ported yet (later L relay)
+008c5410	FUN_008c5410	123	A		todo	not ported yet (later L relay)
+0095b240	YEAR_GOAL_AWARD_DATA::vf3_0095b240	14	A		todo	not ported yet (later L relay)
+009744e0	FUN_009744e0	49	A		todo	not ported yet (later L relay)
+00977690	FUN_00977690	26	A		todo	not ported yet (later L relay)
