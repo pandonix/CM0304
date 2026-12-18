@@ -55,7 +55,9 @@ const J1_RESIDUE = 'J1: 89 bytes (+5, +0xb of 45 blocks) the J1 ports copy from 
 const stop = (leg, what, at, note) => `stopped: ${leg}, ${what} reaches ${at}${note ? ' (' + note + ')' : ''}, not ported`;
 const NOT222 = 'not on 222';
 const ZRES = 'J2: 3 bytes (+0x35..+0x37 of the new fixture-group record) of dead stack: the caller\'s ebx '
-  + 'pushed by 00401050 under 0074ff40 / 007e5dc0, which keep no frames (W1-Z1, docs/game-heap.md 45)';
+  + '(007b0730\'s manager) pushed by 00401050 under 0074ff40 / 007e5dc0; those frames are written when the register '
+  + 'shadow knows ebx, but a step from 007a6990 starts without it: the step snapshots record ecx, esp and the '
+  + 'stack arguments only, not ebx (w1a_steps.py) (W1-Z1, W1-Z4, docs/game-heap.md 45, 48)';
 const KNOWN = {
   '2003-221': {
     // W1-DS2: J2's load and body give 0 here (game-db-managers.js's
@@ -64,7 +66,8 @@ const KNOWN = {
   '2003-240': {
     // W1-Z1: J2's load and body and the competition files give 0 (007bff20, 007e4af0, 007e4b20 and
     // what they reach; game-rules-files.js)
-    '0043c416/0064f630#1': stop('M1', 'NEWS::load', '00552a10', NOT222),
+    // W1-Z4: NEWS::load gives 0 (00552a10, 005525e0, 005761d0, 006211c0, 00774c10, 005240e0,
+    // 00476670, 0064aed0; game-db-small-mgrs.js)
   },
   '2004-005': {
     // W1-Z3: F's CLUB read, E's link pass, H's people read and the whole DATABASE step give 0
@@ -76,16 +79,18 @@ const KNOWN = {
     // W1-Z1: the competition files and J2's load and body run through on every save; on this
     // save the 5th group setup (00891240) appends a fixture-group record whose bytes +5..+7
     // are stack residue: the caller's ebx (007b0730's competition-manager pointer) pushed by
-    // 00401050 under the group's vf +4 (0074ff40, 007e5dc0); those ports (game-db-small.js,
-    // game-db-pool.js) keep no frames, and a step from 007a6990 has no registers to start from
-    '0043c385/007b0e80#1': ZRES,
-    '007b115d/007b0730#1': ZRES,
+    // 00401050 under the group's vf +4 (0074ff40, 007e5dc0).
+    // W1-Z4: those three keep their frames under a known ebx (game-db-small.js, game-db-pool.js;
+    // 007b0730 passes it, game-rules-groups.js): J2's load and body give 0. A step from 007a6990
+    // has no ebx to start from (the snapshots do not record it)
     '007b07f2/007a6990#5': ZRES,
     // W1-X1: the people read (0074a004/00742a00#1) and the whole DATABASE step (0043c34d/00749ae0#1)
     // differed past 0081b4c0 (the append stored its stack slot, not its argument); both 0 now
     // (game-db-mgrs2.js; src/test/game-dbx1.test.js).
     // W1-Z3: 007b2580 (FIXTURE vf3) ported; the step now reaches 0061c430's handling of today's fixtures
     // (about 147 functions of the match day not ported yet)
+    // W1-Z5: blocks b1 (006dc9f0) and b2 (00732280) of tools/game-oracle/w1z5-blocks.tsv ported
+    // (game-matchday.js, 0 on their traced calls); the step still stops in 0061c430 until b6
     '0043cb6e/0061c970#1': 'error: D2, the match day set-up reaches 0061c430 with fixtures to handle (not ported)',
   },
   '2023-017': {

@@ -455,24 +455,32 @@
       m.w8(g + 0x2c, at(R, E - 0x38, 0x007d6d40, r, m.u32(E - 0x20), m.u32(g + 0xc), m.u32(g + 0x10)));
     }
     m.w8(E - 0x20, 0);
+    // W1-Z4: from here bl is the stage counter: when the register shadow
+    // knows ebx (007b0730's), its low byte follows bl (docs/game-heap.md 48)
+    const rb = R.regs ? R.regs.ebx : undefined;
+    let ebx = rb === undefined || rb === null ? null : u32(rb);
+    const withBx = f => (ebx === null ? f() : B.withRegs(R, { ebx }, f));
     if (i8(m.u8(g + 8)) > 0) {
       do {
-        const c = u32(vat(R, E - 0x38, g, 0x24, m.u32(E - 0x20)));
-        if (u32(sink) !== 0) vat(R, E - 0x38, sink, 4, c);
+        const c = u32(withBx(() => vat(R, E - 0x38, g, 0x24, m.u32(E - 0x20))));
+        if (u32(sink) !== 0) withBx(() => vat(R, E - 0x38, sink, 4, c));
         m.w32(c + 0x80, g);
-        if (u32(vat(R, E - 0x34, c, 0x20)) & 0xff) {
+        if (u32(withBx(() => vat(R, E - 0x34, c, 0x20))) & 0xff) {
           let bl = 0;
+          if (ebx !== null) ebx = u32((ebx & ~0xff) | bl);
           m.w8(E - 0x1c, bl);
           if (i8(m.u8(c + 0x124)) > 0) {
             do {
-              const s = u32(vat(R, E - 0x38, c + 0x11c, 0x24, m.u32(E - 0x1c)));
-              if (u32(sink) !== 0) vat(R, E - 0x38, sink, 4, s);
+              if (ebx !== null) ebx = u32((ebx & ~0xff) | bl);
+              const s = u32(withBx(() => vat(R, E - 0x38, c + 0x11c, 0x24, m.u32(E - 0x1c))));
+              if (u32(sink) !== 0) withBx(() => vat(R, E - 0x38, sink, 4, s));
               m.w32(s + 0x80, g);
               m.w32(s + 0x11c, c);
               m.w8(s + 0x98, m.u8(c + 0x98));
               bl = (bl + 1) & 0xff;
               m.w8(E - 0x1c, bl);
             } while (i8(bl) < i8(m.u8(c + 0x124)));
+            if (ebx !== null) ebx = u32((ebx & ~0xff) | bl);
           }
         }
         m.w8(E - 0x20, (m.u8(E - 0x20) + 1) & 0xff);
@@ -2751,7 +2759,10 @@
         m.w8(IX, bl);
       } while (i8(bl) < i8(m.u8(t + 0x14)));
     };
-    groups(g => { if (m.u8(g + 0x14) !== 0) at(R, E - 0x4b0, 0x007a6990, g, L); });
+    // W1-Z4: the group setups run with ebx = the manager (the register
+    // shadow, docs/game-heap.md 48): 0074ff40 / 007e5dc0 / 00401050 under
+    // them push it where 007d6d40 later copies three of its bytes
+    groups(g => { if (m.u8(g + 0x14) !== 0) B.withRegs(R, { ebx: mgr }, () => at(R, E - 0x4b0, 0x007a6990, g, L)); });
     at(R, E - 0x4b4, 0x007ce3f0, m.u32(t + 8), L, 1);
     at(R, E - 0x4b4, 0x00730ae0, 0x00d54ec8, L, 1);
     const cleanup = () => {

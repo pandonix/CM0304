@@ -26,10 +26,36 @@
   // 00401050: realloc that retries through the new handler (00973fe0)
   // while it fails for a non-zero size. The stand-in realloc never fails,
   // so the retry loop does not run (see the claims file).
+  //
+  // W1-Z4 (docs/game-heap.md 48): its entry pushes (ebx, esi, edi at E-4,
+  // E-8, E-0xc) and the two it pushes for the realloc (n at E-0x10, p at
+  // E-0x14) are written when the register shadow (R.regs, docs 37) knows
+  // ebx: the callers that place this call at the original's esp (007e5dc0,
+  // game-db-small.js) under a caller that knows ebx (007b0730's group
+  // setups). Elsewhere the callers reach it by R.call at their own esp,
+  // where frame writes would land in the caller's frame: nothing written.
   function reallocRetry(R, ecx, p, n) {
+    if (regOf(R, 'ebx') !== null) {
+      const m = R.m, E = R.sp;
+      for (const [o, r] of [[4, 'ebx'], [8, 'esi'], [0xc, 'edi']]) if (regOf(R, r) !== null) m.w32(u32(E - o), regOf(R, r));
+      m.w32(u32(E - 0x10), u32(n)); m.w32(u32(E - 0x14), u32(p));
+    }
     const q = R.m.realloc(p, n);
     if (q === 0 && n !== 0) return R.call(0x00973fe0, ecx) /* never reached with the stand-in */;
     return q;
+  }
+
+  // the register shadow's value of r, or null when unknown
+  function regOf(R, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    return v === undefined || v === null ? null : u32(v);
+  }
+  // this file's own calls of 00401050 are not placed at the original's esp:
+  // they are made with the shadow cleared, so that it writes no frame
+  function unplaced(R, f) {
+    const old = R.regs;
+    R.regs = null;
+    try { return f(); } finally { R.regs = old; }
   }
 
   // 0071d050: pool ecx gets the page at `page`: its slots, in address order,
@@ -57,7 +83,7 @@
     if (m.u32(list + 8) === cap) {
       const n = u32(cap + 0x20);
       m.w32(list + 0xc, n);
-      m.w32(list + 4, R.call(0x00401050, NEW_HANDLER_THIS, m.u32(list + 4), u32(n << 2)));
+      m.w32(list + 4, unplaced(R, () => R.call(0x00401050, NEW_HANDLER_THIS, m.u32(list + 4), u32(n << 2))));
     }
     m.w32(u32(m.u32(list + 4) + 4 * m.u32(list + 8)), p);
     const k = u32(m.u32(list + 8) + 1);
@@ -73,7 +99,7 @@
     size = u32(size);
     let n = m.i32(POOL_COUNT);
     if ((size | 0) >= n) {
-      m.w32(POOLS, R.call(0x00401050, NEW_HANDLER_THIS, m.u32(POOLS), u32(4 * size + 4)));
+      m.w32(POOLS, unplaced(R, () => R.call(0x00401050, NEW_HANDLER_THIS, m.u32(POOLS), u32(4 * size + 4))));
       for (n = m.i32(POOL_COUNT); n <= (size | 0); n++) m.w32(u32(m.u32(POOLS) + 4 * n), 0);
       m.w32(POOL_COUNT, u32(size + 1));
     }
@@ -128,7 +154,7 @@
       return;
     }
     const n = i + 1;
-    const blk = R.call(0x00401050, NEW_HANDLER_THIS, m.u32(arr + 4), u32(n * 4));
+    const blk = unplaced(R, () => R.call(0x00401050, NEW_HANDLER_THIS, m.u32(arr + 4), u32(n * 4)));
     const old = m.i32(arr + 8);
     m.w32(arr + 4, blk);
     for (let k = old; k !== n; k++) m.w32(u32(blk + 4 * k), 0);
@@ -147,7 +173,7 @@
       let cap = m.i32(arr + 0xc);
       do cap = (cap + 0x32) | 0; while (i >= cap);
       m.w32(arr + 0xc, cap);
-      const blk = R.call(0x00401050, NEW_HANDLER_THIS, m.u32(arr + 4), u32(cap * 4));
+      const blk = unplaced(R, () => R.call(0x00401050, NEW_HANDLER_THIS, m.u32(arr + 4), u32(cap * 4)));
       const cnt = m.i32(arr + 8);
       m.w32(arr + 4, blk);
       for (let k = cnt; k !== cap; k++) m.w32(u32(blk + 4 * k), 0);

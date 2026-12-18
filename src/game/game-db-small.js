@@ -200,11 +200,42 @@
   }
   // 007e5dc0: the byte-counted pointer list at ecx (+4 block, +8 count)
   // resized to n entries (n a signed byte); with `clear` the new entries
-  // past the old count are 0
+  // past the old count are 0.
+  // W1-Z4 (docs/game-heap.md 48): 0074ff40 / 007e5dc0 / 00401050 keep their
+  // frames when the register shadow (R.regs, docs 37) knows ebx, i.e. under
+  // 007b0730's group setups (game-rules-groups.js), whose callers place
+  // them: 007e5dc0 pushes ebx, esi, edi (E-4 .. E-0xc) and the size and the
+  // block (E-0x10, E-0x14), and enters 00401050 at E-0x18 with esi = n
+  // and edi = the list; 0074ff40 pushes esi (E-4), 0 and n (E-8, E-0xc)
+  // and enters 007e5dc0 at E-0x10 with esi = the list. 007d6d40's
+  // by-value fixture-group record picks up three bytes of 00401050's ebx
+  // slot (2007-205). Elsewhere these are reached by R.call / R.vcall at the
+  // caller's own esp, where frame writes would land in the caller's frame:
+  // there nothing is written, as before.
+  const regOf = (R, r) => {
+    const v = R.regs ? R.regs[r] : undefined;
+    return v === undefined || v === null ? null : u32(v);
+  };
+  function placed(R, sp, regs, f) {
+    const s = R.sp, old = R.regs;
+    R.sp = u32(sp);
+    R.regs = Object.assign({}, old, regs);
+    try { return f(); } finally { R.sp = s; R.regs = old; }
+  }
+  function saveRegs(R, E, list) {
+    for (const [o, r] of list) if (regOf(R, r) !== null) R.m.w32(u32(E - o), regOf(R, r));
+  }
   function smallResize(R, list, n, clear) {
     const m = R.m;
     const k = s8(n);
-    const blk = R.call(0x00401050, 0x00eecc70, m.u32(list + 4), u32(k * 4));
+    let blk;
+    if (regOf(R, 'ebx') !== null) {
+      const E = R.sp;
+      saveRegs(R, E, [[4, 'ebx'], [8, 'esi'], [0xc, 'edi']]);
+      m.w32(u32(E - 0x10), u32(k * 4)); m.w32(u32(E - 0x14), m.u32(list + 4));
+      blk = placed(R, E - 0x18, { esi: u32(k), edi: u32(list) },
+        () => R.call(0x00401050, 0x00eecc70, m.u32(list + 4), u32(k * 4)));
+    } else blk = R.call(0x00401050, 0x00eecc70, m.u32(list + 4), u32(k * 4));
     m.w32(list + 4, blk);
     if (clear & 0xff) {
       const old = s8(m.u8(list + 8));
@@ -214,11 +245,17 @@
   // 0074ff40: append p to that list; its index
   function smallAdd(R, list, p) {
     const m = R.m;
-    R.call(0x007e5dc0, list, (m.u8(list + 8) + 1) & 0xff, 0);
-    m.w32(u32(m.u32(list + 4) + 4 * s8(m.u8(list + 8))), p);
     const n = (m.u8(list + 8) + 1) & 0xff;
-    m.w8(list + 8, n);
-    return u32(n - 1);
+    if (regOf(R, 'ebx') !== null) {
+      const E = R.sp;
+      saveRegs(R, E, [[4, 'esi']]);
+      m.w32(u32(E - 8), 0); m.w32(u32(E - 0xc), n);
+      placed(R, E - 0x10, { esi: u32(list) }, () => R.call(0x007e5dc0, list, n, 0));
+    } else R.call(0x007e5dc0, list, n, 0);
+    m.w32(u32(m.u32(list + 4) + 4 * s8(m.u8(list + 8))), p);
+    const c = (m.u8(list + 8) + 1) & 0xff;
+    m.w8(list + 8, c);
+    return u32(c - 1);
   }
   // 00793890
   function mediaRead(R, o, s, _a2, db, a4, i, a6) {

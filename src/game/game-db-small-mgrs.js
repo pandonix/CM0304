@@ -3188,6 +3188,242 @@
     return t;
   });
 
+  // -- W1-Z4: the rest of the news reads on 2003-240 (hand-ported) ---------------------
+  // 00552a10 (a news item's vf +0x5c; stream): the list +0x24 reset (vf
+  // +0x18 (1, 1), entered at E-0x2c), a club +0x20 (0073bbe0, E-0x2c), a
+  // byte count (local E-0x11, E-0x28); per entry (signed byte count, bl) a
+  // club into E-0x10 (0073bf10, E-0x30) and an i32 into E-0xc (009742a0,
+  // E-0x2c), the i32 copied to E-4, and (club, i32) appended (vf +4,
+  // E-0x30). Then u16 +0x30, i32 +0x34, u8 +0x38 (E-0x2c); from news
+  // version 0x1b u8 +0x39 and 005529a0 on +0x3c with the table 00d54eec
+  // (E-0x34; its result not looked at). False at the first failure.
+  def(0x00552a10, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E - 0x11), C = u32(E - 0x10), V = u32(E - 0xc);
+    t = u32(t); s = u32(s);
+    const L = u32(t + 0x24);
+    vat(R, u32(E - 0x2c), L, 0x18, 1, 1);
+    if (!ok(at(R, u32(E - 0x2c), 0x0073bbe0, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, u32(E - 0x28), RD_U8, s, N))) return 0;
+    if (i8(m.u8(N)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x30), 0x0073bf10, NDB, C, s))) return 0;
+        if (!ok(at(R, u32(E - 0x2c), 0x009742a0, s, V))) return 0;
+        m.w32(u32(E - 4), m.u32(V));
+        vat(R, u32(E - 0x30), L, 4, m.u32(C), m.u32(u32(E - 4)));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N)));
+    }
+    const sp = u32(E - 0x2c);
+    if (!ok(at(R, sp, RD_U16, s, u32(t + 0x30)))) return 0;
+    if (!ok(at(R, sp, 0x009742a0, s, u32(t + 0x34)))) return 0;
+    if (!ok(at(R, sp, RD_U8, s, u32(t + 0x38)))) return 0;
+    if (m.u16(NEWS_VER) < 0x1b) return 1;
+    if (!ok(at(R, sp, RD_U8, s, u32(t + 0x39)))) return 0;
+    at(R, u32(E - 0x34), 0x005529a0, NDB, u32(t + 0x3c), s, m.u32(0x00d54eec));
+    return 1;
+  });
+  // 005525e0 GROUP_DRAW_NEWS vf +0x5c (stream): a club +0x20 (0073bf10,
+  // entered at E-0x18), the date +0x30 (vf +0x10, E-0x14), a club +0x38
+  // (0073bbe0, E-0x18), 00468500 on +0x3c and +0x40 with the table
+  // 00d54f28 (E-0x1c); the list +0x24 reset (vf +0x18 (1, 1), E-0x18), a
+  // byte count read into the stream argument's own slot (E+4, E-0x14); per
+  // entry (signed, bl) a club into E-4 (0073bf10, E-0x1c), appended (vf +4,
+  // E-0x18). False at the first failure.
+  def(0x005525e0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E + 4), C = u32(E - 4);
+    t = u32(t); s = u32(s);
+    if (!ok(at(R, u32(E - 0x18), 0x0073bf10, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(vat(R, u32(E - 0x14), u32(t + 0x30), 0x10, s))) return 0;
+    if (!ok(at(R, u32(E - 0x18), 0x0073bbe0, NDB, u32(t + 0x38), s))) return 0;
+    if (!ok(at(R, u32(E - 0x1c), 0x00468500, NDB, u32(t + 0x3c), s, m.u32(0x00d54f28)))) return 0;
+    if (!ok(at(R, u32(E - 0x1c), 0x00468500, NDB, u32(t + 0x40), s, m.u32(0x00d54f28)))) return 0;
+    const L = u32(t + 0x24);
+    vat(R, u32(E - 0x18), L, 0x18, 1, 1);
+    if (!ok(at(R, u32(E - 0x14), RD_U8, s, N))) return 0;
+    if (i8(m.u8(N)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x1c), 0x0073bf10, NDB, C, s))) return 0;
+        vat(R, u32(E - 0x18), L, 4, m.u32(C));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N)));
+    }
+    return 1;
+  });
+  // 006211c0 (stream, version; a player-in-squad entry): locals E-0xa,
+  // E-9 (bytes), E-8, E-4 cleared; a club +0 (0073bf10, entered at
+  // E-0x20), a person +4 (00741360, E-0x20); a byte count into E-0xa
+  // (E-0x1c), per entry (signed, bl) a person into E-8 (00741360, E-0x24)
+  // appended to the list +8 (vf +4, E-0x20); a byte count into E-9
+  // (E-0x20), per entry a club into E-4 (0073bf10, E-0x24) appended to the
+  // list +0x14 (vf +4, E-0x20); from version 0x21 (the argument's low
+  // word) u8 +0x20 (E-0x20), else u8 +0x20 = 0. False at the first failure.
+  def(0x006211c0, 2, 'u8', (R, t, s, ver) => {
+    const m = R.m, E = R.sp, N1 = u32(E - 0xa), N2 = u32(E - 9), P = u32(E - 8), C = u32(E - 4);
+    t = u32(t); s = u32(s);
+    m.w8(N1, 0); m.w8(N2, 0); m.w32(P, 0); m.w32(C, 0);
+    if (!ok(at(R, u32(E - 0x20), 0x0073bf10, NDB, t, s))) return 0;
+    if (!ok(at(R, u32(E - 0x20), 0x00741360, NDB, u32(t + 4), s))) return 0;
+    if (!ok(at(R, u32(E - 0x1c), RD_U8, s, N1))) return 0;
+    if (i8(m.u8(N1)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x24), 0x00741360, NDB, P, s))) return 0;
+        vat(R, u32(E - 0x20), u32(t + 8), 4, m.u32(P));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N1)));
+    }
+    if (!ok(at(R, u32(E - 0x20), RD_U8, s, N2))) return 0;
+    if (i8(m.u8(N2)) > 0) {
+      let k = 0;
+      do {
+        if (!ok(at(R, u32(E - 0x24), 0x0073bf10, NDB, C, s))) return 0;
+        vat(R, u32(E - 0x20), u32(t + 0x14), 4, m.u32(C));
+        k = (k + 1) & 0xff;
+      } while (i8(k) < i8(m.u8(N2)));
+    }
+    if ((ver & 0xffff) < 0x21) { m.w8(u32(t + 0x20), 0); return 1; }
+    return ok(at(R, u32(E - 0x20), RD_U8, s, u32(t + 0x20))) ? 1 : 0;
+  });
+  // 005761d0 PLAYER_IN_NATIONAL_SQUAD_NEWS vf +0x5c (stream): this kept at
+  // E-4, bytes E-9 / E-0xa cleared; the list +0x28 reset (vf +0x18 (1, 1),
+  // entered at E-0x28), a club +0x24 (0073bf10, E-0x28), a club +0x20
+  // (0073bbe0, E-0x28), a byte count into E-9 (E-0x24). Per entry (the
+  // counter a byte in the stream argument's slot E+4): a 0x24-byte entry
+  // from operator new (cdecl, entered at E-0x24; newAt) set up in place (+8
+  // vftable 00ab6028, +0xc = 0, u8 +0x10 = 0, +0x14 vftable 00aca3f8, +0x18
+  // = 0, u8 +0x1c = 0, +0, +4 = 0, u8 +0x20 = 0), read by 006211c0 with the
+  // news version (E-0x28; called on 0 too, its result not looked at), and
+  // appended (vf +4, E-0x24). Then u8 +0x34 (E-0x24); below news version
+  // 0x14 true. Else two lists, +0x38 and +0x44: a byte count into E-0xa
+  // (E-0x24), the list reset (vf +0x18 (1, 1), E-0x28), per entry a person
+  // (00741360, E-0x28; result not looked at) into a cleared local (E-8 for
+  // +0x38, E-4 for +0x44) appended (vf +4, E-0x24). False at the first
+  // failed read.
+  def(0x005761d0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E - 9), N2 = u32(E - 0xa), K = u32(E + 4);
+    const s24 = u32(E - 0x24), s28 = u32(E - 0x28);
+    t = u32(t); s = u32(s);
+    const L = u32(t + 0x28);
+    m.w32(u32(E - 4), t);
+    m.w8(N, 0); m.w8(N2, 0);
+    vat(R, s28, L, 0x18, 1, 1);
+    if (!ok(at(R, s28, 0x0073bf10, NDB, u32(t + 0x24), s))) return 0;
+    if (!ok(at(R, s28, 0x0073bbe0, NDB, u32(t + 0x20), s))) return 0;
+    if (!ok(at(R, s24, RD_U8, s, N))) return 0;
+    m.w8(K, 0);
+    if (i8(m.u8(N)) > 0) {
+      let esi = t;
+      do {
+        const o = newAt(R, s24, 0x24, { esi, edi: s });
+        esi = o;
+        if (o) {
+          m.w32(u32(o + 8), 0x00ab6028); m.w32(u32(o + 0xc), 0); m.w8(u32(o + 0x10), 0);
+          m.w32(u32(o + 0x14), 0x00aca3f8); m.w32(u32(o + 0x18), 0); m.w8(u32(o + 0x1c), 0);
+          m.w32(o, 0); m.w32(u32(o + 4), 0); m.w8(u32(o + 0x20), 0);
+        }
+        at(R, s28, 0x006211c0, o, s, m.u16(NEWS_VER));
+        vat(R, s24, L, 4, o);
+        m.w8(K, (m.u8(K) + 1) & 0xff);
+      } while (i8(m.u8(K)) < i8(m.u8(N)));
+    }
+    if (!ok(at(R, s24, RD_U8, s, u32(t + 0x34)))) return 0;
+    if (m.u16(NEWS_VER) < 0x14) return 1;
+    for (const [off, loc] of [[0x38, u32(E - 8)], [0x44, u32(E - 4)]]) {
+      if (!ok(at(R, s24, RD_U8, s, N2))) return 0;
+      const L2 = u32(t + off);
+      vat(R, s28, L2, 0x18, 1, 1);
+      m.w8(K, 0);
+      if (i8(m.u8(N2)) > 0) {
+        do {
+          m.w32(loc, 0);
+          at(R, s28, 0x00741360, NDB, loc, s);
+          vat(R, s24, L2, 4, m.u32(loc));
+          m.w8(K, (m.u8(K) + 1) & 0xff);
+        } while (i8(m.u8(K)) < i8(m.u8(N2)));
+      }
+    }
+    return 1;
+  });
+  // 00774c10 (stream; a SQUAD_SELECTION_RULE list): a stream-array view
+  // built on the stack (E-0x14: vftable 00afbdf8, E-0x10: this; the frame's
+  // state E-4 = 0), the list reset (vf +0x18 (1, 1), entered at E-0x28),
+  // the view's vf +8 (stream; E-0x24): false when it fails; else u8 +0xc
+  // (E-0x24), true when read. SEH frame not written.
+  def(0x00774c10, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, VIEW = u32(E - 0x14);
+    t = u32(t); s = u32(s);
+    m.w32(VIEW, 0x00afbdf8);
+    m.w32(u32(E - 0x10), t);
+    m.w32(u32(E - 4), 0);
+    vat(R, u32(E - 0x28), t, 0x18, 1, 1);
+    if (!ok(vat(R, u32(E - 0x24), VIEW, 8, s))) return 0;
+    return ok(at(R, u32(E - 0x24), RD_U8, s, u32(t + 0xc))) ? 1 : 0;
+  });
+  // 005240e0 (stream; the view's vf +8): the view kept at E-4, a byte count
+  // into E-5 (entered at E-0x14); per entry (the counter a byte in the
+  // stream argument's slot E+4) an 8-byte rule from operator new (entered
+  // at E-0x20, newAt; 0 gives false), u8 +0, u8 +1 cleared and read, +4 cleared
+  // and read as u32 (E-0x20), and appended to the view's list (vf +4 on
+  // *(view + 4), E-0x20). False at the first failure (the rule not freed).
+  def(0x005240e0, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp, N = u32(E - 5), K = u32(E + 4);
+    t = u32(t); s = u32(s);
+    m.w32(u32(E - 4), t);
+    if (!ok(at(R, u32(E - 0x14), RD_U8, s, N))) return 0;
+    m.w8(K, 0);
+    if (i8(m.u8(N)) > 0) {
+      let regs = { esi: m.u32(u32(t + 4)), edi: s };
+      do {
+        const o = newAt(R, u32(E - 0x20), 8, regs);
+        regs = { esi: o, edi: u32(o + 1) };
+        if (!o) return 0;
+        m.w8(o, 0); m.w8(u32(o + 1), 0); m.w32(u32(o + 4), 0);
+        if (!ok(at(R, u32(E - 0x20), RD_U8, s, o))) return 0;
+        if (!ok(at(R, u32(E - 0x20), RD_U8, s, u32(o + 1)))) return 0;
+        if (!ok(at(R, u32(E - 0x20), RD_U32, s, u32(o + 4)))) return 0;
+        vat(R, u32(E - 0x20), m.u32(u32(m.u32(u32(E - 4)) + 4)), 4, o);
+        m.w8(K, (m.u8(K) + 1) & 0xff);
+      } while (i8(m.u8(K)) < i8(m.u8(N)));
+    }
+    return 1;
+  });
+  // 00476670 (n, fill): an 8-byte step array's data (+4) resized to n
+  // (signed byte) entries (00a3ff4c, entered at E-0x1c; while it gives 0
+  // for a nonzero size, 00973fe0 on 00eecc70 at E-0x14 and again); with
+  // fill set, the entries from the count (signed byte +8) up to n cleared.
+  def(0x00476670, 2, null, (R, t, n, fill) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    const ebx = i8(n);
+    const old = m.u32(u32(t + 4)), size = u32(ebx * 8);
+    let p = u32(at(R, u32(E - 0x1c), 0x00a3ff4c, null, old, size));
+    while (!p && size) {
+      at(R, u32(E - 0x14), 0x00973fe0, REALLOC_HEAP);
+      p = u32(at(R, u32(E - 0x1c), 0x00a3ff4c, null, old, size));
+    }
+    m.w32(u32(t + 4), p);
+    if ((fill & 0xff) === 0) return;
+    const c = i8(m.u8(u32(t + 8)));
+    for (let i = 0; i < 2 * (ebx - c); i++) m.w32(u32(p + c * 8 + 4 * i), 0);
+  });
+  // 0064aed0 (a, b; the 8-byte step array's vf +4; not a function in the
+  // Ghidra export, so not in the call lists): 00476670 (count + 1 as a
+  // byte, 0; entered at E-0x10), (a, b) stored at the old count (signed
+  // byte), the count (u8 +8) raised. Returns the new count (zero-extended)
+  // - 1.
+  def(0x0064aed0, 2, 'u32', (R, t, a, b) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    at(R, u32(E - 0x10), 0x00476670, t, (m.u8(u32(t + 8)) + 1) & 0xff, 0);
+    const c = i8(m.u8(u32(t + 8))), d = m.u32(u32(t + 4));
+    m.w32(u32(d + c * 8), u32(a)); m.w32(u32(d + c * 8 + 4), u32(b));
+    const n = (m.u8(u32(t + 8)) + 1) & 0xff;
+    m.w8(u32(t + 8), n);
+    return u32(n - 1);
+  });
+
   // -- REGENERATION_MANAGER::load (0066d250) ----------------------------------------
   // 0066b520 / 0066c950 / 0066b480 / 00667ac0: pointer-array destructors
   // (vftables 00bfcda4, 00bfceac, 00bfcdec, 00bfcd1c), bases 00667ac0,
