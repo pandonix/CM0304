@@ -649,6 +649,8 @@
   };
   // W1-Z5: the handling of today's fixtures under 0061c430 (game-matchday.js)
   Object.assign(PORTS, (node ? require('./game-matchday.js') : root.CMGameMatchday).PORTS);
+  Object.assign(PORTS, (node ? require('./game-matchday-b4a.js') : root.CMGameMatchdayB4a).PORTS);
+  Object.assign(PORTS, (node ? require('./game-matchday-b7.js') : root.CMGameMatchdayB7).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from
