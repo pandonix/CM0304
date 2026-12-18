@@ -1,0 +1,449 @@
+# W1-T sampled mutation verdicts (decision G5): per function at most N mutants of the leg tools' operators, drawn
+# with the seed given (tools/game-oracle/w1t_mutate.js). verdict: killed (unit = what caught it: step:<call>,
+# cases:<key>#<case>, <trace>#<function>@<record>, or the exception) | alive | equivalent / unreachable (reused from
+# the leg's tsv, reason in note) | timeout-1 / error-1 (not yet re-run alone) | none (the function has no mutant).
+leg	function	file	line	operator	seed	verdict	unit	mutant	source	ms	note
+g	00606830	game-db-names.js	18	>>>:>>	20261217	equivalent		3	reused:w1g-mutants.tsv		u32 as v >> 0: every result goes to an address or value of the memory accessors (src/core/mem.js: a >>>= 0, v >>> 0), to R.sp (stack addresses below 2^31), to a === 0 test, or to a return compared as (eax ^ expected) & 0xffffffff; the one signed compare (the check flag, 00744e30) is written with | 0
+g	00606830	game-db-names.js	18	num+1	20261217	killed	(throws) memory access out of range: 0x18832d84	4	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	18	num-1	20261217	killed	(throws) memory access out of range: 0x0	5	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	26	+:-	20261217	killed	(throws) memory access out of range: 0x8	8	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	26	num+1	20261217	killed	(throws) 0x0097ac31 not ported	9	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	26	num+1	20261217	killed	(throws) memory access out of range: 0xc45cd408	10	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	26	num-1	20261217	killed	(throws) 0x0097ac2f not ported	11	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	26	num-1	20261217	killed	(throws) memory access out of range: 0x7000c464	12	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	27	+:-	20261217	killed	step:00749e8e	13	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	27	num+1	20261217	killed	cases:00606830-d#1	14	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	27	num+1	20261217	killed	cases:00606830-d#0	15	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	27	num-1	20261217	killed	cases:00606830-d#1	16	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	27	num-1	20261217	killed	cases:00606830-d#0	17	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	28	+:-	20261217	killed	(throws) memory access out of range: 0x170022	18	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	28	num+1	20261217	killed	cases:00606830-d#1	19	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	28	num+1	20261217	killed	cases:00606830-d#0	20	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	28	num-1	20261217	killed	cases:00606830-d#1	21	reused:w1g-mutants.tsv		
+g	00606830	game-db-names.js	28	num-1	20261217	killed	cases:00606830-d#0	22	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	18	>>>:>>	20261217	equivalent		3	reused:w1g-mutants.tsv		u32 as v >> 0: every result goes to an address or value of the memory accessors (src/core/mem.js: a >>>= 0, v >>> 0), to R.sp (stack addresses below 2^31), to a === 0 test, or to a return compared as (eax ^ expected) & 0xffffffff; the one signed compare (the check flag, 00744e30) is written with | 0
+g	0072c3a0	game-db-names.js	18	num+1	20261217	killed	(throws) memory access out of range: 0x18832d84	4	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	18	num-1	20261217	killed	(throws) memory access out of range: 0x0	5	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	35	-:+	20261217	killed	(throws) 0x00606b20 not ported	23	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	35	num+1	20261217	killed	(throws) 0x00606b20 not ported	24	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	35	num-1	20261217	killed	step:00749e8e	25	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	36	===:!==	20261217	killed	step:00749e8e	26	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	36	num+1	20261217	killed	(throws) 0x00606b20 not ported	28	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	36	num+1	20261217	killed	(throws) memory access out of range: 0x4031065b	29	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	36	num-1	20261217	killed	step:00749e8e	30	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	36	num-1	20261217	killed	(throws) memory access out of range: 0x65b1031	31	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	===:!==	20261217	killed	step:00749e8e	32	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	+:-	20261217	killed	(throws) memory access out of range: 0x0	33	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	num+1	20261217	killed	(throws) 0x00606b20 not ported	34	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	num+1	20261217	killed	(throws) memory access out of range: 0x7031065b	35	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	num-1	20261217	killed	(throws) 0x00606b20 not ported	36	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	37	num-1	20261217	killed	(throws) memory access out of range: 0x65b4031	37	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	38	+:-	20261217	killed	(throws) memory access out of range: 0x0	38	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	38	num+1	20261217	killed	(throws) memory access out of range: 0x1031065a	39	reused:w1g-mutants.tsv		
+g	0072c3a0	game-db-names.js	38	num-1	20261217	killed	(throws) memory access out of range: 0x65ae031	40	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	18	num+1	20261217	killed	(throws) memory access out of range: 0x18832d84	4	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	60	num-1	20261217	alive		79	w1t	11729	
+g	00744e30	game-db-names.js	64	num+1	20261217	alive		81	w1t	10978	
+g	00744e30	game-db-names.js	64	num-1	20261217	alive		93	w1t	11412	
+g	00744e30	game-db-names.js	65	num+1	20261217	alive		105	w1t	12203	
+g	00744e30	game-db-names.js	65	num-1	20261217	alive		113	w1t	12858	
+g	00744e30	game-db-names.js	66	num+1	20261217	alive		118	w1t	11687	
+g	00744e30	game-db-names.js	66	num+1	20261217	alive		119	w1t	11729	
+g	00744e30	game-db-names.js	66	num+1	20261217	alive		120	w1t	11631	
+g	00744e30	game-db-names.js	67	num+1	20261217	alive		133	w1t	11598	
+g	00744e30	game-db-names.js	67	num+1	20261217	alive		135	w1t	11625	
+g	00744e30	game-db-names.js	74	num+1	20261217	killed	(throws) 0x00606b20 not ported	161	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	76	num-1	20261217	killed	(throws) 0x0097420f not ported	164	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	79	++:--	20261217	killed	(throws) memory access out of range: 0xae7	185	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	92	num+1	20261217	alive		228	w1t	11824	
+g	00744e30	game-db-names.js	96	num+1	20261217	alive		251	w1t	12499	
+g	00744e30	game-db-names.js	99	num+1	20261217	alive		257	w1t	11939	
+g	00744e30	game-db-names.js	101	num+1	20261217	alive		262	w1t	11246	
+g	00744e30	game-db-names.js	106	num+1	20261217	killed	step:00749e8e	274	reused:w1g-mutants.tsv		
+g	00744e30	game-db-names.js	106	num-1	20261217	killed	step:00749e8e	275	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	18	>>>:>>	20261217	equivalent		3	reused:w1g-mutants.tsv		u32 as v >> 0: every result goes to an address or value of the memory accessors (src/core/mem.js: a >>>= 0, v >>> 0), to R.sp (stack addresses below 2^31), to a === 0 test, or to a return compared as (eax ^ expected) & 0xffffffff; the one signed compare (the check flag, 00744e30) is written with | 0
+g	00796c00	game-db-names.js	18	num+1	20261217	killed	(throws) memory access out of range: 0x18832d84	4	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	18	num-1	20261217	killed	(throws) memory access out of range: 0x0	5	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	47	num+1	20261217	killed	(throws) memory access out of range: 0x7000c464	42	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	47	num+1	20261217	killed	(throws) 0x200097f0 not ported	43	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	47	num-1	20261217	killed	(throws) 0x97f01000 not ported	45	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	48	num-1	20261217	killed	(throws) 0x009741af not ported	49	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	49	num+1	20261217	killed	(throws) 0x00974211 not ported	52	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	50	num+1	20261217	killed	(throws) 0x0071d0b1 not ported	56	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	50	num+1	20261217	equivalent		57	reused:w1g-mutants.tsv		0071d0b0 never reads its second stack argument: with esi and edi pushed it reads [esp+0xc] (the stream, 0071d0b4) and [esp+0x14] (the DATABASE, 0071d0ce) only
+g	00796c00	game-db-names.js	51	num-1	20261217	killed	(throws) 0x0072c39f not ported	61	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	52	num+1	20261217	killed	(throws) 0x500073a6 not ported	62	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	52	num+1	20261217	equivalent		63	reused:w1g-mutants.tsv		the put 0079e770 tests the drop flag as a byte (mov al, [esp+0x14] at 0079e77d; port setAt: drop & 0xff): 2 and 1 are both non-zero
+g	00796c00	game-db-names.js	52	num-1	20261217	killed	cases:00796c00-o#1	65	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	53	!==:===	20261217	killed	cases:00796c00-o#1	66	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	53	+:-	20261217	killed	step:00749e8e	67	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	53	num+1	20261217	equivalent		68	reused:w1g-mutants.tsv		o is the object the template just took from the pool and constructed (a heap address, never 1 or -1; the original tests it for 0 at 00796c5d)
+g	00796c00	game-db-names.js	53	num+1	20261217	killed	step:00749e8e	69	reused:w1g-mutants.tsv		
+g	00796c00	game-db-names.js	53	num-1	20261217	equivalent		70	reused:w1g-mutants.tsv		o is the object the template just took from the pool and constructed (a heap address, never 1 or -1; the original tests it for 0 at 00796c5d)
+g	00796c00	game-db-names.js	54	ret1:0	20261217	killed	cases:00796c00-o#0	74	reused:w1g-mutants.tsv		
+k	00401230	game-events-cfg.js	32	>>>:>>	20261217	killed	cases:0050b1d0#5	3	w1t	897	
+k	00401230	game-events-cfg.js	32	num+1	20261217	killed	cases:00458d10#0	4	w1t	48	
+k	00401230	game-events-cfg.js	32	num-1	20261217	killed	cases:00458d10#0	5	w1t	47	
+k	00401230	game-events-cfg.js	745	+:-	20261217	killed	cases:008ef950-00#0	2139	w1t	64	
+k	00401230	game-events-cfg.js	745	num+1	20261217	killed	cases:008ef950-00#0	2141	w1t	64	
+k	00401230	game-events-cfg.js	745	num-1	20261217	killed	cases:008ef950-00#0	2143	w1t	63	
+k	00458d10	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	10	w1t	53	
+k	00458d10	game-events-cfg.js	335	num+1	20261217	killed	cases:00458d10#0	836	w1t	80	
+k	00458d10	game-events-cfg.js	338	num+1	20261217	killed	cases:00458d10#0	846	w1t	47	
+k	00458d10	game-events-cfg.js	338	num-1	20261217	killed	cases:00458d10#0	847	w1t	47	
+k	00458d10	game-events-cfg.js	341	&:|	20261217	killed	cases:00458d10#9	850	w1t	280	
+k	00458d10	game-events-cfg.js	342	+:-	20261217	killed	cases:00458d10#2	854	w1t	94	
+k	00458d10	game-events-cfg.js	342	num+1	20261217	killed	cases:00458d10#2	855	w1t	458	
+k	00458d10	game-events-cfg.js	347	+:-	20261217	killed	cases:00458d10#2	875	w1t	90	
+k	00458d10	game-events-cfg.js	348	num-1	20261217	killed	cases:00458d10#2	882	w1t	90	
+k	00458d10	game-events-cfg.js	350	-:+	20261217	alive		883	w1t	16617	
+k	00458d10	game-events-cfg.js	351	+:-	20261217	killed	cases:00458d10#2	886	w1t	94	
+k	00458d10	game-events-cfg.js	351	num+1	20261217	alive		893	w1t	16098	
+k	00458d10	game-events-cfg.js	356	+:-	20261217	killed	cases:00458d10#8	900	w1t	262	
+k	00458d10	game-events-cfg.js	356	num+1	20261217	killed	cases:00458d10#8	903	w1t	259	
+k	00458d10	game-events-cfg.js	357	num-1	20261217	killed	cases:00458d10#1	909	w1t	70	
+k	00458d10	game-events-cfg.js	358	*:/	20261217	killed	cases:00458d10#1	913	w1t	69	
+k	00458d10	game-events-cfg.js	358	*:/	20261217	killed	cases:00458d10#1	914	w1t	70	
+k	00458d10	game-events-cfg.js	358	num-1	20261217	alive		918	w1t	16139	
+k	00458d10	game-events-cfg.js	360	num+1	20261217	killed	cases:00458d10#0	924	w1t	440	
+k	00458d10	game-events-cfg.js	360	num+1	20261217	killed	cases:00458d10#0	925	w1t	88	
+k	004f93f0	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	10	w1t	53	
+k	004f93f0	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	11	w1t	81	
+k	004f93f0	game-events-cfg.js	302	-:+	20261217	alive		751	w1t	16111	
+k	004f93f0	game-events-cfg.js	303	+:-	20261217	killed	cases:008ef950-00#0	754	w1t	62	
+k	004f93f0	game-events-cfg.js	303	num+1	20261217	killed	cases:008ef950-00#0	758	w1t	63	
+k	004f93f0	game-events-cfg.js	303	num+1	20261217	killed	cases:008ef950-00#0	760	w1t	54	
+k	004f93f0	game-events-cfg.js	303	num-1	20261217	killed	cases:008ef950-00#0	764	w1t	63	
+k	004f93f0	game-events-cfg.js	303	num-1	20261217	killed	cases:008ef950-00#0	765	w1t	64	
+k	004f93f0	game-events-cfg.js	305	+:-	20261217	killed	cases:008ef950-00#0	768	w1t	55	
+k	004f93f0	game-events-cfg.js	305	+:-	20261217	killed	cases:008ef950-00#0	769	w1t	56	
+k	004f93f0	game-events-cfg.js	305	*:/	20261217	killed	cases:008ef950-00#0	770	w1t	54	
+k	004f93f0	game-events-cfg.js	305	num+1	20261217	killed	cases:008ef950-00#0	771	w1t	405	
+k	004f93f0	game-events-cfg.js	305	num+1	20261217	killed	cases:008ef950-00#0	772	w1t	56	
+k	004f93f0	game-events-cfg.js	305	num+1	20261217	killed	cases:008ef950-00#0	773	w1t	55	
+k	004f93f0	game-events-cfg.js	305	num-1	20261217	killed	cases:008ef950-00#0	776	w1t	54	
+k	004f93f0	game-events-cfg.js	306	num+1	20261217	killed	cases:008ef950-00#0	781	w1t	54	
+k	004f93f0	game-events-cfg.js	306	num+1	20261217	killed	cases:008ef950-00#0	782	w1t	54	
+k	004f93f0	game-events-cfg.js	306	num-1	20261217	killed	cases:008ef950-00#0	783	w1t	54	
+k	004f93f0	game-events-cfg.js	307	-:+	20261217	killed	events#004f93f0@163	787	w1t	9677	
+k	004f93f0	game-events-cfg.js	307	num-1	20261217	killed	events#004f93f0@163	791	w1t	9488	
+k	004f94a0	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	10	w1t	53	
+k	004f94a0	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	11	w1t	81	
+k	004f94a0	game-events-cfg.js	316	num+1	20261217	alive		793	w1t	16633	
+k	004f94a0	game-events-cfg.js	317	num+1	20261217	killed	cases:004f94a0#0	797	w1t	48	
+k	004f94a0	game-events-cfg.js	317	num+1	20261217	killed	cases:004f94a0#0	799	w1t	55	
+k	004f94a0	game-events-cfg.js	317	num-1	20261217	killed	cases:008ef950-00#0	801	w1t	535	
+k	004f94a0	game-events-cfg.js	317	num-1	20261217	killed	cases:004f94a0#0	802	w1t	53	
+k	004f94a0	game-events-cfg.js	319	num+1	20261217	killed	cases:004f94a0#0	804	w1t	86	
+k	004f94a0	game-events-cfg.js	319	num-1	20261217	killed	cases:004f94a0#0	805	w1t	84	
+k	004f94a0	game-events-cfg.js	320	num+1	20261217	alive		807	w1t	16669	
+k	004f94a0	game-events-cfg.js	320	num-1	20261217	alive		808	w1t	15943	
+k	004f94a0	game-events-cfg.js	321	num-1	20261217	killed	cases:004f94a0#1	811	w1t	73	
+k	004f94a0	game-events-cfg.js	324	num-1	20261217	alive		819	w1t	16271	
+k	004f94a0	game-events-cfg.js	325	+:-	20261217	alive		821	w1t	16126	
+k	004f94a0	game-events-cfg.js	325	-:+	20261217	killed	cases:004f94a0#1	823	w1t	77	
+k	004f94a0	game-events-cfg.js	325	num+1	20261217	alive		825	w1t	16161	
+k	004f94a0	game-events-cfg.js	325	num+1	20261217	killed	cases:004f94a0#3	826	w1t	125	
+k	004f94a0	game-events-cfg.js	325	num+1	20261217	killed	cases:004f94a0#5	828	w1t	510	
+k	004f94a0	game-events-cfg.js	325	num-1	20261217	alive		833	w1t	16502	
+k	004f94a0	game-events-cfg.js	325	num-1	20261217	killed	cases:004f94a0#1	834	w1t	115	
+k	0050b1d0	game-events-cfg.js	104	>:>=	20261217	alive		162	w1t	16132	
+k	0050b1d0	game-events-cfg.js	104	+:-	20261217	killed	cases:0050b1d0#2	163	w1t	97	
+k	0050b1d0	game-events-cfg.js	104	num+1	20261217	killed	cases:0050b1d0#0	164	w1t	57	
+k	0050b1d0	game-events-cfg.js	104	num+1	20261217	killed	cases:0050b1d0#2	165	w1t	97	
+k	0050b1d0	game-events-cfg.js	104	num-1	20261217	killed	cases:0050b1d0#2	166	w1t	98	
+k	0050b1d0	game-events-cfg.js	104	num-1	20261217	killed	cases:0050b1d0#2	167	w1t	97	
+k	0050b1d0	game-events-cfg.js	104	ret0:1	20261217	killed	cases:0050b1d0#2	168	w1t	98	
+k	0050b1d0	game-events-cfg.js	105	+:-	20261217	killed	cases:0050b1d0#0	169	w1t	48	
+k	0050b1d0	game-events-cfg.js	105	+:-	20261217	killed	cases:0050b1d0#0	170	w1t	54	
+k	0050b1d0	game-events-cfg.js	105	*:/	20261217	killed	cases:0050b1d0#0	171	w1t	407	
+k	0050b1d0	game-events-cfg.js	105	num+1	20261217	killed	cases:0050b1d0#0	172	w1t	47	
+k	0050b1d0	game-events-cfg.js	105	num+1	20261217	killed	cases:0050b1d0#0	173	w1t	55	
+k	0050b1d0	game-events-cfg.js	105	num-1	20261217	killed	cases:0050b1d0#0	174	w1t	47	
+k	0050b1d0	game-events-cfg.js	105	num-1	20261217	killed	cases:0050b1d0#0	175	w1t	54	
+k	007ffc20	game-events-cfg.js	33	num+1	20261217	killed	cases:00458d10#0	8	w1t	82	
+k	007ffc20	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	10	w1t	53	
+k	007ffc20	game-events-cfg.js	369	&:|	20261217	alive		936	w1t	16301	
+k	007ffc20	game-events-cfg.js	370	+:-	20261217	alive		940	w1t	16050	
+k	007ffc20	game-events-cfg.js	372	num+1	20261217	alive		947	w1t	15844	
+k	007ffc20	game-events-cfg.js	372	num-1	20261217	alive		948	w1t	15832	
+k	007ffc20	game-events-cfg.js	373	+:-	20261217	alive		949	w1t	15898	
+k	007ffc20	game-events-cfg.js	375	+:-	20261217	alive		958	w1t	15968	
+k	007ffc20	game-events-cfg.js	375	*:/	20261217	alive		960	w1t	16796	
+k	007ffc20	game-events-cfg.js	375	num+1	20261217	alive		963	w1t	15961	
+k	007ffc20	game-events-cfg.js	375	num-1	20261217	alive		964	w1t	15971	
+k	007ffc20	game-events-cfg.js	378	!==:===	20261217	alive		967	w1t	15981	
+k	007ffc20	game-events-cfg.js	378	num-1	20261217	alive		974	w1t	15976	
+k	007ffc20	game-events-cfg.js	379	num-1	20261217	alive		979	w1t	15866	
+k	007ffc20	game-events-cfg.js	380	+:-	20261217	alive		980	w1t	15883	
+k	007ffc20	game-events-cfg.js	380	num+1	20261217	alive		981	w1t	15905	
+k	007ffc20	game-events-cfg.js	380	num-1	20261217	alive		984	w1t	15914	
+k	007ffc20	game-events-cfg.js	383	num+1	20261217	alive		986	w1t	15981	
+k	007ffc20	game-events-cfg.js	383	num+1	20261217	killed	cases:007ffc20#0	987	w1t	89	
+k	007ffc20	game-events-cfg.js	383	num-1	20261217	killed	cases:007ffc20#0	989	w1t	89	
+k	008ea0c0	game-events-cfg.js	220	-:+	20261217	alive		549	w1t	16489	
+k	008ea0c0	game-events-cfg.js	220	num+1	20261217	alive		550	w1t	15766	
+k	008ea0c0	game-events-cfg.js	220	num-1	20261217	alive		551	w1t	15732	
+k	008ea0c0	game-events-cfg.js	221	num+1	20261217	killed	cases:008ef950-00#0	552	w1t	53	
+k	008ea0c0	game-events-cfg.js	221	num+1	20261217	killed	cases:008ef950-00#0	553	w1t	52	
+k	008ea0c0	game-events-cfg.js	221	num+1	20261217	killed	cases:008ef950-00#0	554	w1t	53	
+k	008ea0c0	game-events-cfg.js	221	num-1	20261217	killed	cases:008ef950-00#0	555	w1t	56	
+k	008ea0c0	game-events-cfg.js	221	num-1	20261217	killed	cases:008ef950-00#0	556	w1t	54	
+k	008ea0c0	game-events-cfg.js	221	num-1	20261217	killed	cases:008ef950-00#0	557	w1t	54	
+k	008ea0c0	game-events-cfg.js	222	+:-	20261217	killed	cases:008ef950-00#0	558	w1t	54	
+k	008ea0c0	game-events-cfg.js	222	num+1	20261217	killed	cases:008ef950-00#0	559	w1t	54	
+k	008ea0c0	game-events-cfg.js	222	num-1	20261217	killed	cases:008ef950-00#0	560	w1t	54	
+k	008ea0c0	game-events-cfg.js	223	+:-	20261217	killed	cases:008ef950-00#0	561	w1t	441	
+k	008ef400	game-events-cfg.js	239	!==:===	20261217	killed	cases:00458d10#0	574	w1t	84	
+k	008ef400	game-events-cfg.js	239	num+1	20261217	killed	cases:00458d10#1	575	w1t	69	
+k	008ef400	game-events-cfg.js	239	num-1	20261217	killed	cases:00458d10#1	576	w1t	68	
+k	008ef400	game-events-cfg.js	242	-:+	20261217	alive		577	w1t	16390	
+k	008ef400	game-events-cfg.js	242	num+1	20261217	alive		578	w1t	15995	
+k	008ef400	game-events-cfg.js	242	num+1	20261217	killed	cases:00458d10#0	579	w1t	47	
+k	008ef400	game-events-cfg.js	242	num-1	20261217	alive		580	w1t	15898	
+k	008ef400	game-events-cfg.js	242	num-1	20261217	killed	cases:00458d10#0	581	w1t	48	
+k	008ef400	game-events-cfg.js	243	-:+	20261217	alive		582	w1t	16005	
+k	008ef400	game-events-cfg.js	243	num+1	20261217	alive		583	w1t	16133	
+k	008ef400	game-events-cfg.js	243	num+1	20261217	killed	cases:00458d10#0	584	w1t	48	
+k	008ef400	game-events-cfg.js	243	num+1	20261217	alive		585	w1t	16879	
+k	008ef400	game-events-cfg.js	243	num-1	20261217	alive		586	w1t	16018	
+k	008ef400	game-events-cfg.js	243	num-1	20261217	killed	cases:00458d10#0	587	w1t	48	
+k	008ef400	game-events-cfg.js	243	num-1	20261217	alive		588	w1t	15965	
+k	008ef420	game-events-cfg.js	232	-:+	20261217	alive		562	w1t	16041	
+k	008ef420	game-events-cfg.js	232	num+1	20261217	alive		563	w1t	15954	
+k	008ef420	game-events-cfg.js	232	num-1	20261217	alive		564	w1t	16047	
+k	008ef420	game-events-cfg.js	233	+:-	20261217	killed	cases:00458d10#0	565	w1t	49	
+k	008ef420	game-events-cfg.js	233	num+1	20261217	killed	cases:00458d10#0	566	w1t	47	
+k	008ef420	game-events-cfg.js	233	num+1	20261217	killed	cases:00458d10#0	567	w1t	48	
+k	008ef420	game-events-cfg.js	233	num+1	20261217	killed	cases:00458d10#0	568	w1t	48	
+k	008ef420	game-events-cfg.js	233	num+1	20261217	killed	cases:00458d10#0	569	w1t	46	
+k	008ef420	game-events-cfg.js	233	num-1	20261217	killed	cases:00458d10#0	570	w1t	400	
+k	008ef420	game-events-cfg.js	233	num-1	20261217	killed	cases:00458d10#0	571	w1t	48	
+k	008ef420	game-events-cfg.js	233	num-1	20261217	killed	cases:00458d10#0	572	w1t	47	
+k	008ef420	game-events-cfg.js	233	num-1	20261217	killed	cases:00458d10#0	573	w1t	47	
+k	008ef6d0	game-events-cfg.js	251	+:-	20261217	killed	cases:008ef950-00#0	589	w1t	93	
+k	008ef6d0	game-events-cfg.js	251	num+1	20261217	killed	cases:008ef950-00#0	591	w1t	50	
+k	008ef6d0	game-events-cfg.js	251	num-1	20261217	alive		592	w1t	16197	
+k	008ef6d0	game-events-cfg.js	251	num-1	20261217	killed	cases:008ef950-00#0	593	w1t	51	
+k	008ef6d0	game-events-cfg.js	252	num+1	20261217	alive		595	w1t	15777	
+k	008ef6d0	game-events-cfg.js	252	num-1	20261217	alive		597	w1t	15673	
+k	008ef6d0	game-events-cfg.js	252	num-1	20261217	killed	events#008ef6d0@6	598	w1t	9471	
+k	008ef6d0	game-events-cfg.js	256	+:-	20261217	killed	cases:008ef950-00#0	605	w1t	94	
+k	008ef6d0	game-events-cfg.js	256	num-1	20261217	killed	cases:008ef950-00#0	608	w1t	404	
+k	008ef6d0	game-events-cfg.js	256	num-1	20261217	killed	cases:008ef950-00#0	609	w1t	56	
+k	008ef6d0	game-events-cfg.js	257	num+1	20261217	killed	cases:008ef950-00#0	611	w1t	62	
+k	008ef6d0	game-events-cfg.js	257	num-1	20261217	killed	cases:008ef950-00#0	612	w1t	93	
+k	008ef6d0	game-events-cfg.js	258	num+1	20261217	killed	cases:008ef950-00#0	614	w1t	47	
+k	008ef6d0	game-events-cfg.js	258	num-1	20261217	killed	cases:008ef950-00#0	616	w1t	49	
+k	008ef6d0	game-events-cfg.js	258	num-1	20261217	killed	cases:008ef950-00#0	617	w1t	53	
+k	008ef6d0	game-events-cfg.js	259	num+1	20261217	killed	cases:008ef950-00#0	619	w1t	60	
+k	008ef6d0	game-events-cfg.js	261	+:-	20261217	killed	cases:008ef950-00#0	621	w1t	52	
+k	008ef6d0	game-events-cfg.js	261	num+1	20261217	killed	events#008ef6d0@6	623	w1t	9472	
+k	008ef6d0	game-events-cfg.js	261	num-1	20261217	alive		624	w1t	15553	
+k	008ef6d0	game-events-cfg.js	261	num-1	20261217	killed	events#008ef6d0@6	625	w1t	9449	
+k	008ef780	game-events-cfg.js	271	num+1	20261217	killed	cases:008ef950-00#0	632	w1t	412	
+k	008ef780	game-events-cfg.js	275	!==:===	20261217	killed	cases:008ef950-00#0	645	w1t	51	
+k	008ef780	game-events-cfg.js	276	num-1	20261217	alive		659	w1t	15993	
+k	008ef780	game-events-cfg.js	277	num+1	20261217	killed	cases:008ef950-00#0	663	w1t	63	
+k	008ef780	game-events-cfg.js	278	num-1	20261217	killed	cases:008ef950-00#0	668	w1t	49	
+k	008ef780	game-events-cfg.js	279	-:+	20261217	alive		669	w1t	15757	
+k	008ef780	game-events-cfg.js	280	+:-	20261217	killed	cases:008ef950-00#0	672	w1t	48	
+k	008ef780	game-events-cfg.js	280	num-1	20261217	killed	cases:008ef950-00#0	682	w1t	61	
+k	008ef780	game-events-cfg.js	282	*:/	20261217	killed	cases:008ef950-00#0	686	w1t	49	
+k	008ef780	game-events-cfg.js	282	num-1	20261217	killed	cases:008ef950-00#0	692	w1t	50	
+k	008ef780	game-events-cfg.js	283	+:-	20261217	killed	cases:008ef950-00#0	693	w1t	52	
+k	008ef780	game-events-cfg.js	286	num+1	20261217	alive		703	w1t	15521	
+k	008ef780	game-events-cfg.js	286	++:--	20261217	killed	cases:008ef950-00#0	707	w1t	403	
+k	008ef780	game-events-cfg.js	287	num+1	20261217	alive		709	w1t	15965	
+k	008ef780	game-events-cfg.js	288	num+1	20261217	killed	cases:008ef950-00#0	711	w1t	49	
+k	008ef780	game-events-cfg.js	290	num+1	20261217	alive		720	w1t	15932	
+k	008ef780	game-events-cfg.js	290	num-1	20261217	alive		723	w1t	15454	
+k	008ef780	game-events-cfg.js	291	num-1	20261217	alive		738	w1t	15555	
+k	008ef780	game-events-cfg.js	292	+:-	20261217	killed	cases:008ef950-00#0	744	w1t	54	
+k	008ef780	game-events-cfg.js	292	num-1	20261217	killed	cases:008ef950-00#0	748	w1t	92	
+k	008ef950	game-events-cfg.js	33	num-1	20261217	killed	cases:00458d10#0	10	w1t	53	
+k	008ef950	game-events-cfg.js	450	-:+	20261217	killed	cases:008ef950-00#0	1143	w1t	63	
+k	008ef950	game-events-cfg.js	471	num+1	20261217	alive		1246	w1t	0	
+k	008ef950	game-events-cfg.js	483	num-1	20261217	killed	cases:008ef950-00#0	1300	w1t	54	
+k	008ef950	game-events-cfg.js	500	num-1	20261217	killed	cases:008ef950-00#0	1345	w1t	55	
+k	008ef950	game-events-cfg.js	512	num-1	20261217	alive		1397	w1t	16241	
+k	008ef950	game-events-cfg.js	521	+:-	20261217	killed	cases:008ef950-00#0	1438	w1t	91	
+k	008ef950	game-events-cfg.js	573	num+1	20261217	killed	cases:008ef950-00#0	1571	w1t	54	
+k	008ef950	game-events-cfg.js	630	num+1	20261217	alive		1730	w1t	15792	
+k	008ef950	game-events-cfg.js	630	num+1	20261217	killed	cases:008ef950-00#0	1733	w1t	55	
+k	008ef950	game-events-cfg.js	630	num-1	20261217	alive		1734	w1t	15555	
+k	008ef950	game-events-cfg.js	650	num-1	20261217	alive		1848	w1t	15483	
+k	008ef950	game-events-cfg.js	666	num-1	20261217	killed	cases:008ef950-08#0	1895	w1t	228	
+k	008ef950	game-events-cfg.js	671	num-1	20261217	alive		1909	w1t	15670	
+k	008ef950	game-events-cfg.js	671	num-1	20261217	killed	cases:008ef950-00#0	1910	w1t	57	
+k	008ef950	game-events-cfg.js	677	num+1	20261217	alive		1916	w1t	15623	
+k	008ef950	game-events-cfg.js	705	num-1	20261217	killed	cases:008ef950-00#0	2040	w1t	56	
+k	008ef950	game-events-cfg.js	709	num+1	20261217	killed	cases:008ef950-00#0	2069	w1t	403	
+k	008ef950	game-events-cfg.js	712	num-1	20261217	killed	timeout (twice, alone in a fresh process)	2088	w1t	150000	
+k	008ef950	game-events-cfg.js	717	num-1	20261217	alive		2096	w1t	16372	
+k	009747d0	game-events-cfg.js	158	!==:===	20261217	killed	cases:008ef950-00#0	356	w1t	61	
+k	009747d0	game-events-cfg.js	158	+:-	20261217	killed	cases:008ef950-00#0	357	w1t	62	
+k	009747d0	game-events-cfg.js	158	num+1	20261217	killed	cases:009747d0#1	360	w1t	442	
+k	009747d0	game-events-cfg.js	158	num-1	20261217	killed	cases:009747d0#1	363	w1t	436	
+k	009747d0	game-events-cfg.js	159	+:-	20261217	killed	cases:008ef950-00#0	364	w1t	52	
+k	009747d0	game-events-cfg.js	160	num+1	20261217	killed	cases:009747d0#2	371	w1t	458	
+k	009747d0	game-events-cfg.js	160	num-1	20261217	killed	cases:008ef950-00#0	372	w1t	62	
+k	009747d0	game-events-cfg.js	160	num-1	20261217	killed	cases:009747d0#2	374	w1t	464	
+k	009747d0	game-events-cfg.js	161	num-1	20261217	killed	cases:008ef950-04#0	381	w1t	131	
+k	009747d0	game-events-cfg.js	161	num-1	20261217	killed	cases:008ef950-04#0	383	w1t	485	
+k	009747d0	game-events-cfg.js	162	&:|	20261217	killed	cases:008ef950-02#0	385	w1t	79	
+k	009747d0	game-events-cfg.js	162	num-1	20261217	killed	cases:008ef950-00#0	388	w1t	51	
+k	009747d0	game-events-cfg.js	163	===:!==	20261217	killed	cases:008ef950-02#0	390	w1t	78	
+k	009747d0	game-events-cfg.js	163	num+1	20261217	killed	cases:009747d0#7	392	w1t	560	
+k	009747d0	game-events-cfg.js	163	num-1	20261217	killed	cases:009747d0#7	394	w1t	555	
+k	009747d0	game-events-cfg.js	164	|:&	20261217	killed	cases:008ef950-03#0	398	w1t	109	
+k	009747d0	game-events-cfg.js	164	num+1	20261217	killed	cases:008ef950-00#0	402	w1t	52	
+k	009747d0	game-events-cfg.js	164	num+1	20261217	killed	cases:009747d0#5	405	w1t	518	
+k	009747d0	game-events-cfg.js	164	num-1	20261217	killed	cases:008ef950-00#0	407	w1t	53	
+k	009747d0	game-events-cfg.js	164	num-1	20261217	killed	cases:008ef950-03#0	408	w1t	105	
+k	009754e0	game-events-cfg.js	172	!==:===	20261217	killed	timeout (twice, alone in a fresh process)	411	w1t	150000	
+k	009754e0	game-events-cfg.js	172	+:-	20261217	killed	timeout (twice, alone in a fresh process)	412	w1t	150000	
+k	009754e0	game-events-cfg.js	172	num-1	20261217	killed	timeout (twice, alone in a fresh process)	415	w1t	150000	
+k	009754e0	game-events-cfg.js	176	num+1	20261217	alive		423	w1t	16965	
+k	009754e0	game-events-cfg.js	178	num+1	20261217	killed	cases:008ef950-00#0	428	w1t	51	
+k	009754e0	game-events-cfg.js	178	num-1	20261217	killed	cases:008ef950-00#0	430	w1t	51	
+k	009754e0	game-events-cfg.js	188	num+1	20261217	killed	timeout (twice, alone in a fresh process)	457	w1t	150000	
+k	009754e0	game-events-cfg.js	189	num-1	20261217	killed	cases:008ef950-04#0	470	w1t	590	
+k	009754e0	game-events-cfg.js	192	===:!==	20261217	killed	timeout (twice, alone in a fresh process)	477	w1t	150000	
+k	009754e0	game-events-cfg.js	192	===:!==	20261217	killed	cases:008ef950-00#0	478	w1t	404	
+k	009754e0	game-events-cfg.js	192	num+1	20261217	alive		485	w1t	16564	
+k	009754e0	game-events-cfg.js	192	num-1	20261217	alive		496	w1t	15964	
+k	009754e0	game-events-cfg.js	197	-:+	20261217	killed	cases:008ef950-00#0	516	w1t	55	
+k	009754e0	game-events-cfg.js	197	num-1	20261217	alive		520	w1t	17760	
+k	009754e0	game-events-cfg.js	201	num-1	20261217	killed	cases:008ef950-00#0	523	w1t	56	
+k	009754e0	game-events-cfg.js	202	num-1	20261217	alive		526	w1t	16455	
+k	009754e0	game-events-cfg.js	204	num-1	20261217	alive		531	w1t	16468	
+k	009754e0	game-events-cfg.js	209	num-1	20261217	alive		540	w1t	16401	
+k	009754e0	game-events-cfg.js	210	num-1	20261217	killed	cases:008ef950-00#0	542	w1t	57	
+k	009754e0	game-events-cfg.js	211	num-1	20261217	killed	timeout (twice, alone in a fresh process)	548	w1t	150000	
+k	009797b0	game-events-cfg.js	419	num+1	20261217	killed	cases:009797b0#4	1052	w1t	491	
+k	009797b0	game-events-cfg.js	419	num-1	20261217	killed	cases:009797b0#0	1053	w1t	53	
+k	009797b0	game-events-cfg.js	420	<=:<	20261217	killed	cases:009797b0#2	1054	w1t	94	
+k	009797b0	game-events-cfg.js	420	>:>=	20261217	alive		1055	w1t	770	
+k	009797b0	game-events-cfg.js	420	num+1	20261217	alive		1056	w1t	763	
+k	009797b0	game-events-cfg.js	420	num+1	20261217	killed	cases:009797b0#4	1057	w1t	579	
+k	009797b0	game-events-cfg.js	420	num-1	20261217	alive		1058	w1t	949	
+k	009797b0	game-events-cfg.js	420	num-1	20261217	killed	cases:009797b0#4	1059	w1t	157	
+k	009797b0	game-events-cfg.js	421	>:>=	20261217	alive		1060	w1t	831	
+k	009797b0	game-events-cfg.js	421	-:+	20261217	killed	cases:009797b0#3	1061	w1t	127	
+k	009797b0	game-events-cfg.js	421	num+1	20261217	alive		1062	w1t	840	
+k	009797b0	game-events-cfg.js	421	num+1	20261217	killed	cases:009797b0#0	1063	w1t	58	
+k	009797b0	game-events-cfg.js	421	num+1	20261217	killed	cases:009797b0#3	1064	w1t	128	
+k	009797b0	game-events-cfg.js	421	num-1	20261217	alive		1065	w1t	861	
+k	009797b0	game-events-cfg.js	421	num-1	20261217	killed	cases:009797b0#0	1066	w1t	60	
+k	009797b0	game-events-cfg.js	421	num-1	20261217	killed	cases:009797b0#3	1067	w1t	131	
+k	00979ab0	game-events-cfg.js	96	num+1	20261217	killed	cases:008ef950-00#0	141	w1t	75	
+k	00979ab0	game-events-cfg.js	96	num-1	20261217	killed	cases:00979ab0#2	142	w1t	1008	
+k	00979ab0	game-events-cfg.js	97	===:!==	20261217	killed	cases:008ef950-00#0	143	w1t	63	
+k	00979ab0	game-events-cfg.js	97	===:!==	20261217	killed	cases:008ef950-00#0	144	w1t	62	
+k	00979ab0	game-events-cfg.js	97	===:!==	20261217	killed	cases:008ef950-00#0	145	w1t	60	
+k	00979ab0	game-events-cfg.js	97	===:!==	20261217	killed	cases:008ef950-00#0	146	w1t	61	
+k	00979ab0	game-events-cfg.js	97	||:&&	20261217	killed	cases:008ef950-00#0	147	w1t	61	
+k	00979ab0	game-events-cfg.js	97	||:&&	20261217	killed	cases:00979ab0#2	148	w1t	587	
+k	00979ab0	game-events-cfg.js	97	||:&&	20261217	killed	cases:00979ab0#3	149	w1t	617	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:008ef950-00#0	150	w1t	65	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:00979ab0#2	151	w1t	606	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:00979ab0#3	152	w1t	584	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:00979ab0#4	153	w1t	582	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:00979ab0#0	154	w1t	947	
+k	00979ab0	game-events-cfg.js	97	num+1	20261217	killed	cases:008ef950-00#0	155	w1t	61	
+k	00979ab0	game-events-cfg.js	97	num-1	20261217	killed	cases:008ef950-00#0	156	w1t	60	
+k	00979ab0	game-events-cfg.js	97	num-1	20261217	killed	cases:00979ab0#2	157	w1t	576	
+k	00979ab0	game-events-cfg.js	97	num-1	20261217	killed	cases:00979ab0#4	159	w1t	642	
+k	00979ab0	game-events-cfg.js	97	num-1	20261217	killed	cases:008ef950-00#0	160	w1t	62	
+k	00979ab0	game-events-cfg.js	97	num-1	20261217	killed	cases:008ef950-00#0	161	w1t	63	
+k	0097a0f0	game-events-cfg.js	65	===:!==	20261217	killed	cases:008ef950-00#0	99	w1t	65	
+k	0097a0f0	game-events-cfg.js	67	<:<=	20261217	alive		104	w1t	16356	
+k	0097a0f0	game-events-cfg.js	81	<:<=	20261217	alive		123	w1t	515	
+k	0097a0f0	game-events-cfg.js	84	===:!==	20261217	killed	cases:008ef950-00#0	127	w1t	62	
+k	0097a0f0	game-events-cfg.js	86	num-1	20261217	killed	cases:008ef950-00#0	134	w1t	60	
+k	0097a0f0	game-events-cfg.js	113	num-1	20261217	killed	cases:008ef950-00#0	178	w1t	403	
+k	0097a0f0	game-events-cfg.js	116	===:!==	20261217	killed	cases:008ef950-00#0	187	w1t	57	
+k	0097a0f0	game-events-cfg.js	127	+:-	20261217	killed	cases:008ef950-00#0	209	w1t	56	
+k	0097a0f0	game-events-cfg.js	131	>=:>	20261217	killed	cases:008ef950-00#0	220	w1t	93	
+k	0097a0f0	game-events-cfg.js	131	===:!==	20261217	killed	cases:008ef950-00#0	221	w1t	92	
+k	0097a0f0	game-events-cfg.js	131	===:!==	20261217	killed	cases:0097a0f0#2	222	w1t	488	
+k	0097a0f0	game-events-cfg.js	133	!:	20261217	killed	cases:008ef950-00#0	247	w1t	53	
+k	0097a0f0	game-events-cfg.js	134	num+1	20261217	killed	cases:0097a0f0#2	251	w1t	475	
+k	0097a0f0	game-events-cfg.js	137	num-1	20261217	killed	cases:0097a0f0#2	273	w1t	484	
+k	0097a0f0	game-events-cfg.js	137	num-1	20261217	killed	cases:0097a0f0#2	274	w1t	489	
+k	0097a0f0	game-events-cfg.js	138	num+1	20261217	alive		279	w1t	16750	
+k	0097a0f0	game-events-cfg.js	138	num+1	20261217	killed	cases:0097a0f0#2	280	w1t	496	
+k	0097a0f0	game-events-cfg.js	140	num+1	20261217	killed	cases:0097a0f0#7	301	w1t	948	
+k	0097a0f0	game-events-cfg.js	141	num+1	20261217	killed	cases:0097a0f0#7	319	w1t	575	
+k	0097a0f0	game-events-cfg.js	142	num+1	20261217	killed	cases:0097a0f0#2	334	w1t	475	
+k	0097a7e0	game-events-cfg.js	51	+:-	20261217	killed	cases:008ef950-00#0	30	w1t	53	
+k	0097a7e0	game-events-cfg.js	51	num+1	20261217	killed	cases:008ef950-00#0	31	w1t	54	
+k	0097a7e0	game-events-cfg.js	51	num-1	20261217	killed	cases:008ef950-00#0	32	w1t	55	
+k	0097a7e0	game-events-cfg.js	427	+:-	20261217	killed	cases:008ef950-00#0	1068	w1t	53	
+k	0097a7e0	game-events-cfg.js	427	+:-	20261217	killed	cases:008ef950-00#0	1069	w1t	54	
+k	0097a7e0	game-events-cfg.js	427	num+1	20261217	killed	cases:008ef950-00#0	1070	w1t	54	
+k	0097a7e0	game-events-cfg.js	427	num+1	20261217	killed	cases:008ef950-00#0	1071	w1t	54	
+k	0097a7e0	game-events-cfg.js	427	num-1	20261217	killed	cases:008ef950-00#0	1072	w1t	54	
+k	0097a7e0	game-events-cfg.js	427	num-1	20261217	killed	cases:008ef950-00#0	1073	w1t	55	
+k	0097a7e0	game-events-cfg.js	428	+:-	20261217	killed	cases:008ef950-00#0	1074	w1t	405	
+k	0097a7e0	game-events-cfg.js	428	+:-	20261217	killed	cases:008ef950-00#0	1075	w1t	57	
+k	0097a7e0	game-events-cfg.js	428	num+1	20261217	killed	cases:008ef950-00#0	1076	w1t	56	
+k	0097a7e0	game-events-cfg.js	428	num+1	20261217	killed	cases:008ef950-00#0	1077	w1t	53	
+k	0097a7e0	game-events-cfg.js	428	num-1	20261217	killed	cases:008ef950-00#0	1078	w1t	52	
+k	0097a7e0	game-events-cfg.js	428	num-1	20261217	killed	cases:008ef950-00#0	1079	w1t	53	
+k	0097a7e0	game-events-cfg.js	431	===:!==	20261217	killed	cases:008ef950-00#0	1080	w1t	53	
+k	0097a7e0	game-events-cfg.js	431	num+1	20261217	killed	events#0097a7e0@181	1081	w1t	9537	
+k	0097a7e0	game-events-cfg.js	431	num+1	20261217	killed	cases:008ef950-00#0	1082	w1t	57	
+k	0097a7e0	game-events-cfg.js	431	num-1	20261217	killed	cases:008ef950-00#0	1083	w1t	56	
+k	0097a7e0	game-events-cfg.js	431	num-1	20261217	killed	cases:008ef950-00#0	1084	w1t	53	
+k	0097ba10	game-events-cfg.js	393	-:+	20261217	alive		993	w1t	16415	
+k	0097ba10	game-events-cfg.js	393	num-1	20261217	alive		995	w1t	16838	
+k	0097ba10	game-events-cfg.js	394	+:-	20261217	killed	cases:008ef950-00#0	997	w1t	53	
+k	0097ba10	game-events-cfg.js	394	num+1	20261217	killed	cases:008ef950-00#0	998	w1t	51	
+k	0097ba10	game-events-cfg.js	394	num-1	20261217	killed	cases:008ef950-00#0	1001	w1t	51	
+k	0097ba10	game-events-cfg.js	395	*:/	20261217	killed	cases:008ef950-00#0	1007	w1t	52	
+k	0097ba10	game-events-cfg.js	395	num+1	20261217	killed	cases:008ef950-00#0	1008	w1t	52	
+k	0097ba10	game-events-cfg.js	395	num-1	20261217	killed	cases:008ef950-00#0	1013	w1t	54	
+k	0097ba10	game-events-cfg.js	397	num+1	20261217	killed	cases:008ef950-00#0	1017	w1t	52	
+k	0097ba10	game-events-cfg.js	397	num-1	20261217	killed	cases:008ef950-00#0	1020	w1t	53	
+k	0097ba10	game-events-cfg.js	397	num-1	20261217	alive		1021	w1t	16143	
+k	0097ba10	game-events-cfg.js	397	num-1	20261217	killed	cases:008ef950-00#0	1022	w1t	54	
+k	0097ba10	game-events-cfg.js	398	num+1	20261217	killed	cases:008ef950-00#0	1024	w1t	61	
+k	0097ba10	game-events-cfg.js	399	+:-	20261217	killed	cases:008ef950-00#0	1030	w1t	405	
+k	0097ba10	game-events-cfg.js	399	num+1	20261217	killed	cases:008ef950-00#0	1032	w1t	57	
+k	0097ba10	game-events-cfg.js	399	num+1	20261217	killed	cases:008ef950-00#0	1033	w1t	53	
+k	0097ba10	game-events-cfg.js	400	-:+	20261217	alive		1037	w1t	16505	
+k	0097ba10	game-events-cfg.js	400	num+1	20261217	alive		1038	w1t	16146	
+k	0097ba10	game-events-cfg.js	401	num-1	20261217	killed	cases:008ef950-00#0	1042	w1t	53	
+k	0097ba10	game-events-cfg.js	401	num-1	20261217	killed	cases:008ef950-00#0	1043	w1t	52	
+k	0097bb50	game-events-cfg.js	410	-:+	20261217	killed	events#0097bb50@95	1044	w1t	9422	
+k	0097bb50	game-events-cfg.js	410	num+1	20261217	alive		1045	w1t	15843	
+k	0097bb50	game-events-cfg.js	410	num-1	20261217	alive		1046	w1t	15781	
+k	0097bb50	game-events-cfg.js	411	+:-	20261217	killed	cases:008ef950-00#0	1047	w1t	70	
+k	0097bb50	game-events-cfg.js	411	num+1	20261217	killed	cases:008ef950-00#0	1048	w1t	55	
+k	0097bb50	game-events-cfg.js	411	num+1	20261217	killed	cases:008ef950-00#0	1049	w1t	432	
+k	0097bb50	game-events-cfg.js	411	num-1	20261217	killed	cases:008ef950-00#0	1050	w1t	55	
+k	0097bb50	game-events-cfg.js	411	num-1	20261217	killed	cases:008ef950-00#0	1051	w1t	53	
+k	0097bde0	game-events-cfg.js	148	num+1	20261217	killed	cases:008ef950-00#0	338	w1t	53	
+k	0097bde0	game-events-cfg.js	148	num-1	20261217	alive		339	w1t	16921	
+k	0097bde0	game-events-cfg.js	149	!==:===	20261217	killed	cases:008ef950-00#0	340	w1t	51	
+k	0097bde0	game-events-cfg.js	149	+:-	20261217	killed	cases:008ef950-00#0	341	w1t	61	
+k	0097bde0	game-events-cfg.js	149	*:/	20261217	killed	cases:008ef950-00#0	342	w1t	53	
+k	0097bde0	game-events-cfg.js	149	num+1	20261217	killed	cases:008ef950-00#0	343	w1t	56	
+k	0097bde0	game-events-cfg.js	149	num+1	20261217	killed	cases:008ef950-00#0	344	w1t	54	
+k	0097bde0	game-events-cfg.js	149	num-1	20261217	killed	cases:008ef950-00#0	345	w1t	63	
+k	0097bde0	game-events-cfg.js	149	num-1	20261217	killed	cases:008ef950-00#0	346	w1t	54	
+k	0097bde0	game-events-cfg.js	149	++:--	20261217	killed	cases:008ef950-00#0	347	w1t	403	
+k	0097bde0	game-events-cfg.js	150	+:-	20261217	killed	cases:008ef950-00#0	348	w1t	55	
+k	0097bde0	game-events-cfg.js	150	+:-	20261217	killed	cases:008ef950-00#0	349	w1t	53	
+k	0097bde0	game-events-cfg.js	150	num+1	20261217	killed	cases:008ef950-00#0	350	w1t	52	
+k	0097bde0	game-events-cfg.js	150	num+1	20261217	killed	cases:008ef950-00#0	351	w1t	52	
+k	0097bde0	game-events-cfg.js	150	num+1	20261217	killed	cases:008ef950-00#0	352	w1t	53	
+k	0097bde0	game-events-cfg.js	150	num-1	20261217	killed	cases:008ef950-00#0	353	w1t	52	
+k	0097bde0	game-events-cfg.js	150	num-1	20261217	killed	cases:008ef950-00#0	354	w1t	52	
+k	0097bde0	game-events-cfg.js	150	num-1	20261217	killed	cases:008ef950-00#0	355	w1t	51	
+k	009c5710	game-events-cfg.js	-	-	20261217	none		-	w1t	0	no mutant in the function's own code
+k	009c6220	game-events-cfg.js	-	-	20261217	none		-	w1t	0	no mutant in the function's own code
+k	009c6690	game-events-cfg.js	743	num+1	20261217	killed	events#009c6690@617	2136	w1t	329	
+k	009c6690	game-events-cfg.js	743	num-1	20261217	killed	events#009c6690@617	2138	w1t	324	

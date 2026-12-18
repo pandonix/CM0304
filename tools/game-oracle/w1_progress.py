@@ -12,6 +12,11 @@ What is counted (口径):
     out of the totals until its functions are added with build_w1_ledger.py
     --boot; then it counts like any other leg (the total grows).
   - W1-N (acceptance) adds no function: done when the whole-load 0-diff passes.
+  - G5 (W1-T): "verified" is any of fn-verified, b-verified, step-verified
+    (the milestone line); the three are also shown apart (fn / b / step), with
+    the tier counts (A, B, untiered = no tier column in the leg's claims) and
+    "b-ready": step-verified rows that meet every b-verified condition but are
+    not tier B (build_w1_ledger.py b_check "ok (tier ...)").
 
   copy/venv-oracle/bin/python -I tools/game-oracle/w1_progress.py [--list LEG ...] [--ledger FILE]
 """
@@ -20,7 +25,7 @@ import collections
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DONE = ('fn-verified', 'step-verified', 'subsystem-verified')
+DONE = ('fn-verified', 'b-verified', 'step-verified', 'subsystem-verified')
 ORDER = ('B', 'C', 'D', 'C/D', 'E', 'F', 'G', 'H', 'I', 'J1', 'J2', 'J3', 'J4', 'K', 'L', 'M1', 'M2')
 MILESTONES = (('A', 'foundation, no original function (committed 07e2518)'),
               ('N', 'acceptance, no new function: whole-load 0-diff against loaded.state'))
@@ -52,25 +57,32 @@ def main():
         c['n'] += 1
         c['b'] += b
         c[r['status']] += 1
+        c['tier_' + (r.get('tier') or 'u')] += 1
+        if (r.get('b_check') or '').startswith('ok (tier'):
+            c['bready'] += 1
         if r['status'] in DONE:
             c['vn'] += 1
             c['vb'] += b
     legs = [lg for lg in ORDER if lg in by] + sorted(set(by) - set(ORDER))
 
-    print('leg\tfuncs verified/total\tKB verified/total\t%funcs\t%KB\tclaimed\tported\tremaining')
-    print(f'A\t-\t-\t-\t-\t-\t-\t{MILESTONES[0][1]}')
+    dash = '\t'.join(['-'] * 12)
+    print('leg\tfuncs verified/total\tKB verified/total\t%funcs\t%KB\tfn-verified\tb-verified\tstep-verified\t'
+          'claimed\tported\tremaining\ttier A/B/untiered\tb-ready (not tier B)')
+    print(f'A\t{dash}\t{MILESTONES[0][1]}')
     if 'B' not in by:
-        print('B\tnot measured\t-\t-\t-\t-\t-\tboot image: static initialisers + slot 1; outside the totals')
+        print(f'B\tnot measured\t{dash[2:]}\tboot image: static initialisers + slot 1; outside the totals')
+
+    def line(name, c):
+        print(f"{name}\t{c['vn']}/{c['n']}\t{c['vb'] / 1024:.1f}/{c['b'] / 1024:.1f}\t{pct(c['vn'], c['n'])}\t"
+              f"{pct(c['vb'], c['b'])}\t{c['fn-verified']}\t{c['b-verified']}\t{c['step-verified']}\t"
+              f"{c['claimed']}\t{c['ported']}\t{c['n'] - c['vn']}\t{c['tier_A']}/{c['tier_B']}/{c['tier_u']}\t{c['bready']}")
     for lg in legs:
-        c = by[lg]
-        print(f"{lg}\t{c['vn']}/{c['n']}\t{c['vb'] / 1024:.1f}/{c['b'] / 1024:.1f}\t{pct(c['vn'], c['n'])}\t"
-              f"{pct(c['vb'], c['b'])}\t{c['claimed']}\t{c['ported']}\t{c['n'] - c['vn']}")
-    print(f'N\t-\t-\t-\t-\t-\t-\t{MILESTONES[1][1]}')
+        line(lg, by[lg])
+    print(f'N\t{dash}\t{MILESTONES[1][1]}')
     t = collections.Counter()
     for c in by.values():
         t.update(c)
-    print(f"total\t{t['vn']}/{t['n']}\t{t['vb'] / 1024:.1f}/{t['b'] / 1024:.1f}\t{pct(t['vn'], t['n'])}\t"
-          f"{pct(t['vb'], t['b'])}\t{t['claimed']}\t{t['ported']}\t{t['n'] - t['vn']}")
+    line('total', t)
     if 'B' not in by:
         print('(total excludes W1-B, not measured yet)')
 

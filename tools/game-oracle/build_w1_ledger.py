@@ -14,6 +14,24 @@ Status, highest wins:
      and the claims' leg overrides the computed one (C/D split by address);
   3. otherwise `todo`.
 
+Tier (decision G5, W1-T): the `tier` column (A / B) of the claims table, or of
+the leg ledger; blank when the leg has none ("untiered": treated as V-A).
+
+b-verified (G5, V-B; W1-T) is decided here, for a step-verified row of tier B:
+  1. step-verified in the leg's ledger;
+  2. the read check: the function is a traced call of a trace that has a read
+     record (copy/game-oracle/w1*/<trace>.json + <trace>.reads.json), when the
+     leg records read checks at all (a leg directory with no read record:
+     not required, noted);
+  3. sampled mutation: tools/game-oracle/w1t-mutants.tsv has the function's
+     sample and every row of it is concluded (killed / equivalent /
+     unreachable / none);
+  4. hook: other real saves (stream W1-S) - multi_save() below; returns None
+     (not required yet) until W1-S records its results.
+The column b_check says what a row still lacks ("ok" when all hold); rows
+of tier A or untiered that meet every condition read "ok (tier X)" and stay
+step-verified.
+
 Not in this ledger (see w1_progress.py for how they are reported):
   W1-A foundation (no original function; JS heap, allocator, comparator);
   W1-B boot image (static initialisers and slot 1 of each process; not measured
@@ -27,7 +45,9 @@ Addresses, names and sizes only. Re-run after each leg is committed:
 import argparse
 import collections
 import glob
+import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,8 +64,73 @@ SUB = {0x007aff50: 'J1',
        0x007d0dd0: 'J3',
        0x007aa150: 'J4', 0x007f9e00: 'J4',
        0x0064f630: 'M1', 0x006bf870: 'M1', 0x00674d30: 'M1', 0x0066d250: 'M1'}
-DONE = ('fn-verified', 'step-verified', 'subsystem-verified')
-RANK = {'todo': 0, 'claimed': 1, 'ported': 2, 'fn-verified': 3, 'step-verified': 3, 'subsystem-verified': 3}
+DONE = ('fn-verified', 'b-verified', 'step-verified', 'subsystem-verified')
+RANK = {'todo': 0, 'claimed': 1, 'ported': 2, 'fn-verified': 3, 'b-verified': 3, 'step-verified': 3, 'subsystem-verified': 3}
+ORACLE = os.path.join(ROOT, 'copy', 'game-oracle')
+CONCLUDED = ('killed', 'equivalent', 'unreachable', 'none')
+
+
+def read_checked():
+    """(functions run as a traced call of a trace with a read record, leg
+    directories that have read records)."""
+    ok, legs = set(), set()
+    for rp in glob.glob(os.path.join(ORACLE, 'w1*', '*.reads.json')):
+        legs.add(os.path.basename(os.path.dirname(rp)))
+        j = rp[:-len('.reads.json')] + '.json'
+        if not os.path.exists(j):
+            continue
+        try:
+            d = json.load(open(j))
+        except ValueError:
+            continue
+        for k in ('kept', 'calls'):
+            if isinstance(d.get(k), dict):
+                ok |= {int(a, 16) for a in d[k] if re.fullmatch(r'[0-9a-fA-F]{6,8}', a)}
+    return ok, legs
+
+
+def sampled():
+    """{address: [verdicts]} from tools/game-oracle/w1t-mutants.tsv."""
+    p = os.path.join(HERE, 'w1t-mutants.tsv')
+    out = collections.defaultdict(list)
+    if os.path.exists(p):
+        for r in tsv(p):
+            try:
+                out[int(r['function'], 16)].append(r['verdict'])
+            except (KeyError, ValueError):
+                pass
+    return out
+
+
+def multi_save(ad):
+    """Hook for G5 condition 1 beyond save 222 (stream W1-S): True / False once
+    W1-S writes its results; None (not required yet) until then."""
+    return None
+
+
+def leg_dir(leg):
+    lg = leg.lstrip('+').lower()
+    return {'c/d': 'w1d'}.get(lg, 'w1' + lg)
+
+
+def b_check(ad, r, reads, read_legs, muts):
+    miss = []
+    if r['status'] not in ('step-verified', 'b-verified'):
+        miss.append('not step-verified')
+    if leg_dir(r['leg']) in read_legs:
+        if ad not in reads:
+            miss.append('no read check')
+    v = muts.get(ad)
+    if not v:
+        miss.append('no mutant sample')
+    else:
+        o = sum(1 for x in v if x not in CONCLUDED)
+        if o:
+            miss.append(f'{o}/{len(v)} sampled mutants open')
+    ms = multi_save(ad)
+    if ms is False:
+        miss.append('other saves differ')
+    return miss
 
 
 def tsv(path):
@@ -104,6 +189,8 @@ def main():
                 continue
             if r.get('leg'):
                 led[ad]['leg'] = r['leg']
+            if r.get('tier', '').strip() in ('A', 'B'):
+                led[ad]['tier'] = r['tier'].strip()
             if RANK[led[ad]['status']] < RANK['claimed']:
                 led[ad]['status'] = 'claimed'
     for p in sorted(glob.glob(os.path.join(HERE, 'ledger-w1*.tsv'))):
@@ -113,21 +200,43 @@ def main():
             if ad not in led:   # e.g. start-up only: W1-B's scope once it is measured (--boot)
                 outside[os.path.basename(p)].append(f'{ad:08x}')
                 continue
+            if r.get('tier', '').strip() in ('A', 'B') and not led[ad].get('tier'):
+                led[ad]['tier'] = r['tier'].strip()
             if st not in RANK:
                 notes[f'{os.path.basename(p)}: unknown status {st!r}'] += 1
                 continue
             if RANK[st] > RANK[led[ad]['status']] or st in DONE:
                 led[ad]['status'] = st
 
+    # G5: b-verified (tier B, step-verified, read check, sampled mutants, hook)
+    reads, read_legs = read_checked()
+    muts = sampled()
+    for ad, r in led.items():
+        r.setdefault('tier', '')
+        if r['status'] not in ('step-verified', 'b-verified') and ad not in muts:
+            r['b_check'] = ''
+            continue
+        miss = b_check(ad, r, reads, read_legs, muts)
+        if miss:
+            r['b_check'] = '; '.join(miss)
+            if r['status'] == 'b-verified':
+                r['status'] = 'step-verified'
+        elif r['tier'] == 'B':
+            r['status'] = 'b-verified'
+            r['b_check'] = 'ok'
+        else:
+            r['b_check'] = f"ok (tier {r['tier'] or 'untiered'})"
+
     with open(a.out, 'w') as f:
         f.write('# W1 ledger (data import): functions the load-game 0043bb30 runs on save 222, each under the leg\n'
                 '# that runs it first (docs/game-heap.md 6.2.1). Addresses, names and sizes only.\n'
                 '# Generated by tools/game-oracle/build_w1_ledger.py; do not edit by hand.\n'
-                '# status: todo | claimed (leg running) | ported | fn-verified / step-verified (leg verified, committed)\n'
-                'address\tname\tbytes\tleg\tstatus\tsource\n')
+                '# status: todo | claimed (leg running) | ported | fn-verified / b-verified / step-verified (leg verified, committed)\n'
+                '# tier: A / B from the claims (G5), blank = untiered; b_check: what b-verified still lacks (build_w1_ledger.py)\n'
+                'address\tname\tbytes\tleg\ttier\tstatus\tsource\tb_check\n')
         for ad in sorted(led):
             r = led[ad]
-            f.write(f"{ad:08x}\t{r['name']}\t{r['bytes']}\t{r['leg']}\t{r['status']}\t{r['source']}\n")
+            f.write(f"{ad:08x}\t{r['name']}\t{r['bytes']}\t{r['leg']}\t{r['tier']}\t{r['status']}\t{r['source']}\t{r['b_check']}\n")
     print(f'{len(led)} functions -> {os.path.relpath(a.out, ROOT)}')
     for k, v in outside.items():
         print(f'note: {k}: {len(v)} outside the load set, not counted (start-up only; W1-B --boot): {" ".join(v)}')
