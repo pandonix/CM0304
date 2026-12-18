@@ -113,7 +113,7 @@ test('the W1-E modules load as browser scripts (CMGameDbPool, CMGameDbTable, CMG
   const ctx = vm.createContext({});
   for (const f of ['core/mem', 'core/string-pool', 'core/string-alloc', 'core/outer-strings', 'game/game-mem',
     'game/game-env', 'game/game-rt', 'game/game-stream', 'game/game-files', 'game/game-util', 'game/game-text', 'game/game-db-pool',
-    'game/game-db-table', 'game/game-db-small', 'game/game-db-clear', 'game/game-db-head', 'game/game-db-crt', 'game/game-db-link']) {
+    'game/game-db-table', 'game/game-db-small', 'game/game-db-clear', 'game/game-db-head', 'game/game-db-crt', 'game/game-db-main', 'game/game-db-link']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f + '.js'), 'utf8'), ctx, { filename: f });
   }
   for (const g of ['CMGameDbPool', 'CMGameDbTable', 'CMGameDbSmall', 'CMGameDbClear', 'CMGameDbHead', 'CMGameDbCrt', 'CMGameDbLink']) assert.ok(ctx[g], g);

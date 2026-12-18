@@ -32,6 +32,11 @@
   const People = req('./game-db-people.js', 'CMGameDbPeople');
   // W1-I (leg I, game-db-lang.js); optional as well
   const Lang = req('./game-db-lang.js', 'CMGameDbLang');
+  // W1-G (leg G, game-db-names.js: the person-name tables) and W1-E4 (leg
+  // E, game-db-main.js: the database load 00749ae0 itself and its link
+  // pass); optional as well
+  const Names = req('./game-db-names.js', 'CMGameDbNames');
+  const Main = req('./game-db-main.js', 'CMGameDbMain');
 
   const IO = [0x00974210, 0x009741b0, 0x00974440, 0x00974410];
 
@@ -54,7 +59,8 @@
   }
 
   // leg E's ports by address
-  const E_PORTS = Object.assign({}, Pool.PORTS, Table.PORTS, Small.PORTS, Clear.PORTS, Head.PORTS, Crt.PORTS);
+  const E_PORTS = Object.assign({}, Pool.PORTS, Table.PORTS, Small.PORTS, Clear.PORTS, Head.PORTS, Crt.PORTS,
+    Main && Main.PORTS);
   // leg F's ports by address (W1-F)
   const F_PORTS = Object.assign({}, Club && Club.PORTS, Geo && Geo.PORTS,
     Load && Load.PORTS ? { 0x00a400ac: Load.PORTS[0x00a400ac] } : {});
@@ -62,6 +68,8 @@
   const H_PORTS = Object.assign({}, Team && Team.PORTS, People && People.PORTS);
   // leg I's ports by address (W1-I)
   const I_PORTS = Object.assign({}, Lang && Lang.PORTS);
+  // leg G's ports by address (W1-G)
+  const G_PORTS = Object.assign({}, Names && Names.PORTS);
 
   // everything; `extra` (e.g. test stand-ins) last, so it can replace
   function register(R, extra) {
@@ -74,11 +82,12 @@
     R.register(F_PORTS);
     R.register(H_PORTS);
     R.register(I_PORTS);
+    R.register(G_PORTS);
     if (extra) R.register(extra);
     return R;
   }
 
-  const api = { register, textPorts, E_PORTS, F_PORTS, H_PORTS, I_PORTS };
+  const api = { register, textPorts, E_PORTS, F_PORTS, H_PORTS, I_PORTS, G_PORTS };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbLink = api;
 })(this);

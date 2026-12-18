@@ -18,7 +18,11 @@ W1-E2: fn-verified is decided here from the evidence files, per function
     tests check the port reads nothing outside it. Functions run only by
     targeted cases have no read check: noted, not fn-verified.
 Step roots (a whole load step 0 differences) are written step-verified
-unless they also meet the above. Extra notes: copy/game-oracle/w1e/
+unless they also meet the above. W1-E4: the ports of game-db-main.js (the
+database load 00749ae0 and its link pass) are step roots: the steps
+0074a1fb, 0074a292 and the whole DATABASE step 0043c34d replay with 0
+differences (src/test/game-dbe4.test.js); the tier column is the claims'
+(G5). Extra notes: copy/game-oracle/w1e/
 evidence.json {"notes": {addr: text}} (optional).
 
   python3 -I tools/game-oracle/w1e_ledger.py [--why]
@@ -126,7 +130,10 @@ def main():
         ['node', '-e', "console.log(JSON.stringify(Object.keys(require('./src/game/game-db-link.js').E_PORTS)"
                        ".map(a => (+a).toString(16).padStart(8, '0'))))"], cwd=ROOT))
     ports = set(ports)
-    roots = STEP_ROOTS | set(table_instances())
+    e4 = set(json.loads(subprocess.check_output(
+        ['node', '-e', "console.log(JSON.stringify(Object.keys(require('./src/game/game-db-main.js').PORTS)"
+                       ".map(a => (+a).toString(16).padStart(8, '0'))))"], cwd=ROOT)))
+    roots = STEP_ROOTS | set(table_instances()) | e4
     ev = json.load(open(EVID)) if os.path.exists(EVID) else {}
     notes = ev.get('notes', {})
     cover = json.load(open(os.path.join(W1E, 'cover.json')))
@@ -161,17 +168,20 @@ def main():
         if addr in notes:
             note += ' ; ' + notes[addr]
         why[addr] = miss
-        rows.append([addr, a[1], a[2], 'yes' if addr in ports else '', st, note])
+        if addr in e4 and st == 'step-verified':
+            note = 'W1-E4: whole DATABASE step 0043c34d 0 differences (game-dbe4.test.js); per-function verification is background debt'
+        rows.append([addr, a[1], a[2], a[5] if len(a) > 5 else '', 'yes' if addr in ports else '', st, note])
     with open(os.path.join(HERE, 'ledger-w1e.tsv'), 'w') as f:
         f.write('# W1-E port ledger (leg E: object pools, the table template, the small tables, emptying the tables).\n'
                 '# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1e-claims.tsv. Built by w1e_ledger.py.\n'
                 '# status: todo | ported | fn-verified (traces + targeted cases match, branches covered or argued,\n'
                 '#   mutants resolved, read check) | step-verified (a whole load step from its snapshot: 0 differences, game-cmp)\n'
-                'address\tname\tbytes\tjs\tstatus\tnote\n')
+                '# tier: A / B from the claims (G5), blank = not tiered yet\n'
+                'address\tname\tbytes\ttier\tjs\tstatus\tnote\n')
         for r in rows:
             f.write('\t'.join(r) + '\n')
     from collections import Counter
-    print(Counter(r[4] for r in rows))
+    print(Counter(r[5] for r in rows))
     if '--why' in sys.argv:
         for a, m in sorted(why.items()):
             if m:
