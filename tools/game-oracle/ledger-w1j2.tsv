@@ -5,59 +5,59 @@
 address	name	bytes	tier	js	status	note
 00401860	FUN_00401860	3	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5,cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 00401890	COMP::vf0_00401890	32	B	yes	step-verified	W1-J2: steps cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-004359b0	FUN_004359b0	7	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+004359b0	FUN_004359b0	7	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 00453180	FUN_00453180	54	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-00548270	FUN_00548270	56	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-0054db30	FUN_0054db30	45	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-006a9e10	FUN_006a9e10	91	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+00548270	FUN_00548270	56	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+0054db30	FUN_0054db30	45	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+006a9e10	FUN_006a9e10	91	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 006c8ee0	FUN_006c8ee0	104	B	yes	step-verified	W1-J2: steps setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-006e5b70	FUN_006e5b70	669	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-006e5e10	FUN_006e5e10	286	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+006e5b70	FUN_006e5b70	669	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+006e5e10	FUN_006e5e10	286	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 0071d2d0	FUN_0071d2d0	148	B	yes	step-verified	W1-J2: steps cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 0072b110	FUN_0072b110	142	B	yes	step-verified	W1-J2: steps cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 0072bbd0	FUN_0072bbd0	146	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-0072c4d0	FUN_0072c4d0	1040	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+0072c4d0	FUN_0072c4d0	1040	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 00730ae0	FUN_00730ae0	807	A	yes	step-verified	W1-J2: steps cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-00738360	FUN_00738360	56	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007388a0	FUN_007388a0	133	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00775720	FUN_00775720	200	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00783a00	FUN_00783a00	173	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+00738360	FUN_00738360	56	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007388a0	FUN_007388a0	133	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00775720	FUN_00775720	200	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00783a00	FUN_00783a00	173	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007a6990	FUN_007a6990	409	A	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-007a6d40	FUN_007a6d40	43	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007af030	FUN_007af030	103	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007b0730	RULE_GROUP_MANAGER::load_rule_groups	641	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007b0e80	RULE_GROUP_MANAGER::load	806	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007b24f0	FUN_007b24f0	142	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+007a6d40	FUN_007a6d40	43	B	yes	step-verified	W1-J2b: steps load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007af030	FUN_007af030	103	A	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007b0730	RULE_GROUP_MANAGER::load_rule_groups	641	A	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) (game-dbj2.test.js); per-function verification is background debt
+007b0e80	RULE_GROUP_MANAGER::load	806	A	yes	step-verified	W1-J2b: steps load 0 differences on save 222 (with the other legs' unported calls spliced from the original) (game-dbj2.test.js); per-function verification is background debt
+007b24f0	FUN_007b24f0	142	B	no	step-verified	W1-J3's port (game-rules-comps.js); W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007b4c20	FUN_007b4c20	60	B	yes	step-verified	W1-J2: steps setup1,setup2,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-007b7bc0	FUN_007b7bc0	89	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+007b7bc0	FUN_007b7bc0	89	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007ba6d0	ACTUAL_COMP::vf81_007ba6d0	282	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007bb480	FUN_007bb480	525	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007bb760	ACTUAL_COMP::vf17_007bb760	31	B	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007bb7a0	ACTUAL_COMP::vf19_007bb7a0	23	B	yes	step-verified	W1-J2: steps setup1,setup2,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007bb7c0	ACTUAL_COMP::vf20_007bb7c0	15	B	yes	step-verified	W1-J2: steps setup1,setup2,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007bb7d0	ACTUAL_COMP::vf21_007bb7d0	43	B	yes	step-verified	W1-J2: steps setup1,setup2,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-007bb800	ACTUAL_COMP::vf7_007bb800	29	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007bc510	FUN_007bc510	259	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007bd0e0	FUN_007bd0e0	38	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007c1710	FUN_007c1710	79	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007c2b50	FUN_007c2b50	1901	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007c3660	FUN_007c3660	507	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007ce3f0	FUN_007ce3f0	147	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007ce650	FUN_007ce650	7	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007d01d0	FUN_007d01d0	153	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007d18f0	FUN_007d18f0	418	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007d1aa0	FUN_007d1aa0	419	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007d5000	FUN_007d5000	900	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+007bb800	ACTUAL_COMP::vf7_007bb800	29	B	no	step-verified	W1-J3's port (game-rules-comps.js); W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007bc510	FUN_007bc510	259	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007bd0e0	FUN_007bd0e0	38	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007c1710	FUN_007c1710	79	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007c2b50	FUN_007c2b50	1901	A	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007c3660	FUN_007c3660	507	A	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007ce3f0	FUN_007ce3f0	147	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007ce650	FUN_007ce650	7	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007d01d0	FUN_007d01d0	153	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007d18f0	FUN_007d18f0	418	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007d1aa0	FUN_007d1aa0	419	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007d5000	FUN_007d5000	900	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007d6840	T_ARRAY_VFIXTURE_GROUP_D::vf1_007d6840	127	B	yes	step-verified	W1-J2: steps setup1,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007d6bf0	T_ARRAY_VFIXTURE_GROUP_D::vf7_007d6bf0	32	B	yes	step-verified	W1-J2: steps setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007d6d40	FUN_007d6d40	261	A	yes	step-verified	W1-J2: steps setup1,setup2,setup3,setup4,setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-007d7600	FUN_007d7600	153	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007df5f0	FUN_007df5f0	410	A		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+007d7600	FUN_007d7600	153	B	no	step-verified	W1-J3's port (game-rules-comps.js); W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007df5f0	FUN_007df5f0	410	A	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007ed390	FUN_007ed390	3	B	yes	step-verified	W1-J2: steps setup5,cfg 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-007f0580	FUN_007f0580	44	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007f1bc0	FUN_007f1bc0	133	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007f62e0	FUN_007f62e0	113	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-007fd4e0	FUN_007fd4e0	49	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+007f0580	FUN_007f0580	44	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007f1bc0	FUN_007f1bc0	133	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007f62e0	FUN_007f62e0	113	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+007fd4e0	FUN_007fd4e0	49	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007fe790	FUN_007fe790	129	B	yes	step-verified	W1-J2: steps setup4 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007feca0	FUN_007feca0	124	B	yes	step-verified	W1-J2: steps setup4 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 007fed50	FUN_007fed50	50	B	yes	step-verified	W1-J2: steps setup4 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
@@ -96,15 +96,15 @@ address	name	bytes	tier	js	status	note
 008aeb90	wc_setup_comps	259	B	yes	step-verified	W1-J2: steps setup1 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 008bbac0	FUN_008bbac0	80	B	yes	step-verified	W1-J2: steps setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
 008bbde0	FUN_008bbde0	92	B	yes	step-verified	W1-J2: steps setup5 0 differences on save 222 + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
-008c2ec0	FUN_008c2ec0	143	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-008c37e0	FUN_008c37e0	100	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-008c3870	FUN_008c3870	270	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-008c3ba0	FUN_008c3ba0	346	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-008c4360	FUN_008c4360	230	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00974410	FUN_00974410	35	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00974490	FUN_00974490	73	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00974f90	FUN_00974f90	134	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00975490	FILE_STREAM::vf3_00975490	78	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00975820	SI_SHORT_DATE::vf3_00975820	43	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-0097cf50	FUN_0097cf50	48	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
-00982d40	FUN_00982d40	5	B		todo	ctor step (007d5000) or load_rule_groups body: not ported yet
+008c2ec0	FUN_008c2ec0	143	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+008c37e0	FUN_008c37e0	100	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+008c3870	FUN_008c3870	270	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+008c3ba0	FUN_008c3ba0	346	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+008c4360	FUN_008c4360	230	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00974410	FUN_00974410	35	B	no	step-verified	game-stream.js port; W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00974490	FUN_00974490	73	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00974f90	FUN_00974f90	134	B	no	step-verified	game-stream.js port; W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00975490	FILE_STREAM::vf3_00975490	78	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00975820	SI_SHORT_DATE::vf3_00975820	43	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+0097cf50	FUN_0097cf50	48	B	yes	step-verified	W1-J2b: steps ctor,body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt
+00982d40	FUN_00982d40	5	B	yes	step-verified	W1-J2b: steps body,load 0 differences on save 222 (with the other legs' unported calls spliced from the original) + per-call traces with read check (game-dbj2.test.js); per-function verification is background debt

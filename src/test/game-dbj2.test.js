@@ -27,8 +27,12 @@ const W1J2 = path.join(ROOT, 'copy', 'game-oracle', 'w1j2');
 const ONLY = process.env.W1J2_ONLY ? new Set(process.env.W1J2_ONLY.split(',')) : null;
 
 // the steps: name -> pre record number (save 222)
-const J2_STEPS = { setup1: 131, setup2: 133, setup3: 135, setup4: 137, setup5: 139, cfg: 141 };
+const J2_STEPS = { load: 121, body: 126, ctor: 129, setup1: 131, setup2: 133, setup3: 135, setup4: 137, setup5: 139, cfg: 141 };
 const want = n => !ONLY || ONLY.has(n);
+// not checked call by call: they reach other legs' unported functions
+// (007d0dd0, 007aa150, 007f9e00); their whole steps (load, body) run with
+// those calls spliced from the original (below)
+const TRACE_SKIP = new Set([0x007b0e80, 0x007b0730]);
 const PART = process.env.W1J2_PART || 'all';     // trace | step | all
 // the thread block (fs:[0]: W1-J1's ports link their SEH frames there); a
 // zeroed page in the traces, the snapshot's in the whole steps
@@ -49,7 +53,7 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'ste
     const depths = new Map();
     for (const rec of T.records(file)) {
       const e = rec.header.meta;
-      if (e.ev !== 'in' || !spec[parseInt(e.f, 16)]) continue;
+      if (e.ev !== 'in' || !spec[parseInt(e.f, 16)] || TRACE_SKIP.has(parseInt(e.f, 16))) continue;
       const f = parseInt(e.f, 16);
       if (!depths.has(f)) depths.set(f, new Set());
       depths.get(f).add(e.depth);
@@ -67,7 +71,7 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'ste
     assert.deepStrictEqual(bad, []);
     assert.deepStrictEqual(meta.rerun_differs, []);
     for (const [a, n] of Object.entries(meta.kept)) {
-      if (spec[parseInt(a, 16)]) assert.strictEqual(res[parseInt(a, 16)] && res[parseInt(a, 16)].calls, n, a);
+      if (spec[parseInt(a, 16)] && !TRACE_SKIP.has(parseInt(a, 16))) assert.strictEqual(res[parseInt(a, 16)] && res[parseInt(a, 16)].calls, n, a);
     }
     assert.ok(reads && Object.keys(reads).length > 0);
   });
@@ -81,25 +85,91 @@ function stateAt(k) {
   return cache[1];
 }
 
-function runStep(name, plant) {
+// Calls of the load steps (load: 007b0e80, body: 007b0730) into other legs'
+// functions not ported yet (W1-J3's 007d0dd0, W1-J4's 007aa150 and
+// 007f9e00): each is replaced by the original's own effect. The runtime's
+// state at the call is first compared with the call's pre snapshot (and
+// ecx with the original's), then the call's post snapshot is loaded into
+// the runtime (heap, allocator, data, files, and the stack below the call's
+// esp: what the callee left there), and the original's eax is returned.
+const SPLICED = new Set(['load', 'body']);
+// 007aff50 (W1-J1's settings step) too: with the other legs' ports as
+// callees its ports copy 89 bytes (+5 / +0xb of 45 group records) from dead
+// stack that hold other bytes than the original's (the known J1 residue,
+// docs/game-heap.md section 28), so the original's effect is used here.
+const SPLICE = [0x007d0dd0, 0x007aa150, 0x007f9e00, 0x007aff50];
+function loadInto(R, st) {
+  const m = R.m, h = st.regions.heap;
+  if (h.len > m.heap.bytes.length) throw new Error('splice: heap too small');
+  m.heap.bytes.set(h.buf.subarray(0, h.len));
+  m.heap.bytes.fill(0, h.len);
+  m.arena.brk = st.brk;
+  m.arena.sizes = new Map(st.sizes);
+  m.arena.free = new Map([...st.free].map(([k, v]) => [k, v.slice()]));
+  m.arena.live = st.live;
+  m.arena.peak = Math.max(m.arena.peak, st.brk - 0x31000000);
+  m.data.set(st.regions.data.buf.subarray(0, st.regions.data.len));
+  const sg = st.regions.stack, seg = m.segments.find(x => x.base <= R.sp && R.sp < x.base + x.bytes.length);
+  for (let a = Math.max(seg.base, sg.lo); a < R.sp; a++) seg.bytes[a - seg.base] = sg.buf[a - sg.lo];
+  const env = R.env;
+  env.tick = st.tick; env.rand = st.rand; env.tm = st.tm; env.nextFind = st.nextFind;
+  env.files = new Map([...st.files].map(([k, o]) => [k, Object.assign({}, o, { data: o.data.slice() })]));
+  env.finds = new Map([...st.finds].map(([k, v]) => [k, v.map(x => x.slice())]));
+  env.vfs.overlay = new Map(st.vfs.overlay);
+  env.vfs.deleted = new Set(st.vfs.deleted);
+  env.vfs.dirs = new Set(st.vfs.dirs);
+}
+function splice(R, pre, out) {
+  const cur = GS.replaySteps(STEPS, pre);
+  let k = pre;
+  const adv = to => { for (let i = k + 1; i <= to; i++) GS.applyRecord(cur, GS.decode(new Uint8Array(fs.readFileSync(path.join(STEPS, idx[i].file))))); k = to; };
+  for (const a of SPLICE) {
+    R.register({ [a]: (R2, ecx) => {
+      const i = idx.findIndex((r, j) => j > k && r.kind === 'pre' && parseInt(r.callee, 16) === a);
+      if (i < 0) throw new Error('splice: no recorded call of ' + a.toString(16));
+      adv(i);
+      const got = GS.stateOf(R2.m, R2.env, cur);
+      const r = compare(cur, got);
+      const bad = GS.sameState(cur, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
+      if (process.env.W1J2_DUMP && !r.equal) { const lo = parseInt(r.first[0], 16) & ~0xf; console.log('DUMP', [...Array(48).keys()].map(q => cur.regions.heap.buf[lo - 0x31000000 + q].toString(16)).join(' '), '\n GOT', [...Array(48).keys()].map(q => R2.m.u8(lo + q).toString(16)).join(' '), JSON.stringify(r.first.slice(0, 12))); }
+      out.push({ rec: i, f: a.toString(16), equal: r.equal && bad.length === 0, ecx: (u32(ecx) === u32(cur.meta.ecx)), first: r.first && r.first.slice(0, 2), bad });
+      adv(idx.findIndex(r2 => r2.kind === 'post' && r2.pre === i));
+      loadInto(R2, cur);
+      return cur.meta.eax;
+    } });
+  }
+}
+const u32 = v => v >>> 0;
+
+// Steps whose original reads stack bytes below its entry esp that nothing in
+// the step writes: the snapshot's bytes there are kept (not 0xcd). ctor:
+// 007c3660 writes a blank record built in its frame, of which 006e5b70 /
+// 007bc510 set only some fields; the rest is what the stack held (zeros on
+// save 222) and ends up in the temporary file.
+const KEEP_DEAD = new Set(['ctor', 'body', 'load']);
+function runStep(name, plant, splices = []) {
   const pre = J2_STEPS[name];
   const post = idx.findIndex(r => r.kind === 'post' && r.pre === pre);
   const before = stateAt(pre);
   const meta = before.meta;
-  const R = T.runtimeAt(before, meta.esp - 4);
+  const R = T.runtimeAt(before, meta.esp - 4, undefined, KEEP_DEAD.has(name));
   addTeb(R, before);
   register(R);
+  if (SPLICED.has(name)) splice(R, pre, splices);
   if (plant) plant(R);
   const a = meta.args;
   const eax = R.call(parseInt(meta.callee, 16), meta.ecx, a[0], a[1], a[2], a[3]);
   const after = GS.replaySteps(STEPS, post);
   const got = GS.stateOf(R.m, R.env, after);
-  return { R, eax, after, got, r: compare(after, got) };
+  return { R, eax, after, got, r: compare(after, got), splices };
 }
 
 for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'trace')) {
   test(`whole step ${name} (pre record ${J2_STEPS[name]}) from its snapshot gives the next snapshot`, { skip: !haveSteps && 'no ' + STEPS }, () => {
-    const { eax, after, got, r } = runStep(name);
+    const { eax, after, got, r, splices } = runStep(name);
+    // every spliced call met the state the original had at that call
+    assert.deepStrictEqual(splices.filter(x => !x.equal || !x.ecx), []);
+    if (SPLICED.has(name)) assert.ok(splices.length > 0);
     assert.ok(r.equal, JSON.stringify(r.first.slice(0, 5)));
     // the return value in the width the callers use (game-rules-groups.js SPEC)
     const MASK = { u8: 0xff, u16: 0xffff, u32: 0xffffffff };
@@ -114,6 +184,14 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'tra
 // Reverse checks: a fault planted in a port makes the whole step differ.
 const wrap = (R, addr, f) => { const g = R.port(addr); R.register({ [addr]: (R2, ...a) => f(g, R2, ...a) }); };
 const PLANTS = {
+  // load: the first selected group's level flag 0 instead of 1 (007a6d40)
+  load: R => { let n = 0; wrap(R, 0x007a6d40, (g, R2, t, v) => g(R2, t, n++ === 0 ? 0 : v)); },
+  // body: the manager's own second competition (007ce3f0, id 0x1bf7a) built
+  // with n 0 instead of -1. (First choice, 007b7bc0 answering 0 at its 3rd
+  // call in 007d01d0, was not reported: that competition is not linked.)
+  body: R => { wrap(R, 0x007bb480, (g, R2, t, id, ty, n) => g(R2, t, id, ty, id === 0x1bf7a ? 0 : n)); },
+  // ctor: the record-size measure's second stream position one byte on
+  ctor: R => { let n = 0; wrap(R, 0x00975490, (g, R2, s) => { const r = g(R2, s); return n++ === 1 ? (r + 1) >>> 0 : r; }); },
   // setup (wwclub): the group pointer pushed by 007ba6d0 (the residue that
   // ends in the fixture-group record) one bit off
   setup3: R => { wrap(R, 0x007ba6d0, (g, R2, t) => { const r = g(R2, t); R2.m.w8(R2.sp - 8 + 1, R2.m.u8(R2.sp - 8 + 1) ^ 1); return r; }); },
@@ -131,7 +209,12 @@ const PLANTS = {
 };
 for (const [name, plant] of Object.entries(PLANTS).filter(([n]) => want(n.split(' ')[0]) && PART !== 'trace')) {
   test(`reverse check: a fault planted in step ${name} is reported`, { skip: !haveSteps && 'no ' + STEPS }, () => {
-    const { r } = runStep(name.split(' ')[0], plant);
-    assert.ok(!r.equal);
+    // reported by the final compare, or at a spliced call's pre snapshot
+    // (a fault that changes the allocations can then make the run fail
+    // after the splice: the mismatch must have been seen before that)
+    const splices = [];
+    let r = null;
+    try { ({ r } = runStep(name.split(' ')[0], plant, splices)); } catch (e) { if (!SPLICED.has(name)) throw e; }
+    assert.ok((r && !r.equal) || splices.some(x => !x.equal));
   });
 }

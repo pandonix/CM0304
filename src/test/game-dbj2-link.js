@@ -18,6 +18,10 @@ for (const f of ['base', 'settings', 'transfer', 'nations']) {
 }
 const opt = f => { try { return require(f); } catch (e) { return {}; } };
 const K = opt('../game/game-events-cfg.js');
+// W1-J3 ported three J2 rows (+J2 in its claims): 007b24f0, 007d7600, 007bb800;
+// and its own 007b1650, which 008c3ba0 calls when the planner is reset with load
+const J3 = opt('../game/game-rules-comps.js');
+const J3_FOR_J2 = [0x007b24f0, 0x007d7600, 0x007bb800, 0x007b1650];
 const KL = opt('./game-dbk-link.js');
 const { STAND_INS } = require('./game-db-standins.js');
 
@@ -27,6 +31,7 @@ function register(R, extra) {
   Link.register(R, Object.assign({}, J1, Names.PORTS, KL.EXTRA || {}, K.PORTS || {}));
   for (const [a, f] of Object.entries(STAND_INS)) { try { R.port(+a); } catch (e) { R.register({ [a]: f }); } }
   R.register(J2.PORTS);
+  for (const a of J3_FOR_J2) if (J3.PORTS && J3.PORTS[a]) R.register({ [a]: J3.PORTS[a] });
   if (extra) R.register(extra);
   return R;
 }
