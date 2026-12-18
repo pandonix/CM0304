@@ -41,6 +41,19 @@
     R.sp = u32(sp);
     try { return R.vcall(obj, slot, ...args); } finally { R.sp = s; }
   }
+  // W1-DS (docs/game-heap.md 37): the register shadow R.regs (game-
+  // stream.js): the callee-saved registers the original holds at a call,
+  // where the calling port knows them; a callee that saves a register
+  // writes its slot only when the value is known.
+  function withRegs(R, v, f) {
+    const old = R.regs;
+    R.regs = Object.assign({}, old, v);
+    try { return f(); } finally { R.regs = old; }
+  }
+  function saveReg(R, a, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    if (v !== undefined && v !== null) R.m.w32(u32(a), v);
+  }
   // a call through a function pointer (call eax): the callee does not
   // read ecx
   function pat(R, sp, fn, ...args) { return at(R, sp, u32(fn), null, ...args); }
@@ -339,6 +352,9 @@
   // bytes) of kind 1 / 2 / 3, added to the array at +4
   function child(R, ecx) {
     const m = R.m, E = R.sp;
+    // the caller's esi and edi saved at E-4 / E-8 (register shadow, W1-DS)
+    saveReg(R, E - 4, 'esi');
+    saveReg(R, E - 8, 'edi');
     const p = at(R, E - 0x10, 0x009740c0, null, 0x28);
     if (!p) throw new Error('operator new returned 0');   // never: the stand-in does not fail
     m.w32(p + 4, 0x00c1f090);
@@ -847,7 +863,7 @@
   }
   withSeh(P, SPEC);
 
-  const api = { PORTS: P, SPEC, at, vat, pat, def, u32, i16, i8, loadLibraryA, getProcAddress, EXE_BASE, withSeh };
+  const api = { PORTS: P, SPEC, at, vat, pat, def, withRegs, saveReg, u32, i16, i8, loadLibraryA, getProcAddress, EXE_BASE, withSeh };
   if (node && module.exports) module.exports = api;
   else root.CMGameRulesBase = api;
 })(this);

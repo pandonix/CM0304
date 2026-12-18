@@ -2547,7 +2547,7 @@
     edi = m.u32(esi + 0x30);
     ecx = edi;
     m.w8(edi + 0, 0x40);
-    eax = at(R, E - 0x20, 0x00820ae0, ecx, 4, 0x1fa72, 0, 0xffffffff);
+    eax = B.withRegs(R, { esi, edi }, () => at(R, E - 0x20, 0x00820ae0, ecx, 4, 0x1fa72, 0, 0xffffffff));
     ecx = edi;
     m.w8(eax + 0x14, (ebx & 0xff));
     m.w8(eax + 0x10, (ebx & 0xff));

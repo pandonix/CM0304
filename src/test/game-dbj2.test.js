@@ -86,26 +86,26 @@ function stateAt(k) {
   return cache[1];
 }
 
-// Calls of the load steps (load: 007b0e80, body: 007b0730) spliced from the
-// original: each is replaced by the original's own effect. Since W1-J4b
-// leg J3's 007d0dd0 runs ported. Leg J4's 007aa150 and 007f9e00 stay
-// spliced: each competition step is 0 differences from its own snapshot
-// (game-dbj4.test.js), but run one after another the original's dead stack
-// carries bytes from one competition to the next that the ports do not
-// write (return addresses and saved registers of leaf frames: e.g. the
-// days-in-month call 009770e0 under the date set 009773e0, and the
-// registers 005024d0 saves under 004fd6d0), and 00806a10 copies one of them
-// into each period entry (docs/game-heap.md 33.x W1-J4b). The runtime's
-// state at the call is first compared with the call's pre snapshot (and
-// ecx with the original's), then the call's post snapshot is loaded into
-// the runtime (heap, allocator, data, files, and the stack below the call's
-// esp: what the callee left there), and the original's eax is returned.
-const SPLICED = new Set(['load', 'body']);
-// 007aff50 (W1-J1's settings step) too: with the other legs' ports as
-// callees its ports copy 89 bytes (+5 / +0xb of 45 group records) from dead
-// stack that hold other bytes than the original's (the known J1 residue,
-// docs/game-heap.md section 28), so the original's effect is used here.
-const SPLICE = [0x007aa150, 0x007f9e00, 0x007aff50];
+// Calls of the load step (007b0e80) spliced from the original: each is
+// replaced by the original's own effect. Since W1-J4b leg J3's 007d0dd0
+// runs ported, and since W1-DS leg J4's 007aa150 and 007f9e00 too (run one
+// after another, the original's dead stack carries bytes from one
+// competition to the next, and 00806a10 copies one of them into each period
+// entry: the shared leaf ports now write those frames, and the ports on the
+// way pass the registers the original saves there; docs/game-heap.md 37).
+// The runtime's state at the call is first compared with the call's pre
+// snapshot (and ecx with the original's), then the call's post snapshot is
+// loaded into the runtime (heap, allocator, data, files, and the stack below
+// the call's esp: what the callee left there), and the original's eax is
+// returned.
+// No step splices any call now: 007aff50 (W1-J1's settings step) used to
+// be spliced in load, its copies of dead-stack bytes (+5 / +0xb of the
+// group records) holding other bytes than the original's; the text
+// frames in game-db-link.js and the child entries' saved registers made
+// it equal (docs/game-heap.md 37). The splice code stays for a later leg
+// that needs it.
+const SPLICED = new Set();
+const SPLICE = [];
 function loadInto(R, st) {
   const m = R.m, h = st.regions.heap;
   if (h.len > m.heap.bytes.length) throw new Error('splice: heap too small');
@@ -193,12 +193,13 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'tra
 const PLANTED = [];             // values a plant changed (must be nonzero)
 const wrap = (R, addr, f) => { const g = R.port(addr); R.register({ [addr]: (R2, ...a) => f(g, R2, ...a) }); };
 const PLANTS = {
-  // load: the first competition built (007bb480) with its n one bit off;
-  // the value planted on must be nonzero. (Until W1-J4b: the first
-  // selected group's level flag 0 instead of 1 at 007a6d40, seen at the
-  // 007d0dd0 splice; run through, that fault takes the error-line path
-  // 00981500, not ported, and the run stops instead of differing.)
-  load: R => { let k = 0; wrap(R, 0x007bb480, (g, R2, t, id, ty, n) => { if (k++ === 0) { PLANTED.push(n); n = (n ^ 1) >>> 0; } return g(R2, t, id, ty, n); }); },
+  // load: the manager's own second competition (007ce3f0, id 0x1bf7a, as
+  // for body below) built with n 1 instead of its own. (Until W1-DS: the
+  // first competition built with its n one bit off, seen at the 007aa150
+  // splice; run through, that fault takes the error-line path 00981500,
+  // not ported, and the run stops instead of differing. Before W1-J4b: the
+  // first selected group's level flag 0 at 007a6d40.)
+  load: R => { wrap(R, 0x007bb480, (g, R2, t, id, ty, n) => { if (id === 0x1bf7a) { PLANTED.push(n); n = 1; } return g(R2, t, id, ty, n); }); },
   // body: the manager's own second competition (007ce3f0, id 0x1bf7a) built
   // with n 0 instead of -1. (First choice, 007b7bc0 answering 0 at its 3rd
   // call in 007d01d0, was not reported: that competition is not linked.)

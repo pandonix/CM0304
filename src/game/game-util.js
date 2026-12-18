@@ -110,6 +110,30 @@
   // -- dates -----------------------------------------------------------------------
   const MONTH_START = 0x00d44270, MONTH_START_LEAP = 0x00d44288;      // u16 [12]: first day of each month
   const SCRATCH = 0x00eecc88;              // 009761a0's static result date, guard bit at +8
+  // Leaf frames (W1-DS, as game-stream.js): the date ports write the
+  // pushes the original leaves in the dead stack (arguments, return
+  // addresses, saved registers whose values R.regs, the register shadow,
+  // gives), taking R.sp at entry as the original's entry esp. Only bytes
+  // below the entry esp are written. 00806a10 later copies one of these
+  // bytes into each period entry (docs/game-heap.md 37).
+  function reg(R, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    return v === undefined || v === null ? null : u32(v);
+  }
+  function withRegs(R, v, f) {
+    const old = R.regs;
+    R.regs = Object.assign({}, old, v);
+    try { return f(); } finally { R.regs = old; }
+  }
+  function save(R, a, r) { const v = reg(R, r); if (v !== null) R.m.w32(u32(a), v); }
+  function callAt(R, sp, ret, f) {
+    const s = R.sp;
+    sp = u32(sp);
+    R.m.w32(sp, ret);
+    R.sp = sp;
+    try { return f(); } finally { R.sp = s; }
+  }
+
   // 00975bd0: leap year (the low 16 bits of the year)
   function leap(y) {
     y &= 0xffff;
@@ -118,51 +142,87 @@
     if (y % 100 !== 0) return 1;
     return y % 400 !== 0 ? 0 : 1;
   }
-  // 009770e0: days in month (month in the low byte, signed; 11 is December)
+  // its frame at entry esp L: esi saved (the caller's) when the year is a
+  // multiple of 4 (the division by 100)
+  function leapAt(R, L, y) {
+    if ((y & 3) === 0) save(R, L - 4, 'esi');
+    return leap(y);
+  }
+  // 009770e0: days in month (month in the low byte, signed; 11 is December).
+  // Frame: pushes the year, calls 00975bd0 (the caller's esi passes through)
   function monthDays(R, month, year) {
-    const m = R.m;
+    const m = R.m, Z = R.sp;
+    m.w32(u32(Z - 4), year);
+    m.w32(u32(Z - 8), 0x009770ea);
     const k = i8(month);
-    const t = leap(year) ? MONTH_START_LEAP : MONTH_START;
-    if (k === 11) return u32((leap(year) ? 0x16d : 0x16c) - m.u16(t + 0x16));
+    const lp = leapAt(R, Z - 8, year);
+    const t = lp ? MONTH_START_LEAP : MONTH_START;
+    if (k === 11) return u32((lp ? 0x16d : 0x16c) - m.u16(t + 0x16));
     return u32(m.u16(u32(t + 2 * k + 2)) - m.u16(u32(t + 2 * k)));
   }
   // 009773e0: set from day of month (from 1), month (0-11), year and, when
-  // not 0, a weekday to move to (00976090 / 009762d0)
+  // not 0, a weekday to move to (00976090 / 009762d0).
+  // Frame: saves ebx, ebp, esi, edi; then esi = day, ebp = year, edi = d,
+  // ebx = month (when the day is at least 1); pushes year and month for
+  // 009770e0 (once more when the day is past the month's end: then si, the
+  // low half of esi, becomes the month's length), the year for 00975bd0,
+  // and the call of 00976090 and the pushed shift for 009762d0.
   function setDate(R, d, day, month, year, wday) {
-    const m = R.m;
+    const m = R.m, X = R.sp;
+    save(R, X - 4, 'ebx'); save(R, X - 8, 'ebp'); save(R, X - 0xc, 'esi'); save(R, X - 0x10, 'edi');
+    let esi = u32(day);
     let si = day & 0xffff;
-    if (i16(si) < 1) si = 1;
-    else {
-      const n = i8(monthDays(R, month, year));
-      if (i16(si) > n) si = i8(monthDays(R, month, year)) & 0xffff;
+    const regs = { ebp: u32(year), edi: u32(d) };
+    if (i16(si) < 1) { si = 1; esi = 1; } else {
+      regs.ebx = u32(month);
+      const md = ret => {
+        m.w32(u32(X - 0x14), year); m.w32(u32(X - 0x18), month);
+        return callAt(R, X - 0x1c, ret, () => withRegs(R, Object.assign({ esi }, regs), () => monthDays(R, month, year)));
+      };
+      const n = i8(md(0x00977406));
+      if (i16(si) > n) {
+        si = i8(md(0x00977419)) & 0xffff;
+        esi = u32((esi & 0xffff0000) | si);
+      }
     }
     let mo = i8(month);
     if (mo < 0 || mo > 11) mo = 0;
+    m.w32(u32(X - 0x14), year);
     m.w16(d + 6, year & 0xffff);
-    const t = leap(year) ? MONTH_START_LEAP : MONTH_START;
+    m.w32(u32(X - 0x18), 0x00977439);
+    const lp = withRegs(R, { esi }, () => leapAt(R, X - 0x18, year));
+    const t = lp ? MONTH_START_LEAP : MONTH_START;
     m.w16(d + 4, (m.u16(t + 2 * mo) + si) & 0xffff);
     const wd = wday & 0xffff;
     if (wd !== 0) {
-      const cur = R.call(0x00976090, d) & 0xffff;
+      const rg = Object.assign({ esi }, regs, { ebx: null });
+      const cur = callAt(R, X - 0x14, 0x00977477, () => withRegs(R, rg, () => R.call(0x00976090, d))) & 0xffff;
       if (cur !== wd) {
         let x = i8((cur & 0xff) - (wd & 0xff));
         if (x < 0) { if (x < -3) x += 7; } else if (x > 3) x -= 7;
-        const p = R.call(0x009762d0, d, x & 0xffff);
+        // the pushed edx: its high half is what 00976090 left (not known)
+        m.w16(u32(X - 0x14), x & 0xffff);
+        const p = callAt(R, X - 0x18, 0x0097749a, () => withRegs(R, rg, () => R.call(0x009762d0, d, x & 0xffff)));
         m.w16(d + 6, m.u16(p + 6));
         m.w16(d + 4, m.u16(p + 4));
       }
     }
   }
   // 00995770: SI_DATE: +8 = the season part of a 600+ code, then 009773e0
+  // (esi, edi saved and restored around the division; pushes wday, year,
+  // month, day and calls 009773e0)
   function setSeasonDate(R, d, code, day, month, year, wday) {
+    const m = R.m, X = R.sp;
     const c = i16(code);
     let b = 0;
     if (c >= 600) {
+      save(R, X - 4, 'esi'); save(R, X - 8, 'edi');
       const q = Math.trunc(c / 100), r = c % 100;
       b = i8(((q - 6) & 0xff) << 2) + Math.trunc(r / 15) + 1;
     }
-    R.m.w8(d + 8, b & 0xff);
-    setDate(R, d, day, month, year, wday);
+    m.w8(d + 8, b & 0xff);
+    m.w32(u32(X - 4), wday); m.w32(u32(X - 8), year); m.w32(u32(X - 0xc), month); m.w32(u32(X - 0x10), day);
+    callAt(R, X - 0x14, 0x009957cb, () => setDate(R, d, day, month, year, wday));
   }
   // 009757f0: SI_SHORT_DATE read (vf4): day and year
   function readShortDate(R, d, s) {
@@ -385,7 +445,7 @@
     0x007caf60: (R, a) => zero2(R, a),
     0x007ce5c0: (R, a) => a,
     // dates
-    0x00975bd0: (R, _, y) => leap(y),
+    0x00975bd0: (R, _, y) => leapAt(R, R.sp, y),
     0x009770e0: (R, _, mo, y) => monthDays(R, mo, y),
     0x009773e0: (R, d, day, mo, y, wd) => setDate(R, d, day, mo, y, wd),
     0x00995770: (R, d, c, day, mo, y, wd) => setSeasonDate(R, d, c, day, mo, y, wd),
@@ -420,7 +480,7 @@
     0x00992c40: (R, h, k) => holderGet(R, h, k),
   };
 
-  const api = { PORTS, leap, monthDays, setDate, addDays, twist, seed, setSeeds, msgConstruct, msgWrite, msgReserve,
+  const api = { PORTS, leap, monthDays, setDate, reg, withRegs, callAt, addDays, twist, seed, setSeeds, msgConstruct, msgWrite, msgReserve,
     clear, getAt, errorLog };
   if (node && module.exports) module.exports = api;
   else root.CMGameUtil = api;

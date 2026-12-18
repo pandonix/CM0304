@@ -35,6 +35,18 @@
   const REALLOC = 0x00401050, HEAP = 0x00eecc70, FREE = 0x009740b0;
   const LOG_ERROR = 0x00981500;
   const lowByte = (eax, b) => u32((eax & ~0xff) | (b & 0xff));
+  // W1-DS (docs/game-heap.md 37): the register shadow R.regs (game-
+  // stream.js): a saved register's slot is written when its value is
+  // known; `withRegs` gives a callee the registers this port holds.
+  function save(R, a, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    if (v !== undefined && v !== null) R.m.w32(u32(a), v);
+  }
+  function withRegs(R, v, f) {
+    const old = R.regs;
+    R.regs = Object.assign({}, old, v);
+    try { return f(); } finally { R.regs = old; }
+  }
 
   // -- small containers -------------------------------------------------------------
   // 00450d90 (pointer array {+4 data, +8 i16 count, +0xc i16 capacity};
@@ -47,7 +59,13 @@
   def(0x00450d90, 3, 'u32', (R, t, v, idx, flag) => {
     const m = R.m, E = R.sp;
     t = u32(t);
-    if (i16(idx) < i16(m.u16(u32(t + 8)))) return at(R, u32(E - 0x18), 0x004fd6d0, t, v, idx, flag);
+    // W1-DS: ebp, esi saved; the call of 004fd6d0 (return 00450db0) with
+    // ebp = idx, esi = t
+    save(R, E - 4, 'ebp'); save(R, E - 8, 'esi');
+    if (i16(idx) < i16(m.u16(u32(t + 8)))) {
+      m.w32(u32(E - 0x18), 0x00450db0);
+      return withRegs(R, { ebp: u32(idx), esi: t }, () => at(R, u32(E - 0x18), 0x004fd6d0, t, v, idx, flag));
+    }
     if (i16(idx) >= i16(m.u16(u32(t + 0xc)))) {
       let dx = m.u16(u32(t + 0xc));
       do dx = (dx + 0x32) & 0xffff; while (i16(idx) >= i16(dx));
@@ -71,8 +89,14 @@
   def(0x004fd6d0, 3, 'u32', (R, t, v, idx, flag) => {
     const m = R.m, E = R.sp;
     t = u32(t);
+    // W1-DS: ebp, esi saved; vf +0x28 (return 004fd6f7) with ebp = idx,
+    // esi = t (005024d0 saves esi and the caller's edi)
+    save(R, E - 4, 'ebp'); save(R, E - 8, 'esi');
     if (i16(idx) < i16(m.u16(u32(t + 8)))) {
-      if (flag & 0xff) vat(R, u32(E - 0x10), t, 0x28, u32(m.u32(u32(t + 4)) + i16(idx) * 4));
+      if (flag & 0xff) {
+        m.w32(u32(E - 0x10), 0x004fd6f7);
+        withRegs(R, { ebp: u32(idx), esi: t }, () => vat(R, u32(E - 0x10), t, 0x28, u32(m.u32(u32(t + 4)) + i16(idx) * 4)));
+      }
       const d = m.u32(u32(t + 4));
       m.w32(u32(d + i16(idx) * 4), v);
       return d;
@@ -90,6 +114,7 @@
   // freed and the slot cleared. eax is not set on the empty path.
   def(0x005024d0, 1, null, (R, ecx, slot) => {
     const m = R.m, E = R.sp;
+    save(R, E - 4, 'esi'); save(R, E - 8, 'edi');      // W1-DS
     const o = m.u32(u32(slot));
     if (!o) return 0;
     at(R, u32(E - 0xc), 0x0066e100, o);

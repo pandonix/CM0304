@@ -119,23 +119,94 @@
     return m.u8(f + 0xc) & 0x10 ? 1 : 0;           // a byte test (00974745)
   }
 
-  // 009741a0: read a byte
-  function readU8(R, s, p) { return R.vcall(s, 0x18, p, 1); }
-  // 00974210: read a u32, swapped unless the stream is in stored order
+  // -- leaf frames (W1-DS) -------------------------------------------------------
+  // The original's reads and writes leave their pushes in the dead stack
+  // (arguments, counts, return addresses, the caller's saved registers),
+  // and later code reads stack bytes it never wrote (00806a10's byte at
+  // entry -0x17, 007e5200's by-value record): docs/game-heap.md 37. The
+  // ports here write those frames where the original has them, taking R.sp
+  // at a port's entry as the original's entry esp (the return-address
+  // slot). Only bytes below the entry esp are written, unless the caller
+  // pushed the arguments where the original has them (`at` / `vat` of the
+  // J legs, and the ports here): then the callee's own writes to its
+  // argument slots are done there too.
+  //
+  // R.regs is the register shadow: the values the original holds in the
+  // callee-saved registers (ebx, ebp, esi, edi) at a call, where the
+  // calling port knows them (unknown: absent or null, and the slot where
+  // the original saves that register is not written).
+  function reg(R, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    return v === undefined || v === null ? null : u32(v);
+  }
+  function withRegs(R, v, f) {
+    const old = R.regs;
+    R.regs = Object.assign({}, old, v);
+    try { return f(); } finally { R.regs = old; }
+  }
+  // a saved register's slot (nothing when its value is unknown)
+  function save(R, a, r) { const v = reg(R, r); if (v !== null) R.m.w32(u32(a), v); }
+  // a call made with esp at sp (the callee's entry esp), the return
+  // address written there
+  function callAt(R, sp, ret, f) {
+    const s = R.sp;
+    sp = u32(sp);
+    R.m.w32(sp, ret);
+    R.sp = sp;
+    try { return f(); } finally { R.sp = s; }
+  }
+  // The entry esp to model a frame from: E itself when the caller pushed
+  // these stack arguments where the original has them (E + 4, E + 8, ...);
+  // else a frame of its own just below E, with the arguments written there
+  // (so a callee that uses an argument's slot as its own word has one).
+  // The port then runs with R.sp at the returned esp (restore R.sp after).
+  function entry(R, E, ...args) {
+    let ok = true;
+    for (let i = 0; i < args.length && ok; i++) ok = R.m.u32(u32(E + 4 + 4 * i)) === u32(args[i]);
+    if (ok) return u32(E);
+    const F = u32(E - 4 * args.length - 4);
+    for (let i = 0; i < args.length; i++) R.m.w32(u32(F + 4 + 4 * i), args[i]);
+    return F;
+  }
+
+  // 009741a0: read a byte: pushes 1 and p, calls vf +0x18 (the caller's
+  // esi passes through)
+  function readU8(R, s, p) {
+    const m = R.m, X = R.sp;
+    m.w32(u32(X - 4), 1); m.w32(u32(X - 8), p);
+    return callAt(R, X - 0xc, 0x009741ac, () => R.vcall(s, 0x18, p, 1));
+  }
+  // 009741b0 / 009741e0 / 00974210: save esi, edi; push n and p; vf +0x18
+  // with esi = the stream and edi = p
+  function readWrapped(R, s, p, n, ret) {
+    const m = R.m, X = R.sp;
+    save(R, X - 4, 'esi'); save(R, X - 8, 'edi');
+    m.w32(u32(X - 0xc), n); m.w32(u32(X - 0x10), p);
+    return callAt(R, X - 0x14, ret, () => withRegs(R, { esi: s, edi: p }, () => R.vcall(s, 0x18, p, n)));
+  }
+  // 00974210: read a u32, swapped unless the stream is in stored order.
+  // (The swap also stores the unswapped value in the p argument's slot,
+  // X + 4; not written here: above the entry esp. No load seen so far
+  // reads a swapped stream.)
   function readU32(R, s, p) {
     const m = R.m;
-    const r = R.vcall(s, 0x18, p, 4);
+    const r = readWrapped(R, s, p, 4, 0x00974220);
     if (m.u32(s + 4) !== 1) {
       const v = m.u32(p);
       m.w32(p, u32(((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >>> 8) & 0xff00) | (v >>> 24)));
     }
     return r;
   }
-  // 009745f0: read n UTF-16 units, each swapped unless in stored order
+  // 009745f0: read n UTF-16 units, each swapped unless in stored order:
+  // saves ebx, esi, edi; pushes 2n and p; vf +0x18 with ebx = n, esi = p,
+  // edi = the stream
   function readUnits(R, s, p, n) {
-    const m = R.m;
+    const m = R.m, X = R.sp;
     n = i32(n);
-    const r = R.vcall(s, 0x18, p, i32(n * 2));
+    save(R, X - 4, 'ebx'); save(R, X - 8, 'esi'); save(R, X - 0xc, 'edi');
+    m.w32(u32(X - 0x10), i32(n * 2)); m.w32(u32(X - 0x14), p);
+    const r = callAt(R, X - 0x18, 0x00974609,
+      () => withRegs(R, { ebx: n, esi: p, edi: s }, () => R.vcall(s, 0x18, p, i32(n * 2))));
     if (m.u32(s + 4) !== 1) {
       for (let i = 0; i < n; i++) {
         const a = u32(p + 2 * i);
@@ -148,61 +219,65 @@
   // 009741b0 / 009741e0: read a u16 (two copies of the same code, one
   // swapping with a byte move, the other with a word move), swapped unless
   // the stream is in stored order
-  function readU16(R, s, p) {
+  function readU16(R, s, p, ret = 0x009741c0) {
     const m = R.m;
-    const r = R.vcall(s, 0x18, p, 2);
+    const r = readWrapped(R, s, p, 2, ret);
     if (m.u32(s + 4) !== 1) {
       const v = m.u16(p);
       m.w16(p, ((v & 0xff) << 8) | (v >>> 8));
     }
     return r;
   }
-  // 00974440: write a u32 / 00974410: write a u16 unit, from the argument's
-  // own slot (swapped there first unless in stored order)
+  // 00974400 / 00974410 / 00974440: write a byte / u16 unit / u32 from the
+  // argument's own slot (X + 4; swapped there first unless in stored
+  // order): pushes n and the slot's address, calls vf +0x20
+  function writeFrom(R, s, v, val, n, ret) {
+    const m = R.m, sp = R.sp;
+    const X = entry(R, sp, v);
+    R.sp = X;
+    try {
+      const p = u32(X + 4);
+      m.w32(p, val);
+      m.w32(u32(X - 4), n); m.w32(u32(X - 8), p);
+      return callAt(R, X - 0xc, ret, () => R.vcall(s, 0x20, p, n));
+    } finally { R.sp = sp; }
+  }
   function writeU32(R, s, v) {
     v = u32(v);
-    if (R.m.u32(s + 4) !== 1) v = u32(((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >>> 8) & 0xff00) | (v >>> 24));
-    const sp = R.sp;
-    const p = R.alloca(4);
-    R.m.w32(p, v);
-    const r = R.vcall(s, 0x20, p, 4);
-    R.sp = sp;
-    return r;
+    let x = v;
+    if (R.m.u32(s + 4) !== 1) x = u32(((v & 0xff) << 24) | ((v & 0xff00) << 8) | ((v >>> 8) & 0xff00) | (v >>> 24));
+    return writeFrom(R, s, v, x, 4, 0x00974480);
   }
+  // (the swap stores edx, whose high half the original does not set: 0 here)
   function writeU16(R, s, v) {
-    v &= 0xffff;
-    if (R.m.u32(s + 4) !== 1) v = ((v & 0xff) << 8) | (v >>> 8);
-    const sp = R.sp;
-    const p = R.alloca(4);
-    R.m.w32(p, v);
-    const r = R.vcall(s, 0x20, p, 2);
-    R.sp = sp;
-    return r;
+    v = u32(v);
+    let x = v;
+    if (R.m.u32(s + 4) !== 1) x = ((v & 0xff) << 8) | ((v >>> 8) & 0xff);
+    return writeFrom(R, s, v, x, 2, 0x00974430);
   }
-  // 00974400: write a byte
-  function writeU8(R, s, b) {
-    const sp = R.sp;
-    const p = R.alloca(4);
-    R.m.w32(p, b & 0xff);
-    const r = R.vcall(s, 0x20, p, 1);
-    R.sp = sp;
-    return r;
-  }
+  function writeU8(R, s, b) { return writeFrom(R, s, u32(b), u32(b), 1, 0x0097440c); }
 
   // 009746d0 (vf6) / 00974700 (vf8): read / write exactly n bytes through
-  // the raw method (+0x14 / +0x1c); its count goes to the n argument's slot
-  function exact(R, s, slot, p, n) {
-    const sp = R.sp;
-    const got = R.alloca(4);
-    R.m.w32(got, n);
-    const r = R.vcall(s, slot, p, n, got);
-    const k = R.m.u32(got);
-    R.sp = sp;
-    if ((r & 0xff) === 0) return r;
-    return k === u32(n) ? 1 : 0;
+  // the raw method (+0x14 / +0x1c); its count goes to the n argument's
+  // slot. Frame: esi saved; pushes the n slot's address, n, p; the raw
+  // method runs with esi = n.
+  function exact(R, s, slot, p, n, ret) {
+    const m = R.m, sp = R.sp;
+    const Y = entry(R, sp, p, n);
+    R.sp = Y;
+    try {
+      save(R, Y - 4, 'esi');
+      const got = u32(Y + 8);
+      m.w32(got, n);
+      m.w32(u32(Y - 8), got); m.w32(u32(Y - 0xc), n); m.w32(u32(Y - 0x10), p);
+      const r = callAt(R, Y - 0x14, ret, () => withRegs(R, { esi: n }, () => R.vcall(s, slot, p, n, got)));
+      const k = m.u32(got);
+      if ((r & 0xff) === 0) return r;
+      return k === u32(n) ? 1 : 0;
+    } finally { R.sp = sp; }
   }
-  function read(R, s, p, n) { return exact(R, s, 0x14, p, n); }
-  function write(R, s, p, n) { return exact(R, s, 0x1c, p, n); }
+  function read(R, s, p, n) { return exact(R, s, 0x14, p, n, 0x009746e5); }
+  function write(R, s, p, n) { return exact(R, s, 0x1c, p, n, 0x00974715); }
 
   // 00974a30: raw read (vf5) of n bytes into p; *got = bytes read
   function rawRead(R, s, p, n, got) {
@@ -426,7 +501,7 @@
     0x009741a0: (R, s, p) => readU8(R, s, p),
     0x00974210: (R, s, p) => readU32(R, s, p),
     0x009741b0: (R, s, p) => readU16(R, s, p),
-    0x009741e0: (R, s, p) => readU16(R, s, p),
+    0x009741e0: (R, s, p) => readU16(R, s, p, 0x009741f0),
     0x00974440: (R, s, v) => writeU32(R, s, v),
     0x00974410: (R, s, v) => writeU16(R, s, v),
     0x009745f0: (R, s, p, n) => readUnits(R, s, p, n),
@@ -441,7 +516,7 @@
   };
 
   const api = { PORTS, reset, construct, destruct, version, flush, close, eof, readU8, readU16, readU32, readUnits, writeU8, writeU16, writeU32,
-    read, write, rawRead, rawWrite, readHeader, writeHeader, openPlain, open, VT_FILE_STREAM, VT_DATA_STREAM, Unported };
+    read, write, rawRead, rawWrite, readHeader, reg, withRegs, callAt, entry, writeHeader, openPlain, open, VT_FILE_STREAM, VT_DATA_STREAM, Unported };
   if (node && module.exports) module.exports = api;
   else root.CMGameStream = api;
 })(this);

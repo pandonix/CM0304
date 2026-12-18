@@ -7,7 +7,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
-  const { at, vat, u32, i16, i8 } = B;
+  const { at, vat, u32, i16, i8, withRegs } = B;
 
   const P = {};
   const SPEC = {};
@@ -41,6 +41,10 @@
   // (00975bd0), seven days back (009762d0) or not
   def(0x007cee40, 2, 'u32', false, (R, _, out, year) => {
     const m = R.m, E = R.sp;
+    // W1-DS: the caller's ebx, ebp, esi, edi saved below the SEH frame and
+    // the locals, where known (the register shadow)
+    B.saveReg(R, E - 0x30, 'ebx'); B.saveReg(R, E - 0x34, 'ebp');
+    B.saveReg(R, E - 0x38, 'esi'); B.saveReg(R, E - 0x3c, 'edi');
     const A = E - 0x24, Bd = E - 0x1c, C = E - 0x2c, D = E - 0x14;
     m.w32(E - 0x2c, 0);
     m.w32(A, DATE_VT); m.w16(A + 6, 0x76c); m.w16(A + 4, 0);
@@ -342,7 +346,8 @@
       for (let k = 0; ; ) {
         const e = vat(R, S - 8, L, 0x24, k);
         if (m.u32(e + 0xc) === m.u32(tr + 0x34)) {
-          vat(R, S - 0x10, L, 0xc, 0, k, 1);
+          // W1-DS: ebx = this, esi = k, edi = the list, ebp = the frame
+          withRegs(R, { ebx: self, esi: k, edi: L, ebp: u32(E - 4) }, () => vat(R, S - 0x10, L, 0xc, 0, k, 1));
           m.w8(S + 0xe, m.u8(S + 0xe) + 1);
         }
         k++;
@@ -377,7 +382,8 @@
           for (let k = 0; k <= last; k++) {
             if (at(R, S - 8, m.u32(m.u32(F)), F, u32(m.u32(L + 4) + k * 4)) & 0xff) {
               if ((k & 0xffff) === 0xffff) break;
-              vat(R, S - 0x10, L, 0xc, d, k, 1);
+              // W1-DS: ebx = k, esi = d, edi = the list, ebp = the frame
+              withRegs(R, { ebx: k, esi: d, edi: L, ebp: u32(E - 4) }, () => vat(R, S - 0x10, L, 0xc, d, k, 1));
               m.w8(S + 0xe, m.u8(S + 0xe) - 1);
               d = 0;
               return;
@@ -392,7 +398,9 @@
     m.w32(S + 0x18, y);
     if (y < m.u16(0x00d54f9e) + 2) {
       do {
-        at(R, S - 8, 0x00806120, null, y);
+        // W1-DS: ebx = the year, esi = 0, ebp = the frame (007cee40 under
+        // 00806120 saves them)
+        withRegs(R, { ebx: u32(y), esi: 0, ebp: u32(E - 4) }, () => at(R, S - 8, 0x00806120, null, y));
         m.w8(S + 0x10, 0);
         if (m.i8(tr + 0xc) > 0) {
           do {

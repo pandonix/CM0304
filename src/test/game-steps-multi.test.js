@@ -59,7 +59,6 @@ const NOT222 = 'not on 222';
 const J4_3_6 = 'J4 competition file';
 const KNOWN = {
   '2003-221': {
-    '007b1025/007aff50#1': J1_RESIDUE,
     // J2's load and body (its test splices four callees from the original)
     // run every port here, J3's and J4's included
     '0043c385/007b0e80#1': stop('J2', 'the rule-group load (through J4\'s competition files)', '0089d410'),

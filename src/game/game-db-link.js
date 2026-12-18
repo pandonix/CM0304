@@ -40,19 +40,256 @@
 
   const IO = [0x00974210, 0x009741b0, 0x00974440, 0x00974410];
 
+  // 0097f010's frame (W1-DS; docs/game-heap.md 37), E its entry esp:
+  // ebp saved at E - 0x810, the length at E - 0x808, the extra unit at
+  // E - 0x804, the units at E - 0x800 (0x400 at a time); the bytes it does
+  // not write keep what the stack held (no 0xcd fill: later frames copy
+  // some of them into the heap). Its reads are made where the original
+  // makes them, with their pushed argument and return address:
+  //   the length (00974210) at E - 0x818, return 0097f02a;
+  //   then ebx, esi, edi saved at E - 0x814 .. E - 0x81c, and 0097b030's
+  //   push (0) and return address 0097f045;
+  //   each unit (009741b0) at E - 0x824, return 0097f0ed, with ebx = its
+  //   address, esi = the chunk's size, edi = its index; after a chunk,
+  //   0097b290's pushes (size, buffer) and return address 0097f107;
+  //   the extra unit (009741b0) at E - 0x824, return 0097f06d;
+  //   then, when the text goes to the interned pool, 0047b040's pushes
+  //   and return address 0097f0a4, and 0097aa40's push and 0097f0b0.
+  // The registers the caller holds come from the register shadow R.regs.
+  const POOLS = 0x00d4bd1c, INTERN = 0x00eedc68;
+  function textRead(R, f, ecx, args) {
+    const m = R.m, E = R.sp, s = ecx >>> 0;
+    const LEN = (E - 0x808) >>> 0, ONE = (E - 0x804) >>> 0, BUF = (E - 0x800) >>> 0;
+    const regs = R.regs || {};
+    const save = (a, r) => { const v = regs[r]; if (v !== undefined && v !== null) m.w32(a >>> 0, v); };
+    const at = (sp, ret, k, st, x, rg) => {
+      const o = R.sp, oldRegs = R.regs;
+      sp >>>= 0;
+      m.w32(sp + 4, x); m.w32(sp, ret);
+      R.sp = sp;
+      if (rg) R.regs = Object.assign({}, oldRegs, rg);
+      try { return R.call(k, st, x); } finally { R.sp = o; R.regs = oldRegs; }
+    };
+    let chunk = 0, i = 0, total = 0, left = 0;
+    const io = {};
+    io[0x00974210] = (mm, st, x) => {
+      const r = at(E - 0x818, 0x0097f02a, 0x00974210, st, x);
+      if (r & 0xff) {
+        save(E - 0x814, 'ebx'); save(E - 0x818, 'esi'); save(E - 0x81c, 'edi');
+        m.w32((E - 0x820) >>> 0, 0); m.w32((E - 0x824) >>> 0, 0x0097f045);
+        total = left = m.i32(LEN);
+      }
+      return r;
+    };
+    // after a chunk of `chunk` units: 0097b290's pushes
+    const flush = () => {
+      if (!chunk) return;
+      m.w32((E - 0x820) >>> 0, chunk); m.w32((E - 0x824) >>> 0, BUF); m.w32((E - 0x828) >>> 0, 0x0097f107);
+    };
+    io[0x009741b0] = (mm, st, x) => {
+      x >>>= 0;
+      if (x === ONE) {
+        flush();
+        const rg = total > 0 ? { esi: chunk, edi: chunk, ebx: (BUF + 2 * chunk) >>> 0 } : { esi: total >>> 0 };
+        const r = at(E - 0x824, 0x0097f06d, 0x009741b0, st, x, rg);
+        if (r & 0xff) {
+          const n = m.u32(s + 4);
+          const p = m.u32((m.u32(POOLS) + 4 * m.u16(n + 2)) >>> 0);
+          if (m.u8(p + 0xc) === 0) {
+            m.w32((E - 0x820) >>> 0, (m.u16(n + 4) + 1) >>> 0); m.w32((E - 0x824) >>> 0, m.u32(INTERN));
+            m.w32((E - 0x828) >>> 0, 0x0097f0a4);
+            m.w32((E - 0x820) >>> 0, n); m.w32((E - 0x824) >>> 0, 0x0097f0b0);
+          }
+        }
+        return r;
+      }
+      if (x === BUF) { flush(); i = 0; } else i++;
+      if (i === 0) {
+        chunk = left > 0x400 ? 0x400 : left;
+        left -= chunk;
+      }
+      return at(E - 0x824, 0x0097f0ed, 0x009741b0, st, x, { esi: chunk, edi: i, ebx: x });
+    };
+    for (const k of [0x00974440, 0x00974410]) io[k] = (mm, st, x) => R.call(k, st, x);
+    try {
+      R.sp = (E - 0x828) >>> 0;
+      return f(m, ecx, args, { io, frame: E });
+    } finally { R.sp = E; }
+  }
+
+  // The frame writers read memory the original's frames hold or the
+  // original read anyway, but not always in the original's order or on
+  // its path; they read without going through m.u8 / m.u32 (which the
+  // read checks watch), so the port reads no more than the original.
+  function pk(m, a, n) {
+    a >>>= 0;
+    if (typeof m.read !== 'function') { let v = 0; for (let k = n - 1; k >= 0; k--) v = v * 256 + m.u8(a + k); return v; }
+    const b = m.read(a, n); let v = 0;
+    for (let k = n - 1; k >= 0; k--) v = v * 256 + b[k];
+    return v >>> 0;
+  }
+  const pk8 = (m, a) => pk(m, a, 1), pk16 = (m, a) => pk(m, a, 2), pk32 = (m, a) => pk(m, a, 4);
+  // Text copy-on-write frames (W1-DS; docs/game-heap.md 37). W1-C's text
+  // ports are the effect only; the J1 settings step's 00806a10 later copies
+  // a byte the original's text allocator left (the registers 009c6560
+  // saves, under 004b1710 under 0097b4b0 / 0097b290). These write, after
+  // the effect, the frames of those calls, E the entry esp, in the order
+  // the original makes them; frames below the calls named are not written.
+  const TEB = 0x0efe0000;
+  // a text node's state before the call
+  function nodeState(m, node) {
+    node >>>= 0;
+    const pool = pk32(m, (pk32(m, POOLS) + 4 * pk16(m, node + 2)) >>> 0);
+    return { node, cnt: pk16(m, node), len: pk16(m, node + 4), cap: pk16(m, node + 6), buf: pk32(m, node + 8),
+      locked: pk8(m, (pool + 0xc) >>> 0) !== 0 };
+  }
+  // 004b1710 (node made writable for n units) entered at E with the
+  // registers rg; r its result. SEH frame (-1, 00a4e47b, the old fs:[0]);
+  // ebx, esi, edi saved; then by path:
+  //   shared (count not 1): 00480da0 with 0x14 (return 004b17d7); 0047aff0
+  //   (return 004b17f7) with the old text, the shorter length, n + 1: it
+  //   saves ebx, esi, edi, pushes the new node's +6, +8, the length, the
+  //   text, n + 1, calls the allocator's vf +0x10 (return 0047b024:
+  //   009c6560 saves ebx = the old text, ebp, esi = the new node, edi = the
+  //   length), then pushes the new node for vf +0x24 (return 0047b02c);
+  //   in place (count 1, room, pool not locked): the pool's vf +0x1c with
+  //   the node (return 004b1769);
+  //   else 0047b040 with the pool object and n + 1 (return 004b1796, or
+  //   004b17ba past 0x800 units).
+  function writableAt(m, E, st, n, rg, r) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    let fs = null;
+    try { fs = pk32(m, TEB); } catch (e) { /* no thread block */ }
+    const n1 = (n + 1) >>> 0, short = st.len > (n >>> 0) ? (n >>> 0) : st.len;
+    w(4, 0xffffffff); w(8, 0x00a4e47b); if (fs !== null) w(0xc, fs);
+    sv(0x10, rg.ebx); sv(0x14, rg.esi); sv(0x18, rg.edi);
+    if (st.cnt !== 1) {
+      w(4, 0);
+      w(0x1c, 0x14); w(0x20, 0x004b17d7);
+      w(0x1c, n1); w(0x20, short); w(0x24, st.buf); w(0x28, 0x004b17f7);
+      const Z = 0x28, obj = r >>> 0;
+      w(Z + 4, short); w(Z + 8, st.node); w(Z + 0xc, n1);
+      w(Z + 0x10, obj + 6); w(Z + 0x14, obj + 8); w(Z + 0x18, short); w(Z + 0x1c, st.buf); w(Z + 0x20, n1);
+      w(Z + 0x24, 0x0047b024);
+      const W = Z + 0x24;
+      w(W + 4, st.buf); sv(W + 8, rg.ebp); w(W + 0xc, obj); w(W + 0x10, short);
+      w(Z + 0x14, obj); w(Z + 0x18, 0x0047b02c);
+    } else if (n1 <= st.cap && !st.locked) {
+      w(0x1c, st.node); w(0x20, 0x004b1769);
+    } else {
+      w(0x1c, n1);
+      if (n1 > 0x800) { w(0x20, pk32(m, 0x00d4bd18)); w(0x24, 0x004b17ba); } else { w(0x20, pk32(m, 0x00d4bd14)); w(0x24, 0x004b1796); }
+    }
+  }
+  // 0097b4b0 (set the text from src, len units) / 0097b290 (append n units
+  // from src), entered at E with the registers regs, st the node's state
+  // before, r the result: save the caller's registers, call 004b1710 at
+  // E - 0x18, then copy (0097b4b0: 009797b0 from outside the buffer, else
+  // 0047a710; 0097b290: 0047a710, then the pool's vf +8).
+  function textCallAt(m, E, addr, regs, st, src, n, r) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    src >>>= 0; n >>>= 0;
+    const off = ((src - st.buf) | 0) >> 1, inside = (off >>> 0) < st.cap;
+    if (addr === 0x0097b4b0) {
+      sv(4, regs.esi); sv(8, regs.edi);
+      if (n === 0) return;
+      sv(0xc, regs.ebx); sv(0x10, regs.ebp);
+      const k = inside ? st.len : n;
+      w(0x14, k); w(0x18, inside ? 0x0097b4df : 0x0097b511);
+      writableAt(m, (E - 0x18) >>> 0, st, k, { ebx: src, ebp: off >>> 0, esi: st.node, edi: n }, r);
+      const nb = pk32(m, (r >>> 0) + 8);
+      if (inside) {
+        w(0x14, n); w(0x18, (nb + 2 * off) >>> 0); w(0x1c, nb); w(0x20, 0x0097b4f1); w(0x24, st.node);
+      } else {
+        w(0x14, n); w(0x18, src); w(0x1c, nb); w(0x20, 0x0097b51e);
+      }
+      return;
+    }
+    sv(4, regs.ebx); sv(8, regs.ebp); sv(0xc, regs.esi); sv(0x10, regs.edi);
+    const k = (st.len + n) >>> 0;
+    w(0x14, k); w(0x18, inside ? 0x0097b2bd : 0x0097b312);
+    writableAt(m, (E - 0x18) >>> 0, st, k,
+      inside ? { ebx: n, ebp: off >>> 0, esi: st.node, edi: st.buf } : { ebx: src, ebp: off >>> 0, esi: st.node, edi: n }, r);
+    const nb = pk32(m, (r >>> 0) + 8);
+    w(0x14, n); w(0x18, inside ? (pk32(m, st.node + 8) + 2 * off) >>> 0 : src); w(0x1c, (nb + 2 * st.len) >>> 0);
+    w(0x20, inside ? 0x0097b2db : 0x0097b326); w(0x24, inside ? st.node : r);
+    w(0x14, inside ? 0x0097b2f7 : 0x0097b33f);
+  }
+  // 0097cbb0 (a STRING s set from a C string), entered at E: ebx, esi saved;
+  // "-" alone (s not the shared one): 0097ab00 with 00eedc54 (return
+  // 0097cbd8); else edi saved, the length and the text pushed, 0097b4b0 on
+  // s's node (return 0097cbf7; ebx = the caller's with the low byte 0,
+  // esi = s), then the pool's vf +8 (return 0097cc04).
+  function setTextAt(m, E, regs, s, text, st, r) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    sv(4, regs.ebx); sv(8, regs.esi);
+    text >>>= 0;
+    if (pk8(m, text) === 0x2d && pk8(m, text + 1) === 0 && (s >>> 0) !== 0x00eedc54) {
+      w(0xc, 0x00eedc54); w(0x10, 0x0097cbd8);
+      return;
+    }
+    let len = 0;
+    while (pk8(m, (text + len) >>> 0)) len++;
+    sv(0xc, regs.edi); w(0x10, len); w(0x14, text); w(0x18, 0x0097cbf7);
+    const ebx = regs.ebx === undefined || regs.ebx === null ? null : (regs.ebx & ~0xff) >>> 0;
+    textCallAt(m, (E - 0x18) >>> 0, 0x0097b4b0, { ebx, ebp: regs.ebp, esi: s >>> 0, edi: regs.edi }, st, text, len, r);
+    w(0x14, 0x0097cc04);
+  }
+  // 0097cd70 (a STRING s constructed from a C string), entered at E: SEH
+  // frame (state 1 at the end, handler 00a88373, the old fs:[0]); s and the
+  // caller's esi saved; 0097abc0 on s + 4 (return 0097cd95: its own SEH
+  // frame (state 0, 00a88348, fs:[0] = this frame), s + 4 and s saved,
+  // 009c6b20 (return 0097abea) not written), which gives s the shared empty
+  // node (00eedc64, one more reference); then 0097cbb0 with the text
+  // (return 0097cdb6, esi = s).
+  function constructAt(m, E, regs, s, text, empty, r) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    let fs = null;
+    try { fs = pk32(m, TEB); } catch (e) { /* no thread block */ }
+    s >>>= 0;
+    w(4, 1); w(8, 0x00a88373); if (fs !== null) w(0xc, fs);
+    w(0x10, s); sv(0x14, regs.esi);
+    w(0x18, 0x0097cd95);
+    const F = 0x18;
+    w(F + 4, 0); w(F + 8, 0x00a88348); w(F + 0xc, (E - 0xc) >>> 0); w(F + 0x10, s + 4); w(F + 0x14, s);
+    w(F + 0x18, 0x0097abea);
+    w(0x18, text); w(0x1c, 0x0097cdb6);
+    setTextAt(m, (E - 0x1c) >>> 0, Object.assign({}, regs, { esi: s }), s, text, empty, r);
+  }
+
   function textPorts() {
     const out = {};
     for (const [a, f] of Object.entries(Text.PORTS)) {
       const addr = Number(a);
       out[addr] = (R, ecx, ...args) => {
+        if (addr === 0x0097f010) return textRead(R, f, ecx, args);
         const io = {};
         for (const k of IO) io[k] = (m, s, x) => R.call(k, s, x);
-        if (addr !== 0x0097f010) return f(R.m, ecx, args, { io });
-        const sp = R.sp;
-        try {
-          const frame = (R.alloca(0x810) + 0x810) >>> 0;
-          return f(R.m, ecx, args, { io, frame });
-        } finally { R.sp = sp; }
+        if (addr === 0x0097b4b0 || addr === 0x0097b290) {
+          const E = R.sp >>> 0, regs = R.regs || {}, st = nodeState(R.m, ecx);
+          const r = f(R.m, ecx, args, { io });
+          textCallAt(R.m, E, addr, regs, st, args[0], args[1], r);
+          return r;
+        }
+        if (addr === 0x0097cd70) {
+          const E = R.sp >>> 0, regs = R.regs || {};
+          const empty = nodeState(R.m, pk32(R.m, 0x00eedc64));
+          if (empty.cnt < 0xffff) empty.cnt = (empty.cnt + 1) & 0xffff;
+          const r = f(R.m, ecx, args, { io });
+          constructAt(R.m, E, regs, ecx, args[0], empty, pk32(R.m, (ecx + 4) >>> 0));
+          return r;
+        }
+        if (addr === 0x0097cbb0) {
+          const E = R.sp >>> 0, regs = R.regs || {}, st = nodeState(R.m, pk32(R.m, (ecx + 4) >>> 0));
+          const r = f(R.m, ecx, args, { io });
+          setTextAt(R.m, E, regs, ecx, args[0], st, pk32(R.m, (ecx + 4) >>> 0));
+          return r;
+        }
+        return f(R.m, ecx, args, { io });
       };
     }
     return out;
