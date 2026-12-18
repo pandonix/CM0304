@@ -1,4 +1,4 @@
-# W1-I1 port ledger (leg I, first relay: the lang_db steps 0074a240 / 0074a2b9 of 00749ae0).
+# W1-I port ledger (leg I: the steps 0074a18a / 0074a1ab (I2) and the lang_db steps 0074a240 / 0074a2b9 (I1) of 00749ae0).
 # Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1i-claims.tsv. Built by w1i_ledger.py.
 # status: todo | ported | step-verified (decision G5: a whole load step it runs in replays from its
 #   snapshot with 0 differences, game-cmp; src/test/game-dbi.test.js)
@@ -137,3 +137,8 @@ address	name	bytes	tier	js	status	note
 00975440	FILE_STREAM::vf2_00975440	76	B	src/game/game-db-lang.js	step-verified	steps 0074a2b9
 0097aa90	FUN_0097aa90	102	B	src/game/game-db-lang.js	step-verified	steps 0074a2b9
 0097b110	RAW_STRING::vf0_0097b110	33	B	src/game/game-db-lang.js	step-verified	steps 0074a2b9
+004d48e0	FUN_004d48e0	357	B	src/game/game-db-lang.js	step-verified	steps 0074a18a; leg E row, ported here
+007303c0	FUN_007303c0	641	B	src/game/game-db-lang.js	step-verified	steps 0074a18a
+00722030	FUN_00722030	24	B	src/game/game-db-lang.js	step-verified	steps 0074a18a
+007856d0	FUN_007856d0	153	B	src/game/game-db-lang.js	step-verified	steps 0074a1ab
+0073d1d0	FUN_0073d1d0	126	B	src/game/game-db-lang.js	step-verified	steps 0074a1ab

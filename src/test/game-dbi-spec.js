@@ -54,6 +54,13 @@ SPEC[0x00431620] = [w(1), 'u32'];
 SPEC[0x004f9570] = [w(2), null];
 SPEC[0x0097aa90] = [w(1), 'u32'];
 SPEC[0x0097b110] = [w(1), 'u32'];
+// W1-I2: pl_hist_index (0074a18a) and the person-language links (0074a1ab)
+SPEC[0x004d48e0] = [w(1), 'u32'];
+SPEC[0x007303c0] = [w(2), 'u8'];
+SPEC[0x00722030] = [w(0), 'u32'];
+SPEC[0x007856d0] = [w(1), 'u8'];
+SPEC[0x0073d1d0] = [w(3), null];
+SPEC[0x0071d120] = [w(2), 'u32'];
 
 const spec = Object.fromEntries(Object.entries(SPEC).map(([a, [s, ret, keepDead]]) =>
   [a, Object.assign({ ret }, s, keepDead ? { keepDead } : {})]));

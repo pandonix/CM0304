@@ -1,5 +1,6 @@
-// W1-I1: the lang_db steps of the database load 00749ae0
-// (src/game/game-db-lang.js) against the original, for each whole step.
+// W1-I1/I2: the leg-I steps of the database load 00749ae0
+// (src/game/game-db-lang.js) against the original, for each whole step:
+// the lang_db steps (I1) and pl_hist_index / the person-language links (I2).
 //
 // Fixtures (copy/, save-derived, not in git; tests skip without them):
 //   copy/game-oracle/w1i/<name>.trace  sampled call-level traces of the two
@@ -42,7 +43,8 @@ for (const [name, file] of TRACES) {
   });
 }
 
-const I_STEPS = { '0074a240': 'lang index', '0074a2b9': 'language names' };
+const I_STEPS = { '0074a18a': 'pl_hist index', '0074a1ab': 'person languages', '0074a240': 'lang index',
+  '0074a2b9': 'language names' };
 const haveSteps = fs.existsSync(path.join(STEPS, 'index.json'));
 const idx = haveSteps ? GS.stepIndex(STEPS).records : [];
 
@@ -84,6 +86,13 @@ const PLANTS = {
     wrap(R, 0x0075b6b0, (g, R2, ...a) => { const r = g(R2, ...a); if (rec && n++ === 100) R2.m.w8(rec + 0x20, R2.m.u8(rec + 0x20) ^ 1); return r; });
   },
 };
+// pl_hist index: the 10th found person's value goes to the person found before it
+PLANTS['0074a18a'] = R => {
+  let k = 0, prev = 0;
+  wrap(R, 0x00722030, (g, R2, p) => { const q = g(R2, p); if (!q) return q; const r = k++ === 10 ? prev : q; prev = q; return r; });
+};
+// person languages: the 50th u8 read one bit off
+PLANTS['0074a1ab'] = R => { let n = 0; wrap(R, 0x009741a0, (g, R2, s, p) => { const r = g(R2, s, p); if (n++ === 50) R2.m.w8(p, R2.m.u8(p) ^ 1); return r; }); };
 // language names: one CITY list item not deleted when the lists are dropped
 PLANTS['0074a2b9 drop'] = R => {
   let n = 0;
@@ -111,4 +120,5 @@ test('the W1-I module loads as a browser script (CMGameDbLang) and registers thr
   for (const g of ['CMGameDbLang', 'CMGameDbLink']) assert.ok(ctx[g], g);
   assert.deepStrictEqual(Object.keys(ctx.CMGameDbLink.I_PORTS).sort(), Object.keys(Link.I_PORTS).sort());
   assert.ok(Link.I_PORTS[0x0072fce0] && Link.I_PORTS[0x0072e070]);
+  assert.ok(Link.I_PORTS[0x007303c0] && Link.I_PORTS[0x007856d0]);
 });

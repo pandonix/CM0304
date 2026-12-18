@@ -1,6 +1,7 @@
 # W1-I1 claims: the leg-I rows of w1-ledger.tsv run in the two lang_db steps of 00749ae0: 0074a240 (0072fce0) and 0074a2b9 (0072e070).
 # Address, name, leg, tier (G5: A computation/random/results/finance; B mechanical), reason. Ported in src/game/game-db-lang.js.
-# Not taken (left for I2): 007303c0 pl_hist_index, 007856d0 person-language link, 0073d1d0, 00722030 (their steps 0074a18a / 0074a1ab).
+# W1-I2 (relay 2) adds the rows below the I1 rows: 007303c0 pl_hist_index (step 0074a18a), 007856d0 person-language link (step 0074a1ab),
+#   their callees 00722030 and 0073d1d0, and 004d48e0 (leg E row, claimed by E but not ported; E's note: better owned by I).
 # 004043e0 (leg E row, claimed by E but not ported; E's note: better owned by I) is taken here: it runs in step 0074a240.
 # Other legs' ported callees reused: K's 00401230, 009797b0, 0097a7e0 (game-events-cfg.js, '+' rows), via src/test/game-dbi-link.js.
 # Shared file: src/game/game-db-link.js (I lines only: require, I_PORTS, R.register(I_PORTS)).
@@ -139,3 +140,8 @@ address	name	leg	tier	reason
 00975440	FILE_STREAM::vf2_00975440	I	B	lang_db step 0074a2b9: table read / copy of names (mechanical)
 0097aa90	FUN_0097aa90	I	B	lang_db step 0074a2b9: table read / copy of names (mechanical)
 0097b110	RAW_STRING::vf0_0097b110	I	B	lang_db step 0074a2b9: table read / copy of names (mechanical)
+004d48e0	FUN_004d48e0	+E	B	W1-I2, pl_hist step 0074a18a: person record by id (bsearch; mechanical)
+007303c0	FUN_007303c0	I	B	W1-I2, pl_hist step 0074a18a: pl_hist_index.dat read (mechanical)
+00722030	FUN_00722030	I	B	W1-I2, pl_hist step 0074a18a: dynamic_cast wrapper (mechanical)
+007856d0	FUN_007856d0	I	B	W1-I2, person-language step 0074a1ab: list read (mechanical)
+0073d1d0	FUN_0073d1d0	I	B	W1-I2, person-language step 0074a1ab: list insert at index (mechanical)

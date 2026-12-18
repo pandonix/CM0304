@@ -1,11 +1,12 @@
-"""W1-I1: build tools/game-oracle/ledger-w1i.tsv from w1i-claims.tsv (the
-leg-I rows of the two lang_db steps and the '+E' row 004043e0), the ports
+"""W1-I1/I2: build tools/game-oracle/ledger-w1i.tsv from w1i-claims.tsv (the
+leg-I rows and the '+E' rows 004043e0 and 004d48e0), the ports
 (node: src/game/game-db-lang.js PORTS) and the steps they run in
 (copy/game-oracle/heapmap/load-calls.tsv).
 
 Decision G5: a row is step-verified when it is ported and runs in a whole
 load step that replays from its snapshot with 0 differences
-(src/test/game-dbi.test.js: 0074a240 and 0074a2b9 both do); ported when
+(src/test/game-dbi.test.js: 0074a18a, 0074a1ab, 0074a240 and 0074a2b9
+all do); ported when
 ported only; todo otherwise. No row is fn-verified or b-verified here
 (no targeted cases or sampled mutation in this relay). The tier column is
 the claims file's (A / B).
@@ -23,7 +24,7 @@ OUT = os.path.join(HERE, 'ledger-w1i.tsv')
 CALLS = os.path.join(ROOT, 'copy', 'game-oracle', 'heapmap', 'load-calls.tsv')
 JS = 'src/game/game-db-lang.js'
 # the steps this relay replays with 0 differences (game-dbi.test.js)
-STEPS = {'0074a240': '0072fce0', '0074a2b9': '0072e070'}
+STEPS = {'0074a18a': '007303c0', '0074a1ab': '007856d0', '0074a240': '0072fce0', '0074a2b9': '0072e070'}
 
 
 def ported():
@@ -33,7 +34,7 @@ def ported():
 
 
 def steps_of():
-    """{address: [step call, ...]} for the two steps, from load-calls.tsv."""
+    """{address: [step call, ...]} for the steps, from load-calls.tsv."""
     out = {}
     if not os.path.exists(CALLS):
         return out
@@ -53,7 +54,7 @@ def main():
     have, run = ported(), steps_of()
     size = {x.split('\t')[0]: x.split('\t')[2] for x in open(os.path.join(HERE, 'w1-ledger.tsv'))
             if x[:1] != '#' and x.count('\t') >= 2}
-    out = ['# W1-I1 port ledger (leg I, first relay: the lang_db steps 0074a240 / 0074a2b9 of 00749ae0).',
+    out = ['# W1-I port ledger (leg I: the steps 0074a18a / 0074a1ab (I2) and the lang_db steps 0074a240 / 0074a2b9 (I1) of 00749ae0).',
            '# Addresses and names only. Target: cm0304.exe 4.1.5. Rows: w1i-claims.tsv. Built by w1i_ledger.py.',
            '# status: todo | ported | step-verified (decision G5: a whole load step it runs in replays from its',
            '#   snapshot with 0 differences, game-cmp; src/test/game-dbi.test.js)',

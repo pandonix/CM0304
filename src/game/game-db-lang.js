@@ -1009,7 +1009,198 @@
     if (f & 1) at(R, u32(E - 0xc), 0x009be530, R.m.u32(0x00eecfe4), o);
     return o;
   }
+  // == W1-I2 ==========================================================================
+
+  // -- 004d48e0: a person record by id -------------------------------------------
+  // The 004043e0 pattern with the key inline in the frame (vt 0xab545c at
+  // S+0xc, id at S+0x10; a second vt at S+0x18 and a zero byte at S+0x1c)
+  // and the cast target 0xd0b6d4 on both casts. The PLAYER-shaped object
+  // (S+0x20) gets only its first three vftables back; nothing else is torn
+  // down and the frame state stays 1.
+  function personById(R, ecx, id) {
+    const m = R.m, E = R.sp, S = u32(E - 0x5c);
+    const K = u32(S + 0xc), O = u32(S + 0x20), VB = u32(S + 0x24), SLOT = u32(S + 8);
+    m.w32(K, 0x00ab545c);
+    m.w32(u32(S + 0x18), 0x00ab544c);
+    m.w8(u32(S + 0x1c), 0);
+    m.w32(u32(E - 4), 0);
+    at(R, u32(S - 8), 0x00401680, O, 1);
+    m.w8(u32(E - 4), 1);
+    let cmp;
+    if (at(R, u32(S - 0x18), 0x00a40114, null, K, 0, 0x00d0b604, 0x00d0b6d4, 0)) {
+      const vb = m.u32(u32(m.u32(VB) + 4));
+      const r = at(R, u32(S - 0x18), 0x00a40114, null, u32(VB + vb), 0, 0x00d0b604, 0x00d0b6d4, 0);
+      m.w32(SLOT, r);
+      m.w32(u32(r + 4), id);
+      cmp = 0x0071d120;
+    } else {
+      m.w32(SLOT, K);
+      m.w32(u32(S + 0x10), id);
+      cmp = 0x0071d170;
+    }
+    let found = 0;
+    const arr = m.u32(ecx);
+    const base = m.u32(u32(arr + 4));
+    if (base) {
+      const hit = at(R, u32(S - 0x18), 0x00a400a6, null, SLOT, base, m.u32(u32(arr + 8)), 4, cmp);
+      if (hit) found = m.u32(hit);
+    }
+    m.w32(O, 0x00ab586c);
+    m.w32(u32(VB + m.u32(u32(m.u32(VB) + 4))), 0x00ab5674);
+    m.w32(u32(O + 0x10 + m.u32(u32(m.u32(VB) + 4))), 0x00ab5660);
+    const v = m.u32(u32(m.u32(VB) + 4));
+    m.w32(u32(O + v), u32(v - 8));
+    return found;
+  }
+
+  // -- 0071d120: bsearch comparator of two record pointers by their ids ----------
+  // Each pointed-to record is cast to the class 0xd0b6d4 and asked for its
+  // id (method +8); the result is the first id minus the second (the second
+  // record's id is asked for first).
+  function cmpByCastId(R, pa, pb) {
+    const m = R.m, E = R.sp;
+    const a = at(R, u32(E - 0x20), 0x00a40114, null, m.u32(pa), 0, 0x00d0b604, 0x00d0b6d4, 0);
+    const b = at(R, u32(E - 0x34), 0x00a40114, null, m.u32(pb), 0, 0x00d0b604, 0x00d0b6d4, 0);
+    const ib = vat(R, u32(E - 0xc), b, 8);
+    const ia = vat(R, u32(E - 0xc), a, 8);
+    return u32(ia - ib);
+  }
+
+  // -- 00722030: dynamic_cast of a record to the class 0xd1f8e4 (0 stays 0) ------
+  function castPlayer(R, p) {
+    return at(R, u32(R.sp - 0x18), 0x00a40114, null, p, 0, 0x00d0b6d4, 0x00d1f8e4, 0);
+  }
+
+  // -- 007303c0: pl_hist_index.dat ------------------------------------------------
+  // this: the database. The frame is 8-aligned (A: ebp rounded down). The
+  // list at this+0x90 is first emptied (method +0x18 (1, 1)); the file is opened in
+  // the folder (arg 1); no file: 0. A u32 count, then count records of two
+  // u32. With `lookup` (arg 2, low byte) set: the first u32 is a person id
+  // (-1: none), the person (004d48e0 on this+0x34) cast by 00722030 gets
+  // the second u32 at +0xac. Without it: each pair goes into a new 8-byte
+  // object added to the list (method +4); the list is sized first (00789fc0).
+  // A failed read tears the stream down (00401170) and gives 0; at the end
+  // the stream is closed twice (00975390) and the result is 1.
+  function plHistIndex(R, ecx, folder, lookup) {
+    const m = R.m, E = R.sp, A = u32((E - 4) & ~7), S = u32(A - 0x4a8);
+    const ST = u32(A - 4), FS = u32(S + 0x58), NAME = u32(S + 0x1c), CNT = u32(S + 0xc);
+    const I = u32(S + 0x10), ID = u32(S + 0x14), VAL = u32(S + 0x18);
+    const list = u32(ecx + 0x90);
+    lookup &= 0xff;
+    at(R, u32(S - 4), 0x00401110, FS);
+    m.w32(ST, 0);
+    m.w32(VAL, 0xffffffff);
+    vat(R, u32(S - 0xc), list, 0x18, 1, 1);
+    at(R, u32(S - 8), 0x00981770, NAME, 0x00c0cc40);
+    const call = openIn(R, S, FS, folder, NAME);
+    m.w32(u32(S + 0x10), u32(S - 0x1c));
+    m.w8(ST, 1);
+    const ok = callAt(R, u32(S - 0x28), call) & 0xff;
+    m.w8(ST, 0);
+    m.w32(NAME, VT_FILE_TYPE0);
+    if (!ok) {
+      m.w32(FS, VT_FILE_STREAM);
+      m.w32(ST, 2);
+      at(R, u32(S - 4), 0x00975390, FS);
+      return 0;
+    }
+    const fail = () => {
+      m.w32(ST, 0xffffffff);
+      at(R, u32(S - 4), 0x00401170, FS);
+      return 0;
+    };
+    if (!(at(R, u32(S - 8), 0x00974210, FS, CNT) & 0xff)) return fail();
+    if (!lookup) at(R, u32(S - 8), 0x00789fc0, list, m.u32(CNT));
+    m.w32(I, 0);
+    if ((m.u32(CNT) | 0) > 0) {
+      do {
+        if (lookup) {
+          if (!(at(R, u32(S - 8), 0x00974210, FS, ID) & 0xff)) return fail();
+          if (!(at(R, u32(S - 8), 0x00974210, FS, VAL) & 0xff)) return fail();
+          const id = m.u32(ID);
+          if (id !== 0xffffffff) {
+            const p = at(R, u32(S - 8), 0x004d48e0, m.u32(u32(ecx + 0x34)), id);
+            const q = p ? at(R, u32(S - 4), 0x00722030, p) : 0;
+            if (q) m.w32(u32(q + 0xac), m.u32(VAL));
+          }
+        } else {
+          const p = u32(at(R, u32(S - 8), 0x009740c0, null, 8));
+          if (p) m.w32(u32(p + 4), 0xffffffff);
+          if (!(at(R, u32(S - 8), 0x00974210, FS, p) & 0xff)) return fail();
+          if (!(at(R, u32(S - 8), 0x00974210, FS, u32(p + 4)) & 0xff)) return fail();
+          vat(R, u32(S - 8), list, 4, p);
+        }
+        m.w32(I, u32(m.u32(I) + 1));
+      } while ((m.u32(I) | 0) < (m.u32(CNT) | 0));
+    }
+    at(R, u32(S - 4), 0x00975390, FS);
+    m.w32(FS, VT_FILE_STREAM);
+    m.w32(ST, 3);
+    at(R, u32(S - 4), 0x00975390, FS);
+    return 1;
+  }
+
+  // -- 007856d0: the person-language links ------------------------------------------
+  // this: a list (vt, +4 base, +8 count, +0xc capacity); arg: the stream.
+  // The u32 count is read into the argument's own slot (E+4). A count not
+  // below the list's count resizes it: 0 empties it (method +0x18 (1, 1)), else the
+  // capacity becomes count and the array is reallocated (00401050). Then
+  // count items of 0xc bytes (u32, u32, u8; read results unchecked) go in
+  // by method +0xc (item, index, 1). al is 1; the rest of eax is the count's.
+  function personLangs(R, o, s) {
+    const m = R.m, E = R.sp, CNT = u32(E + 4);
+    at(R, u32(E - 0x14), 0x00974210, s, CNT);
+    let n = m.u32(CNT);
+    if (!((m.u32(u32(o + 8)) | 0) > (n | 0))) {
+      if (n === 0) vat(R, u32(E - 0x18), o, 0x18, 1, 1);
+      else {
+        m.w32(u32(o + 0xc), n);
+        m.w32(u32(o + 4), at(R, u32(E - 0x18), 0x00401050, 0x00eecc70, m.u32(u32(o + 4)), u32(n << 2)));
+      }
+      n = m.u32(CNT);
+    }
+    for (let i = 0; (i | 0) < (n | 0); i++) {
+      const p = u32(at(R, u32(E - 0x18), 0x009740c0, null, 0xc));
+      at(R, u32(E - 0x18), 0x00974210, s, p);
+      at(R, u32(E - 0x18), 0x00974210, s, u32(p + 4));
+      at(R, u32(E - 0x18), 0x009741a0, s, u32(p + 8));
+      vat(R, u32(E - 0x20), o, 0xc, p, i, 1);
+      n = m.u32(CNT);
+    }
+    return u32((n & ~0xff) | 1);
+  }
+
+  // -- 0073d1d0: put p at index k (vf3); c is passed on only to 0079e770 (method +0xc)
+  // Below the count: 0079e770 (insert, shifting). Else at or past the
+  // capacity the capacity grows in steps of 100 until it exceeds k, the
+  // array is reallocated and the new tail (from the old count) zeroed;
+  // then slot k is set and the count becomes k + 1.
+  function listPut(R, o, p, k, c) {
+    const m = R.m, E = R.sp;
+    k |= 0;
+    if (k < (m.u32(u32(o + 8)) | 0)) return at(R, u32(E - 0x18), 0x0079e770, o, p, k, c);
+    if (!(k < (m.u32(u32(o + 0xc)) | 0))) {
+      let cap = m.u32(u32(o + 0xc)) | 0;
+      do cap = (cap + 0x64) | 0; while (k >= cap);
+      m.w32(u32(o + 0xc), cap);
+      const b = u32(at(R, u32(E - 0x1c), 0x00401050, 0x00eecc70, m.u32(u32(o + 4)), u32(cap << 2)));
+      const n = m.u32(u32(o + 8)) | 0;
+      m.w32(u32(o + 4), b);
+      const z = u32(cap - n);
+      if (z) m.fill(u32(b + 4 * n), u32(4 * z), 0);
+    }
+    m.w32(u32(m.u32(u32(o + 4)) + 4 * k), p);
+    m.w32(u32(o + 8), u32(k + 1));
+    return undefined;
+  }
+
   const PORTS = Object.assign({
+    0x004d48e0: (R, ecx, id) => personById(R, ecx, id),
+    0x00722030: (R, p) => castPlayer(R, p),
+    0x0071d120: (R, _, a, b) => cmpByCastId(R, a, b),
+    0x007303c0: (R, db, folder, lookup) => plHistIndex(R, db, folder, lookup),
+    0x007856d0: (R, o, s) => personLangs(R, o, s),
+    0x0073d1d0: (R, o, p, k, c) => listPut(R, o, p, k, c),
     0x004043e0: (R, ecx, id) => languageById(R, ecx, id),
     0x0072fce0: (R, ecx, folder) => langIndex(R, ecx, folder),
     0x0072e070: (R, db, lang, folder) => setLanguage(R, db, lang, folder),
