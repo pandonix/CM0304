@@ -30,6 +30,8 @@
   // W1-H (leg H, game-db-team.js / game-db-people.js); optional as well
   const Team = req('./game-db-team.js', 'CMGameDbTeam');
   const People = req('./game-db-people.js', 'CMGameDbPeople');
+  // W1-I (leg I, game-db-lang.js); optional as well
+  const Lang = req('./game-db-lang.js', 'CMGameDbLang');
 
   const IO = [0x00974210, 0x009741b0, 0x00974440, 0x00974410];
 
@@ -58,6 +60,8 @@
     Load && Load.PORTS ? { 0x00a400ac: Load.PORTS[0x00a400ac] } : {});
   // leg H's ports by address (W1-H)
   const H_PORTS = Object.assign({}, Team && Team.PORTS, People && People.PORTS);
+  // leg I's ports by address (W1-I)
+  const I_PORTS = Object.assign({}, Lang && Lang.PORTS);
 
   // everything; `extra` (e.g. test stand-ins) last, so it can replace
   function register(R, extra) {
@@ -69,11 +73,12 @@
     R.register(E_PORTS);
     R.register(F_PORTS);
     R.register(H_PORTS);
+    R.register(I_PORTS);
     if (extra) R.register(extra);
     return R;
   }
 
-  const api = { register, textPorts, E_PORTS, F_PORTS, H_PORTS };
+  const api = { register, textPorts, E_PORTS, F_PORTS, H_PORTS, I_PORTS };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbLink = api;
 })(this);

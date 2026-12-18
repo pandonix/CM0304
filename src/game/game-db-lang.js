@@ -1,0 +1,1093 @@
+// W1-I1: the localised-names database (lang_db.dat) steps of the database
+// load 00749ae0 (cm0304.exe 4.1.5):
+//   0074a240 -> 0072fce0: open lang_db (or language_database), read the
+//     (language id, value) pairs and store each value at the LANGUAGE
+//     record's +0x20;
+//   0074a2b9 -> 0072e070: switch the database to a language: read that
+//     language's lists (12 kinds of names) from the file and copy the names
+//     into the records (0079f2f0), then drop the lists.
+//
+// A port is fn(R, ecx, ...stack arguments), as in game-rt.js. Locals whose
+// address the original passes on sit where the original keeps them (entry
+// esp minus the same offset) and callees are entered with R.sp at the
+// original's esp (`at`), so stack addresses agree with the original's.
+// Comments are in our own words; addresses only.
+(function (root) {
+  'use strict';
+  const node = typeof require === 'function' && typeof module !== 'undefined';
+  const u32 = v => v >>> 0;
+  const s8 = v => (v << 24) >> 24;
+
+  // a call with the callee's entry esp (its return-address slot) at sp; the
+  // stack arguments are stored where the original pushed them
+  function push(R, sp, args) {
+    for (let i = 0; i < args.length; i++) if (args[i] !== undefined && args[i] !== null) R.m.w32(u32(sp + 4 + 4 * i), args[i]);
+  }
+  function at(R, sp, addr, ecx, ...args) {
+    const s = R.sp;
+    push(R, sp, args);
+    R.sp = u32(sp);
+    try { return R.call(addr, ecx, ...args); } finally { R.sp = s; }
+  }
+  function vat(R, sp, obj, slot, ...args) {
+    const s = R.sp;
+    push(R, sp, args);
+    R.sp = u32(sp);
+    try { return R.vcall(obj, slot, ...args); } finally { R.sp = s; }
+  }
+
+  const VT_FILE_TYPE0 = 0x00ab534c, VT_FILE_TYPE = 0x00ab60ac, VT_FILE_STREAM = 0x00ab5384;
+  const TYPE_DAT = 0x00adda74;
+
+  // open a file of the folder into the stream at FS: the FILE_TYPE is passed
+  // by value (0x10 bytes built in the outgoing argument area, 00401090
+  // fills it), mode 3. sp0 is the caller's esp before the pushes.
+  function openIn(R, sp0, fs, folder, name) {
+    const m = R.m;
+    const ft = u32(sp0 - 0x1c);
+    m.w32(u32(sp0 - 4), 0); m.w32(u32(sp0 - 8), 0); m.w32(u32(sp0 - 0xc), 3);
+    m.w32(ft, VT_FILE_TYPE0);
+    m.w32(ft, VT_FILE_TYPE);
+    at(R, u32(sp0 - 0x24), 0x00401090, ft, TYPE_DAT);
+    const sp = u32(sp0 - 0x28);
+    m.w32(u32(sp + 4), folder); m.w32(u32(sp + 8), name);
+    return R.call.bind(R, 0x009750a0, fs, folder, name, ft, 3, 0, 0);
+  }
+  function callAt(R, sp, f) { const s = R.sp; R.sp = u32(sp); try { return f(); } finally { R.sp = s; } }
+
+  // -- 004043e0: a LANGUAGE record by id ---------------------------------------
+  // The database's language container (this: its +0 holds the sorted
+  // pointer array, +4 base, +8 count). A key record is built in the frame
+  // (00401370) next to a PLAYER-shaped object (00401680, top); dynamic_cast
+  // of the key picks the key form and comparator (the key never casts, so
+  // it is the record itself with the id at +4, comparator 0071d170); bsearch
+  // over the array; the frame objects are torn down. 0 when absent.
+  function languageById(R, ecx, id) {
+    const m = R.m, E = R.sp, S = u32(E - 0x74);      // S: esp after the prologue
+    const K = u32(S + 0xc), O = u32(S + 0x38), VB = u32(S + 0x3c);
+    at(R, u32(S - 4), 0x00401370, K);
+    m.w32(u32(E - 4), 0);
+    at(R, u32(S - 8), 0x00401680, O, 1);
+    m.w8(u32(E - 4), 1);
+    let cmp;
+    if (at(R, u32(S - 0x18), 0x00a40114, null, K, 0, 0x00d0b604, 0x00d0b6d4, 0)) {
+      const vb = m.u32(u32(m.u32(VB) + 4));
+      const r = at(R, u32(S - 0x18), 0x00a40114, null, u32(VB + vb), 0, 0x00d0b604, 0x00d0b6bc, 0);
+      m.w32(u32(S + 8), r);
+      m.w32(u32(r + 4), id);
+      cmp = 0x0071d120;
+    } else {
+      m.w32(u32(S + 8), K);
+      m.w32(u32(S + 0x10), id);
+      cmp = 0x0071d170;
+    }
+    let found = 0, state = 3;
+    const arr = m.u32(ecx);
+    const base = m.u32(u32(arr + 4));
+    if (base) {
+      const hit = at(R, u32(S - 0x18), 0x00a400a6, null, u32(S + 8), base, m.u32(u32(arr + 8)), 4, cmp);
+      if (hit) { found = m.u32(hit); state = 2; }
+    }
+    m.w32(O, 0x00ab586c);
+    m.w32(u32(VB + m.u32(u32(m.u32(VB) + 4))), 0x00ab5674);
+    m.w32(u32(S + 0x48 + m.u32(u32(m.u32(VB) + 4))), 0x00ab5660);
+    const v = m.u32(u32(m.u32(VB) + 4));
+    m.w32(u32(O + v), u32(v - 8));
+    m.w32(u32(S + 0x60), 0x00ab544c);
+    m.w32(u32(S + 0x54), 0x00ab53dc);
+    m.w32(u32(E - 4), state);
+    at(R, u32(S - 4), 0x0097acb0, u32(S + 0x1c));
+    return found;
+  }
+
+  // -- 0072fce0: the languages' file indices -------------------------------------
+  // this: the database (its +0x28: the language container). Opens "lang_db"
+  // in the folder, else "language_database"; no file: 0. A u8 count, then
+  // count pairs of u32 (language id, value); the value goes to the found
+  // LANGUAGE's +0x20. A failed read of an id closes the stream and gives 0;
+  // a failed read of a value only tears the stream down (00401170) and
+  // gives 0. 1 when all pairs are read.
+  function langIndex(R, ecx, folder) {
+    const m = R.m, E = R.sp, S = u32(E - 0x4a0);
+    const FS = u32(S + 0x58), NAME = u32(S + 0x1c), CNT = u32(S + 0xf), K = u32(S + 0xe);
+    const ID = u32(S + 0x18), VAL = u32(S + 0x10);
+    at(R, u32(S - 4), 0x00401110, FS);
+    m.w32(u32(E - 4), 0);
+    at(R, u32(S - 8), 0x00981770, NAME, 0x00c0cc38);
+    const tryOpen = st => {
+      const call = openIn(R, S, FS, folder, NAME);
+      m.w32(u32(S + 0x14), u32(S - 0x1c));
+      m.w8(u32(E - 4), st);
+      const ok = callAt(R, u32(S - 0x28), call) & 0xff;
+      m.w8(u32(E - 4), 0);
+      return ok;
+    };
+    const fail = () => {
+      m.w32(u32(E - 4), 0xffffffff);
+      at(R, u32(S - 4), 0x00401170, FS);
+      return 0;
+    };
+    if (!tryOpen(1)) {
+      at(R, u32(S - 8), 0x00981770, NAME, 0x00c0cc50);
+      const ok = tryOpen(2);
+      m.w32(NAME, VT_FILE_TYPE0);
+      if (!ok) return fail();
+    }
+    if (!(at(R, u32(S - 8), 0x009741a0, FS, CNT) & 0xff)) return fail();
+    m.w8(K, 0);
+    if (s8(m.u8(CNT)) > 0) {
+      do {
+        if (!(at(R, u32(S - 8), 0x00974210, FS, ID) & 0xff)) {
+          m.w32(FS, VT_FILE_STREAM);
+          m.w32(u32(E - 4), 3);
+          at(R, u32(S - 4), 0x00975390, FS);
+          return 0;
+        }
+        if (!(at(R, u32(S - 8), 0x00974210, FS, VAL) & 0xff)) return fail();
+        const rec = at(R, u32(S - 8), 0x004043e0, m.u32(u32(ecx + 0x28)), m.u32(ID));
+        if (rec) m.w32(u32(rec + 0x20), m.u32(VAL));
+        m.w8(K, m.u8(K) + 1);
+      } while (s8(m.u8(K)) < s8(m.u8(CNT)));
+    }
+    m.w32(FS, VT_FILE_STREAM);
+    m.w32(u32(E - 4), 4);
+    at(R, u32(S - 4), 0x00975390, FS);
+    return 1;
+  }
+
+
+  // -- the record lookups by id (the 004043e0 pattern) ---------------------------
+  // Each builds a key record of its class in the frame and a PLAYER-shaped
+  // object (00401680, top) beside it, picks the key form by dynamic_cast,
+  // bsearches the container's sorted pointer array (this: +0 the array,
+  // +4 base, +8 count) and tears both frame objects down (the PLAYER by
+  // restoring its vftables in place, the key by its destructor). The record,
+  // or 0. f: frame size (E - S), k / o: key and PLAYER offsets from S,
+  // slot: the key-pointer local, ctor / dtor: the key's (null: inline,
+  // given as keyNew / keyDel), target: the class's type descriptor.
+  function findById(R, ecx, id, d) {
+    const m = R.m, E = R.sp, S = u32(E - d.f);
+    const K = u32(S + d.k), O = u32(S + d.o), VB = u32(O + 4), SLOT = u32(S + d.slot);
+    if (d.ctor) at(R, u32(S - 4), d.ctor, K); else d.keyNew(R, K);
+    m.w32(u32(E - 4), 0);
+    at(R, u32(S - 8), 0x00401680, O, 1);
+    m.w8(u32(E - 4), 1);
+    let cmp;
+    if (at(R, u32(S - 0x18), 0x00a40114, null, K, 0, 0x00d0b604, 0x00d0b6d4, 0)) {
+      const vb = m.u32(u32(m.u32(VB) + 4));
+      const r = at(R, u32(S - 0x18), 0x00a40114, null, u32(VB + vb), 0, 0x00d0b604, d.target, 0);
+      m.w32(SLOT, r);
+      m.w32(u32(r + 4), id);
+      cmp = 0x0071d120;
+    } else {
+      m.w32(SLOT, K);
+      m.w32(u32(K + 4), id);
+      cmp = 0x0071d170;
+    }
+    let found = 0, hit = 0;
+    const arr = m.u32(ecx);
+    const base = m.u32(u32(arr + 4));
+    if (base) hit = at(R, u32(S - 0x18), 0x00a400a6, null, SLOT, base, m.u32(u32(arr + 8)), 4, cmp);
+    if (hit) found = m.u32(hit);
+    m.w32(O, 0x00ab586c);
+    m.w32(u32(VB + m.u32(u32(m.u32(VB) + 4))), 0x00ab5674);
+    m.w32(u32(O + 0x10 + m.u32(u32(m.u32(VB) + 4))), 0x00ab5660);
+    const v = m.u32(u32(m.u32(VB) + 4));
+    m.w32(u32(O + v), u32(v - 8));
+    m.w32(u32(O + 0x28), 0x00ab544c);
+    m.w32(u32(O + 0x1c), 0x00ab53dc);
+    if (d.dtor) { m.w32(u32(E - 4), 0xffffffff); at(R, u32(S - 4), d.dtor, K); } else d.keyDel(R, K, E, S, hit);
+    return found;
+  }
+  const strDel = (R, sp, p) => at(R, sp, 0x0097acb0, u32(p));
+  const FIND = {
+    // CLUB (key 0075b320 / 0075b4d0)
+    0x0040f330: { f: 0x180, k: 0x3c, o: 0xc, slot: 8, ctor: 0x0075b320, dtor: 0x0075b4d0, target: 0x00d0bfcc },
+    // NATION (0075e720 / 0075e890)
+    0x00418180: { f: 0x234, k: 0x3c, o: 0xc, slot: 8, ctor: 0x0075e720, dtor: 0x0075e890, target: 0x00d0c108 },
+    // INJURY (0042e2a0 / 0042e310)
+    0x0042eaf0: { f: 0x80, k: 0x3c, o: 0xc, slot: 8, ctor: 0x0042e2a0, dtor: 0x0042e310, target: 0x00d0cc34 },
+    // PLAYER_TYPE: the key built inline, torn down by 00431910
+    0x00431980: { f: 0x6c, k: 0x10, o: 0x30, slot: 0xc, ctor: 0, dtor: 0x00431910, target: 0x00d0cd1c,
+      keyNew: (R, K) => {
+        const m = R.m;
+        m.w32(K, 0x00adc750); m.w32(u32(K + 0x10), 0); m.w8(u32(K + 0x14), 0); m.w8(u32(K + 0x18), 0);
+        m.w32(u32(K + 0xc), 0x00adc720);
+      } },
+    // CONTINENT (00775d90 / 00775e40)
+    0x004570d0: { f: 0xbc, k: 0x3c, o: 0xc, slot: 8, ctor: 0x00775d90, dtor: 0x00775e40, target: 0x00d0ff9c },
+    // STAGE_NAME (00461440 / 004614c0)
+    0x00466d50: { f: 0x88, k: 0x3c, o: 0xc, slot: 8, ctor: 0x00461440, dtor: 0x004614c0, target: 0x00d10750 },
+    // CITY (004b32c0 / 004b3330)
+    0x004b7770: { f: 0x8c, k: 0x3c, o: 0xc, slot: 8, ctor: 0x004b32c0, dtor: 0x004b3330, target: 0x00d12b14 },
+    // STADIUM (00793310; its destructor inline: the name string at +0x10)
+    0x00547fb0: { f: 0x94, k: 0x3c, o: 0xc, slot: 8, ctor: 0x00793310, dtor: 0, target: 0x00d16bdc,
+      keyDel: (R, K, E, S, hit) => { R.m.w32(u32(E - 4), hit ? 2 : 3); strDel(R, u32(S - 4), u32(K + 0x10)); } },
+    // MEDIA_SOURCE (00552220 / 005522b0)
+    0x005526c0: { f: 0x88, k: 0x3c, o: 0xc, slot: 8, ctor: 0x00552220, dtor: 0x005522b0, target: 0x00d16c38 },
+    // AWARD (0074c1e0 / 0072bb70)
+    0x0072eeb0: { f: 0xa8, k: 0x3c, o: 0xc, slot: 8, ctor: 0x0074c1e0, dtor: 0x0072bb70, target: 0x00d20198 },
+  };
+
+  // -- destructors of the key records and their arrays ---------------------------
+  const free = (R, sp, p) => at(R, sp, 0x00a3ff52, null, u32(p));
+  // the "delete" arrays: vt, then each element dropped through the
+  // array's vf28 (given the element's slot) and cleared, the block freed.
+  // w: the count's width (1, 2 or 4 bytes, signed) at +8
+  function dropAll(R, o, w, sp) {
+    const m = R.m;
+    const n = () => (w === 1 ? s8(m.u8(u32(o + 8))) : w === 2 ? ((m.u16(u32(o + 8)) << 16) >> 16) : (m.u32(u32(o + 8)) | 0));
+    if (m.u32(u32(o + 4)) === 0) return;
+    for (let i = 0; i < n(); i++) {
+      vat(R, sp, o, 0x28, u32(m.u32(u32(o + 4)) + 4 * i));
+      m.w32(u32(m.u32(u32(o + 4)) + 4 * i), 0);
+    }
+    if (m.u32(u32(o + 4))) { free(R, sp, m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+  }
+  const setW = (R, p, w, v) => (w === 1 ? R.m.w8(u32(p), v) : w === 2 ? R.m.w16(u32(p), v) : R.m.w32(u32(p), v));
+  // a delete-array level: vt, drop all, count (and capacity) cleared, then
+  // the next level's destructor
+  function delLevel(R, o, vt, w, cap, next) {
+    const E = R.sp;
+    R.m.w32(o, vt);
+    dropAll(R, o, w, u32(E - 0x18));
+    setW(R, o + 8, w, 0);
+    if (cap) setW(R, o + 0xc, w, 0);
+    at(R, u32(E - 0x14), next, o);
+  }
+  // the last level: drop all, count cleared, the base vftable, the block
+  // freed again if there is one, count cleared
+  function delBase(R, o, vt, w, vt0) {
+    const m = R.m, E = R.sp;
+    m.w32(o, vt);
+    dropAll(R, o, w, u32(E - 0x18));
+    setW(R, o + 8, w, 0);
+    m.w32(o, vt0);
+    if (m.u32(u32(o + 4))) { free(R, u32(E - 0x18), m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+    setW(R, o + 8, w, 0);
+  }
+  // a record's strings (in order) and its base vftable
+  function strsDel(R, o, offs, vt0) {
+    const E = R.sp;
+    for (const k of offs) strDel(R, u32(E - 0x14), u32(o + k));
+    if (vt0) R.m.w32(o, vt0);
+  }
+  const VT_DBREC = 0x00ab53dc;
+  // 0075e240: an element of NATION's +0x14c arrays
+  function natArrDel(R, o) {
+    const m = R.m, E = R.sp;
+    m.w32(o, 0x00c12c80);
+    if (m.u32(u32(o + 4))) { free(R, u32(E - 0x14), m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+    m.w8(u32(o + 8), 0); m.w8(u32(o + 0xc), 0);
+    m.w32(o, 0x00ae2990);
+    if (m.u32(u32(o + 4))) { free(R, u32(E - 0x14), m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+    m.w8(u32(o + 8), 0);
+  }
+  // 00724ea0: a singly linked list at +4 (node: +0 payload, +4 next), each
+  // payload and node deleted
+  function chainDel(R, o) {
+    const m = R.m, E = R.sp;
+    while (m.u32(u32(o + 4))) {
+      const n = m.u32(u32(o + 4));
+      const next = m.u32(u32(n + 4));
+      if (n) { at(R, u32(E - 0x14), 0x009740b0, null, m.u32(n)); at(R, u32(E - 0x18), 0x009740b0, null, n); }
+      m.w32(u32(o + 4), next);
+    }
+  }
+  // 00759b10: TEAM_CONTAINER's part of CLUB and NATION
+  function teamContDel(R, o) {
+    const m = R.m, E = R.sp, sp = u32(E - 0x20);
+    m.w32(o, 0x00c127bc); m.w32(u32(o + 0xc), 0x00c127ac);
+    m.w32(u32(E - 4), 6);
+    at(R, u32(E - 0x20), 0x006aa6f0, o);
+    m.w32(u32(o + 0x64), 0x00c124e4);
+    if (m.u32(u32(o + 0x68))) { free(R, sp, m.u32(u32(o + 0x68))); m.w32(u32(o + 0x68), 0); }
+    m.w8(u32(o + 0x6c), 0);
+    m.w32(u32(o + 0x58), 0x00aca3cc);
+    if (m.u32(u32(o + 0x5c))) { free(R, sp, m.u32(u32(o + 0x5c))); m.w32(u32(o + 0x5c), 0); }
+    m.w8(u32(o + 0x60), 0);
+    m.w32(u32(o + 0x40), 0x00c124b8);
+    if (m.u32(u32(o + 0x44))) { free(R, sp, m.u32(u32(o + 0x44))); m.w32(u32(o + 0x44), 0); }
+    m.w8(u32(o + 0x48), 0);
+    for (const k of [0x34, 0x24, 0x14]) strDel(R, u32(E - 0x20), u32(o + k));
+    m.w32(o, VT_DBREC);
+  }
+  // 006aa6f0: the objects at +0x50 and +0x4c (00579740) and +0x54
+  // (006a9830) destroyed and deleted
+  function teamContTail(R, o) {
+    const m = R.m, E = R.sp;
+    for (const [k, d] of [[0x50, 0x00579740], [0x4c, 0x00579740], [0x54, 0x006a9830]]) {
+      const p = m.u32(u32(o + k));
+      if (!p) continue;
+      at(R, u32(E - 0xc), d, p);
+      at(R, u32(E - 0x10), 0x009740b0, null, p);
+      m.w32(u32(o + k), 0);
+    }
+  }
+  // 0075b4d0: CLUB
+  function clubDel(R, o) {
+    const m = R.m, E = R.sp, sp = u32(E - 0x24);
+    m.w32(o, 0x00c12ae4); m.w32(u32(o + 0xc), 0x00c12ad4);
+    m.w32(u32(E - 4), 0xb);
+    const a = m.u32(u32(o + 0xd0));
+    if (a) vat(R, u32(E - 0x24), a, 0, 1);
+    const b = m.u32(u32(o + 0xd4));
+    if (b) { m.w32(u32(b + 8), 0x00ab53bc); at(R, sp, 0x009740b0, null, b); }
+    at(R, u32(E - 0x20), 0x0075b280, u32(o + 0x124));
+    at(R, u32(E - 0x20), 0x00724ea0, u32(o + 0x114));
+    m.w32(u32(o + 0x100), 0x00c129e8);
+    if (m.u32(u32(o + 0x104))) { free(R, sp, m.u32(u32(o + 0x104))); m.w32(u32(o + 0x104), 0); }
+    m.w16(u32(o + 0x108), 0); m.w16(u32(o + 0x10c), 0);
+    m.w32(u32(o + 0x100), 0x00acee28);
+    if (m.u32(u32(o + 0x104))) { free(R, sp, m.u32(u32(o + 0x104))); m.w32(u32(o + 0x104), 0); }
+    m.w16(u32(o + 0x108), 0);
+    at(R, u32(E - 0x20), 0x009c58d0, u32(o + 0xf4));
+    at(R, u32(E - 0x20), 0x0075af70, u32(o + 0xe8));
+    at(R, u32(E - 0x20), 0x0075aec0, u32(o + 0xdc));
+    m.w32(u32(o + 0xc4), 0x00adb57c);
+    if (m.u32(u32(o + 0xc8))) { free(R, sp, m.u32(u32(o + 0xc8))); m.w32(u32(o + 0xc8), 0); }
+    m.w8(u32(o + 0xcc), 0);
+    m.w32(u32(o + 0xb8), 0x00adb57c);
+    if (m.u32(u32(o + 0xbc))) { free(R, sp, m.u32(u32(o + 0xbc))); m.w32(u32(o + 0xbc), 0); }
+    m.w8(u32(o + 0xc0), 0);
+    for (const k of [0x8c, 0x7c, 0x70]) strDel(R, u32(E - 0x20), u32(o + k));
+    m.w32(u32(E - 4), 0xffffffff);
+    at(R, u32(E - 0x20), 0x00759b10, o);
+  }
+  // 0075e890: NATION
+  function nationDel(R, o) {
+    const m = R.m, E = R.sp, sp = u32(E - 0x24);
+    m.w32(o, 0x00c12d74); m.w32(u32(o + 0xc), 0x00c12d64);
+    m.w32(u32(E - 4), 9);
+    at(R, u32(E - 0x30), 0x00a3ffce, null, u32(o + 0x14c), 0x14, 8, 0x0075e240);
+    m.w32(u32(o + 0x138), 0x00c12d08);
+    if (m.u32(u32(o + 0x13c))) { free(R, sp, m.u32(u32(o + 0x13c))); m.w32(u32(o + 0x13c), 0); }
+    m.w16(u32(o + 0x140), 0); m.w16(u32(o + 0x144), 0);
+    m.w32(u32(o + 0x138), 0x00acee28);
+    if (m.u32(u32(o + 0x13c))) { free(R, sp, m.u32(u32(o + 0x13c))); m.w32(u32(o + 0x13c), 0); }
+    m.w16(u32(o + 0x140), 0);
+    m.w32(u32(o + 0xfc), 0x00c12b70);
+    if (m.u32(u32(o + 0x100))) { free(R, sp, m.u32(u32(o + 0x100))); m.w32(u32(o + 0x100), 0); }
+    m.w8(u32(o + 0x104), 0);
+    at(R, u32(E - 0x20), 0x0075aec0, u32(o + 0xf0));
+    at(R, u32(E - 0x20), 0x0075e650, u32(o + 0xe4));
+    m.w32(u32(o + 0xd4), 0x00c12cac);
+    if (m.u32(u32(o + 0xd8))) { free(R, sp, m.u32(u32(o + 0xd8))); m.w32(u32(o + 0xd8), 0); }
+    m.w8(u32(o + 0xdc), 0); m.w8(u32(o + 0xe0), 0);
+    m.w32(u32(o + 0xd4), 0x00ab5fa4);
+    if (m.u32(u32(o + 0xd8))) { free(R, sp, m.u32(u32(o + 0xd8))); m.w32(u32(o + 0xd8), 0); }
+    m.w8(u32(o + 0xdc), 0);
+    at(R, u32(E - 0x20), 0x00431850, u32(o + 0xac));
+    m.w32(u32(o + 0x94), 0x00c12b44);
+    if (m.u32(u32(o + 0x98))) { free(R, sp, m.u32(u32(o + 0x98))); m.w32(u32(o + 0x98), 0); }
+    m.w8(u32(o + 0x9c), 0);
+    for (const k of [0x7c, 0x70]) strDel(R, u32(E - 0x20), u32(o + k));
+    m.w32(u32(E - 4), 0xffffffff);
+    at(R, u32(E - 0x20), 0x00759b10, o);
+  }
+  // 005522b0: MEDIA_SOURCE (an array at +0x34, two strings)
+  function mediaDel(R, o) {
+    const m = R.m, E = R.sp;
+    m.w32(u32(o + 0x34), 0x00ae2990);
+    if (m.u32(u32(o + 0x38))) { free(R, u32(E - 0x18), m.u32(u32(o + 0x38))); m.w32(u32(o + 0x38), 0); }
+    m.w8(u32(o + 0x3c), 0);
+    strsDel(R, o, [0x20, 0x10], VT_DBREC);
+  }
+  // 00775e40: CONTINENT
+  function continentDel(R, o) {
+    const m = R.m, E = R.sp;
+    m.w32(o, 0x00c173bc); m.w32(u32(o + 0xc), 0x00c173ac);
+    at(R, u32(E - 0x14), 0x00431850, u32(o + 0x60));
+    strsDel(R, o, [0x48, 0x38, 0x2c, 0x20, 0x10], VT_DBREC);
+  }
+  // 00431910: PLAYER_TYPE
+  function playerTypeDel(R, o) {
+    const E = R.sp;
+    R.m.w32(o, 0x00adc750);
+    at(R, u32(E - 0x14), 0x00431850, u32(o + 0xc));
+    R.m.w32(o, VT_DBREC);
+  }
+
+  // -- the language lists ------------------------------------------------------------
+  // A list (0x10: vt, +4 base, +8 count, +0xc capacity) holds item pointers;
+  // vf8 is 0073d170 (insert at an index; the readers insert at 0, so the
+  // list ends up in reverse file order), vf24 0079e100 (item i), vf28 the
+  // item's delete.
+  // 0073d170: insert p at index k (capacity grows by 100)
+  function listInsert(R, o, p, k) {
+    const m = R.m, E = R.sp;
+    if ((m.u32(u32(o + 8)) | 0) === (m.u32(u32(o + 0xc)) | 0)) {
+      const c = u32(m.u32(u32(o + 0xc)) + 0x64);
+      m.w32(u32(o + 0xc), c);
+      m.w32(u32(o + 4), at(R, u32(E - 0x10), 0x00401050, 0x00eecc70, m.u32(u32(o + 4)), u32(c << 2)));
+    }
+    let n = m.u32(u32(o + 8)) | 0;
+    k |= 0;
+    if (n > k) {
+      const b = m.u32(u32(o + 4));
+      // the original moves the dwords one by one from the top; the same
+      // bytes result from one memmove
+      m.copy(u32(b + 4 * (k + 1)), u32(b + 4 * k), 4 * (n - k));
+    }
+    m.w32(u32(o + 8), u32(m.u32(u32(o + 8)) + 1));
+    m.w32(u32(m.u32(u32(o + 4)) + 4 * k), p);
+  }
+
+  // A list reader: a u32 count (its result ignored), then count items:
+  // new(size), the item constructor, the item's read; a failed read ends
+  // with 0 (the item is left as it is); else the item is inserted at 0.
+  // f: frame (E - S); cnt: the counter's offset from S.
+  function readList(R, list, s, d) {
+    const m = R.m, E = R.sp, S = u32(E - d.f), CNT = u32(S + d.cnt);
+    let ok = 1;
+    m.w32(CNT, 0);
+    at(R, u32(S - 8), 0x00974210, s, CNT);
+    for (;;) {
+      const c = m.u32(CNT);
+      m.w32(CNT, u32(c - 1));
+      if (c === 0) return ok;
+      const p = u32(at(R, u32(S - 8), 0x009740c0, null, d.size));
+      const item = p ? d.make(R, p, S) : 0;
+      ok &= at(R, u32(S - 8), d.read, item, s) & 0xff;
+      if (!ok) return 0;
+      vat(R, u32(S - 0xc), list, 8, item, 0);
+    }
+  }
+  const strNew = (R, S, p) => at(R, u32(S - 4), 0x0097ac30, u32(p));
+  const twoStr = (R, p, S) => { strNew(R, S, p + 4); strNew(R, S, p + 0x14); R.m.w32(p, 0); return p; };
+  const threeStr = (R, p, S) => { strNew(R, S, p + 4); strNew(R, S, p + 0x14); strNew(R, S, p + 0x24); R.m.w32(p, 0); return p; };
+  const LISTS = {
+    0x0079dae0: { f: 0x20, cnt: 0xc, size: 0x24, make: twoStr, read: 0x00781980 },          // CITY
+    0x0079da20: { f: 0x20, cnt: 0xc, size: 0x24, make: twoStr, read: 0x00793840 },          // AWARD, INJURY, MEDIA_SOURCE
+    0x0079ddc0: { f: 0x20, cnt: 0xc, size: 0x34, make: threeStr, read: 0x00776160 },        // STAGE_NAME
+    0x0079dc40: { f: 0x20, cnt: 0xc, size: 0x30, make: threeStr, read: 0x0072ae90 },        // COMP
+    0x0079dba0: { f: 0x20, cnt: 0x10, size: 0x50, read: 0x007552d0,                          // CLUB
+      make: (R, p, S) => at(R, u32(S - 8), 0x0079d8e0, p, 0) },
+    0x007a1070: { f: 0x20, cnt: 0x10, size: 0x5c, read: 0x00775980,                         // CONTINENT
+      make: (R, p, S) => at(R, u32(S - 8), 0x007a09b0, p, 0) },
+    0x0079dd10: { f: 0x20, cnt: 0x10, size: 0x14, read: 0x007935b0,                         // STADIUM
+      make: (R, p, S) => { strNew(R, S, p + 4); R.m.w32(p, 0); return p; } },
+    0x007a1110: { f: 0x20, cnt: 0x10, size: 0x4c, read: 0x0075c050,                         // NATION
+      make: (R, p, S) => at(R, u32(S - 8), 0x007a0a40, p, 0) },
+    0x007a0670: { f: 0x24, cnt: 0x14, size: 0x24, read: 0x0078beb0,                         // REGION
+      make: (R, p, S) => {
+        const m = R.m;
+        strNew(R, S, p + 8);
+        m.w32(u32(p + 0x18), 0); m.w8(u32(p + 0x1c), 0); m.w8(u32(p + 0x20), 0);
+        m.w32(u32(p + 0x14), 0x00af4ae0); m.w32(p, 0);
+        return p;
+      } },
+    0x007a11e0: { f: 0x18, cnt: 0x14, size: 0x18, read: 0x00772cc0,                         // PLAYER_TYPE
+      make: (R, p) => {
+        const m = R.m;
+        m.w32(u32(p + 0xc), 0); m.w8(u32(p + 0x10), 0); m.w8(u32(p + 0x14), 0);
+        m.w32(u32(p + 8), 0x00adc720); m.w32(p, 0);
+        return p;
+      } },
+  };
+
+  // the item constructors (this, vt: stored at +0)
+  function strsNew(R, p, offs, E) { for (const k of offs) at(R, u32(E - 0x18), 0x0097ac30, u32(p + k)); }
+  function itemClubNew(R, p, vt) { strsNew(R, p, [4, 0x14, 0x24, 0x30, 0x40], R.sp); R.m.w32(p, vt); return p; }
+  function itemContNew(R, p, vt) {
+    const m = R.m;
+    strsNew(R, p, [4, 0x14, 0x20, 0x2c, 0x3c], R.sp);
+    m.w32(u32(p + 0x50), 0); m.w8(u32(p + 0x54), 0); m.w8(u32(p + 0x58), 0); m.w32(u32(p + 0x4c), 0x00adc720);
+    m.w32(p, vt);
+    return p;
+  }
+  function itemNatNew(R, p, vt) {
+    const m = R.m;
+    strsNew(R, p, [4, 0x14, 0x24, 0x30], R.sp);
+    m.w32(u32(p + 0x40), 0); m.w8(u32(p + 0x44), 0); m.w8(u32(p + 0x48), 0); m.w32(u32(p + 0x3c), 0x00adc720);
+    m.w32(p, vt);
+    return p;
+  }
+
+  // the item reads (this: the item; the stream). Plain ones ignore every
+  // result: a u32 id, then strings (vf8) and bytes in order; '?' marks the
+  // ones read only from database version 0x3c on (the stream's vf10).
+  function plainRead(R, o, s, steps) {
+    const E = R.sp;
+    at(R, u32(E - 0x10), 0x00974210, s, o);
+    for (const [k, t] of steps) {
+      if (t === '?') {
+        if ((vat(R, u32(E - 0xc), s, 0x10) & 0xffff) < 0x3c) break;
+        continue;
+      }
+      if (t === 's') vat(R, u32(E - 0x10), u32(o + k), 8, s);
+      else at(R, u32(E - 0x10), 0x009741a0, s, u32(o + k));
+    }
+    return 1;
+  }
+  const READS = {
+    0x00781980: [[4, 's'], [0x10, 'b'], [0, '?'], [0x14, 's'], [0x20, 'b']],
+    0x007552d0: [[4, 's'], [0x10, 'b'], [0x14, 's'], [0x20, 'b'], [0x24, 's'], [0, '?'], [0x3c, 'b'], [0x30, 's'], [0x4c, 'b'], [0x40, 's']],
+    0x00793840: [[4, 's'], [0x10, 'b'], [0x14, 's'], [0x20, 'b']],
+    0x007935b0: [[4, 's'], [0x10, 'b']],
+    0x00776160: [[4, 's'], [0x10, 'b'], [0x14, 's'], [0x20, 'b'], [0x24, 's'], [0x30, 'b']],
+    0x0072ae90: [[4, 's'], [0x10, 'b'], [0x14, 's'], [0x20, 'b'], [0x24, 's']],
+  };
+  // 007552d0 reads the byte before the string in its second half; the
+  // table above keeps the original's order
+
+  // the string-array tail of the CONTINENT, NATION and PLAYER_TYPE item
+  // reads: the array at `arr` reset (vf18 1, 1), a u8 count read into the
+  // stream argument's slot (E + 4), then count strings: one from the RAW
+  // string pool (0097aa90), constructed, read (vf8), appended (vf4). Any
+  // failure: 0.
+  // P: esp at the reset, P2: esp in the loop.
+  function strArrayRead(R, arr, s, E, P, P2) {
+    const m = R.m, N = u32(E + 4);
+    vat(R, u32(P - 0xc), arr, 0x18, 1, 1);
+    if (!(at(R, u32(P - 8), 0x009741a0, s, N) & 0xff)) return 0;
+    for (let k = 0; s8(k) < s8(m.u8(N)); k = (k + 1) & 0xff) {
+      const p = u32(at(R, u32(P2 - 8), 0x0097aa90, null, 0xc));
+      const str = p ? u32(at(R, u32(P2 - 4), 0x0097ac30, p)) : 0;
+      if (!str) return 0;
+      if (!(vat(R, u32(P2 - 8), str, 8, s) & 0xff)) return 0;
+      vat(R, u32(P2 - 8), arr, 4, str);
+    }
+    return 1;
+  }
+  // 00775980: CONTINENT item
+  function contRead(R, o, s) {
+    const E = R.sp, S = u32(E - 0x18);
+    at(R, u32(S - 8), 0x00974210, s, o);
+    const str = k => vat(R, u32(S - 8), u32(o + k), 8, s) & 0xff;
+    const b = k => at(R, u32(S - 8), 0x009741a0, s, u32(o + k)) & 0xff;
+    if (!str(4) || !b(0x10) || !str(0x14) || !str(0x20) || !str(0x2c) || !b(0x38) || !str(0x3c) || !b(0x48)) return 0;
+    return strArrayRead(R, u32(o + 0x4c), s, E, u32(S - 4), u32(S - 8));
+  }
+  // 00772cc0: PLAYER_TYPE item
+  function ptRead(R, o, s) {
+    const E = R.sp, S = u32(E - 0x18);
+    if (!(at(R, u32(S - 8), 0x00974210, s, o) & 0xff) || !(at(R, u32(S - 8), 0x009741a0, s, u32(o + 4)) & 0xff)) return 0;
+    return strArrayRead(R, u32(o + 8), s, E, u32(S - 4), u32(S - 8));
+  }
+  // 0075c050: NATION item. After the five fields: when the first name
+  // equals a fixed text and the game's language object (00d54ec8) reports
+  // language 8, the first name and +0x30 are replaced by two fixed texts.
+  function natRead(R, o, s) {
+    const m = R.m, E = R.sp, S0 = u32(E - 0x24), S = u32(E - 0x2c);
+    m.w32(u32(S0 + 8), 0);
+    if (!(at(R, u32(S0 - 8), 0x00974210, s, o) & 0xff)) return 0;
+    const str = (k, sp) => vat(R, sp, u32(o + k), 8, s) & 0xff;
+    const b = (k, sp) => at(R, sp, 0x009741a0, s, u32(o + k)) & 0xff;
+    if (!str(4, u32(S - 4))) return 0;
+    if (!b(0x10, u32(S - 4)) || !str(0x14, u32(S - 4)) || !b(0x20, u32(S - 4)) || !str(0x24, u32(S - 4))) return 0;
+    if (!str(0x30, u32(S - 8))) return 0;
+    const TMP = u32(S + 0x14);
+    at(R, u32(S - 8), 0x0097cd70, TMP, 0x00c12b38);
+    m.w32(u32(E - 4), 0);
+    m.w32(u32(S + 0x10), 1);
+    let eight = 0;
+    if (at(R, u32(S - 8), 0x0097a7e0, u32(o + 4), TMP) & 0xff) eight = (at(R, u32(S - 4), 0x00435220, 0x00d54ec8) | 0) === 8;
+    m.w32(u32(E - 4), 0xffffffff);
+    at(R, u32(S - 4), 0x0097acb0, TMP);
+    if (eight) {
+      at(R, u32(S - 8), 0x0097cef0, u32(o + 4), 0x00c12b2c);
+      at(R, u32(S - 8), 0x0097cef0, u32(o + 0x30), 0x00c12b20);
+    }
+    return strArrayRead(R, u32(o + 0x3c), s, E, S, S);
+  }
+  // 00435220: the language object's vf8 (its +0xa4), -1 without one
+  function langOf(R, o) {
+    const a = R.m.u32(u32(o + 0xa4));
+    if (!a) return 0xffffffff;
+    return vat(R, R.sp, a, 8);
+  }
+
+  // the items' delete (vf28 of the lists: the item in *slot) and their
+  // destructors
+  function itemDrop(dtor) {
+    return (R, _list, slot) => {
+      const m = R.m, E = R.sp;
+      const p = m.u32(slot);
+      if (p) {
+        at(R, u32(E - 0xc), dtor, p);
+        at(R, u32(E - 0x10), 0x009740b0, null, p);
+        m.w32(slot, 0);
+      }
+    };
+  }
+  // the list destructors: three levels each (12 lists, i: the list's
+  // index in the language database object)
+  const L3 = [0x007a0170, 0x007a0210, 0x007a02b0, 0x007a0350, 0x007a03f0, 0x007a0490, 0x007a0530, 0x007a05d0,
+    0x007a0730, 0x007a07d0, 0x007a0870, 0x007a0910];
+  const LIST_PORTS = {};
+  for (let i = 0; i < 12; i++) {
+    const l2 = 0x0079f6e0 + 0xa0 * i, l1 = 0x0079e7f0 + 0xb0 * i;
+    LIST_PORTS[L3[i]] = (R, o) => { delLevel(R, o, 0x00c1de6c + 0x30 * i, 4, true, l2); };
+    LIST_PORTS[l2] = (R, o) => { delLevel(R, o, 0x00c1dc2c + 0x30 * i, 4, true, l1); };
+    LIST_PORTS[l1] = (R, o) => { delBase(R, o, 0x00c1d9c0 + 0x30 * i, 4, 0x00c1d7b0 + 0x2c * i); };
+  }
+
+  // -- 007a1260 / 007a1360 / 007a0e80: the language database object --------------------
+  // 0xc4 bytes: 12 lists of 0x10 (AWARD, CITY, CLUB, COMP, CONTINENT,
+  // INJURY, MEDIA_SOURCE, NATION, REGION, STADIUM, STAGE_NAME,
+  // PLAYER_TYPE), +0xc0 the LANGUAGE record
+  function langDbNew(R, o, lang) {
+    const m = R.m;
+    for (let i = 0; i < 12; i++) {
+      const b = u32(o + 0x10 * i);
+      m.w32(b, 0x00c1e0ac + 0x30 * i);
+      m.w32(u32(b + 4), 0); m.w32(u32(b + 8), 0); m.w32(u32(b + 0xc), 0);
+    }
+    m.w32(u32(o + 0xc0), lang);
+    return o;
+  }
+  // the order the lists are read in, with their readers
+  const READ_ORDER = [[0x10, 0x0079dae0], [0x20, 0x0079dba0], [0x40, 0x007a1070], [0x50, 0x0079da20],
+    [0x70, 0x007a1110], [0x00, 0x0079da20], [0x90, 0x0079dd10], [0xa0, 0x0079ddc0], [0x30, 0x0079dc40],
+    [0x80, 0x007a0670], [0xb0, 0x007a11e0], [0x60, 0x0079da20]];
+  function langDbRead(R, o, s) {
+    const E = R.sp;
+    for (const [k, f] of READ_ORDER) at(R, u32(E - 0x10), f, u32(o + k), s);
+    return 1;
+  }
+  function langDbDel(R, o) {
+    const m = R.m, E = R.sp;
+    for (let i = 11; i >= 0; i--) {
+      m.w32(u32(E - 4), i === 0 ? 0xffffffff : i - 1);
+      at(R, u32(E - 0x14), L3[i], u32(o + 0x10 * i));
+    }
+  }
+
+  // -- 0079f2f0: copy the names into the records ---------------------------------------
+  // this: the language database object; the database. First an array of
+  // the competitions (database +0x18: its first part up to +0x14, then the
+  // second) whose ids (vf8) rise, published at 00d54df4 for the COMP
+  // names (0072b1e0); then each list from its last item down, through the
+  // kind's copy; the first 0 stops everything (0). The array is dropped.
+  const APPLY_ORDER = [[0x10, 0x00781a90], [0x20, 0x0075b6b0], [0x40, 0x00775f00], [0x50, 0x00772c20],
+    [0x70, 0x0075ea70], [0x00, 0x0074cb10], [0x90, 0x007937e0], [0xa0, 0x00776330], [0x30, 0x0072b1e0],
+    [0x80, 0x0078c280], [0xb0, 0x00773d40], [0x60, 0x00793aa0]];
+  const SORTED = 0x00d54df4;
+  function applyNames(R, o, db) {
+    const m = R.m, E = R.sp, S = u32(E - 0x34);
+    const A = u32(S + 0x18);
+    m.w32(u32(S + 0x10), o);
+    m.w32(u32(A + 4), 0); m.w32(u32(A + 8), 0); m.w32(A, 0x00c1dc00); m.w32(u32(A + 0xc), 0);
+    const comps = m.u32(u32(db + 0x18));
+    const n = m.u32(u32(m.u32(comps) + 8)) | 0;
+    m.w32(u32(E - 4), 0);
+    m.w32(u32(S + 0x14), 0xffffffff);
+    if (n >= 0) {
+      if (n === 0) at(R, u32(S - 0xc), m.u32(0x00c1dc18), A, 1, 1);
+      else { m.w32(u32(A + 0xc), n); m.w32(u32(A + 4), at(R, u32(S - 0xc), 0x00401050, 0x00eecc70, 0, u32(n * 4))); }
+      for (let i = 0; i < n; i++) {
+        const c = m.u32(u32(db + 0x18));
+        let rec;
+        if (i < (m.u32(u32(c + 0x14)) | 0)) rec = vat(R, u32(S - 8), u32(c + 0xc), 0x24, i);
+        else if (i < (m.u32(u32(m.u32(c) + 8)) | 0)) rec = vat(R, u32(S - 8), m.u32(c), 0x24, i);
+        else rec = 0;
+        rec = u32(rec);
+        if (rec && (vat(R, u32(S - 4), rec, 8) | 0) > (m.u32(u32(S + 0x14)) | 0)) {
+          if (m.u32(u32(A + 8)) === m.u32(u32(A + 0xc))) {
+            const cap = u32(m.u32(u32(A + 0xc)) + 1);
+            m.w32(u32(A + 0xc), cap);
+            m.w32(u32(A + 4), at(R, u32(S - 0xc), 0x00401050, 0x00eecc70, m.u32(u32(A + 4)), u32(cap * 4)));
+          }
+          m.w32(u32(m.u32(u32(A + 4)) + 4 * m.u32(u32(A + 8))), rec);
+          m.w32(u32(A + 8), u32(m.u32(u32(A + 8)) + 1));
+          m.w32(u32(S + 0x14), vat(R, u32(S - 4), rec, 8));
+        }
+      }
+    }
+    m.w32(SORTED, A);
+    let ok = 1;
+    for (const [k, f] of APPLY_ORDER) {
+      const list = u32(o + k);
+      for (let i = (m.u32(u32(list + 8)) | 0) - 1; i >= 0; i--) {
+        const item = u32(vat(R, u32(S - 0xc), list, 0x24, i, db));
+        ok &= at(R, u32(S - 8), f, item, db) & 0xff;
+        if (!ok) break;
+      }
+      if (!ok) break;
+    }
+    m.w32(SORTED, 0);
+    m.w32(A, 0x00c1dc00);
+    let b = m.u32(u32(A + 4));
+    if (b) { free(R, u32(S - 8), b); b = 0; m.w32(u32(A + 4), 0); }
+    m.w32(u32(A + 8), 0); m.w32(u32(A + 0xc), 0);
+    m.w32(A, 0x00c1d784);
+    return ok;
+  }
+
+  // the copies (this: the item; the database): the record by the item's
+  // id (+0) through the kind's lookup on its container, then the item's
+  // strings (0097ab00 assigns) and bytes into it. Always 1.
+  // fs / cs: the lookup's and the assigns' entry esp below E
+  function copyInto(R, o, db, d, fs = 0x10, cs = 0x10) {
+    const m = R.m, E = R.sp;
+    const r = u32(at(R, u32(E - fs), d.find, m.u32(u32(db + d.db)), m.u32(o)));
+    if (!r) return 0;
+    for (const [from, to, t] of d.steps) {
+      if (t === 's') at(R, u32(E - cs), 0x0097ab00, u32(r + to), u32(o + from));
+      else m.w8(u32(r + to), m.u8(u32(o + from)));
+    }
+    return r;
+  }
+  const COPIES = {
+    0x00781a90: { find: 0x004b7770, db: 0x10, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x34, 's'], [0x20, 0x40, 'b']] },
+    0x0074cb10: { find: 0x0072eeb0, db: 0x0c, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x20, 's'], [0x20, 0x2c, 'b']] },
+    0x00772c20: { find: 0x0042eaf0, db: 0x20, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x20, 's'], [0x20, 0x2c, 'b']] },
+    0x00793aa0: { find: 0x005526c0, db: 0x24, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x20, 's'], [0x20, 0x2c, 'b']] },
+    0x007937e0: { find: 0x00547fb0, db: 0x58, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b']] },
+    0x00776330: { find: 0x00466d50, db: 0x60, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x20, 's'], [0x20, 0x2c, 'b'],
+      [0x24, 0x30, 's'], [0x30, 0x3c, 'b']] },
+  };
+  // the language object of the game is not English-like: [db + 0xa4]
+  // present and its vf8 not 8
+  function otherLang(R, db, sp) {
+    const c = R.m.u32(u32(db + 0xa4));
+    return c !== 0 && (vat(R, sp, c, 8) | 0) !== 8;
+  }
+  // 0075b6b0: CLUB (five strings and three bytes; then either the two
+  // long-name strings get a fixed text, or the short name +0x34 = +0x14)
+  function clubCopy(R, o, db) {
+    const E = R.sp;
+    const r = copyInto(R, o, db, { find: 0x0040f330, db: 0x14, steps: [[4, 0x14, 's'], [0x10, 0x20, 'b'], [0x14, 0x24, 's'],
+      [0x20, 0x30, 'b'], [0x24, 0x70, 's'], [0x3c, 0x88, 'b'], [0x30, 0x7c, 's'], [0x4c, 0x98, 'b'], [0x40, 0x8c, 's']] }, 0x10, 0x18);
+    if (!r) return 1;
+    if (otherLang(R, db, u32(E - 0x14))) {
+      at(R, u32(E - 0x18), 0x0097cef0, u32(r + 0x7c), 0x00ab6849);
+      at(R, u32(E - 0x18), 0x0097cef0, u32(r + 0x8c), 0x00ab6849);
+    } else at(R, u32(E - 0x18), 0x0097ab00, u32(r + 0x34), u32(r + 0x14));
+    return 1;
+  }
+  // the string-array copy: the record's array reset (vf18 1, 1), then for
+  // k below n (signed bytes) a copy of the item array's string k
+  // (vf24 with the counter's dword: low byte k, the rest whatever the
+  // stack held) appended (vf4). CNT: the counter's address; sp: esp in
+  // the loop.
+  function strArrayCopy(R, arr, src, n, CNT, P, P2) {
+    const m = R.m;
+    vat(R, u32(P - 0xc), arr, 0x18, 1, 1);
+    m.w8(CNT, 0);
+    for (let k = 0; s8(k) < s8(n); ) {
+      const p = u32(at(R, u32(P2 - 8), 0x0097aa90, null, 0xc));
+      let s = 0;
+      if (p) {
+        const e = vat(R, u32(P2 - 8), src, 0x24, m.u32(CNT));
+        s = u32(at(R, u32(P2 - 8), 0x0097ac50, p, e));
+      }
+      vat(R, u32(P2 - 8), arr, 4, s);
+      k = (m.u8(CNT) + 1) & 0xff;
+      m.w8(CNT, k);
+    }
+  }
+  // 0075ea70: NATION (four strings, two bytes, the +0x3c names into the
+  // record's +0xac array; then +0x34 = +0x14 when the language is not 8)
+  function nationCopy(R, o, db) {
+    const m = R.m, E = R.sp, S = u32(E - 0x28);
+    const r = copyInto(R, o, db, { find: 0x00418180, db: 0x2c, steps: [[4, 0x14, 's'], [0x10, 0x20, 'b'], [0x14, 0x24, 's'],
+      [0x20, 0x30, 'b'], [0x24, 0x70, 's'], [0x30, 0x7c, 's']] }, 0x28, 0x30);
+    if (!r) return 1;
+    const n = m.u8(u32(o + 0x44));
+    m.w8(u32(S + 0x13), n);
+    strArrayCopy(R, u32(r + 0xac), u32(o + 0x3c), n, u32(S + 0x14), S, S);
+    if (otherLang(R, db, u32(E - 0x24))) at(R, u32(E - 0x28), 0x0097ab00, u32(r + 0x34), u32(r + 0x14));
+    return 1;
+  }
+  // 00775f00: CONTINENT (six strings, two bytes; +0x4c names into +0x60)
+  function contCopy(R, o, db) {
+    const m = R.m, E = R.sp, S = u32(E - 0x20);
+    const r = copyInto(R, o, db, { find: 0x004570d0, db: 0x1c, steps: [[4, 0x10, 's'], [0x10, 0x1c, 'b'], [0x14, 0x20, 's'],
+      [0x20, 0x2c, 's'], [0x2c, 0x38, 's'], [0x38, 0x44, 'b'], [0x3c, 0x48, 's'], [0x48, 0x54, 'b']] }, 0x20, 0x28);
+    if (!r) return 1;
+    const n = m.u8(u32(o + 0x54));
+    m.w8(u32(E + 4), n);
+    strArrayCopy(R, u32(r + 0x60), u32(o + 0x4c), n, u32(S + 0xc), S, u32(S - 4));
+    return 1;
+  }
+  // 00773d40: PLAYER_TYPE (a byte; the item's names into the record's +0xc)
+  function ptCopy(R, o, db) {
+    const m = R.m, E = R.sp, S = u32(E - 0x20);
+    const r = u32(at(R, u32(E - 0x1c), 0x00431980, m.u32(u32(db + 0x48)), m.u32(o)));
+    if (!r) return 1;
+    m.w8(u32(r + 0x1c), m.u8(u32(o + 4)));
+    const n = m.u8(u32(o + 0x10));
+    m.w8(u32(E + 4), n);
+    strArrayCopy(R, u32(r + 0xc), u32(o + 8), n, u32(S + 0xc), S, u32(S - 4));
+    return 1;
+  }
+  // 0072b1e0: COMP: the item's id published at 00d1f794, the competition
+  // found by 0072af20 in the rising-id array (00d54df4), three strings and
+  // two bytes into it
+  function compCopy(R, o) {
+    const m = R.m, E = R.sp;
+    const arr = m.u32(SORTED);
+    m.w32(0x00d1f794, m.u32(o));
+    if (!arr) return 1;
+    const hit = u32(at(R, u32(E - 0xc), 0x0072af20, arr, 0x0071d190));
+    if (!hit) return 1;
+    const r = m.u32(hit);
+    at(R, u32(E - 0x10), 0x0097ab00, u32(r + 0x18), u32(o + 4));
+    m.w8(u32(r + 0x24), m.u8(u32(o + 0x10)));
+    at(R, u32(E - 0x10), 0x0097ab00, u32(r + 0x28), u32(o + 0x14));
+    m.w8(u32(r + 0x34), m.u8(u32(o + 0x20)));
+    at(R, u32(E - 0x10), 0x0097ab00, u32(r + 0x38), u32(o + 0x24));
+    return 1;
+  }
+  // 0072af20: binary search of a pointer array (this: +4 base, +8 count)
+  // with a one-argument comparator (cdecl, the element's address); the
+  // element's address or 0
+  function searchArr(R, o, cmp) {
+    const m = R.m, E = R.sp;
+    const n = m.u32(u32(o + 8)) | 0;
+    let lo = 0, hi = n - 1;
+    if (n === 0) return 0;
+    while (lo <= hi) {
+      const s = lo + hi;
+      const mid = (s - (s >> 31)) >> 1;
+      const r = at(R, u32(E - 0x18), cmp, null, u32(m.u32(u32(o + 4)) + 4 * mid)) | 0;
+      if (r === 0) return u32(m.u32(u32(o + 4)) + 4 * mid);
+      if (r < 0) hi = mid - 1; else lo = mid + 1;
+    }
+    return 0;
+  }
+  // 0071d190: 00d1f794 minus the id (vf8) of the record in the element;
+  // 0 for an empty element
+  function cmpById(R, e) {
+    const m = R.m;
+    const r = m.u32(e);
+    if (!r) return 0;
+    return u32(m.u32(0x00d1f794) - vat(R, u32(R.sp - 4), r, 8));
+  }
+
+  // -- 0072df20 / 0072ded0 / 0072e070: switching language ---------------------------------
+  // 0072df20 (lang, folder): the language's file index is LANGUAGE +0x20
+  // (-1: none). Opens lang_db, makes the 0xc4 object (007a1260), seeks to
+  // the index (FILE_STREAM vf2 00975440) and reads the lists (007a1360).
+  // The object, or 0 (no language or file).
+  function langDbLoad(R, lang, folder) {
+    const m = R.m, E = R.sp, S = u32(E - 0x490);
+    const FS = u32(S + 0x48), NAME = u32(S + 0xc);
+    let out = 0;
+    at(R, u32(S - 4), 0x00401110, FS);
+    m.w32(u32(E - 4), 0);
+    if (lang === 0 || m.u32(u32(lang + 0x20)) === 0xffffffff) {
+      m.w32(FS, VT_FILE_STREAM);
+      m.w32(u32(E - 4), 1);
+      at(R, u32(S - 4), 0x00975390, FS);
+      return 0;
+    }
+    at(R, u32(S - 8), 0x00981770, NAME, 0x00c0cc38);
+    const call = openIn(R, S, FS, folder, NAME);
+    m.w32(u32(S + 8), u32(S - 0x1c));
+    m.w8(u32(E - 4), 2);
+    const ok = callAt(R, u32(S - 0x28), call) & 0xff;
+    m.w8(u32(E - 4), 0);
+    m.w32(NAME, VT_FILE_TYPE0);
+    if (ok) {
+      const p = u32(at(R, u32(S - 8), 0x009740c0, null, 0xc4));
+      m.w32(u32(S + 8), p);
+      m.w8(u32(E - 4), 3);
+      out = p ? u32(at(R, u32(S - 8), 0x007a1260, p, lang)) : 0;
+      m.w8(u32(E - 4), 0);
+      at(R, u32(S - 8), 0x00975440, FS, m.u32(u32(lang + 0x20)));
+      at(R, u32(S - 8), 0x007a1360, out, FS);
+      at(R, u32(S - 4), 0x00975390, FS);
+    }
+    m.w32(u32(E - 4), 0xffffffff);
+    at(R, u32(S - 4), 0x00401170, FS);
+    return out;
+  }
+  // 00975440: FILE_STREAM seek to an offset from the data start (the
+  // header's length at +0x42e unless +0x430 is set); 1 when fseek succeeds
+  function streamSeek(R, s, off) {
+    const m = R.m, E = R.sp;
+    const f = m.u32(u32(s + 0xc));
+    if (f === 0) return 0;
+    at(R, u32(E - 8), 0x00975020, s);
+    const base = m.u8(u32(s + 0x430)) ? 0 : ((m.u16(u32(s + 0x42e)) << 16) >> 16);
+    const r = R.fseek(m.u32(u32(s + 0xc)), u32(base + off), 0) | 0;
+    return r === 0 ? 1 : (u32(-r) & 0xffffff00);
+  }
+  // 0072ded0: the slot of the database's loaded-language list (+0xa0)
+  // whose object has this language (+0xc0), from the last; -1 (0xff)
+  // without a list or a match. The slot is passed as the low byte of the
+  // dword where ecx was pushed.
+  function langSlot(R, db, lang) {
+    const m = R.m, E = R.sp;
+    const L = m.u32(u32(db + 0xa0));
+    if (!L) return 0xff;
+    m.w32(u32(E - 4), db);
+    let k = m.u8(u32(L + 8));
+    for (;;) {
+      k = (k - 1) & 0xff;
+      m.w8(u32(E - 4), k);
+      if (s8(k) < 0) break;
+      const o = u32(vat(R, u32(E - 0x18), m.u32(u32(db + 0xa0)), 0x24, m.u32(u32(E - 4))));
+      if (m.u32(u32(o + 0xc0)) === lang) break;
+    }
+    return k;
+  }
+  // 0072e070 (this: the database; lang, folder): nothing to do when +0xa4
+  // already is lang; the language's object from the loaded list, else read
+  // from the file (folder or a fresh FOLDER); its names copied (0079f2f0);
+  // a read object is dropped again (007a0e80, delete). The copy's result.
+  function setLanguage(R, db, lang, folder) {
+    const m = R.m, E = R.sp, S = u32(E - 0x28);
+    if (m.u32(u32(db + 0xa4)) === lang) return 1;
+    let read = false, obj;
+    const k = at(R, u32(S - 8), 0x0072ded0, db, lang) & 0xff;
+    m.w8(u32(E + 4), k);
+    if (s8(k) >= 0) {
+      const L = m.u32(u32(db + 0xa0));
+      if (!L) return 0;
+      obj = u32(vat(R, u32(S - 8), L, 0x24, m.u32(u32(E + 4))));
+    } else {
+      const F = u32(S + 0x10);
+      at(R, u32(S - 8), 0x009800e0, F, 0x00eee4f4);
+      m.w32(u32(E - 4), 0);
+      obj = u32(at(R, u32(S - 0xc), 0x0072df20, null, lang, folder || F));
+      read = true;
+      m.w32(u32(E - 4), 0xffffffff);
+      at(R, u32(S - 4), 0x0097f700, F);
+    }
+    if (!obj) return 0;
+    m.w32(u32(db + 0xa4), lang);
+    const r = at(R, u32(S - 8), 0x0079f2f0, obj, db) & 0xff;
+    m.w8(u32(E + 4), r);
+    if (read) {
+      at(R, u32(S - 4), 0x007a0e80, obj);
+      at(R, u32(S - 8), 0x009740b0, null, obj);
+    }
+    return r;
+  }
+
+  // -- the string array of 0xadc720 (T_DEL_STEP_ARRAY of RAW_STRING) ------------------
+  // 00431620: append (byte count at +8, byte capacity at +0xc grows by 4);
+  // the new index
+  function strArrAppend(R, o, p) {
+    const m = R.m, E = R.sp;
+    if (m.u8(u32(o + 8)) === m.u8(u32(o + 0xc))) {
+      const old = m.u32(u32(o + 4));
+      const c = (m.u8(u32(o + 0xc)) + 4) & 0xff;
+      const n = u32(s8(c) << 2);
+      m.w8(u32(o + 0xc), c);
+      let q = at(R, u32(E - 0x18), 0x00a3ff4c, null, old, n);
+      while (q === 0 && n !== 0) {
+        at(R, u32(E - 0x14), 0x00973fe0, 0x00eecc70);
+        q = at(R, u32(E - 0x18), 0x00a3ff4c, null, old, n);
+      }
+      m.w32(u32(o + 4), q);
+    }
+    m.w32(u32(m.u32(u32(o + 4)) + 4 * s8(m.u8(u32(o + 8)))), p);
+    const n = (m.u8(u32(o + 8)) + 1) & 0xff;
+    m.w8(u32(o + 8), n);
+    return u32(n - 1);
+  }
+  // 004f9570: reset (004336e0 with the two arguments); the flag clears the
+  // capacity byte too
+  function strArrReset(R, o, a, f) {
+    at(R, u32(R.sp - 0x14), 0x004336e0, o, a, f);
+    if (f & 0xff) R.m.w8(u32(o + 0xc), 0);
+  }
+  // 0097aa90: a RAW_STRING from the shared pool (00eecfe4, made on first use)
+  function rawFromPool(R) {
+    const m = R.m, E = R.sp;
+    let pool = m.u32(0x00eecfe4);
+    if (!pool) {
+      const p = u32(at(R, u32(E - 0x14), 0x009740c0, null, 0x24));
+      m.w32(u32(E - 0x10), p);
+      m.w32(u32(E - 4), 0);
+      pool = p ? u32(at(R, u32(E - 0x10), 0x0097a9f0, p)) : 0;
+      m.w32(u32(E - 4), 0xffffffff);
+      m.w32(0x00eecfe4, pool);
+    }
+    return at(R, u32(E - 0x10), 0x009be490, pool);
+  }
+  // 0097b110: RAW_STRING vf0 (deleting destructor): the text dropped; with
+  // bit 0 the node back to the pool
+  function rawDelete(R, o, f) {
+    const E = R.sp;
+    at(R, u32(E - 8), 0x0097acb0, o);
+    if (f & 1) at(R, u32(E - 0xc), 0x009be530, R.m.u32(0x00eecfe4), o);
+    return o;
+  }
+  const PORTS = Object.assign({
+    0x004043e0: (R, ecx, id) => languageById(R, ecx, id),
+    0x0072fce0: (R, ecx, folder) => langIndex(R, ecx, folder),
+    0x0072e070: (R, db, lang, folder) => setLanguage(R, db, lang, folder),
+    0x0072ded0: (R, db, lang) => langSlot(R, db, lang),
+    0x0072df20: (R, _, lang, folder) => langDbLoad(R, lang, folder),
+    0x00975440: (R, s, off) => streamSeek(R, s, off),
+    0x007a1260: (R, o, lang) => langDbNew(R, o, lang),
+    0x007a1360: (R, o, s) => langDbRead(R, o, s),
+    0x007a0e80: (R, o) => { langDbDel(R, o); },
+    0x0079f2f0: (R, o, db) => applyNames(R, o, db),
+    0x0073d170: (R, o, p, k) => { listInsert(R, o, p, k); },
+    0x0079d8e0: (R, p, vt) => itemClubNew(R, p, vt),
+    0x007a09b0: (R, p, vt) => itemContNew(R, p, vt),
+    0x007a0a40: (R, p, vt) => itemNatNew(R, p, vt),
+    0x00775980: (R, o, s) => contRead(R, o, s),
+    0x00772cc0: (R, o, s) => ptRead(R, o, s),
+    0x0075c050: (R, o, s) => natRead(R, o, s),
+    0x00435220: (R, o) => langOf(R, o),
+    0x0079ffe0: itemDrop(0x0079d960), 0x007a0010: itemDrop(0x007a0040), 0x007a00c0: itemDrop(0x0079d9c0),
+    0x007a13f0: itemDrop(0x007a0f60), 0x007a1420: itemDrop(0x007a0ff0), 0x007a00f0: itemDrop(0x0079d9b0),
+    0x007a1450: itemDrop(0x007a1480),
+    0x0079d960: (R, p) => { strsDel(R, p, [0x14, 4], 0); },
+    0x007a0040: (R, p) => { strsDel(R, p, [0x40, 0x30, 0x24, 0x14, 4], 0); },
+    0x0079d9c0: (R, p) => { strsDel(R, p, [0x24, 0x14, 4], 0); },
+    0x0079d9b0: (R, p) => { at(R, R.sp, 0x0097acb0, u32(p + 4)); },
+    0x007a0f60: (R, p) => { at(R, u32(R.sp - 0x14), 0x00431850, u32(p + 0x4c)); strsDel(R, p, [0x3c, 0x2c, 0x20, 0x14, 4], 0); },
+    0x007a0ff0: (R, p) => { at(R, u32(R.sp - 0x14), 0x00431850, u32(p + 0x3c)); strsDel(R, p, [0x30, 0x24, 0x14, 4], 0); },
+    0x007a1480: (R, p) => { at(R, R.sp, 0x00431850, u32(p + 8)); },
+    0x0074cb10: (R, o, db) => { copyInto(R, o, db, COPIES[0x0074cb10]); return 1; },
+    0x00781a90: (R, o, db) => { copyInto(R, o, db, COPIES[0x00781a90]); return 1; },
+    0x00772c20: (R, o, db) => { copyInto(R, o, db, COPIES[0x00772c20]); return 1; },
+    0x00793aa0: (R, o, db) => { copyInto(R, o, db, COPIES[0x00793aa0]); return 1; },
+    0x007937e0: (R, o, db) => { copyInto(R, o, db, COPIES[0x007937e0]); return 1; },
+    0x00776330: (R, o, db) => { copyInto(R, o, db, COPIES[0x00776330]); return 1; },
+    0x0075b6b0: (R, o, db) => clubCopy(R, o, db),
+    0x0075ea70: (R, o, db) => nationCopy(R, o, db),
+    0x00775f00: (R, o, db) => contCopy(R, o, db),
+    0x00773d40: (R, o, db) => ptCopy(R, o, db),
+    0x0072b1e0: (R, o) => compCopy(R, o),
+    0x0072af20: (R, o, cmp) => searchArr(R, o, cmp),
+    0x0071d190: (R, _, e) => cmpById(R, e),
+    // key-record destructors
+    0x0075b4d0: (R, o) => { clubDel(R, o); },
+    0x0075e890: (R, o) => { nationDel(R, o); },
+    0x00759b10: (R, o) => { teamContDel(R, o); },
+    0x006aa6f0: (R, o) => { teamContTail(R, o); },
+    0x00724ea0: (R, o) => { chainDel(R, o); },
+    0x0075e240: (R, o) => { natArrDel(R, o); },
+    0x0042e310: (R, o) => { strsDel(R, o, [0x20, 0x10], VT_DBREC); },
+    0x004b3330: (R, o) => { strsDel(R, o, [0x34, 0x10], VT_DBREC); },
+    0x004614c0: (R, o) => { strsDel(R, o, [0x30, 0x20, 0x10], VT_DBREC); },
+    0x005522b0: (R, o) => { mediaDel(R, o); },
+    0x00775e40: (R, o) => { continentDel(R, o); },
+    0x00431910: (R, o) => { playerTypeDel(R, o); },
+    0x0072bb70: (R, o) => { R.m.w32(u32(o + 0x50), 0x00ab53bc); strsDel(R, o, [0x20, 0x10], VT_DBREC); },
+    // delete-arrays (byte counts; 0075aec0 / 0075a840 short counts)
+    0x00431850: (R, o) => { delLevel(R, o, 0x00adc720, 1, true, 0x00431790); },
+    0x00431790: (R, o) => { delLevel(R, o, 0x00adc6f0, 1, true, 0x00431550); },
+    0x00431550: (R, o) => { delBase(R, o, 0x00adc6c0, 1, 0x00adc694); },
+    0x0075b280: (R, o) => { delLevel(R, o, 0x00c12aa4, 1, true, 0x0075b180); },
+    0x0075b180: (R, o) => { delLevel(R, o, 0x00c12a74, 1, true, 0x0075ab00); },
+    0x0075ab00: (R, o) => { delBase(R, o, 0x00c1277c, 1, 0x00c12568); },
+    0x0075af70: (R, o) => { delLevel(R, o, 0x00c12a44, 1, false, 0x0075a990); },
+    0x0075a990: (R, o) => { delBase(R, o, 0x00c129b8, 1, 0x00c1253c); },
+    0x0075aec0: (R, o) => { delLevel(R, o, 0x00c12a14, 2, false, 0x0075a840); },
+    0x0075a840: (R, o) => { delBase(R, o, 0x00c12988, 2, 0x00c12510); },
+    0x0075e650: (R, o) => { delLevel(R, o, 0x00c12d34, 1, false, 0x0075e440); },
+    0x0075e440: (R, o) => { delBase(R, o, 0x00c12cd8, 1, 0x00c12b9c); },
+    0x00431620: (R, o, p) => strArrAppend(R, o, p),
+    0x004f9570: (R, o, a, f) => { strArrReset(R, o, a, f); },
+    0x0097aa90: R => rawFromPool(R),
+    0x0097b110: (R, o, f) => rawDelete(R, o, f),
+  }, LIST_PORTS);
+  for (const [a, d] of Object.entries(FIND)) PORTS[a] = (R, ecx, id) => findById(R, ecx, id, d);
+  for (const [a, d] of Object.entries(LISTS)) PORTS[a] = (R, list, s) => readList(R, list, s, d);
+  for (const [a, st] of Object.entries(READS)) PORTS[a] = (R, o, s) => plainRead(R, o, s, st);
+
+  const api = { PORTS, at, vat };
+  if (node && module.exports) module.exports = api;
+  else root.CMGameDbLang = api;
+})(this);
