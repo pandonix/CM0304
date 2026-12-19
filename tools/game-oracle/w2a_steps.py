@@ -50,6 +50,21 @@ Output (save-derived, gitignored): copy/game-oracle/w2steps/<save>[-<tag>]/
 Options: --from FILE (a state pickle in W0's form; default the save's
 loaded.state), --days N (stop date N days ahead; default 1), --tag T,
 --cap N (per call site, default 64), --no-l2, --max-ticks N (smoke runs).
+
+W2-REC (run_from): --record-from DATE runs the original unrecorded (W0
+speed) up to the pass in which the date reaches DATE and records from the
+state before that pass; --record-to DATE ends the recording after the pass
+that reaches DATE; --save-state NAME keeps the state before that pass (and
+--skip-only stops there); --ref A,B compares digests with W0-B states of
+the same date; --max-minutes bounds the recording. A running state (W0-B
+span) is resumed without pressing continue. Without these options run() is
+unchanged.
+--skip-passes N runs N passes first keeping no state (--record-from keeps
+one per pass: 2.2 GB over save 222's 492-pass day 225, against 0.5 GB).
+  heavy.sh copy/venv-oracle/bin/python -I tools/game-oracle/w2a_steps.py --save 222 --from week-d4.state \
+      --skip-passes 491 --save-state w2rec-d226-pre --skip-only --tag d226
+  heavy.sh copy/venv-oracle/bin/python -I tools/game-oracle/w2a_steps.py --save 222 --from w2rec-d226-pre.state \
+      --record-to 227:0 --ref week-d5,week-d6 --tag d226
 """
 import argparse
 import collections
@@ -386,6 +401,189 @@ def run(save, src=None, tag=None, days=1, cap=64, l2=True, max_ticks=4000):
     return res
 
 
+def parse_date(s, year):
+    """'DAY', 'DAY:PERIOD' or 'YEAR-DAY:PERIOD' -> (year, day, period), for comparing."""
+    y, _, rest = s.rpartition('-')
+    d, _, p = rest.partition(':')
+    return (int(y) if y else year, int(d), int(p) if p else 0)
+
+
+def date_key(mc):
+    d, y, p = w0.date(mc)
+    return (y, d, p)
+
+
+def state_file(save, name):
+    """A state path: absolute, or a name in the save's directory (as --from)."""
+    p = name if os.path.isabs(name) else os.path.join(gamevm.OUT, save, name)
+    return p if p.endswith('.state') else p + '.state'
+
+
+def ref_states(save, names):
+    """{name: (date key, digest)} of W0-B state files, read one at a time."""
+    out = {}
+    for n in names:
+        st = pickle.loads(zlib.decompress(open(state_file(save, n), 'rb').read()))
+        d = st['mem']['data']
+        o = w0.DAY - gamevm.DATA_LO
+        day, year = struct.unpack_from('<HH', d, o)
+        out[n] = ((year, day, d[w0.SLOT - gamevm.DATA_LO]), heapdiff.digest(st))
+        del st, d
+    return out
+
+
+def ref_check(refs, mc, dg):
+    """The refs whose date is the machine's now: {name: digest equal}."""
+    now = date_key(mc)
+    return {n: dg == r[1] for n, r in refs.items() if r[0] == now}
+
+
+def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l2=True, max_ticks=4000,
+             save_state=None, skip_only=False, refs=(), max_minutes=None, skip_passes=0):
+    """W2-REC: run the original WITHOUT recording (no hooks, W0 speed) up to
+    the main-loop pass in which the date reaches record_from, then record
+    from the state before that pass, as run() does, until the date reaches
+    record_to (after that pass), the game stops, or max_minutes. A state
+    whose game is already running (a W0-B span state) is resumed without
+    pressing continue. The skipped passes are run as W0 runs them; before
+    each the state is kept, and after the pass that reaches record_from
+    the machine is put back to it (heapdiff digest checked). save_state
+    writes that state (W0-B's pickle form) so a later run can start there
+    with --from; skip_only stops after it. refs: W0-B state names whose
+    digest must equal ours at the same date (the state after the pass that
+    reaches record_from, and the end state). skip_passes N: the first N
+    passes run with no state kept (no snapshot per pass: a snapshot every
+    pass took save 222's day 225 to 2.2 GB); with no record_from the
+    recording starts after them."""
+    t0 = time.time()
+    path = state_path(save, src)
+    st = pickle.loads(zlib.decompress(open(path, 'rb').read()))
+    mc = gamevm.GameVM()
+    mc.restore(st)
+    mc.uc.ctl_flush_tb()
+    game = st['game']
+    carry = {k: st[k] for k in ('day_index', 'client_hdr', 'ui_skip') if k in st}
+    if st.get('ui_skip'):
+        raise gamevm.OracleError('a state with a client attached (ui_skip) is not supported here')
+    del st
+    refd = ref_states(save, refs)
+    res = {'save': save, 'from': path, 'start_date': list(w0.date(mc)), 'resumed': bool(mc.u8(game + 0xe0)),
+           'record_from': record_from, 'record_to': record_to, 'cap': cap,
+           'refs': {n: list(r[0]) for n, r in refd.items()}}
+    if not res['resumed']:
+        import w0b
+        w0b.press_continue(mc, game, days)
+    procs = w0.processes(mc)
+    vt = w0.vtable_names()
+    names = {i: vt.get(mc.u32(p), '?') for i, p in procs.items()}
+    names[0] = 'KERNEL'
+    year = mc.u16(w0.YEAR)
+    d_from = parse_date(record_from, year) if record_from else None
+    d_to = parse_date(record_to, year) if record_to else None
+    skipped = 0
+    t1 = time.time()
+    while skipped < skip_passes:
+        if not mc.u8(game + 0xe0):
+            raise gamevm.OracleError(f'stopped at {w0.date(mc)} after {skipped} passes')
+        status = w0.main_loop_step(mc, procs, names=names)
+        skipped += 1
+        if d_from and date_key(mc) >= d_from:
+            raise gamevm.OracleError(f'{record_from} reached inside the {skip_passes} skipped passes')
+        if status:
+            raise gamevm.OracleError(f'main-loop status {status} at {w0.date(mc)}')
+    if skip_passes:
+        res['skip_passes'] = {'passes': skipped, 'seconds': round(time.time() - t1, 1), 'to': list(w0.date(mc))}
+    if d_from:
+        t1 = time.time()
+        while True:
+            if not mc.u8(game + 0xe0) or skipped >= max_ticks:
+                raise gamevm.OracleError(f'stopped at {w0.date(mc)} after {skipped} passes before {record_from}')
+            pre = mc.snapshot()
+            status = w0.main_loop_step(mc, procs, names=names)
+            skipped += 1
+            if date_key(mc) >= d_from:
+                break
+            if status:
+                raise gamevm.OracleError(f'main-loop status {status} at {w0.date(mc)}')
+        res['skip'] = {'passes': skipped, 'seconds': round(time.time() - t1, 1), 'pass_ends_at': list(w0.date(mc)),
+                       'refs_same': ref_check(refd, mc, heapdiff.digest(mc.snapshot()))}
+        mc.restore(pre)
+        mc.uc.ctl_flush_tb()
+        res['skip']['restored_same'] = heapdiff.digest(mc.snapshot()) == heapdiff.digest(pre)
+        res['skip']['state_date'] = list(w0.date(mc))
+        del pre
+    if save_state and (d_from or skip_passes):
+        s = mc.snapshot()
+        s['game'] = game
+        s.update(carry)
+        blob = zlib.compress(pickle.dumps(s, protocol=5), 1)
+        p = state_file(save, save_state)
+        open(p, 'wb').write(blob)
+        res['saved_state'] = {'path': p, 'mb': round(len(blob) / 2**20, 1), 'date': list(w0.date(mc))}
+        del s, blob
+    d = out_dir(save, tag)
+    if skip_only:
+        os.makedirs(d, exist_ok=True)
+        res['seconds'] = round(time.time() - t0, 1)
+        json.dump(res, open(os.path.join(d, 'skip.json'), 'w'), indent=1, default=str)
+        return res
+    rec = Recorder(d, cap)
+    rec.mc = mc
+    hs = handlers(mc, procs)
+    sizes = func_sizes()
+    sites = [(1, BCAST_FUNC, BCAST_CALL, BCAST_CALL + 3, None, None), (1, DELIV_FUNC, DELIV_CALL, DELIV_CALL + 3, None, None)]
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+    cs = Cs(CS_ARCH_X86, CS_MODE_32)
+    cs.detail = True
+    for a in (BCAST_CALL, DELIV_CALL):
+        ins = next(cs.disasm(mc.read(a, 3), a))
+        sites = [s if s[2] != a else s[:5] + (ins.operands[0],) for s in sites]
+    l2funcs = set(hs) | {PLAY_FIXTURE}
+    if l2:
+        sites += [(2,) + s for s in l2_sites(mc, l2funcs, sizes)]
+    rec.install(sites)
+    res.update(handlers={f'{f:08x}': list(v) for f, v in sorted(hs.items())},
+               l2_functions=sorted(f'{f:08x}' for f in l2funcs) if l2 else [], sites=len(sites))
+    rec.write(rec.snap(), {'kind': 'start', 'pass': 0, 'date': list(w0.date(mc)), 'game': game,
+                           'skipped_passes': skipped})
+    t1 = time.time()
+    stop = 'running flag cleared'
+    seen = {}
+    while mc.u8(game + 0xe0):
+        if rec.passno >= max_ticks:
+            stop = 'max_ticks'
+            break
+        status = rec.main_loop_step(mc, procs, names=names)
+        now = date_key(mc)
+        for n, r in refd.items():        # a W0-B state of this date: the first pass that reaches it
+            if r[0] == now and n not in seen:
+                seen[n] = {'pass': rec.passno, 'same': heapdiff.digest(mc.snapshot()) == r[1]}
+        if d_to and now >= d_to:
+            stop = 'record_to'
+            break
+        if status:
+            stop = f'status {status}'
+            break
+        if max_minutes and time.time() - t1 > max_minutes * 60:
+            stop = 'max_minutes'
+            break
+    res['run'] = {'passes': rec.passno, 'stop': stop, 'to': list(w0.date(mc)), 'running': mc.u8(game + 0xe0)}
+    res['seconds_recording'] = round(time.time() - t1, 1)
+    end = rec.snap()
+    rec.write(end, {'kind': 'end', 'pass': rec.passno, 'date': list(w0.date(mc))})
+    res['digest'] = heapdiff.digest(mc.snapshot())
+    res['refs_same'] = ref_check(refd, mc, res['digest'])
+    res['refs_on_the_way'] = seen
+    res.update(seconds=round(time.time() - t0, 1), snapshot_seconds=round(rec.t_snap, 1), snapshots=rec.n_snap,
+               records=len(rec.index), replay_mismatch=rec.mismatch, open_frames=len(rec.frames),
+               pending_left=sum(len(v) for v in rec.pending.values()),
+               noops=[[c, e, n] for (c, e), n in sorted(rec.noops.items())],
+               capped=[[c, e, n] for (c, e), n in sorted(rec.capped.items())])
+    json.dump({'result': res, 'records': rec.index}, open(os.path.join(rec.dir, 'index.json'), 'w'), indent=1,
+              default=str)
+    return res
+
+
 def verify(d, plant=None):
     """Replay every record; compare with the index's end digest (heapdiff)."""
     files = sorted(x for x in os.listdir(d) if x.endswith('.cmgs'))
@@ -416,6 +614,14 @@ def main():
     ap.add_argument('--max-ticks', type=int, default=4000, help='stop after this many main-loop passes (smoke runs)')
     ap.add_argument('--verify', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--record-from', help='W2-REC: run unrecorded up to the pass that reaches this date '
+                    '(DAY[:PERIOD] or YEAR-DAY:PERIOD), record from the state before it')
+    ap.add_argument('--record-to', help='W2-REC: stop recording after the pass that reaches this date')
+    ap.add_argument('--save-state', help='W2-REC: write the state before that pass (name in the save directory or path)')
+    ap.add_argument('--skip-only', action='store_true', help='W2-REC: stop after --save-state, record nothing')
+    ap.add_argument('--ref', default='', help='W2-REC: W0-B state names to compare digests with at their date')
+    ap.add_argument('--max-minutes', type=float, help='W2-REC: stop recording after this long')
+    ap.add_argument('--skip-passes', type=int, default=0, help='W2-REC: run this many passes first, keeping no state')
     a = ap.parse_args()
     d = out_dir(a.save, a.tag)
     if a.verify:
@@ -430,6 +636,14 @@ def main():
         for k, reg in ((last('heap'), 'heap'), (last('data'), 'data')):
             out[f'planted {reg} @{k}'] = verify(d, (k, reg))
         print(json.dumps(out, indent=1))
+        return
+    if a.record_from or a.record_to or a.skip_only or a.skip_passes:
+        if a.skip_only and not ((a.record_from or a.skip_passes) and a.save_state):
+            ap.error('--skip-only needs --record-from or --skip-passes, and --save-state')
+        res = run_from(a.save, a.src, a.tag, a.record_from, a.record_to, a.days, a.cap, not a.no_l2, a.max_ticks,
+                       a.save_state, a.skip_only, [x for x in a.ref.split(',') if x], a.max_minutes, a.skip_passes)
+        print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
+                         indent=1, default=str), flush=True)
         return
     res = run(a.save, a.src, a.tag, a.days, a.cap, not a.no_l2, a.max_ticks)
     print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
