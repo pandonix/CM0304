@@ -54,10 +54,6 @@ const J1_RESIDUE = 'J1: 89 bytes (+5, +0xb of 45 blocks) the J1 ports copy from 
 // yet; '(not on 222)': the save reaches it, save 222 does not
 const stop = (leg, what, at, note) => `stopped: ${leg}, ${what} reaches ${at}${note ? ' (' + note + ')' : ''}, not ported`;
 const NOT222 = 'not on 222';
-const ZRES = 'J2: 3 bytes (+0x35..+0x37 of the new fixture-group record) of dead stack: the caller\'s ebx '
-  + '(007b0730\'s manager) pushed by 00401050 under 0074ff40 / 007e5dc0; those frames are written when the register '
-  + 'shadow knows ebx, but a step from 007a6990 starts without it: the step snapshots record ecx, esp and the '
-  + 'stack arguments only, not ebx (w1a_steps.py) (W1-Z1, W1-Z4, docs/game-heap.md 45, 48)';
 const KNOWN = {
   '2003-221': {
     // W1-DS2: J2's load and body give 0 here (game-db-managers.js's
@@ -82,8 +78,9 @@ const KNOWN = {
     // 00401050 under the group's vf +4 (0074ff40, 007e5dc0).
     // W1-Z4: those three keep their frames under a known ebx (game-db-small.js, game-db-pool.js;
     // 007b0730 passes it, game-rules-groups.js): J2's load and body give 0. A step from 007a6990
-    // has no ebx to start from (the snapshots do not record it)
-    '007b07f2/007a6990#5': ZRES,
+    // had no ebx to start from.
+    // W1-Z9: the pre records keep the entry registers and w1s_steps.js seeds the register
+    // shadow (ebx, esi, edi, ebp) from them: 007b07f2/007a6990#5 gives 0 (docs/game-heap.md 53)
     // W1-X1: the people read (0074a004/00742a00#1) and the whole DATABASE step (0043c34d/00749ae0#1)
     // differed past 0081b4c0 (the append stored its stack slot, not its argument); both 0 now
     // (game-db-mgrs2.js; src/test/game-dbx1.test.js).

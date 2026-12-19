@@ -6,7 +6,8 @@ load's step functions (0043bb30 GAME load-game, 00749ae0 DATABASE tables,
 007b0e80 RULE_GROUP_MANAGER::load, 007b0730 load_rule_groups), as
 heapmap_sites.py does. At each step call the machine state is recorded
 twice: when the call instruction is reached ("pre": the step's input, with
-ecx and the stack arguments) and when its return address is reached with
+ecx, the stack arguments and, since W1-Z9, all eight general registers in
+'regs') and when its return address is reached with
 esp back at the call's (or up to 0x200 above: a stdcall/thiscall callee
 pops its arguments, by-value structs included) ("post": the step's output, with eax). Generic helpers
 (a callee called from two or more places of one step function: string and
@@ -65,6 +66,8 @@ STEP_FUNCS = {0x0043bb30: 4716,      # GAME load-game
 KEEP = {0x00744e30, 0x009750a0, 0x00749ae0}
 # import thunks: not steps
 THUNKS = {0x009740b0, 0x00994c90}
+# W1-Z9: the registers a pre record keeps (meta 'regs'), at the call instruction
+REGS = ('eax', 'ebx', 'ecx', 'edx', 'esi', 'edi', 'ebp', 'esp')
 
 
 def small_helpers(limit=200):
@@ -199,6 +202,7 @@ class Stepper:
 
     def install(self, mc):
         from unicorn import UC_HOOK_CODE
+        from unicorn import x86_const
         from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_ECX, UC_X86_REG_EAX
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
         cs = Cs(CS_ARCH_X86, CS_MODE_32)
@@ -230,9 +234,16 @@ class Stepper:
                     if t is not None and t in self.small:
                         return
                 args = list(struct.unpack('<6I', mc.read(esp, 24)))
+                # W1-Z9: every general register at the call instruction
+                # (optional field 'regs'; older snapshots lack it). The
+                # callee-saved ones (ebx, esi, edi, ebp) are part of the
+                # step's input: a callee that pushes them leaves them on
+                # the stack, where later code may read them as dead bytes.
+                regs = {r: uc.reg_read(getattr(x86_const, 'UC_X86_REG_' + r.upper())) for r in REGS}
                 k = self.point(mc, {'kind': 'pre', 'func': f'{f:08x}', 'call': f'{addr:08x}',
                                     'callee': f'{t:08x}' if t is not None else None, 'pass': self.passno,
-                                    'ecx': uc.reg_read(UC_X86_REG_ECX), 'esp': esp, 'args': args})
+                                    'ecx': uc.reg_read(UC_X86_REG_ECX), 'esp': esp, 'args': args,
+                                    'regs': regs})
                 ret = addr + size
                 self.pending[ret] = [esp, f, t, addr, k]
         for a in sorted(set(at_call) | set(at_ret)):

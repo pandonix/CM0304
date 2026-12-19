@@ -18,8 +18,9 @@
 //
 // usage (from the repository root; heavy for big saves: heavy.sh):
 //   node tools/game-oracle/w1s_steps.js [--save NAME]... [--only CALLEE,...]
-//        [--src DIR] [--out DIR] [--no-other]
+//        [--src DIR] [--out DIR] [--no-other] [--no-regs]
 //   --src: load the ports from another copy of src/ (reverse checks)
+//   --no-regs: do not seed the register shadow from the pre records (W1-Z9)
 //   --out: write <save>.json there (default copy/game-oracle/w1s/run)
 // Output: one row per step per save (stdout, TSV) and the JSON.
 //
@@ -285,6 +286,16 @@ function startCopy(st) {
   });
 }
 
+// W1-Z9: the callee-saved registers of a pre record (ebx, esi, edi, ebp),
+// or null when the record has none or seeding is off (opts.regs === false)
+const SEED_REGS = ['ebx', 'esi', 'edi', 'ebp'];
+function seedRegs(meta, opts = {}) {
+  if (opts.regs === false || !meta.regs) return null;
+  const out = {};
+  for (const r of SEED_REGS) if (meta.regs[r] !== undefined && meta.regs[r] !== null) out[r] = meta.regs[r] >>> 0;
+  return Object.keys(out).length ? out : null;
+}
+
 function diffCount(r, same, eaxBad) {
   return r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_nonzero[0] + r.slack_nonzero[1]
     + r.dead_bytes_differ + r.data_bytes + same.length + (eaxBad ? 1 : 0);
@@ -332,6 +343,13 @@ function runSave(save, opts = {}) {
         if (teb && teb.len) R.m.addSegment(teb.lo, teb.buf.slice(0, teb.len));
         try {
           reg(R);
+          // W1-Z9: the register shadow starts from the original's
+          // callee-saved registers at the call (the pre record's 'regs',
+          // w1a_steps.py; absent in older snapshots: unknown, as before).
+          // They are step input like memory: a callee that pushes one
+          // leaves it on the stack (docs/game-heap.md 37, 48, 53).
+          const seed = seedRegs(meta, opts);
+          if (seed) R.regs = seed;
           if (opts.plant) opts.plant(R, row);
           const a = setup ? setup.args(meta, esp, R) : meta.args.slice(0, 6);
           const eax = R.call(parseInt(rec.callee, 16), meta.ecx, ...a);
@@ -392,6 +410,7 @@ function main() {
     else if (a === '--only') opt.only = new Set(argv[++i].split(','));
     else if (a === '--out') opt.out = path.resolve(argv[++i]);
     else if (a === '--no-other') opt.other = false;
+    else if (a === '--no-regs') opt.regs = false;
     else if (a === '--write-baseline') {
       const f = argv[i + 1] ? path.resolve(argv[++i]) : path.join(opt.out, '222.json');
       console.log(`${BASELINE}: ${writeBaseline(f)} steps`);
@@ -412,5 +431,5 @@ function main() {
   }
 }
 
-module.exports = { runSave, saves, legSetups, keyed, readBaseline, writeBaseline, BASELINE, STEPS_DIR };
+module.exports = { runSave, seedRegs, saves, legSetups, keyed, readBaseline, writeBaseline, BASELINE, STEPS_DIR };
 if (require.main === module) main();

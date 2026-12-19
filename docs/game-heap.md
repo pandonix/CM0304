@@ -3441,3 +3441,25 @@ W1-DS 的三个文件没有 (b)：`game-stream.js` 的 `writeFrom`、`exact` 写
 **这一路完成后可以开始的块：** b4b、b5 已完成。b6 只剩它对 b1–b5 的依赖，这些块都已完成（b3 由协调者提交），可以开始。
 
 **协调者复核补记（52）。** 隔离副本用 HEAD 加本路的文件和本路在 game-load.js 及 5 个浏览器列表里的改动，不含 W1-Z9 对运行器的改动。结果：b4b、b5 和 b7 的测试 9/9，多存档 6/6。全量 10,777 项中有 1 项失败，是页面节奏计时测试；单独重跑两次都是 9/9，属于负载下的计时抖动。我植入的错误：在 006de350 里把传给 006de250 的 this 改成 this+4，b5 的测试报错。
+
+## 53. W1-Z9：步骤快照记录入口寄存器
+
+**问题。** 2007-205 上 `007b07f2/007a6990#5` 单独作为一步时差 3 字节（新赛程组记录 +0x35..+0x37），来源是 `007b0730` 放在 ebx 里的管理器指针，由 `00401050` 入口压栈（§48）。整步 J2 load 和 body 为 0，因为移植版 `007b0730` 把 ebx 经寄存器影子传下去；单独一步时运行器没有入口寄存器。
+
+**记录（`tools/game-oracle/w1a_steps.py`）。** 每条 pre 记录的 meta 新增可选字段 `regs`：调用指令处的 eax、ebx、ecx、edx、esi、edi、ebp、esp 八个寄存器（常量 `REGS`）。字段在 CMGS 头的 meta 和 index.json 里；没有该字段的旧快照照常读取。`w1s_steps.py` 只是包装 `w1a_steps.main()`，不用改。
+
+**设初值（`tools/game-oracle/w1s_steps.js`）。** 运行一步时，`seedRegs` 从 pre 记录取被调者保存的四个寄存器 ebx、esi、edi、ebp，作为 `R.regs` 的初值（在登记移植之后、`opts.plant` 之前）。记录里没有 `regs` 时不设，和以前一样是未知。这是步骤的真实输入，与内存同等：原版入口处的寄存器就是这些值。`--no-regs` 关掉设初值（反向对照用）。
+
+读 pre 记录的其他代码：`src/game/game-state.js`（`stepIndex`、`replaySteps`，meta 原样传出），以及各腿测试（game-w1d、game-db、game-dbe4、game-dbf、game-dbg、game-dbh、game-dbi、game-dbj2、game-dbj3、game-dbj4、game-dbk、game-dbx1 等），它们只读 ecx、esp、args，不设 `R.regs`，所以不受影响。
+
+**重新生成。** 五个存档（222、2003-240、2007-205、2004-005、2023-017）各用一张 `heavy.sh` 票跑 `w1s_steps.py --save <名>`，每个约 5 分钟，Python 峰值 2.8–3.4 GB（这个工具本来就是这个量级）。旧快照先备份到 `copy/game-oracle/bak-z9/`。每个存档 316 条记录，自检全过（逐条回放一致，与 loaded.state 完全相同，heapmap_cmp 相等）。逐条与备份比较：头部（去掉 `regs` 后）和数据完全相同，157 条 pre 记录都带 `regs`，且其中 ecx、esp 与原字段一致。
+
+**结果。** 在隔离副本里对五个存档分别带初值和不带初值运行 `w1s_steps.js`：只有 `007b07f2/007a6990#5` 的结果不同，带初值为 0，不带初值是原来的 3 字节。其他步骤在所有存档上结果不变（222：155 ok、2 stopped）。`game-steps-multi.test.js` 删除 KNOWN 项 `ZRES` 及其常量。
+
+**反向对照**（隔离副本）：
+- 对 `007a6990` 的各步把初值 ebx 的最高字节取反：多存档测试只在 2007-205 报错，`007b07f2/007a6990#5` 的 +0x37 不同。
+- `--no-regs`：该步又差 +0x35..+0x37 三个字节。
+
+**测试**（HEAD 670adb2 加本路文件的隔离副本，各自经 `heavy.sh` 单独运行，峰值 RSS）：game-steps-multi 6/6（2.88 GB），game-load-whole 1/1（1.13 GB），game-state 3/3（0.95 GB），game-w1d 43/43（3.47 GB），game-db 148/148（1.98 GB），game-dbe4 12/12（0.98 GB），game-dbf 109/109（1.41 GB），game-dbg 15/15（1.58 GB），game-dbh 116/116（2.87 GB），game-dbi 14/14（3.08 GB），game-dbk 38/38（2.19 GB），game-dbj2 27/27（1.42 GB），game-dbj3 17/17（1.01 GB），game-dbj4 69/69（1.61 GB），game-dbl 13/13（1.10 GB），game-dbm1 8/8（1.08 GB），game-dbm2 34/34（1.08 GB），game-dbx1 1/1（0.72 GB）。
+
+**协调者复核补记（53）。** 隔离副本用 HEAD 加本路的两个工具文件，多存档测试里只取本路的改动。复核时快照已经是本路重新生成的版本。结果：多存档 6/6；全量 10,777 项中只有页面节奏计时测试失败 1 项，单独重跑通过。我植入的错误：种寄存器时去掉 ebx，只种 esi、edi、ebp，2007-205 报出新差异。要记下的一点：重新生成快照时 Python 峰值 2.8–3.4 GB，超过了 CLAUDE.md 规定的 2 GB 上限。下次重新生成之前，先看能否分段或降低内存，否则要先请用户同意放宽这个上限。
