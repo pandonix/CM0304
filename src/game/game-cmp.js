@@ -4,7 +4,12 @@
 //   1. the live block lists must agree (addresses and requested sizes);
 //   2. inside a live block every byte counts (fields, padding, all);
 //   3. the slack between a block's requested size and its capacity must be
-//      0 on both sides;
+//      the same on both sides, byte for byte (W2-SLK: a realloc that shrinks
+//      within the same capacity keeps the old tail bytes, in the original
+//      and in game-mem.js alike). slack_differs counts the blocks whose
+//      slack differs (one `first` line each, at the first differing byte);
+//      slack_nonzero [a, b] still counts the blocks with nonzero slack on
+//      each side, for information only (not part of `equal`);
 //   4. freed blocks are dead: contents not compared, only counted;
 //   5. .data byte for byte, apart from ignore ranges [lo, hi);
 //   6. differences grouped by the block's label (heapmap.py: class, pool
@@ -62,7 +67,7 @@
     const labels = opts.labels || null;
     const limit = opts.limit === undefined ? 40 : opts.limit;
     const A = view(a), B = view(b);
-    const res = { blocks_only_a: 0, blocks_only_b: 0, size_differs: 0, live_bytes: 0, slack_nonzero: [0, 0],
+    const res = { blocks_only_a: 0, blocks_only_b: 0, size_differs: 0, live_bytes: 0, slack_nonzero: [0, 0], slack_differs: 0,
       dead_bytes_differ: 0, data_bytes: 0, by_label: {}, first: [] };
     for (const k of A.sizes.keys()) if (!B.sizes.has(k)) res.blocks_only_a++;
     for (const k of B.sizes.keys()) if (!A.sizes.has(k)) res.blocks_only_b++;
@@ -101,6 +106,16 @@
         const end = Math.min(o + c, h.length);
         for (let i = o + n; i < end; i++) if (h[i]) { res.slack_nonzero[k]++; break; }
       });
+      // the two slack tails (cut at the end of a short heap) must be equal
+      const la = Math.max(0, Math.min(o + c, ha.length) - o - n), lb = Math.max(0, Math.min(o + c, hb.length) - o - n);
+      let j = 0;
+      while (j < la && j < lb && ha[o + n + j] === hb[o + n + j]) j++;
+      if (j < la || j < lb) {
+        res.slack_differs++;
+        const lab = labels && labels.block.get(blk) ? labels.block.get(blk).name : '?';
+        const xs = j < la ? ha[o + n + j] : -1, ys = j < lb ? hb[o + n + j] : -1;
+        if (res.first.length < limit) res.first.push(`${hex8(blk + n + j)} ${lab} slack +0x${(n + j).toString(16)}: ${hx2(xs)} != ${hx2(ys)}`);
+      }
     }
     const dead = new Set();
     for (const s of [A, B]) for (const [cap, lst] of s.free) for (const p of lst) dead.add(p + ':' + cap);
@@ -128,14 +143,14 @@
         fields: [...v.fields].sort((x, y) => x[0] - y[0]).slice(0, 12).map(([f, c]) => `+0x${f.toString(16)}:${c}`).join(',') };
     }
     res.equal = !(res.blocks_only_a || res.blocks_only_b || res.size_differs || res.live_bytes
-      || res.slack_nonzero[0] || res.slack_nonzero[1] || res.data_bytes);
+      || res.slack_differs || res.data_bytes);
     return res;
   }
 
   // One line per finding, for logs.
   function describe(r) {
     const out = [r.equal ? 'equal' : 'differs'];
-    for (const k of ['blocks_only_a', 'blocks_only_b', 'size_differs', 'live_bytes', 'dead_bytes_differ', 'data_bytes']) {
+    for (const k of ['blocks_only_a', 'blocks_only_b', 'size_differs', 'live_bytes', 'slack_differs', 'dead_bytes_differ', 'data_bytes']) {
       if (r[k]) out.push(`${k}: ${r[k]}`);
     }
     if (r.slack_nonzero[0] || r.slack_nonzero[1]) out.push(`slack_nonzero: ${r.slack_nonzero}`);

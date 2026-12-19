@@ -986,3 +986,43 @@ $P --tag d226 --verify; $P --tag d226 --check
 $H node tools/game-oracle/w2s_steps.js --save 222-d226                                               # 61 秒，1.10 GB
 $H copy/venv-oracle/bin/python -I tools/game-oracle/w2cr_trace.py --steps copy/game-oracle/w2steps/222-d226 --tag=-d226
 ```
+
+## 14. W2-SLK：尾部空隙改为两边逐字节比较
+
+### 14.1 规则改动（协调者决定，2026-12-19）
+
+比较规则第 3 条（`docs/game-heap.md` 第 5 节）原来要求存活块的尾部空隙（申请大小到容量之间）两边都是 0。第 226 天的起点有 3 个块的尾部不是 0（13.4：realloc 在容量不变时缩小，只改大小、不清尾部，原版替身和 `game-mem.js` 都这样），于是每一步都报差异。
+
+现在改为：**尾部空隙两边必须逐字节相同**（比到容量为止）。尾部仍然要比，只是对照另一边，而不是对照 0；所以这不是放宽。oracle 没有改，也没有重录。
+
+- `src/game/game-cmp.js` 和 `tools/game-oracle/heapmap_cmp.py` 同样改：
+  - 新字段 `slack_differs`：尾部不同的块数。每块在 `first` 里写一行，内容是第一个不同的字节，格式为 `地址 标签 slack +块内偏移: a != b`。
+  - `equal` 改由 `slack_differs` 决定。
+  - `slack_nonzero [a, b]` 保留，只作信息：各边尾部非 0 的块数，不参与 `equal`。
+- `w2s_steps.js` 的差异数改用 `slack_differs`。
+- 其他把 `slack_nonzero` 计入差异数的地方没有改，它们只会比新规则更严：尾部不同，必有一边非 0。这些地方是：
+  - `w1s_steps.js`、`game-load-whole.js`；
+  - `game-day-db`、`fx`、`ma`、`mb`、`game-dbx1` 测试。
+- `copy/game-oracle/w1a/planted-222-py.json` 用新的 Python 比较器重写，只多了 `slack_differs: 1` 和一行 `first`。
+  - 重写时复核过：植入位置（`where`）和原文件相同。
+  - 只重写了这一个文件，`w1a_export.py` 的其他输出没有重跑。
+
+### 14.2 结果
+
+- **222-d226：** 1,226 步。300 ok、925 stopped、1 error、0 diff（65 秒，1.26 GB）。
+  - 300 个 ok 正是 13.4 里只差尾部的那 300 步。
+  - error 仍是记录 2052：W1 移植 `006dd820` 的守卫，俱乐部类型 0x31c。
+  - 基线写成 `tools/game-oracle/w2s-base222-d226.tsv`（300 个键）。
+  - `game-day-steps.test.js` 增加了第 226 天的测试：没有 diff，基线保持 0。没有 `copy/` 数据时跳过。
+- **222：** 1,141 步。360 ok、781 stopped，和已提交的 `w2s-base222.tsv`（360 个键）完全一致。
+
+### 14.3 反向对照
+
+- **JS（`game-cmp.test.js`）：**
+  - 两边在 TEAM_LAST_TACTICS 尾部植入相同的非 0 字节：报相等，`slack_nonzero [1,1]`。
+  - 一边多植入一个尾部字节，或者同一字节值不同：都报 `slack_differs 1`。
+  - 原有的植入组合：报 `slack_differs 1`，`first` 里有这一行。
+- **Python（`heapmap_cmp.py --check`）：** 植入组合报 `slack_differs 1`；两边相同的尾部字节报相等。
+- **冻结副本上的变异：** 每个变异都让对应的检查失败。
+  - JS：`equal` 不看 `slack_differs`；尾部和自己比较。
+  - Python：不比较尾部。

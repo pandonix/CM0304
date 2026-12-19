@@ -4,8 +4,12 @@ JS rebuild of the loaded heap will be held to.
 Rules (see docs/game-heap.md):
   * the live block lists must agree (same addresses, same requested sizes);
   * inside a live block every byte counts (fields, padding, everything);
-  * the slack between a block's requested size and its capacity must be 0
-    on both sides (the allocator hands out zeroed blocks);
+  * the slack between a block's requested size and its capacity must be
+    the same on both sides, byte for byte (W2-SLK: a realloc that shrinks
+    within the same capacity keeps the old tail bytes). slack_differs
+    counts the blocks whose slack differs (one `first` line each);
+    slack_nonzero [a, b] counts the blocks with nonzero slack per side, for
+    information only (not part of `equal`);
   * freed blocks are dead: their old contents are not compared (reported
     as a count only);
   * the exe's .data is compared byte for byte, apart from the ranges given
@@ -38,7 +42,7 @@ from heapmap import HEAP, DATA_LO, capacity   # noqa: E402
 def compare(a, b, ignore_data=(), hm=None, limit=40):
     """a, b: snapshot dicts. hm: a HeapMap of a (built if not given)."""
     res = {'blocks_only_a': 0, 'blocks_only_b': 0, 'size_differs': 0, 'live_bytes': 0,
-           'slack_nonzero': [0, 0], 'dead_bytes_differ': 0, 'data_bytes': 0, 'by_label': {}, 'first': []}
+           'slack_nonzero': [0, 0], 'slack_differs': 0, 'dead_bytes_differ': 0, 'data_bytes': 0, 'by_label': {}, 'first': []}
     sa, sb = a['sizes'], b['sizes']
     ka, kb = set(sa), set(sb)
     res['blocks_only_a'] = len(ka - kb)
@@ -75,6 +79,14 @@ def compare(a, b, ignore_data=(), hm=None, limit=40):
             t = h[o + n:o + c]
             if t.count(0) != len(t):
                 res['slack_nonzero'][k] += 1
+        ta, tb = ha[o + n:o + c], hb[o + n:o + c]
+        if ta != tb:
+            j = next((i for i in range(min(len(ta), len(tb))) if ta[i] != tb[i]), min(len(ta), len(tb)))
+            res['slack_differs'] += 1
+            if len(res['first']) < limit:
+                xs = ta[j] if j < len(ta) else -1
+                ys = tb[j] if j < len(tb) else -1
+                res['first'].append(f"{blk + n + j:#010x} {hm.label.get(blk, '?')} slack +{n + j:#x}: {xs:02x} != {ys:02x}")
     dead = set()
     for s in (a, b):
         for cap, lst in s['free'].items():
@@ -96,7 +108,7 @@ def compare(a, b, ignore_data=(), hm=None, limit=40):
                            'fields': ','.join(f'+{f:#x}:{c}' for f, c in sorted(v[2].items())[:12])}
                        for k, v in sorted(by.items(), key=lambda x: -x[1][0])}
     res['equal'] = not (res['blocks_only_a'] or res['blocks_only_b'] or res['size_differs'] or res['live_bytes']
-                        or any(res['slack_nonzero']) or res['data_bytes'])
+                        or res['slack_differs'] or res['data_bytes'])
     return res
 
 
@@ -202,7 +214,9 @@ def reverse_check(st):
     """Planted: one byte in a CLUB slot, one in a freed block, one in a
     slack tail, one in .data. Expected: the CLUB byte, the slack and the
     .data byte reported (the CLUB one under CLUB with its field offset),
-    the freed byte counted as dead only. Clean state: equal."""
+    the freed byte counted as dead only. Clean state: equal. The same
+    nonzero slack byte planted on both sides: equal (slack_differs 0,
+    slack_nonzero [1, 1])."""
     hm = heapmap.HeapMap(st).run()
     clean = compare(st, st, hm=hm)
     heap = bytearray(st['mem']['heap'])
@@ -220,7 +234,17 @@ def reverse_check(st):
     b['mem']['heap'], b['mem']['data'] = bytes(heap), bytes(data)
     r = compare(st, b, hm=hm)
     ok = (clean['equal'] and not r['equal'] and r['live_bytes'] == 1 and r['by_label'].get('CLUB', {}).get('fields') == '+0x5c:1'
-          and r['slack_nonzero'] == [0, 1] and r['dead_bytes_differ'] == 1 and r['data_bytes'] == 1)
+          and r['slack_nonzero'] == [0, 1] and r['slack_differs'] == 1 and r['dead_bytes_differ'] == 1
+          and r['data_bytes'] == 1)
+    # the same slack on both sides (W2-SLK rule 3): equal
+    hs = bytearray(st['mem']['heap'])
+    hs[slack_blk + hm.size[slack_blk] - HEAP] ^= 0x02
+    s2 = dict(st)
+    s2['mem'] = dict(st['mem'])
+    s2['mem']['heap'] = bytes(hs)
+    rs = compare(s2, s2, hm=hm)
+    ok_same = rs['equal'] and rs['slack_differs'] == 0 and rs['slack_nonzero'] == [1, 1]
+    ok = ok and ok_same
     # relocated comparison: identity pairing; a FULL_CONTRACT's club pointer
     # (+8) moved to the next CLUB slot and one byte at +0x30 changed must
     # show as 3 bytes under FULL_CONTRACT; the clean state as 0.
@@ -238,8 +262,8 @@ def reverse_check(st):
     rr = compare_relocated(st, b2, ident, hm=hm)
     ok_rel = rc['live_bytes'] == 0 and rr['live_bytes'] == 3 and list(rr['by_label']) == ['FULL_CONTRACT']
     ok = ok and ok_rel
-    return {'clean_equal': clean['equal'], 'relocated_clean': rc['live_bytes'], 'relocated_planted': rr['by_label'],
-            'planted': {k: r[k] for k in ('live_bytes', 'slack_nonzero', 'dead_bytes_differ',
+    return {'clean_equal': clean['equal'], 'same_slack_equal': ok_same, 'relocated_clean': rc['live_bytes'], 'relocated_planted': rr['by_label'],
+            'planted': {k: r[k] for k in ('live_bytes', 'slack_nonzero', 'slack_differs', 'dead_bytes_differ',
                                                                               'data_bytes', 'by_label', 'first')},
             'pass': ok}
 

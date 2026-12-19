@@ -111,7 +111,8 @@ function startCopy(st) {
 }
 
 function diffCount(r, same, eaxBad) {
-  return r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_nonzero[0] + r.slack_nonzero[1]
+  // slack: compared side against side (game-cmp.js rule 3, W2-SLK)
+  return r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_differs
     + r.dead_bytes_differ + r.data_bytes + same.length + (eaxBad ? 1 : 0);
 }
 

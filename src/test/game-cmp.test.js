@@ -94,6 +94,10 @@ test('planted faults are reported with the right label', { skip }, () => {
   assert.deepStrictEqual(r.by_label.FULL_CONTRACT, { bytes: 1, blocks: 1, fields: '+0x30:1' });
   assert.ok(r.first.some(x => x.includes('FULL_CONTRACT +0x31:')), 'byte offset in the first lines');
   assert.deepStrictEqual(r.slack_nonzero, [0, 1]);
+  assert.strictEqual(r.slack_differs, 1);
+  const so = ref.sizes.get(tlt) + 1;
+  assert.ok(r.first.includes(`0x${(tlt + so).toString(16).padStart(8, '0')} TEAM_LAST_TACTICS slack +0x${so.toString(16)}: 00 != 05`),
+    'slack line in the first lines');
   assert.strictEqual(r.blocks_only_a, 1);
   assert.strictEqual(r.blocks_only_b, 0);
   assert.strictEqual(r.data_bytes, 1);
@@ -104,14 +108,44 @@ test('planted faults are reported with the right label', { skip }, () => {
   assert.strictEqual(r2.data_bytes, 0);
 });
 
+// W2-SLK rule 3: slack is compared side against side, not against 0. The
+// same nonzero slack on both sides is equal; one byte more on one side, or
+// a different byte, is a difference.
+test('slack: the same nonzero bytes on both sides are equal, any difference is not', { skip }, () => {
+  const { ref, labels } = load();
+  const tlt = [...labels.block].find(([a, L]) => L.name === 'TEAM_LAST_TACTICS' && capacity(ref.sizes.get(a)) > ref.sizes.get(a))[0];
+  const at = tlt + ref.sizes.get(tlt) - HEAP_BASE;
+  const a = clone(ref), b = clone(ref);
+  a.regions.heap.buf[at] = 7;
+  b.regions.heap.buf[at] = 7;
+  const r = compare(a, b, { labels });
+  assert.strictEqual(r.equal, true);
+  assert.strictEqual(r.slack_differs, 0);
+  assert.deepStrictEqual(r.slack_nonzero, [1, 1]);
+  // one more slack byte on b only
+  b.regions.heap.buf[at + 2] = 1;
+  const r2 = compare(a, b, { labels });
+  assert.strictEqual(r2.equal, false);
+  assert.strictEqual(r2.slack_differs, 1);
+  assert.deepStrictEqual(r2.slack_nonzero, [1, 1]);
+  assert.strictEqual(r2.live_bytes, 0);
+  // the same byte position, a different value
+  b.regions.heap.buf[at + 2] = 0;
+  b.regions.heap.buf[at] = 8;
+  const r3 = compare(a, b, { labels });
+  assert.strictEqual(r3.equal, false);
+  assert.strictEqual(r3.slack_differs, 1);
+  assert.ok(r3.first.some(x => x.includes('TEAM_LAST_TACTICS slack') && x.endsWith('07 != 08')), r3.first.join('|'));
+});
+
 test('the JS report equals the Python comparator\'s on the planted state', { skip }, () => {
   const { ref, labels } = load();
   const b = clone(ref);
   GS.applyRecord(b, GS.decode(new Uint8Array(fs.readFileSync(F(`planted-${SAVE}.cmgs`)))));
   const py = JSON.parse(fs.readFileSync(F(`planted-${SAVE}-py.json`), 'utf8'));
   const r = compare(ref, b, { labels });
-  for (const k of ['blocks_only_a', 'blocks_only_b', 'size_differs', 'live_bytes', 'slack_nonzero', 'dead_bytes_differ',
-    'data_bytes', 'equal', 'first']) {
+  for (const k of ['blocks_only_a', 'blocks_only_b', 'size_differs', 'live_bytes', 'slack_nonzero', 'slack_differs',
+    'dead_bytes_differ', 'data_bytes', 'equal', 'first']) {
     assert.deepStrictEqual(r[k], py.result[k], k);
   }
   assert.deepStrictEqual(JSON.stringify(r.by_label), JSON.stringify(py.result.by_label), 'by_label (order too)');

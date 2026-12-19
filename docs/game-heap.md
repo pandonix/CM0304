@@ -261,12 +261,12 @@ W1 的 JS 内存要**照这个替身实现分配器**（比赛模块的 `src/cor
 
 1. 两边的存活块表必须相同（地址和申请大小）；
 2. 存活块内每个字节都比（字段、对齐填充，全部）；
-3. 存活块的尾部空隙两边都必须是 0；
+3. 存活块的尾部空隙（申请大小到容量之间）两边必须逐字节相同（W2-SLK，2026-12-19 改）。原来要求两边都是 0；但 realloc 在容量不变时缩小，只改大小、不清尾部（原版替身 `gamevm._realloc` 和 `game-mem.js` 都这样），所以第 226 天的起点就有 3 个块的尾部不是 0（`docs/game-day.md` 13.4）。现在尾部仍然要比，只是对照另一边而不是对照 0：`slack_differs` 是尾部不同的块数（每块一行 `first`，写第一个不同的字节，格式 `地址 标签 slack +块内偏移: a != b`），参与 `equal`；`slack_nonzero [a, b]` 仍是各边尾部非 0 的块数，只作信息，不参与 `equal`；
 4. 已释放的块是“死的”，内容不比，只计数；
 5. `.data` 逐字节比，可用 `--ignore-data lo:hi` 排除运行库自己的数据；
 6. 差异按所在对象归类：池槽按槽里的类、数组按元素，报“类 +字段偏移: 次数”。
 
-反向对照（`--check`）：在一个 CLUB 槽 +0x5c、一个空闲块、一个尾部空隙和 `.data` 日期字节各植入 1 字节：CLUB 那处报为 `CLUB +0x5c:1`，尾部空隙和 `.data` 都报出，空闲块只计为“死块不同”；未改动的状态报相等。通过。
+反向对照（`--check`）：在一个 CLUB 槽 +0x5c、一个空闲块、一个尾部空隙和 `.data` 日期字节各植入 1 字节：CLUB 那处报为 `CLUB +0x5c:1`，尾部空隙（`slack_differs 1`）和 `.data` 都报出，空闲块只计为“死块不同”；未改动的状态报相等；两边在同一尾部植入相同的非 0 字节，报相等（`slack_differs 0`、`slack_nonzero [1,1]`）。通过。
 
 `heapmap.py --check`：把一个对象的虚表换成另一个类、在一个文本块里植入指针，两处都被分类结果反映；同一状态分类两次结果相同。通过。
 
@@ -389,7 +389,7 @@ W1-A 只建工具和 JS 底座，不移植原版函数。各部分和后续各�
 ### 8.5 测试（`src/test/game-*.test.js`，无 `copy/` 数据时跳过）
 
 - `game-mem.test.js`：容量规则、复用顺序和清零、`realloc` 各分支、堆增长不搬地址、视图共用一个堆、`Mem` 仍是只增不减；`.data` 映射；**回放 223,043 个事件，每次分配和 realloc 的地址都与替身相同，结束时 brk、存活块表、空闲表（含顺序）、live 都与 `loaded.state` 相同**；反向对照：把复用顺序改成先进先出，回放立即报出；浏览器全局名。
-- `game-cmp.test.js`：`loaded` 自比相等（状态和由它建的 `GameMem` 两种视图）；JS 侧植入 CLUB 池槽 +0x5c、FULL_CONTRACT +0x31、TEAM_LAST_TACTICS 尾部空隙、缺一个 STADIUM_CHOICE 块、`.data` 日期字节、一个空闲块，分别报为 `CLUB +0x5c:1`、`FULL_CONTRACT +0x30:1`（行内偏移 +0x31）、`slack_nonzero [0,1]`、`blocks_only_a 1`、`.data 0x00d54f9c`、死块计数，忽略区间生效；Python 植入的同一组错误，JS 报告与 `heapmap_cmp.compare` 的逐字段相同（含 `first` 文字和标签顺序）。
+- `game-cmp.test.js`：`loaded` 自比相等（状态和由它建的 `GameMem` 两种视图）；JS 侧植入 CLUB 池槽 +0x5c、FULL_CONTRACT +0x31、TEAM_LAST_TACTICS 尾部空隙、缺一个 STADIUM_CHOICE 块、`.data` 日期字节、一个空闲块，分别报为 `CLUB +0x5c:1`、`FULL_CONTRACT +0x30:1`（行内偏移 +0x31）、`slack_differs 1`（`slack_nonzero [0,1]`，`first` 里有 `TEAM_LAST_TACTICS slack` 一行）、`blocks_only_a 1`、`.data 0x00d54f9c`、死块计数，忽略区间生效；两边尾部相同的非 0 字节报相等，一边多一个尾部字节或同一字节值不同都报 `slack_differs 1`（W2-SLK）；Python 植入的同一组错误，JS 报告与 `heapmap_cmp.compare` 的逐字段相同（含 `slack_differs`、`first` 文字和标签顺序）。
 - `game-state.test.js`：`loaded` 经 `GameMem` + `GameEnv` + CMGS 往返后逐项相同；反向对照（改一个堆字节、tick、覆盖层，三处都报出）；替身的 FILE 和 tm 块确实在原版堆里；分步记录回放到 `loaded`。
 - `game-env.test.js`：常数与 `gamevm.py` 一致；时间、tick、rand、内存状态；文件的打开、读、EOF 标志、关闭后 FILE 块复用、写出进覆盖层、`_stat`、`_findfirst`；用户游戏目录大小写不敏感。
 

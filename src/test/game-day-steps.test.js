@@ -7,6 +7,10 @@
 //  - every step in tools/game-oracle/w2s-base222.tsv still gives 0.
 // Skipped when the save-derived snapshots (copy/game-oracle/w2steps/222)
 // are not there.
+//
+// W2-SLK: the same two checks on day 226 of save 222 (w2steps/222-d226,
+// recorded by W2-REC; baseline tools/game-oracle/w2s-base222-d226.tsv).
+// Another 60 s and 1.1 GB.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -24,6 +28,19 @@ test('save 222 day steps: no differences, the baseline stays at 0', { skip: !fs.
   assert.deepStrictEqual(diff.map(r => `${r.call}/${r.callee} @${r.n}: ${r.diffs}`), []);
   const base = W2S.readBaseline();
   assert.ok(base && base.size > 0, 'w2s-base222.tsv missing');
+  const ok = new Set([...W1S.keyed(res.rows)].filter(([, r]) => r.status === 'ok').map(([k]) => k));
+  const lost = [...base].filter(k => !ok.has(k));
+  assert.deepStrictEqual(lost, []);
+});
+
+const DIR226 = path.join(W2S.STEPS_DIR, '222-d226');
+const BASE226 = path.join(ROOT, 'tools', 'game-oracle', 'w2s-base222-d226.tsv');
+test('save 222 day 226 steps: no differences, the baseline stays at 0', { skip: !fs.existsSync(path.join(DIR226, 'index.json')) }, () => {
+  const res = W2S.runSave('222-d226');
+  const diff = res.rows.filter(r => r.status === 'diff');
+  assert.deepStrictEqual(diff.map(r => `${r.call}/${r.callee} @${r.n}: ${r.diffs}`), []);
+  const base = W2S.readBaseline(BASE226);
+  assert.ok(base && base.size > 0, 'w2s-base222-d226.tsv missing');
   const ok = new Set([...W1S.keyed(res.rows)].filter(([, r]) => r.status === 'ok').map(([k]) => k));
   const lost = [...base].filter(k => !ok.has(k));
   assert.deepStrictEqual(lost, []);
