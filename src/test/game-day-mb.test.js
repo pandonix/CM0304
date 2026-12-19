@@ -33,12 +33,12 @@ const cskip = skip || (!fs.existsSync(path.join(CDIR, 'index.json')) && 'no ' + 
 // pre records of the day's four set-ups (play_fixture 0061a7e0)
 const SETUP = [137, 265, 329, 393];
 // where each set-up step stops now (the first world getter nobody ported)
-const STEP_STOPS = new Set(['0076d7f0']);
+const STEP_STOPS = new Set(['0096f380']);
 // per recorded function: 'ok' (0 differences) or the getters it may stop at
 // (world getters, docs/game-day.md W2-MB); a function not listed must give 0
 const CASE_STOPS = {
-  '00964720': ['0076d7f0'],     // create_squad: TEAM_BASE vf0
-  '00972580': ['0076d7f0'],     // the match manager: the results object's vf +0x60
+  '00964720': ['0096f380'],     // create_squad: TEAM_BASE vf0
+  '00972580': ['0096f380'],     // the match manager: the results object's vf +0x60
   '00428b70': ['00428b96'],     // the x87 part (a match to be played)
 };
 

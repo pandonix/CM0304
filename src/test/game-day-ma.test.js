@@ -55,13 +55,13 @@ function engineSteps(plant) {
   return { rows: res.rows, by };
 }
 
-test('save 222: the engine steps give 0; the set-up stops at 0076d7f0 (W2-WG)', { skip }, () => {
+test('save 222: the engine steps give 0; the set-up stops at 0096f380 (W2-WG2)', { skip }, () => {
   const { rows, by } = engineSteps();
   assert.strictEqual(rows.length, 16);
   for (const n of [...CTOR, ...START, ...QUICK]) {
     assert.strictEqual(by[n] && by[n].status, 'ok', `${n}: ${JSON.stringify(by[n])}`);
   }
-  for (const n of SETUP) assert.deepStrictEqual([by[n].status, by[n].at], ['stopped', '0076d7f0'], String(n));
+  for (const n of SETUP) assert.deepStrictEqual([by[n].status, by[n].at], ['stopped', '0096f380'], String(n));
 });
 
 // reverse checks on the paths the day takes:
