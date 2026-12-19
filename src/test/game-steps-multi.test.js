@@ -88,7 +88,7 @@ const KNOWN = {
     // (about 147 functions of the match day not ported yet)
     // W1-Z5: blocks b1 (006dc9f0) and b2 (00732280) of tools/game-oracle/w1z5-blocks.tsv ported
     // (game-matchday.js, 0 on their traced calls); the step still stops in 0061c430 until b6
-    '0043cb6e/0061c970#1': 'error: D2, the match day set-up reaches 0061c430 with fixtures to handle (not ported)',
+    // W1-Z10: block b6 (0061c430's handling, game-matchday-b6.js) ported; the step gives 0
   },
   '2023-017': {
     // W1-Z3: H's people read and the whole DATABASE step give 0 (0044ac30, 0044ab90, the nation

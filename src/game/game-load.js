@@ -490,32 +490,8 @@
     R.sp = E;
     return list;
   }
-  // 0061c430 (thiscall): the fixtures from `from` to `to` into `into` (a
-  // new list when 0; returned). Ported as far as the load runs it: no
-  // fixtures in the range (an empty list is dropped); a fixture to handle
-  // throws (its handling calls the match day's functions of other legs).
-  function dayFixtures(R, t, from, to, into) {
-    const m = R.m;
-    const E = R.sp;
-    R.alloca(0x60);
-    const mgr = R.call(0x00428120, t);
-    if ((m.u8(0x00d518fc) & 1) === 0) {
-      m.w32(0x00d518fc, m.u32(0x00d518fc) | 1);
-      m.w32(0x00d518f8, R.call(0x009824d0, 0, m.u8(0x00d0d31b)));
-    }
-    if ((m.u8(0x00d518fc) & 2) === 0) {
-      m.w32(0x00d518fc, m.u32(0x00d518fc) | 2);
-      m.w32(0x00d518f4, R.call(0x009824d0, 0, m.u8(0x00d0d30d)));
-    }
-    const fx = R.call(0x007d9b40, mgr, from, to, 1, 0, 0, 1, 0xffffffff, 0xffffffff);
-    if (into === 0) into = fx;
-    if (fx !== 0) {
-      if (m.i16(fx + 8) > 0) { R.sp = E; throw new Rt.Unported('0061c430: fixtures to handle'); }
-      if (u32(into) !== u32(fx)) { R.vcall(fx, 0x18, 0, 1); R.vcall(fx, 0, 1); }
-    }
-    R.sp = E;
-    return into;
-  }
+  // 0061c430 (the fixtures of a date range, handled): game-matchday-b6.js
+  // (W1-Z10), registered below.
   // 0061c970: MATCH_DAY's set-up after a load: drop the old fixture list,
   // reset the lists, the date +0x10 from +0x18, then today's fixtures
   // (0061c430 on the game date 00d54f98); 0 when there are none. The rest
@@ -570,7 +546,6 @@
   }
 
   const PORTS = {
-    0x0061c430: (R, t, from, to, into) => dayFixtures(R, t, from, to, into),
     0x0061c970: (R, o) => matchDaySetUp(R, o),
     0x007d6480: (R, t, buf, club, match, comp) => compIds(R, t, buf, club, match, comp),
     0x007d9b40: (R, t, from, to, inRange, comp, club, unplayed, b48, b49) => fixtures(R, t, from, to, inRange, comp, club, unplayed, b48, b49),
@@ -654,6 +629,7 @@
   Object.assign(PORTS, (node ? require('./game-matchday-b3.js') : root.CMGameMatchdayB3).PORTS);
   Object.assign(PORTS, (node ? require('./game-matchday-b4b.js') : root.CMGameMatchdayB4b).PORTS);
   Object.assign(PORTS, (node ? require('./game-matchday-b5.js') : root.CMGameMatchdayB5).PORTS);
+  Object.assign(PORTS, (node ? require('./game-matchday-b6.js') : root.CMGameMatchdayB6).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from
