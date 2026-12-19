@@ -20,6 +20,22 @@
 //   --level N: only steps of level <= N (0 main-loop pass, 1 delivery, 2 handler call)
 //   --fill-dead: fill the stack below esp with 0xcd (default: keep the original's
 //     dead bytes, which are part of the step's input like memory)
+//   --splice (W2-LP): an L0 step runs with the L1 handlers nobody ported taken
+//     from their own records instead of stopping at them. Each slot-4/slot-5
+//     handler call the L0 step makes is matched, in order, with the step's next
+//     L1 record (same callee, entry esp, ecx, first two arguments and game
+//     date). A matched call is checked against the record's pre state (what
+//     differs counts), then the post state is loaded in its place (heap,
+//     .data, allocator, counters, files; the stack only below the call's
+//     return address) and the record's eax returned; a ported handler runs
+//     instead and is checked against pre and post. An unmatched call of an
+//     unported handler is a no-op in the original (it wrote no record): it
+//     returns 0 without running. L1 records left unmatched at the end count
+//     as differences. The row says how many calls were spliced (`spliced`),
+//     ran (`ran`) or skipped as no-ops (`noop`). So "the L0 step's own code
+//     and plumbing give 0 while its handlers are not ported yet" is
+//     `ok` with spliced > 0; without --splice such a step stops at its first
+//     unported handler. --splice-all splices the ported handlers too.
 //   node tools/game-oracle/w2s_steps.js --write-baseline RUN_JSON
 //     writes w2s-base222.tsv: the keys of the steps that are ok in RUN_JSON
 //   node tools/game-oracle/w2s_steps.js --list-ports [--src DIR]
@@ -99,6 +115,107 @@ function diffCount(r, same, eaxBad) {
     + r.dead_bytes_differ + r.data_bytes + same.length + (eaxBad ? 1 : 0);
 }
 
+// a deep copy of a replay state (the splice look-ahead replays on it)
+function cloneState(st) {
+  const regions = {};
+  for (const [k, g] of Object.entries(st.regions)) regions[k] = { lo: g.lo, len: g.len, buf: g.buf.slice() };
+  return Object.assign({}, st, {
+    regions,
+    sizes: new Map(st.sizes),
+    free: new Map([...st.free].map(([k, v]) => [k, v.slice()])),
+    files: new Map([...st.files].map(([k, o]) => [k, Object.assign({}, o, { data: o.data.slice() })])),
+    finds: new Map([...st.finds].map(([k, v]) => [k, v.map(e => e.slice())])),
+    vfs: { overlay: new Map(st.vfs.overlay), deleted: new Set(st.vfs.deleted), dirs: new Set(st.vfs.dirs) },
+  });
+}
+
+// --splice: load a record's state into the running runtime in place of a
+// handler call (as game-load-whole.js loadInto, W1-N1), except the stack:
+// only the bytes below the call's return address slot `sp` (the handler's
+// own dead frames); the callers' frames above stay ours
+function spliceInto(R, st, sp) {
+  const m = R.m;
+  const h = st.regions.heap;
+  m._grow(h.lo + h.len);
+  m.heap.bytes.fill(0, h.len);
+  m.heap.bytes.set(h.buf.subarray(0, h.len), 0);
+  m.arena.brk = st.brk;
+  m.arena.sizes = new Map(st.sizes);
+  m.arena.free = new Map([...st.free].map(([k, v]) => [k, v.slice()]));
+  m.arena.live = st.live;
+  if (st.brk - h.lo > m.arena.peak) m.arena.peak = st.brk - h.lo;
+  m.data.set(st.regions.data.buf.subarray(0, st.regions.data.len));
+  const g = st.regions.stack;
+  for (const s of m.segments) {
+    if (s.base === 0x0efe0000) continue;
+    const lo = Math.max(s.base, g.lo), hi = Math.min(s.base + s.bytes.length, g.lo + g.len, sp >>> 0);
+    if (lo < hi) s.bytes.set(g.buf.subarray(lo - g.lo, hi - g.lo), lo - s.base);
+  }
+  const env = R.env;
+  env.tick = st.tick; env.rand = st.rand; env.tm = st.tm; env.nextFind = st.nextFind;
+  env.files = new Map([...st.files].map(([k, o]) => [k, Object.assign({}, o, { data: o.data.slice() })]));
+  env.finds = new Map([...st.finds].map(([k, v]) => [k, v.map(x => x.slice())]));
+  env.vfs.overlay = new Map(st.vfs.overlay);
+  env.vfs.deleted = new Set(st.vfs.deleted);
+  env.vfs.dirs = new Set(st.vfs.dirs);
+}
+
+// --splice: the addresses in [lo, hi) where our stack and a state's differ
+function frameDiff(st, m, lo, hi) {
+  const g = st.regions.stack;
+  const out = [];
+  for (let a = lo; a < hi; a++) if (m.u8(a) !== g.buf[a - g.lo]) out.push(hx(a));
+  return out;
+}
+
+// --splice: wrap the L1 handlers of an L0 step (see the usage). nested: the
+// step's L1 pre records in order ({n, post, callee, esp, ecx, args, date});
+// la: a look-ahead replay positioned at the L0 pre record.
+function installSplice(R, handlers, nested, la, quick, opts, top) {
+  const sp = { k: 0, depth: 0, spliced: 0, ran: 0, noop: 0, bad: [] };
+  const m = R.m;
+  const date = () => [m.u16(0x00d54f9c), m.u16(0x00d54f9e), m.u8(0x00d54fa0)].join('-');
+  for (const H of handlers) {
+    const f = R.ports.get(H);
+    R.ports.set(H, function (R2, ecx, ...a) {
+      if (sp.depth > 0) {
+        if (!f) throw new Error('0x' + hx(H) + ' not ported');
+        return f.call(this, R2, ecx, ...a);
+      }
+      const s = nested[sp.k];
+      const hit = s && s.callee === H && (R2.sp >>> 0) === s.esp && (ecx >>> 0) === s.ecx
+        && (a[0] >>> 0) === (s.args[0] >>> 0) && (a[1] >>> 0) === (s.args[1] >>> 0) && date() === s.date;
+      if (!hit) {
+        if (f) { sp.ran++; sp.depth++; try { return f.call(this, R2, ecx, ...a); } finally { sp.depth--; } }
+        sp.noop++;
+        return 0;
+      }
+      sp.k++;
+      const pst = la.to(s.n);
+      const pre = quick(pst, R2.m, R2.env);
+      // the callers' live frames: from the handler's first argument up to
+      // the L0 step's own arguments (the time message lives there)
+      const fd = frameDiff(pst, R2.m, (R2.sp + 4) >>> 0, top);
+      if (fd.length) pre.push('stack ' + fd.slice(0, 6).join(' '));
+      if (pre.length) sp.bad.push(`${s.key} pre ${pre.join(',')}`);
+      if (f && !opts.spliceAll) {
+        sp.ran++;
+        sp.depth++;
+        let eax;
+        try { eax = f.call(this, R2, ecx, ...a); } finally { sp.depth--; }
+        const post = quick(la.to(s.post), R2.m, R2.env);
+        if (post.length) sp.bad.push(`${s.key} post ${post.join(',')}`);
+        return eax;
+      }
+      sp.spliced++;
+      const st = la.to(s.post);
+      spliceInto(R2, st, R2.sp);
+      return st.meta.eax >>> 0;
+    });
+  }
+  return sp;
+}
+
 function runSave(save, opts = {}) {
   const SRC = opts.src || path.join(ROOT, 'src');
   const T = require(path.join(SRC, 'test', 'game-trace.js'));
@@ -111,6 +228,22 @@ function runSave(save, opts = {}) {
   if (files.length !== idx.length) throw new Error(`${save}: ${files.length} files, ${idx.length} index records`);
   const postOf = new Map();
   idx.forEach((r, i) => { if (r.kind === 'post') postOf.set(r.pre, i); });
+  // --splice: the slot-4/slot-5 handlers, each step's key (call/callee#k)
+  let handlers = null, quick = null;
+  const keyOf = new Map();
+  if (opts.splice) {
+    const H = GS.stepIndex(dir).result.handlers || {};
+    handlers = [...new Set(Object.entries(H).filter(([, v]) => v[1] === 4 || v[1] === 5).map(([a]) => parseInt(a, 16))
+      .concat(idx.filter(r => r.kind === 'pre' && r.level === 1).map(r => parseInt(r.callee, 16))))];
+    quick = require(path.join(SRC, 'test', 'game-load-whole.js')).quick;
+    const seen = {};
+    idx.forEach((r, i) => {
+      if (r.kind !== 'pre') return;
+      const b = `${r.call}/${r.callee}`;
+      seen[b] = (seen[b] || 0) + 1;
+      keyOf.set(i, `${b}#${seen[b]}`);
+    });
+  }
   let portedSet = null;
   const rows = [];
   const open = new Map();
@@ -138,6 +271,29 @@ function runSave(save, opts = {}) {
         if (teb && teb.len) R.m.addSegment(teb.lo, teb.buf.slice(0, teb.len));
         reg(R);
         if (!portedSet) portedSet = new Set(R.ports.keys());
+        if (opts.splice && rec.level === 0) {
+          const nested = [];
+          for (let j = i + 1; j < row.post; j++) {
+            const q = idx[j];
+            if (q.kind !== 'pre' || q.level !== 1) continue;
+            nested.push({ n: j, post: postOf.get(j), key: keyOf.get(j), callee: parseInt(q.callee, 16), esp: (q.esp - 4) >>> 0,
+              ecx: q.ecx >>> 0, args: q.args, date: (q.date || []).join('-') });
+          }
+          let la = null;
+          const look = {
+            to(n) {
+              if (!la) la = { st: cloneState(st), pos: i };
+              if (n < la.pos) throw new Error(`splice look-ahead cannot go back (${la.pos} -> ${n})`);
+              while (la.pos < n) {
+                la.pos++;
+                GS.applyRecord(la.st, GS.decode(new Uint8Array(fs.readFileSync(path.join(dir, files[la.pos])))));
+              }
+              return la.st;
+            },
+          };
+          row.splice = installSplice(R, handlers, nested, look, quick, opts, esp);
+          row.splice.total = nested.length;
+        }
         if (!R.ports.has(callee)) throw new Error('0x' + rec.callee + ' not ported');
         const seed = W1S.seedRegs(meta, opts);
         if (seed) R.regs = seed;
@@ -149,6 +305,7 @@ function runSave(save, opts = {}) {
         res = { err: msg, stopped: /not ported/.test(msg) };
       }
       if (res.err) {
+        if (row.splice) { row.spliced = row.splice.spliced; row.ran = row.splice.ran; row.noop = row.splice.noop; delete row.splice; }
         row.status = res.stopped ? 'stopped' : 'error';
         row.error = res.err.slice(0, 200);
         const m = /0x([0-9a-f]{8}) not ported/.exec(res.err);
@@ -164,6 +321,13 @@ function runSave(save, opts = {}) {
       const same = GS.sameState(st, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
       const eaxBad = ((eax ?? 0) & 0xff) !== (st.meta.eax & 0xff);
       row.diffs = diffCount(r, same, eaxBad);
+      if (row.splice) {
+        const sp = row.splice;
+        row.diffs += sp.bad.length + (sp.total - sp.k);
+        row.spliced = sp.spliced; row.ran = sp.ran; row.noop = sp.noop;
+        if (sp.bad.length || sp.k !== sp.total) row.splice_bad = { bad: sp.bad.slice(0, 8), matched: sp.k, total: sp.total };
+        delete row.splice;
+      }
       row.status = row.diffs ? 'diff' : 'ok';
       row.ms = ms;
       if (row.diffs) {
@@ -178,9 +342,12 @@ function runSave(save, opts = {}) {
   return { save, records: idx.length, seconds: Math.round((Date.now() - t0) / 1000), ports: portedSet ? portedSet.size : 0, rows };
 }
 
-const COLS = ['save', 'n', 'post', 'level', 'func', 'call', 'callee', 'pass', 'date', 'status', 'diffs', 'ms', 'at', 'first'];
+const COLS = ['save', 'n', 'post', 'level', 'func', 'call', 'callee', 'pass', 'date', 'status', 'diffs', 'ms', 'at', 'first', 'spliced'];
 function tsvRow(r) {
-  return COLS.map(c => c === 'first' ? (r.error || (r.first || []).slice(0, 3).join(' | ')) : r[c] === null || r[c] === undefined ? '' : r[c]).join('\t');
+  return COLS.map(c => c === 'first' ? (r.error || (r.first || []).slice(0, 3).join(' | ')
+    || (r.splice_bad ? JSON.stringify(r.splice_bad) : ''))
+    : c === 'spliced' ? (r.spliced === undefined ? '' : `${r.spliced}/${r.ran}/${r.noop}`)
+      : r[c] === null || r[c] === undefined ? '' : r[c]).join('\t');
 }
 
 function listPorts(SRC) {
@@ -204,6 +371,8 @@ function main() {
     else if (a === '--no-regs') opt.regs = false;
     else if (a === '--level') opt.level = Number(argv[++i]);
     else if (a === '--fill-dead') opt.fillDead = true;
+    else if (a === '--splice') opt.splice = true;
+    else if (a === '--splice-all') { opt.splice = true; opt.spliceAll = true; }
     else if (a === '--list-ports') list = true;
     else if (a === '--write-baseline') {
       const f = path.resolve(argv[++i]);
