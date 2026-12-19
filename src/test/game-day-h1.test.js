@@ -1,7 +1,7 @@
 // W2-H1: slot-4 broadcast handlers after DATABASE (src/game/game-day-h1.js;
 // docs/game-day.md, W2-H1) against the original, run with every port
 // registered (tools/game-oracle/w2s_steps.js):
-//  - the L1 steps of 005e06f0, 0061cbe0 (68 of 70) and 006529d0 give 0;
+//  - the L1 steps of 005e06f0, 0061cbe0 (70 of 70, after W2-MD3) and 006529d0 give 0;
 //    the other handler steps stop in a subsystem, never at a port here;
 //  - the 7 broadcasting GAME steps get past every handler's (2, 0) and
 //    stop in the rules (007d1f00); the other GAME steps stay at 0;
@@ -37,7 +37,7 @@ test('game-day-h1.js: every port has a SPEC entry', () => {
 const HANDLERS = ['005e06f0', '007afe50', '006074a0', '0064b460', '005df060', '006a3450', '0061cbe0', '006dc310',
   '005e5a80', '00615b30', '0062c690', '006aae20', '00648940', '0066d130', '005ed300', '006117c0', '00676fe0',
   '006bf0d0', '005d7a60', '005ea8d0', '005d3090', '006558e0', '006529d0', '005dfcb0', '006a4c70'];
-const ZERO = { '005e06f0': 1, '0061cbe0': 68, '006529d0': 1 };
+const ZERO = { '005e06f0': 1, '0061cbe0': 70, '006529d0': 1 };
 test('save 222: the handler steps give 0 or stop in the subsystems', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(HANDLERS.concat(['0043f9d0'])), level: 1 });
   const rows = res.rows;
@@ -68,6 +68,6 @@ test('save 222: faults planted in 005e06f0 and 0061cbe0 are reported', { skip },
     }
   } });
   const ran = res.rows.filter(r => r.status !== 'stopped');
-  assert.strictEqual(ran.length, 69);
+  assert.strictEqual(ran.length, 71);
   assert.ok(ran.every(r => r.status === 'diff'), ran.filter(r => r.status !== 'diff').map(r => r.n).join(' '));
 });

@@ -357,7 +357,11 @@
     const E = R.sp;
     const done = seh(R, E, 0x00a7d581);
     staticObj(R, 0x00d556d0, 0x00d556cc, 0x00d0d30c, u32(E - 0x34), u32(E - 4));
+    // the return addresses of the two calls stay in the slot E-0x30, where
+    // a later frame (00609ae0's E-0x1c, W2-MD3) reads them back
+    m.w32(u32(E - 0x30), 0x007fc8af);
     at(R, u32(E - 0x30), 0x007ce650, m.u32(u32(m.u32(0x00d556cc) + 8)));
+    m.w32(u32(E - 0x30), 0x007fc8ba);
     if (u32(at(R, u32(E - 0x30), 0x00769330, t)) === 0) { done(); return 0; }
     throw new Rt.Unported('007fc850: the body past 00769330 (0x007fc8c2)');
   });
@@ -521,9 +525,10 @@
     if (f !== 0) {
       const k = u32(at(R, S0, 0x0074d2f0, f));
       if ((vat(R, S1, t, 0x70, k) & 0xff) === 0 && club !== 0 && m.u32(u32(club + 0x1c)) === m.u32(u32(f + 0x1c))) {
-        // untested: 006c20e0 is not ported (007ce5c0 leaves f pushed)
+        // untested: 007ce5c0 leaves f pushed, so 006c20e0 gets it as its
+        // second argument (coordinator, from W2-MD3)
         const d = u32(at(R, S1, 0x007ce5c0, vb(), f));
-        if ((at(R, u32(E - 0x30), 0x006c20e0, m.u32(0x00d5542c), d) & 0xff) !== 0) return no(1);
+        if ((at(R, u32(E - 0x30), 0x006c20e0, m.u32(0x00d5542c), d, f) & 0xff) !== 0) return no(1);
       }
     }
     if (x !== 0) {
