@@ -33,15 +33,13 @@ const cskip = skip || (!fs.existsSync(path.join(CDIR, 'index.json')) && 'no ' + 
 // pre records of the day's four set-ups (play_fixture 0061a7e0)
 const SETUP = [137, 265, 329, 393];
 // where each set-up step stops now (the first world getter nobody ported)
-const STEP_STOPS = new Set(['006df410']);
+const STEP_STOPS = new Set(['0076d7f0']);
 // per recorded function: 'ok' (0 differences) or the getters it may stop at
 // (world getters, docs/game-day.md W2-MB); a function not listed must give 0
 const CASE_STOPS = {
-  '00972ac0': ['00723fa0'],     // the referee: PERSON vf0
-  '00964720': ['0074de80'],     // create_squad: TEAM_BASE vf0
-  '00972580': ['00429b50'],     // the match manager: the results object's vf +0x60
+  '00964720': ['0076d7f0'],     // create_squad: TEAM_BASE vf0
+  '00972580': ['0076d7f0'],     // the match manager: the results object's vf +0x60
   '00428b70': ['00428b96'],     // the x87 part (a match to be played)
-  '004293e0': ['007d7242'],     // MD1's 007d71c0: the branch into 007af630
 };
 
 test('game-day-mb.js: every port has a SPEC entry', () => {

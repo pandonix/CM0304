@@ -378,11 +378,21 @@
     return 1;
   }
 
+  // W2-WG: eax of 0097acb0 (and of 00401290, which returns it): the node's
+  // reference count (the u16 at the node +4 points to) when it is 0xffff or
+  // more, else that count minus 1 when not 0, else the node (0047f480
+  // returns it). Read before the release.
+  function dropRet(m, c) {
+    const node = m.u32(u32(c + 4)), r = m.u16(node);
+    if (r >= 0xffff) return 0xffff;
+    return r - 1 !== 0 ? r - 1 : node;
+  }
+
   // -- the leg-C functions by address ----------------------------------------
   // (m, ecx, args, ctx) -> return value; ctx.io / ctx.frame for the stream
   // functions. Functions with no meaningful return value give undefined.
   const PORTS = {
-    0x00401290: (m, c) => { OS.destroyCopy(m, c); },
+    0x00401290: (m, c) => { const r = dropRet(m, c); OS.destroyCopy(m, c); return r; },
     0x0047a710: (m, c, [dst, src, n]) => { SA.copyUnits(m, dst, src, n); },
     0x0047aff0: (m, c, [src, count, size]) => SA.initNode(m, c, src, count, size),
     0x0047b040: (m, c, [to, size]) => { SA.moveNode(m, c, to, size); },
@@ -399,7 +409,7 @@
     0x0097abc0: (m, c) => initEmpty(m, c),
     0x0097ac30: (m, c) => rawNew(m, c),
     0x0097ac50: (m, c, [src]) => OS.copy(m, c, src),
-    0x0097acb0: (m, c) => { SP.destroy(m, c); },
+    0x0097acb0: (m, c) => { const r = dropRet(m, c); SP.destroy(m, c); return r; },
     0x0097b030: (m, c, [len]) => resize(m, c, len),
     0x0097b290: (m, c, [src, count]) => append(m, c, src, count),
     0x0097b4b0: (m, c, [src, len]) => SA.setChars(m, c, src, len),
