@@ -3482,7 +3482,7 @@
     at(R, u32(S - 4), S_DTOR, u32(S + 0x44));
     m.w32(VAL, RAW);
     at(R, u32(S - 4), S_DTOR, VAL);
-    at(R, u32(S - 4), S_DTOR, PIECE);
+    return u32(at(R, u32(S - 4), S_DTOR, PIECE));
   });
 
   // -- COMP_MANAGER::load (007d0dd0), the whole J3 step (W1-J3d) -----------------------

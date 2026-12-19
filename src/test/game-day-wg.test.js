@@ -34,6 +34,10 @@ const cskip = skip || (!fs.existsSync(path.join(CDIR, 'index.json')) && 'no ' + 
 const SETUP = [137, 265, 329, 393];
 // where each set-up step stops now (the next world function nobody ported)
 const STEP_STOPS = new Set(['0096f380']);
+// per recorded function whose full eax waits on a callee outside this
+// relay's files (docs/game-day.md, W2-EAX): only al is compared there; the
+// rest is reported. Remove an entry when its callee returns the full eax.
+const EAX_PENDING = {};
 // per recorded function: the places it may stop at (a function not listed
 // must give 0 differences)
 const CASE_STOPS = {
@@ -136,7 +140,7 @@ function runCase(name, plant) {
   for (const [a, f] of Object.entries(ports.extra)) if (!R.ports.has(Number(a))) R.ports.set(Number(a), f);
   if (plant) plant(R);
   const g = meta.regs;
-  R.regs = { ebx: g.ebx >>> 0, esi: g.esi >>> 0, edi: g.edi >>> 0, ebp: g.ebp >>> 0 };
+  R.regs = { ebx: g.ebx >>> 0, esi: g.esi >>> 0, edi: g.edi >>> 0, ebp: g.ebp >>> 0, eax: g.eax >>> 0 };
   const fn = parseInt(idx.fn, 16);
   const n = WG.SPEC[fn].args;
   let eax;
@@ -169,7 +173,7 @@ function index() {
 test('save 222: every recorded call gives 0 differences or stops where listed', { skip: cskip }, () => {
   const names = Object.keys(index().cases);
   assert.ok(names.length > 0);
-  const bad = [];
+  const bad = [], pending = [];
   const seen = {};
   for (const name of names) {
     const fn = index().cases[name].fn;
@@ -180,9 +184,14 @@ test('save 222: every recorded call gives 0 differences or stops where listed', 
       if (!(CASE_STOPS[fn] || []).includes(r.stopped)) bad.push(`${name}: stopped at ${r.stopped}`);
     } else if (r.diffs !== 0) {
       bad.push(`${name}: ${r.diffs} differences ${JSON.stringify(r.first)} ${JSON.stringify(r.same)}`);
+    } else if (r.eax !== r.want) {
+      const msg = `${name}: eax ${r.eax.toString(16)} want ${r.want.toString(16)}`;
+      if (EAX_PENDING[fn] && (r.eax & 0xff) === (r.want & 0xff)) pending.push(msg);
+      else bad.push(msg);
     }
   }
   console.log(JSON.stringify(seen));
+  if (pending.length) console.log('eax pending (al equal):', JSON.stringify(pending));
   assert.deepStrictEqual(bad, []);
 });
 

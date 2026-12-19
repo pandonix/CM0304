@@ -38,9 +38,9 @@
 
   // -- small methods -----------------------------------------------------------------
   // 00401860: a virtual method answering 0 (al)
-  def(0x00401860, 0, 'u8', () => 0);
+  def(0x00401860, 0, 'u8', (R) => ((R.regs && R.regs.eax != null ? R.regs.eax >>> 0 : 0) & ~0xff) >>> 0);
   // 007ed390: a virtual method answering 1 (al)
-  def(0x007ed390, 0, 'u8', () => 1);
+  def(0x007ed390, 0, 'u8', (R) => (((R.regs && R.regs.eax != null ? R.regs.eax >>> 0 : 0) & ~0xff) | 1) >>> 0);
 
   // -- the object pool's free (cdecl: slot, size) --------------------------------------
   // 0071d2d0: give a slot back to the pool for its size (the pool table of

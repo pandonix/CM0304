@@ -1005,14 +1005,17 @@
   });
 
   // 007526a0 (thiscall on a club): al = 0 when its vf +0x1c answers (al),
-  // else whether its vf +0x18 answers. esi saved at E-4.
+  // else whether its vf +0x18 answers. esi saved at E-4. eax: the vf's
+  // with al replaced; each vf is entered with eax as the original holds it
+  // (the vftable for +0x1c, the first vf's result for +0x18), for callees
+  // that set only al (R.regs.eax)
   def(0x007526a0, 0, 1, (R, c) => {
     const E = R.sp;
     saveReg(R, u32(E - 4), 'esi');
     const rg = Object.assign({}, R.regs, { esi: u32(c) });
-    const a = u32(V(R, u32(E - 8), rg, c, 0x1c));
+    const a = u32(V(R, u32(E - 8), Object.assign({}, rg, { eax: R.m.u32(u32(c)) }), c, 0x1c));
     if ((a & 0xff) !== 0) return lo(a, 0);
-    const b = u32(V(R, u32(E - 8), rg, c, 0x18));
+    const b = u32(V(R, u32(E - 8), Object.assign({}, rg, { eax: a }), c, 0x18));
     return lo(b, (b & 0xff) !== 0 ? 1 : 0);
   });
 

@@ -65,6 +65,9 @@
     m.w32(TEB, u32(E - 0xc));
     return () => m.w32(TEB, m.u32(u32(E - 0xc)));
   }
+  // the caller's eax at a port's entry, where a port leaves it (part of)
+  // unchanged: R.regs.eax when the caller knows it, else 0
+  const entryEax = R => (R.regs && R.regs.eax !== undefined && R.regs.eax !== null ? u32(R.regs.eax) : 0);
   // n zero bytes from p (rep stosd / stosb)
   function zero(m, p, n) { for (let k = 0; k < n; k++) m.w8(u32(p + k), 0); }
 
@@ -124,17 +127,22 @@
   // 008cdbf0 (thiscall on the MATCH): each part's vf0(1) (the deleting
   // destructor) when it is there, the pointer cleared: +0x7c the stadium,
   // +0x68 / +0x6c the balls, +0x88 / +0x8c the teams, +0x80 / +0x84 the
-  // manager slots, +0x70 / +0x74 the linesmen, +0x78 the referee
+  // manager slots, +0x70 / +0x74 the linesmen, +0x78 the referee.
+  // eax: the last destructor's; with no part (the day's calls) the
+  // caller's eax at entry, untouched (R.regs.eax when the caller knows it,
+  // else 0)
   def(0x008cdbf0, 0, 0, (R, mt) => {
     const m = R.m, E = R.sp;
     saveReg(R, u32(E - 4), 'esi');
     saveReg(R, u32(E - 8), 'edi');
+    let eax = entryEax(R);
     for (const k of [0x7c, 0x68, 0x6c, 0x88, 0x8c, 0x80, 0x84, 0x70, 0x74, 0x78]) {
       const p = m.u32(u32(mt + k));
       if (p === 0) continue;
-      vat(R, u32(E - 0x10), p, 0, 1);                                        // untested
+      eax = u32(vat(R, u32(E - 0x10), p, 0, 1));                             // untested
       m.w32(u32(mt + k), 0);
     }
+    return eax;
   });
 
   // ---- small helpers on the path -------------------------------------------
@@ -195,15 +203,18 @@
     return g !== 0 ? m.u32(u32(g + 0x20)) : 0;
   });
 
-  // 0074ecc0 (thiscall on a TEAM_BASE; other; ret 4): 0 when either has
-  // +0x20 set; else 00752d10 of their records (+0x1c) (tail call)
+  // 0074ecc0 (thiscall on a TEAM_BASE; other; ret 4): al 0 when either has
+  // +0x20 set (the rest of eax: this's +0x20, or the other's address);
+  // else 00752d10 of their records (+0x1c) (tail call, its eax)
   def(0x0074ecc0, 1, 1, (R, t, o) => {
     const m = R.m;
-    if (m.u32(u32(t + 0x20)) !== 0) return 0;
-    if (m.u32(u32(o + 0x20)) !== 0) return 0;
+    const a = m.u32(u32(t + 0x20));
+    if (a !== 0) return u32(a & ~0xff);
+    if (m.u32(u32(o + 0x20)) !== 0) return u32(o & ~0xff);
     const r = u32(m.u32(u32(o + 0x1c)));
     R.m.w32(u32(R.sp + 4), r);
-    return at(R, R.sp, 0x00752d10, m.u32(u32(t + 0x1c)), r);
+    // entered with eax = r (the last load), for a callee that keeps it
+    return withRegs(R, { eax: r }, () => at(R, R.sp, 0x00752d10, m.u32(u32(t + 0x1c)), r));
   });
 
   // 0075b9e0 (thiscall on a record): 1 when its id (vf +8) is 0x304 or
@@ -281,11 +292,13 @@
   // (x87, from the competition's stage and its ground) only for a match
   // that is played (+8 clear) in a competition (+0x18): not ported, the
   // day's matches are all quick results
+  // eax: the competition (+0x18) on the quick way out (0 without one)
   def(0x00428b70, 0, 0, (R, mt) => {
     const m = R.m;
     saveReg(R, u32(R.sp - 0x14), 'esi');
     m.w32(u32(mt + 0xa0f50), 1);
-    if (m.u32(u32(mt + 0x18)) === 0 || m.u8(u32(mt + 8)) !== 0) return 1;
+    const comp = m.u32(u32(mt + 0x18));
+    if (comp === 0 || m.u8(u32(mt + 8)) !== 0) return comp;
     throw stop(0x00428b96, 'the home edge of a played match');            // untested
   });
 
@@ -929,7 +942,10 @@
     const state = v => m.w32(u32(E - 4), v);
     const out = al => { done(); return al & 0xff; };
     m.w32(u32(E - 0x14), 0);
-    at(R, u32(S - 4), 0x008cdbf0, mt);
+    // eax at this call: the old fs:[0] (the SEH link, E-0xc), when the
+    // thread block is mapped
+    const teb = m.segments.some(g => g.base === TEB);
+    withRegs(R, { eax: teb ? m.u32(u32(E - 0xc)) : undefined }, () => at(R, u32(S - 4), 0x008cdbf0, mt));
     // a part: new(size) (zeroed here or by 00429550), its constructor;
     // a failed new gives 0 and the set-up ends (untested)
     const part = (alloc, size, ctor, st, vt) => {

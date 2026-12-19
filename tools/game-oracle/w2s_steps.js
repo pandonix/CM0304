@@ -18,6 +18,8 @@
 //   node tools/game-oracle/w2s_steps.js [--save NAME[-TAG]]... [--only CALLEE,...]
 //        [--src DIR] [--out DIR] [--no-regs] [--level N]
 //   --level N: only steps of level <= N (0 main-loop pass, 1 delivery, 2 handler call)
+//   --eax-full: compare all 32 bits of eax (default: the low byte, as the
+//     slot handlers return a status in al)
 //   --fill-dead: fill the stack below esp with 0xcd (default: keep the original's
 //     dead bytes, which are part of the step's input like memory)
 //   --splice (W2-LP): an L0 step runs with the L1 handlers nobody ported taken
@@ -323,7 +325,10 @@ function runSave(save, opts = {}) {
       open.delete(i);
       const r = compare(st, got, { limit: 8 });
       const same = GS.sameState(st, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
-      const eaxBad = ((eax ?? 0) & 0xff) !== (st.meta.eax & 0xff);
+      // eax: the low byte by default (slot handlers return a status in al);
+      // --eax-full (opts.eaxFull) compares all 32 bits (W2-EAX measurement)
+      const eaxMask = opts.eaxFull ? 0xffffffff : 0xff;
+      const eaxBad = (((eax ?? 0) & eaxMask) >>> 0) !== ((st.meta.eax & eaxMask) >>> 0);
       row.diffs = diffCount(r, same, eaxBad);
       if (row.splice) {
         const sp = row.splice;
@@ -375,6 +380,7 @@ function main() {
     else if (a === '--no-regs') opt.regs = false;
     else if (a === '--level') opt.level = Number(argv[++i]);
     else if (a === '--fill-dead') opt.fillDead = true;
+    else if (a === '--eax-full') opt.eaxFull = true;
     else if (a === '--splice') opt.splice = true;
     else if (a === '--splice-all') { opt.splice = true; opt.spliceAll = true; }
     else if (a === '--list-ports') list = true;

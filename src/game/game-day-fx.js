@@ -165,17 +165,19 @@
   // list +0x64 (count byte +0x6c, vf +0x1c with the index; the pushed dword
   // is this with its low byte the index), the first whose type byte is 5 or
   // 6 and whose +4 is the club: al = its byte +2 (the rest of eax the
-  // entry's address); none: al = 0
+  // entry's address); none: al = 0 over the last entry's address (W2-EAX)
   def(0x00752d10, 1, 'u32', (R, t, club) => {
     const m = R.m, E = R.sp;
     t = u32(t); club = u32(club);
     const X = u32(E - 0x14);
+    let eax = (R.regs && R.regs.eax != null ? R.regs.eax >>> 0 : 0);
     for (let i = 0; i < i8(m.u8(u32(t + 0x6c))); i = i8(i + 1)) {
       const e = u32(vat(R, u32(X - 8), u32(t + 0x64), 0x1c, u32((t & 0xffffff00) | (i & 0xff))));
+      eax = e;
       const k = m.u8(e);
       if ((k === 5 || k === 6) && m.u32(u32(e + 4)) === club) return u32((e & 0xffffff00) | m.u8(u32(e + 2)));
     }
-    return 0;                                                                    // eax's high bytes: the count's, only al is read
+    return u32(eax & ~0xff);           // xor al, al over the last entry's address (entry eax when the count is <= 0)
   });
 
   // ---------------------------------------------------------------------
