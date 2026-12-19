@@ -45,3 +45,20 @@ test('save 222 day 226 steps: no differences, the baseline stays at 0', { skip: 
   const lost = [...base].filter(k => !ok.has(k));
   assert.deepStrictEqual(lost, []);
 });
+
+// W2-REC2: the same two checks on the midnight pass of day 231 of save 222
+// (the season change of rule groups 0 and 1; w2steps/222-d231, recorded with
+// cap 1024; baseline tools/game-oracle/w2s-base222-d231.tsv). Another 15 s
+// and 0.9 GB.
+const DIR231 = path.join(W2S.STEPS_DIR, '222-d231');
+const BASE231 = path.join(ROOT, 'tools', 'game-oracle', 'w2s-base222-d231.tsv');
+test('save 222 day 231 midnight steps: no differences, the baseline stays at 0', { skip: !fs.existsSync(path.join(DIR231, 'index.json')) }, () => {
+  const res = W2S.runSave('222-d231');
+  const diff = res.rows.filter(r => r.status === 'diff');
+  assert.deepStrictEqual(diff.map(r => `${r.call}/${r.callee} @${r.n}: ${r.diffs}`), []);
+  const base = W2S.readBaseline(BASE231);
+  assert.ok(base && base.size > 0, 'w2s-base222-d231.tsv missing');
+  const ok = new Set([...W1S.keyed(res.rows)].filter(([, r]) => r.status === 'ok').map(([k]) => k));
+  const lost = [...base].filter(k => !ok.has(k));
+  assert.deepStrictEqual(lost, []);
+});
