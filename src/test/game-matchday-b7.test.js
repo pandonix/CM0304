@@ -52,12 +52,11 @@ test('block b7: every traced call gives 0 differences', { skip }, () => {
   const n = a => (res[a] ? res[a].calls : 0);
   // the four tail calls of 0061c970: 00652ff0 once per fixture, the others once
   assert.deepStrictEqual(TAIL.map(n), [10, 1, 1, 1]);
-  // 0066b640 also runs 200 times elsewhere in the step (block b5), where
-  // 004fd6d0 calls 006de220, not ported yet: those calls stop there. The 20
-  // calls under 00618950 must give 0 differences.
+  // 0066b640 also runs 200 times elsewhere in the step (block b5, where
+  // 004fd6d0 calls 006de220, ported by W1-Z8): all 220 give 0 differences.
   const r = res[0x0066b640];
   assert.strictEqual(r.calls, 220);
-  assert.strictEqual(r.ok, 20);
+  assert.strictEqual(r.ok, 220);
   assert.deepStrictEqual(r.bad.filter(b => b.why.join() !== '0x006de220 not ported'), []);
   delete res[0x0066b640];
   assert.deepStrictEqual(bad(res), []);
