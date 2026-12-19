@@ -607,3 +607,117 @@ $H node --test src/test/game-day-cr.test.js
 - **隔离副本：** 只含 HEAD 加本路的改动，共享文件只取本路那一行。全部 `game-day-*` 测试 26/26 通过，峰值 1.30 GB。由此可知，本路交回时报的 md2、md3、h1 失败来自工作区里别路尚未提交的改动，与本路无关。
 - **植入：** `007a8f30` 的 `m.w8(IDX, 0)` 改为写 1。cr 测试的两项和日推进测试都报错。
 - **全量测试**（CM_BROWSER=1）：10,791 项通过，0 失败。
+
+## 9. W2-MA：比赛引擎接入
+
+目的：让游戏运行时能按地址调用 `src/core` 里已经验证过的比赛引擎，使推进一天里 play_fixture（`0061a7e0`）对引擎的调用跑在我们的移植上。
+
+### 9.1 内存模型：可以直接共用游戏堆
+
+`GameMem`（`src/game/game-mem.js`）就是 `src/core/mem.js` 的 `Mem` 加上游戏的分配器、exe 的 .data 和 .rdata（地址与原版相同）。比赛引擎的函数只通过 `m` 的字节访问和 `m.malloc` 工作，指针就是原版地址。所以适配层不复制任何东西：直接用 `R.m` 和 MATCH 的地址调用 core 的函数，引擎的分配走游戏的分配器（`GameMem.alloc`，同 gamevm 的替身），读写的全局量就是游戏 .data 里的同一地址。
+
+不需要改 `src/core`。适配层补的东西（`src/game/game-day-ma.js`，全局名 `CMGameDayMa`；经 `game-load.js` 的 PORTS 注册，在 fx 一行之后）：
+
+| 补的东西 | 原因 | 做法 |
+|---|---|---|
+| 代码段 `008fe8e0..00900270` | 快速结果的评分表从代码里解码（`quick-result.js` 的 stackTable） | 第一次调用时把这段从 exe 映射进游戏内存（只读，同 `src/io/quick-run.js` 的 mapCode）；不在比较的状态里 |
+| 随机数日志（MATCH +0x427a8） | core 经 `m.hooks.randLog` 报告记日志的抽取 | 每次调用期间设为追加到这场比赛的日志（`start.js` 的 stepArrayAppend），同 quick-run 的 withLog |
+| 解说事件表 | core 经 `m.eventTable` 读（`events.js`） | 模型直接读游戏自己的表 `00eecb9c`（W1-K 读进来的），和原版一样经表的 vf +0x24 取记录、经记录 +8 变体列表的 vf +0x24 取变体（`008eecc0`） |
+| 球衣颜色 | `start.js` 经 `input.kitColour` 问世界代码 | 按地址调用：本棒移植了 `0074d390`/`0074d370`/`0074d3b0`/`0074d330`、`00752a60`/`00752a00`/`00752ac0`/`007529e0`、`00757e00`（颜色对数组的取元素） |
+| CRT rand | RANDOM 构造抽两次（`build.js` 的 setCrtRand） | 调用期间设为游戏的 `GameEnv.rnd`（msvcr71 的 LCG）；`00d44420` 置位（要 srand(time())）时抛出 |
+| core 省掉的两处原版调用 | `matchCtor` 不调 load_config（`008ef950`）；`start` 遇到 `00d2ab1e`（.mdt 表待读）就抛 NotReached | 在原版的位置调用：MATCH_EVENT_HANDLER 构造里 load_config 紧跟在写 +0x3a982 之后，`start` 里读表紧跟在读 `00d2ab1e` 的判断之后。适配层在 core 调用期间给根内存装一个一次性的 `w8`/`u8` 覆盖：写到（或读到）那个地址时执行这次调用，然后撤掉。这样它们的分配和 core 的分配先后与原版相同 |
+| `008e01d0` 的 eax | 原版返回时 eax 是最后一个调试 STRING 析构（`0097acb0`）留下的；`start.js` 什么也不返回 | 调用期间包住 `string-pool.js` 的 destroy，记下最后一次的引用计数和文本节点，按 `0097acb0` 的反汇编算 eax（计数 0xffff 原样；否则计数减一，低 16 位为 0 时是 `0047f480` 返回的节点） |
+
+**对 core 的建议（本棒没改）：** 上面后三项是为了不改 core 而用的办法。更干净的做法是在 core 里留入口：`matchCtor` 和 `start` 各收一个回调（load_config、读表），`start` 返回最后一个析构的 eax，`crtRand` 放在 Mem 上而不是模块变量。这些改动不影响 core 已有的比对。
+
+### 9.2 移植
+
+| 地址 | 是什么 | 说明 |
+|---|---|---|
+| `008e9170` | MATCH::MATCH（适配） | `build.js` matchCtor；load_config 在原版位置（入口 esp − 0x40）调用；失败时的 `00981500` untested |
+| `008e01d0` | MATCH::start（适配） | `start.js` start，input 见上；第一次调用读表；eax 见上 |
+| `008ddcf0` | 快速结果驱动（适配） | `quick-result.js` quickDriver |
+| `008ddb30` | MATCH::after_match（适配） | `post-match.js` afterMatch |
+| `008d5e10`、`008d5f70`、`008d6490`、`008d60c0`、`008d6600`、`008d6770`、`008d19f0` | 六个读表函数和取目录 | 按反汇编移植（V-B）：游戏的流（`00401110`、`009750a0`、`009741b0`/`00974210`、`00975390`），FILE_TYPE 按值传在帧里；打不开文件的错误路径 untested。`008d60c0` 同时开三个文件 |
+| 球衣颜色的 9 个小函数 | 见上表 | 越界分支 untested |
+
+### 9.3 结果（存档 222）
+
+`w2s_steps.js --save 222 --only 008e9170,008e97c0,008e01d0,008ddcf0`：这一天的四场比赛都走快速结果（MATCH+8 置位）。
+
+| 步骤 | 步数 | 结果 |
+|---|---|---|
+| `0061ab21/008e9170` | 4 | ok |
+| `0061abca/008e01d0` | 4 | ok（第一场 n=141 是本次会话的第一次 start，读了六个 .mdt 表，约 0.7 秒） |
+| `0061abd1/008ddcf0` | 4 | ok |
+| `0061ab43/008e97c0` | 4 | 停在 `008e97c0` 本身（见 9.4） |
+
+12 步加入 `w2s-base222.tsv`（手工）。0 个 diff、0 个 error；运行 4 秒，峰值 RSS 0.88 GB。
+
+`008ddb30` 在这一天不是单独的 L2 步骤（它在 `0061a120` 里面，那 4 步之后停在 `00618f10`）。所以用 `tools/game-oracle/w2ma_cases.py` 在 Unicorn 里从 4 个 `0061a120` 步骤的 pre 记录跑原版到 `008ddb30` 入口，记下这次调用（pre/post 两条 CMGS，`copy/game-oracle/w2ma/`）；`game-day-ma.test.js` 从 pre 运行适配层再整块比较：**4 次调用全部 0 差异，eax 相同（0）**。
+
+untested：随机数日志（这一天没有经理带 +0x878 位 1）；解说事件表模型（快速结果不开解说，+0x41da8 为 0）；球衣颜色越界的分支；各读表函数打不开文件的路径；`00d44420` 置位时的 srand。
+
+### 9.4 `008e97c0`（从数据库组建比赛）没有移植
+
+`008e97c0`（MATCH 组建，参数 fixture、种子三元组、`00616ca0` 的结果、0）从数据库建出比赛的各个对象：两个球、球场、裁判、边裁、两个 MATCH_TEAM，赛事和两队的字段，`MATCH_STADIUM::setup`，两次 `MATCH_TEAM::create_squad`（`00964720`，从俱乐部选人、建 MATCH_PLAYER 和 MATCH_MANAGER），球衣选择（`008d4a40`，core 的 chooseKit），最后 `008e9440`。
+
+`w2ma_cases.py` 同时记下了原版这四次调用进入的函数：**共 461 个函数，其中 248 个（约 71 KB）既不在游戏运行时、也不在比赛账本的已验证行里**；62 个（20 KB）是 core 已验证的（构造函数、chooseKit 等，可以直接调用）。最大的是 `006861d0`（21 KB）、`0096f380`（8 KB）、`00727600`（4 KB）、`0074de80`（3 KB，W2-MD1 也停在这里）、`007c97a0`、`00723fa0`、`008e97c0` 本身、`create_squad`、`0074d810`、`00729ab0`、`init_from_player`、`init_from_person` 等；大部分是世界一侧（俱乐部、人员、阵容的取值和 AI 选人）。这远超一棒（约 12 KB），本棒没有移植。
+
+**建议的做法：**
+
+1. `008e97c0` 本身、`008cdbf0`、`008e9440`、`MATCH_STADIUM::setup`、`create_squad`、`00972580`、`009670c0`/`009671c0`/`00967fc0`、`init_from_person`、`init_from_player`、`0096f380`：比赛账本 S1 的 build-from-database 类（`deferred-m5.tsv`），按反汇编移植进游戏运行时（新文件，例如 `game-day-ma2.js`），对象的构造调用 core 已验证的函数（`unpack.js` 的 teamCtor/personCtor/managerCtor/playerCtor、`ball.js` construct、`outer-setup.js` chooseKit，`input` 由适配层按地址提供，同本棒的 kitColour）。
+2. 世界一侧的取值函数（约 50 KB，其中 `006861d0` 一个就 21 KB）按 `w2ma_cases.py` 的列表分棒，归 W2 各组（球队、人员、AI 选人）。
+3. 验收：`--only 008e97c0` 的 4 步整步 0 差异；之后 `0061a7e0` 的 4 步会走到 MATCH vf0（析构，见 9.6）。
+
+### 9.5 反向对照
+
+`src/test/game-day-ma.test.js`：
+
+- 构造函数的 RANDOM：第二次 CRT rand 的结果异或 1，4 个 `008e9170` 步骤全部报 diff；
+- 第一次 start 读的表：`008d6770` 读完后把表的第一个字节翻转一位，n=141 报 diff；
+- `008ddb30`：调用后把主队记录 +0xc6 的字加 1，报 diff；
+- 未改动的代码：上面这些步骤和调用都是 ok，其余 start 和快速结果步骤在植入时也仍是 ok。
+
+**测试**（各自经 `heavy.sh`，峰值 RSS）：`game-day-ma` 6/6（1.35 GB）、`game-day-steps` 1/1（1.38 GB）、`game-load-whole` 5/5（2.35 GB）、`game-steps-multi` 6/6（2.87 GB）；`CM_BROWSER=1` 的 dbe4 12/12、dbf 109/109、dbh 116/116、dbi 14/14、w1d 43/43。`game-day-md2` 2/3：`0061a120` 的 4 步现在越过 `008ddb30`、停在 `00618f10`，不在它的 STOP_OK 里（本棒不改 MD2 的文件）。
+
+### 9.6 剩下的
+
+- `008e97c0`（9.4）。
+- MATCH vf0（`008e9420` → 析构 `008e9330`，加 `008cdbf0` 和各子对象的析构，静态约 1.3 KB，比赛账本里是 destructor 类，没有移植）：`0061a7e0` 的结尾调用；等 `008e97c0` 之后才走得到。`008e97c0` 的第一个调用 `008cdbf0` 也在这里面，可以一起做。
+- `0061a120` 里 `008ddb30` 之后的 `00618f10` 等（W2-MD2 的范围）。`game-day-md2.test.js` 的 STOP_OK 里 `0061a120` 现在应停在 `00618f10`（不再是 `008ddb30`），需要 MD2 的复核更新。
+- 要显示的比赛（MATCH+8 = 0）那一支：`008e01d0(0, 0)`、`008e3100`（core simulate.js）还没接；这一天没有走到。
+- 9.1 节对 core 的建议。
+
+### 9.7 命令
+
+```sh
+H=/private/tmp/claude-501/s/899991667832/heavy.sh
+$H node tools/game-oracle/w2s_steps.js --save 222 --only 008e9170,008e97c0,008e01d0,008ddcf0
+$H copy/venv-oracle/bin/python -I tools/game-oracle/w2ma_cases.py        # 008ddb30 的 4 次调用和 008e97c0 调到的函数
+$H node --test src/test/game-day-ma.test.js
+```
+
+**协调者复核补记（W2-MD1、MD2、FX、H1 合并复核，12-19）：**
+- **隔离副本：** HEAD 加这四路的文件；共享文件（game-load.js、五个浏览器加载列表、基线、本文档）只取这四路的行或节。本路测试加日推进测试 15/15 通过，峰值 1.30 GB。
+- **植入，每处单独一份副本：**
+  - MD1：`0061bf10` 传给 `00995b80` 的参数 1 改为 2，md1 测试和日推进测试报错。
+  - MD2：`008c3990` 复制后翻转 +0x10 字节，md2 测试和日推进测试报错。
+  - FX：第一处（`007b2350` 的距离系数乘 1.0001）没被抓到，误差被后面的取整或上下限吸收；改为 `007b31a0` 的结果写成 sum+1，fx 测试报错。
+  - H1：`005e06f0` 首次调用标志 `| 1` 改为 `| 3`，h1 测试和日推进测试报错。
+- **全量测试：** 10,786 项通过，2 项失败，都在已提交的 `game-day-lp.test.js`。H1 注册 `007afe50` 以后，(2, 0) 广播会真的执行它，并停在其中未移植的 `007d1f00`。这一次各路都只跑了自己的测试。
+- **协调者的修正：**
+  - `w2s_steps.js` 在 `--splice-all` 下，没有记录的处理函数调用一律按 no-op 处理。录制工具只保留改动了栈以外内容的调用，所以这样做与拼接等价。
+  - LP 的拼接测试改用 `spliceAll`。不拼接的测试允许停在别路的函数里，但不允许停在 LP 自己的端口上。
+  - 修正后 LP 测试 3/3 通过；重新植入时钟错误后仍会报错。
+- **MD2 测试允许的停止点**加上 `006ba760`（FX 之后）和 `00492510`（MD1 补了 `00979650` 之后）。
+- **共同说明**加了一条：每路交回前都要跑全部 `game-day-*` 测试。
+- **账目提醒：** H1 有 9 个处理函数只移植到本体入口（见 §8.2），台账不应算作已移植。MD1 的 `00609ae0` 后半段（`rest()`）目前还没有 0 差异证据，由 W2-MD3 补。
+
+**协调者复核补记（W2-MA，12-19）：**
+- **隔离副本：** HEAD（CR 提交前）加本路的改动。全部 `game-day-*` 测试 29/29 通过，峰值 1.43 GB；全量测试（CM_BROWSER=1）10,794 项通过，0 失败。
+- **植入：**
+  - 第一处是把 `00752a60` 的两种颜色对调，没有被抓到。这一天走到的分支不受影响，或者两种取值的结果相同。
+  - 第二处是把 `008e01d0` 包装里的 `TABLES_PENDING` 写成 1，ma 测试和日推进测试都报错。
+- **md2 测试允许的停点：** 协调者加上 `00618f10`。本路移植 `008ddb30` 之后，`0061a120` 的步骤停到了这里。
+- **提交方式：** 提交时 CR 已经先提交，所以共享文件按新的 HEAD 加本路那一行重新生成，不直接拷复核副本里的版本。

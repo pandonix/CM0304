@@ -25,7 +25,7 @@ const ONLY = new Set(['0061a7e0', '00616ca0', '006172a0', '006a7f40', '0061a120'
 // where a step may stop: the match engine (W2-MA) and the remaining stops
 // listed in docs/game-day.md, W2-MD2
 const STOP_OK = new Set(['008ddb30', '008e9170', '007b31a0',
-  '006ba760', '00492510']);  // coordinator: reached once W2-FX (007b31a0) and W2-MD1 (00979650 kind != 0xff) landed
+  '006ba760', '00492510', '00618f10']);  // coordinator: reached once W2-FX (007b31a0), W2-MD1 (00979650 kind != 0xff) and W2-MA (008ddb30) landed
 // 006a7f40 reaches the kind != 0xff branch of 00979650 (W2-MD1's port,
 // game-day-md1.js), which throws: allowed until that branch is ported
 const ERR_OK = /00979650: a kind other than 0xff/;
