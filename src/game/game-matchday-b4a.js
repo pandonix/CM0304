@@ -97,9 +97,8 @@
   // registered with atexit). Then the days from the date of 00769100's
   // object (007ce5c0) to the game date (00975770; 300 when there is no
   // object). With flag bit 0 set and 0 days it returns (eax 0).
-  // The rest of the function (4.9 KB: the vf +0x11c / +0x28 / +0x90 calls,
-  // the contract and holiday dates, 0076aa30 / 0076aa60) is not ported: the
-  // 3 traced calls on 2007-205 all return at that first test.
+  // The 3 traced calls on 2007-205 all return at that first test. The rest
+  // of the function (W2-MD1, `rest` below) is reached on save 222's day.
   const STATICS = [[1, 0x00d51758], [2, 0x00d51750], [4, 0x00d51748], [8, 0x00d51740],
     [0x10, 0x00d51738], [0x20, 0x00d51730]];
   def(0x00609ae0, 1, 'u32', (R, t, flags) => {
@@ -121,8 +120,365 @@
       days = u32(at(R, u32(E - 0x60), 0x00975770, GAME_DATE, d));
     }
     if ((flags & 1) !== 0 && days === 0) return 0;
-    throw new Rt.Unported('00609ae0: the body past the first test (0x00609cd1)');
+    return rest(R, t, flags, E, o, days | 0);
   });
+
+  // ---------------------------------------------------------------------
+  // W2-MD1 (docs/game-day.md 3): 00609ae0 past its first test (0x00609cd1),
+  // ported from the disassembly; reached for every player in save 222's
+  // day steps 0061cc52/0061c970 #4 and #16. The player's condition: the
+  // i16 +8 (fitness, 0076aa30), +0xa (0076aa60) and +0xc (0076a460 and the
+  // banded clamp), from the days since the date of 00769100's object, the
+  // player's injuries (00769020 / 007690e0: the worst byte +0x36), the
+  // contract (vf +0x90) and its run-in dates (the six statics; 006096f0,
+  // 007a7360 / 007a73c0, 007d71c0), and up to 4 rest entries in the static
+  // table 00d516e0 (8 bytes each: a kind byte whose other 3 bytes are the
+  // dead stack at E-0x1b .. E-0x19, and a day count). Body esp E-0x58: the
+  // locals are kept where the original has them when a callee reads them
+  // or they reach .data. Two doubles (D1, D2) are on the x87 stack of the
+  // rest loop; the control word is the game's (53-bit), so JS doubles give
+  // the same products.
+  // ---------------------------------------------------------------------
+  const i8 = v => (v << 24) >> 24;
+  const ftol = x => u32(Math.trunc(x));
+  const vbaseOf = (m, p) => u32(p + 4 + (m.u32(u32(m.u32(u32(p + 4)) + 4)) | 0));
+  const TABLE = 0x00d516e0;
+  // the switch on the byte b (0060a8xx): the floor of +0xc by b's distance
+  // from the middle of 12 .. 43 (FLOORS[band])
+  const band = b => {
+    const i = b - 0xc;
+    if (i < 0 || i > 0x1f) return 5;
+    const d = i < 16 ? i : 31 - i;                  // 0 .. 15 from either end
+    return d < 6 ? 0 : d === 6 ? 1 : d < 9 ? 2 : d === 9 ? 3 : d === 10 ? 4 : 5;
+  };
+  const FLOORS = [0, -0xfa, -0x1f4, -0x2ee, -0x384, -0x41a];
+  function rest(R, t, flags, E, o, days) {
+    const m = R.m;
+    const Bq = u32(E - 0x58);
+    const L = k => u32(Bq + k);
+    const C0 = u32(Bq - 4), C1 = u32(Bq - 8), C2 = u32(Bq - 0xc);
+    const VB = (sp, slot, ...a) => vat(R, sp, vbaseOf(m, t), slot, ...a);
+    const v11c = () => i8(vat(R, C0, t, 0x11c));
+    const GD = () => m.u16(0x00d54f9c), GY = () => m.u16(0x00d54f9e);
+    m.w32(L(0x2c), 0); m.w32(L(0x34), 0); m.w8(L(0x11), 0); m.w32(L(0x28), 0x2710);
+    m.w8(L(0x13), 0); m.w32(L(0x38), 0); m.w32(L(0x24), o); m.w32(L(0x14), days);
+    // the cap: 7500 + 200 vf +0x11c, within 8500 .. 9500
+    let cap = i16((Math.imul(v11c(), 200) + 0x1d4c) & 0xffff);
+    if (cap < 0x2134) cap = 0x2134;
+    else if (cap > 0x251c) cap = 0x251c;
+    m.w32(L(0x18), cap);
+    m.w8(L(0x12), VB(C1, 0x28, 0) & 0xff);
+    m.w8(L(0x1c), 0);
+    let best = 0;
+    if (i8(at(R, C0, 0x00769020, t)) > 0) {
+      do {
+        const e = u32(at(R, C1, 0x007690e0, t, m.u32(L(0x1c))));
+        if (e !== 0) {
+          const c = m.u32(u32(e + 4));
+          if (i8(m.u8(u32(c + 0x36))) > i8(m.u8(L(0x13)))) { best = e; m.w8(L(0x13), m.u8(u32(c + 0x36))); }
+        }
+        m.w8(L(0x1c), m.u8(L(0x1c)) + 1);
+      } while (i8(m.u8(L(0x1c))) < i8(at(R, C0, 0x00769020, t)));
+      m.w32(L(0x38), best);
+    }
+    let c = u32(VB(C0, 0x90));
+    if (c !== 0) {
+      m.w32(L(0x30), u32(at(R, C0, 0x0074d2e0, c)));
+      const q = m.u32(u32(c + 0x1c));
+      if (q !== 0) c = i8(m.u8(u32(q + 0x60))) > 0 ? u32(vat(R, C1, u32(q + 0x58), 0x24, 0)) : 0;
+    } else m.w32(L(0x30), 0);                                                                // untested
+    const stamp = () => {
+      const oo = m.u32(L(0x24));
+      if (oo === 0) throw new Error('00609ae0: no date object (the original writes to address 4)');
+      m.w16(u32(oo + 6), GY());
+      m.w16(u32(oo + 4), GD());
+      return oo;
+    };
+    // a rest entry (kind, n) at the table's next index (count byte L+0x11)
+    const entry = (kind, n) => {
+      const k = i8(m.u8(L(0x11)));
+      m.w8(L(0x3c), kind);
+      m.w32(u32(TABLE + 8 * k), m.u32(L(0x3c)));
+      m.w32(u32(TABLE + 8 * k + 4), n);
+      m.w8(L(0x11), k + 1);
+    };
+    if (best === 0) {
+      const r30 = c !== 0 ? m.u32(u32(c + 0x30)) : 0;
+      if (c !== 0 && !(r30 !== 0 && (vat(R, C1, r30, 0x1c, 1) & 0xff) !== 0)) {
+        // 00609df8: no injury, a contract: set the condition outright
+        const p74 = () => u32(at(R, C0, 0x0074d2e0, c));
+        let note;
+        if ((at(R, C0, 0x006096f0, t) & 0xff) !== 0) {
+          const v = p74() !== 0 && m.u8(u32(p74() + 0xa3)) === 1 ? 0x2710 : 0x9c4;
+          m.w16(u32(t + 0xc), 0);
+          at(R, C1, 0x0076aa30, t, 0x2710);
+          at(R, C1, 0x0076aa60, t, v);
+          note = 5;
+        } else {
+          const ab = () => { const s = i8(VB(C0, 0x174)); return s + v11c(); };
+          if (p74() !== 0 && m.u8(u32(p74() + 0xa3)) === 1) {
+            m.w16(u32(t + 0xc), 0);
+            at(R, C1, 0x0076aa30, t, u32(Math.imul(ab() + 0x15e, 0x19)));
+            at(R, C1, 0x0076aa60, t, u32(Math.imul(ab() + 0x73, 0x32)));
+          } else {
+            m.w16(u32(t + 0xc), 0);
+            at(R, C1, 0x0076aa30, t, u32(Math.imul(ab() + 0x96, 0x32)));
+            at(R, C1, 0x0076aa60, t, u32(Math.imul(ab() + 0x5f, 0x32)));
+          }
+          note = 0x14;
+        }
+        if (u32(at(R, C0, 0x00769100, t)) !== 0) {
+          m.w32(C0, note);
+          at(R, C1, 0x007852f0, u32(at(R, C1, 0x00769100, t)), note);
+        }
+        return stamp();
+      }
+      // 0060a257
+      if (m.u32(u32(t + 0x2c)) === 0) {                                                       // untested
+        const p = u32(at(R, C1, 0x009740c0, null, 0x1c));
+        m.w32(u32(E - 4), 1);
+        const q = p !== 0 ? u32(at(R, C0, 0x00797860, p)) : 0;
+        m.w32(u32(E - 4), 0xffffffff);
+        m.w32(u32(t + 0x2c), q);
+        if (q === 0) return 0;
+      }
+      if (m.u32(L(0x24)) === 0) {                                                             // untested
+        const p = u32(at(R, C1, 0x009740c0, null, 0x2c));
+        m.w32(u32(E - 4), 2);
+        const q = p !== 0 ? u32(at(R, C0, 0x00785460, p)) : 0;
+        m.w32(u32(E - 4), 0xffffffff);
+        m.w32(L(0x24), q);
+        if (q === 0) return 0;
+        m.w32(m.u32(u32(t + 0x2c)), q);
+      }
+      const d0 = u32(at(R, C0, 0x007ce5c0, m.u32(L(0x24))));
+      days = at(R, C1, 0x00975770, GAME_DATE, d0) | 0;
+      if (days > 0xd2) days = 0xd2;
+      m.w32(L(0x1c), 0);
+      if (days < 0) days = 0x12c;                                                             // untested
+      m.w32(L(0x14), days);
+      m.w8(u32(E + 4), 0);
+      let fl = 0;
+      if (u32(VB(C0, 0x84)) !== 0 && (at(R, C0, 0x0078c690, u32(VB(C0, 0x84))) & 0xff) !== 0 &&
+        (at(R, C1, 0x00435020, GAME_DATE, 0x00d54fa4) & 0xff) !== 0) fl = 1;                  // untested
+      const owner = m.u32(L(0x30));
+      if (c === 0 || fl !== 0 || owner === 0) {
+        if (days !== 0) entry(2, days);
+      } else {
+        if (owner !== m.u32(0x00d516dc) || (at(R, C1, 0x004726f0, GAME_DATE, 0x00d51758) & 0xff) !== 0) {
+          let r = u32(at(R, C1, 0x007a7360, owner, L(0x44)));
+          m.w16(0x00d51756, m.u16(u32(r + 6)));
+          m.w16(0x00d51754, m.u16(u32(r + 4)));
+          r = u32(at(R, C1, 0x007a73c0, owner, L(0x44)));
+          const ry = m.u16(u32(r + 6));
+          m.w16(0x00d51746, ry);
+          m.w16(0x00d51744, m.u16(u32(r + 4)));
+          m.w16(0x00d51746, ry - 1);
+          const c88 = () => m.u32(u32(c + 0x88));
+          if (GY() >= 0x7d3 && (at(R, C1, 0x00607e40, GAME_DATE, 0x00d51750) & 0xff) !== 0 && c88() !== 0 &&
+            (vat(R, C1, c88(), 0x1c, 1) & 0xff) !== 0) {
+            vat(R, C2, c88(), 0xe8, 0x00d51748, 0xffffffff);
+            if ((at(R, C1, 0x00461390, 0x00d51748, 0x00d51750) & 0xff) !== 0) {
+              const g = u32(at(R, C1, 0x009824d0, null, m.u8(0x00d0d30c)));
+              const fx = u32(at(R, C0, 0x007ce5c0, m.u32(u32(g + 8))));
+              const f = u32(at(R, u32(Bq - 0x1c), 0x007d71c0, fx, 0x00d51748, 0x00d51750, c, 0, c88(), 0));
+              let si, di;
+              if (f !== 0) { si = m.u16(u32(f + 0x2a)); di = m.u16(u32(f + 0x28)); } else {
+                const q = u32(at(R, C1, 0x009761a0, 0x00d51748, 0x1c));
+                si = m.u16(u32(q + 6)); di = m.u16(u32(q + 4));
+              }
+              m.w16(0x00d5174e, si);
+              m.w16(0x00d5174c, di);
+              if ((at(R, C1, 0x00461390, 0x00d51748, 0x00d51750) & 0xff) !== 0) {
+                m.w16(0x00d51756, si);
+                m.w16(0x00d51754, di);
+              }
+            }
+          }
+          const gd = i16(GD());
+          m.w8(0x00d516d9, gd > i16(m.u16(0x00d51744)) && gd < i16(m.u16(0x00d51754)) ? 1 : 0);
+          m.w16(0x00d5175e, GY());
+          m.w16(0x00d5175c, GD());
+        }
+        if (m.u8(0x00d516d9) === 0) {
+          if (days !== 0) entry(2, days);
+        } else {
+          // the run-in: the days since the contract's last date, half the
+          // run-in, a week and a further date
+          const s0 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51740) | 0;
+          if (days > s0) m.w32(L(0x2c), days - s0);
+          const T = L(0x44);
+          m.w32(T, SI_SHORT_DATE);
+          m.w16(u32(T + 4), GD());
+          m.w16(u32(T + 6), GY());
+          m.w32(u32(E - 4), 3);
+          const sum = (at(R, C1, 0x00975770, 0x00d51750, T) | 0) + s0;
+          m.w32(u32(E + 4), sum);
+          const half = sum * 0.5;
+          m.w32(u32(E - 4), 0xffffffff);
+          let r = u32(at(R, C1, 0x009761a0, 0x00d51740, ftol(half)));
+          m.w16(0x00d5173e, m.u16(u32(r + 6)));
+          m.w16(0x00d5173c, m.u16(u32(r + 4)));
+          let e7 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51738) | 0;
+          if (e7 >= days) e7 = days;
+          r = u32(at(R, C1, 0x009761a0, 0x00d51738, 7));
+          m.w16(0x00d51736, m.u16(u32(r + 6)));
+          m.w16(0x00d51734, m.u16(u32(r + 4)));
+          let e3 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51730) | 0;
+          if (e3 >= days) e3 = days;
+          let ss = s0, x1c = 0, x34 = 0;
+          if (e7 < 0) {                                                                       // untested
+            if (ss >= days) ss = days;
+          } else {
+            if (e3 > 0) {
+              const cx = days - m.i32(L(0x2c)) - e3;
+              x34 = e3;
+              x1c = cx < days ? cx : days;
+              if (x1c >= e7) x1c = e7;
+              ss = cx - x1c;
+            } else {                                                                          // untested
+              x1c = days < e7 ? days : e7;
+              ss = days - x1c;
+            }
+            const h = ftol(half) | 0;
+            if (ss >= h) ss = h;
+          }
+          if (m.i32(L(0x2c)) !== 0) entry(2, m.u32(L(0x2c)));
+          if (ss !== 0) entry(0, u32(ss));
+          if (x1c !== 0) entry(1, u32(x1c));
+          if (x34 !== 0) entry(2, u32(x34));
+        }
+      }
+    } else {
+      // 00609faf: injured (the worst injury `best`)
+      if (days > 0xd2) { days = 0xd2; m.w32(L(0x14), days); }
+      const d = u32(at(R, C1, 0x004c48c0, best, L(0x44)));
+      m.w32(u32(E - 4), 0);
+      const diff = at(R, C1, 0x00975770, GAME_DATE, d) | 0;
+      m.w32(u32(E - 4), 0xffffffff);
+      if (diff > i16(at(R, C1, 0x007724a0, best, 0))) {
+        throw new Rt.Unported('00609ae0: an injury past its first part (0x0060a055)');
+      }
+      if ((flags & 2) !== 0) {                                                                // untested
+        m.w8(L(0x3c), 0);
+        entry(0, u32(i16(at(R, C1, 0x007723d0, best, GAME_DATE))));
+      } else if (days !== 0) entry(0, u32(days));
+      m.w32(L(0x28), u32(cap - 1000));
+    }
+    // 0060a74c: before the date 00d54fa4 (a break), the condition +0xc
+    // loses ground by the days since it
+    const fy = m.u16(0x00d54faa), gy = GY();
+    let before = fy < gy;
+    if (fy === gy) {
+      const fd = i16(m.u16(0x00d54fa8)), gd = i16(GD());
+      before = fd < gd || (fd === gd && i8(m.u8(0x00d54fac)) < i8(m.u8(0x00d54fa0)));
+    }
+    if (before) {
+      const s = at(R, C1, 0x00975770, GAME_DATE, 0x00d54fa4) | 0;
+      const ms = s < days ? s : days;
+      const ax = i16(m.u16(u32(t + 0xc)));
+      const b = i8(m.u8(L(0x12)));
+      let v;
+      if (ax < -0x2ee) v = -ms;                                                               // untested
+      else if (ax > 0x44c) v = -Math.imul(ms, ftol(((ax - 0x44c) * 0.0053 + 1.0) * 14.0)); // untested
+      else if (b < 0x17 && b < (at(R, C1, 0x00982790, 0x00eee510, 0x19) | 0)) {
+        const f = b < 0x11 ? 0.7 : b < 0x13 ? 0.75 : b < 0x15 ? 0.85 : 0.95;
+        v = ftol(Math.imul(ms, -14) * f);
+      } else if (b > 0x22) v = ftol(Math.imul(ms, -14) * 0.95);
+      else v = Math.imul(ms, -14);
+      at(R, C1, 0x0076a460, t, u32(v));
+    }
+    let bl = i8(m.u8(L(0x12)));
+    if (i8(vat(R, C0, t, 0x84)) >= 0xf && bl >= 0x1e) bl = 0x1e;
+    const fl0 = FLOORS[band(bl)];
+    const cur = i16(m.u16(u32(t + 0xc)));
+    m.w16(u32(t + 0xc), cur > fl0 ? cur : fl0);
+    if (i8(vat(R, C0, t, 0x84)) >= 0xf && i16(m.u16(u32(t + 0xc))) >= 0x41a) m.w16(u32(t + 0xc), 0x41a);
+    // 0060a9b3: fitness from the rest entries
+    days = m.i32(L(0x14));
+    const oo = m.u32(L(0x24));
+    at(R, C1, 0x00785300, oo, u32(days));
+    let esi = i16(m.u16(u32(t + 0xa)));
+    m.w32(L(0x34), esi);
+    let e5c = esi;
+    const dd = at(R, C1, 0x00975770, GAME_DATE, u32(at(R, C0, 0x00785270, oo))) | 0;
+    if (dd > 0) {
+      const ed = dd < days ? dd : days;
+      if (ed > 0) {
+        const a = i8(VB(C0, 0x174));
+        let bx = 100 - ((a / 2) | 0);
+        bx -= v11c();
+        esi -= Math.imul(bx, ed);
+        e5c = esi;
+        if (esi < Math.imul(v11c() + 0x32, 100)) { esi = Math.imul(v11c() + 0x32, 100); e5c = esi; }
+        else if (esi > 0x2710) { esi = 0x2710; e5c = esi; }
+      }
+    }
+    m.w32(u32(E + 4), e5c);
+    const sum = esi + m.i32(L(0x34));
+    let D1 = sum * 5e-05;
+    if (D1 < 0.75) D1 = 0.75;
+    else if (D1 > 1.0) D1 = 1.0;                                                              // untested
+    const c0 = i16(m.u16(u32(t + 0xc)));
+    let D2 = 1.0;
+    if (c0 > 0x2ee) {                                                                         // untested
+      D2 = 1.0 - (c0 - 0x2ee) * 0.001;
+      if (D2 < 0.725) D2 = 0.725;
+      else if (D2 > 1.0) D2 = 1.0;
+    }
+    esi = i16(m.u16(u32(t + 8)));
+    const b8 = vat(R, C0, t, 0x11c) & 0xff;
+    let r = (at(R, C0, 0x00785290, oo) - b8) & 0xff;
+    if ((r & 0x80) !== 0) r = 0;
+    else if (r > 0x64) r = 0x64;
+    const t1 = ftol(i16((0x591 - r * 12) & 0xffff) * D2 * D1);
+    const t2 = ftol(D2 * D1 * 300.0);
+    m.w32(L(0x2c), t1);
+    m.w32(L(0x14), t2);
+    const w3c = (0x96 - v11c() - i8(VB(C0, 0x174))) & 0xffff;
+    m.w16(L(0x3c), w3c);
+    const floor = Math.imul(((Math.imul(v11c(), 0x19) / 20) | 0) + 0xf, 100);
+    const n = i8(m.u8(L(0x11)));
+    const k2 = (x, K) => ftol(x * D2 * D1 * K) | 0;
+    for (let j = 0; j < n; j++) {
+      const kind = i8(m.u8(u32(TABLE + 8 * j)));
+      const val = m.i32(u32(TABLE + 8 * j + 4));
+      const prev = esi;
+      if (kind === 0) esi -= Math.imul(i16(w3c), val);
+      else if (kind === 1) {
+        esi += Math.imul(i16(t2 & 0xffff), val);
+        if (esi < floor) esi = floor;
+        else if (esi > cap) esi = cap;                                                        // untested
+        continue;
+      } else if (kind === 2) {
+        esi = prev + Math.imul(i16(t1 & 0xffff), val);
+        if (prev > 0x267a) esi = prev - k2(esi - prev, -0.1);                                // untested
+        else if (prev > 0x2328) {                                                             // untested
+          esi = prev - k2(esi - prev, -0.2);
+          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5);
+        } else if (prev > 0x1b58) {
+          esi = prev - k2(esi - prev, -0.925);
+          if (esi > 0x2328) esi = 0x2328 - k2(esi - 0x2328, -0.2);
+          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5);
+        }
+      } else continue;                                                                        // untested
+      if (esi < floor) esi = floor;
+      else if (esi > 0x2710) esi = 0x2710;
+    }
+    let edi = e5c;
+    if (m.u32(L(0x38)) !== 0) {
+      if (edi > 0x2328) edi = 0x2328;
+      if (esi > 0x251c) esi = 0x251c;
+    }
+    if (esi < floor) esi = floor;
+    else if (esi > i16(m.u16(L(0x28)))) esi = i16(m.u16(L(0x28)));
+    if (edi < 0x7d0) edi = 0x7d0;
+    else if (edi > 0x2710) edi = 0x2710;
+    at(R, C1, 0x0076aa30, t, u32(esi));
+    at(R, C1, 0x0076aa60, t, u32(edi));
+    stamp();
+    return GD();
+  }
 
   // 007691d0 (thiscall): 00609ae0 with flag 1; then item 0 of the list at
   // +0x2c (00797330; 0 when there is no list or no item: al 0). With an

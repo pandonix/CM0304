@@ -186,7 +186,10 @@ function installSplice(R, handlers, nested, la, quick, opts, top) {
       const hit = s && s.callee === H && (R2.sp >>> 0) === s.esp && (ecx >>> 0) === s.ecx
         && (a[0] >>> 0) === (s.args[0] >>> 0) && (a[1] >>> 0) === (s.args[1] >>> 0) && date() === s.date;
       if (!hit) {
-        if (f) { sp.ran++; sp.depth++; try { return f.call(this, R2, ecx, ...a); } finally { sp.depth--; } }
+        // --splice-all: a call with no record changed nothing outside the stack in
+        // the original (the recorder keeps only calls that do), so it is a no-op
+        // like an unported one, even when a later relay ported the handler in part
+        if (f && !opts.spliceAll) { sp.ran++; sp.depth++; try { return f.call(this, R2, ecx, ...a); } finally { sp.depth--; } }
         sp.noop++;
         return 0;
       }

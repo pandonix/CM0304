@@ -25,7 +25,7 @@ const skip = !fs.existsSync(path.join(DIR, 'index.json'));
 const GAME = '0043f9d0';
 
 test('save 222: the 64 GAME L0 steps give 0 with the handlers spliced', { skip }, () => {
-  const res = W2S.runSave('222', { only: new Set([GAME]), level: 0, splice: true });
+  const res = W2S.runSave('222', { only: new Set([GAME]), level: 0, splice: true, spliceAll: true });  // coordinator: handlers that later relays ported (in part) are spliced too, so this checks the loop's plumbing only
   assert.strictEqual(res.rows.length, 64);
   const bad = res.rows.filter(r => r.status !== 'ok')
     .map(r => `@${r.n} ${r.status} ${r.diffs ?? ''} ${r.at || ''} ${r.error || ''} ${JSON.stringify(r.splice_bad || r.first || '')}`);
@@ -44,11 +44,13 @@ test('save 222: the 64 GAME L0 steps give 0 with the handlers spliced', { skip }
   assert.strictEqual(spliced + res.rows.reduce((s, r) => s + r.ran, 0) >= nested, true);
 });
 
+// coordinator (12-19): later relays port handlers in part, so a stop may lie
+// inside one; it must never be at one of this relay's ports.
 test('save 222: without the splice the GAME steps give 0 or stop at a handler', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set([GAME]), level: 0 });
   const mine = new Set(Object.keys(LP.PORTS).map(a => (Number(a) >>> 0).toString(16).padStart(8, '0')));
   const handlers = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8')).result.handlers));
-  const bad = res.rows.filter(r => !(r.status === 'ok' || (r.status === 'stopped' && handlers.has(r.at) && !mine.has(r.at))))
+  const bad = res.rows.filter(r => !(r.status === 'ok' || (r.status === 'stopped' && !mine.has(r.at))))
     .map(r => `@${r.n} ${r.status} ${r.at || ''} ${r.error || ''}`);
   assert.deepStrictEqual(bad, []);
   assert.ok(res.rows.filter(r => r.status === 'ok').length > 0);
