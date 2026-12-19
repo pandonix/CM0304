@@ -1,0 +1,18 @@
+# W1 acceptance (data import) on the five real saves with step snapshots (W1-V, docs/game-heap.md 55).
+# Saves by game date (year-day, copy/game-oracle/save-dates.txt); addresses and counts only.
+# steps: load steps (pre records) run by tools/game-oracle/w1s_steps.js --save; steps_0: those at 0
+# differences; steps_other: the rest, as call/callee#pass:status. Both on every save: 007b098b/0f000b30#2
+# is 007b0730's call through the import table (call [0x00ab51dc], a CRT function; the recorder logs the
+# import stub as the callee, our 007b0730 does the call) and 0043cb80/00996260#2 is the LAN announcement
+# the oracle skips too (stand-in in game-load-body.js, not in regAll); the whole load runs both.
+# whole: src/test/game-load-whole.js (0043bb30 as our port, no splice): status, differences, steps of
+# 0043bb30 recognised, calls (al). whole_s / whole_rss_mb: the run's time and the process RSS at its end
+# (game-load-whole.test.js, one child per save); steps_s / steps_peak_rss_mb: w1s_steps.js under
+# /usr/bin/time -l (node heap capped at 3000 MB). Measured on HEAD 88249af plus W1-Z10's b6 (then
+# uncommitted, game-matchday-b6.js, which 2007-205 needs); the whole load reran the same on HEAD d3ba753.
+save	steps	steps_0	steps_other	whole	whole_diffs	whole_steps	whole_calls	whole_s	whole_rss_mb	steps_s	steps_peak_rss_mb
+2003-221	157	155	007b098b/0f000b30#2:stopped,0043cb80/00996260#2:stopped	ok	0	39/39	al 1,0	15.0	1072	37.8	2717
+2003-240	157	155	007b098b/0f000b30#2:stopped,0043cb80/00996260#2:stopped	ok	0	39/39	al 1,0	16.2	1276	42.4	2114
+2004-005	157	155	007b098b/0f000b30#2:stopped,0043cb80/00996260#2:stopped	ok	0	39/39	al 1,0	16.2	1250	41.1	2777
+2007-205	157	155	007b098b/0f000b30#2:stopped,0043cb80/00996260#2:stopped	ok	0	39/39	al 1,0	16.3	1275	46.8	2049
+2023-017	157	155	007b098b/0f000b30#2:stopped,0043cb80/00996260#2:stopped	ok	0	39/39	al 1,0	16.9	2491	52.3	2755
