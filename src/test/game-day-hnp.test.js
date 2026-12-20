@@ -38,9 +38,9 @@ test('save 222: the broadcasting GAME steps get past 006074a0', { skip }, () => 
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
   assert.deepStrictEqual(stopped.map(r => r.n), BCAST);
-  // all at the same later handler's body (0064b4b3, NEWS, when this was
-  // written)
-  assert.strictEqual(new Set(stopped.map(r => r.at)).size, 1, stopped.map(line).join('\n'));
+  // all past it, at later handlers (W2-NEWS: CONTRACT's body, or an item's
+  // vf 0x48 inside NEWS)
+  assert.ok(stopped.every(r => r.at === '005df0c7' || r.at === '00586b10'), stopped.map(line).join('\n'));
 });
 
 // The body against the original on the broadcasting GAME steps: with
