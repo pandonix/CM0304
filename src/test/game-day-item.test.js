@@ -44,9 +44,11 @@ test('game-day-item.js: every port has a SPEC entry', () => {
 // or at the two vf 0x48.
 const STEPS = {
   '222': { newsOk: [500, 698, 844, 1132, 1792, 2268] },
-  // 222-d226: 576 gives 0; the other 34 stop in 00583ca0 at 006c63a0 (the
-  // offer's evaluation, not ported)
-  '222-d226': { newsOk: [576], stop: '006c63a0' },
+  // 222-d226: all 35 give 0 since W2-TOF ported 006c63a0 (before: 576 only,
+  // the other 34 stopped in 00583ca0 at 006c63a0)
+  '222-d226': { newsOk: [576, 1344, 1396, 1422, 1470, 1494, 1526, 1556, 1584, 1610, 1640, 1692, 1768, 1798,
+    1824, 1862, 1894, 1918, 1948, 1968, 1988, 2010, 2046, 2200, 2212, 2228, 2244, 2262, 2296, 2308, 2328, 2348,
+    2360, 2382, 2414] },
 };
 const VF48 = new Set(['00586b10', '00583ca0']);
 
@@ -151,7 +153,7 @@ function runCase(cs, name, plant) {
 // must give 0 differences)
 const CASE_STOPS = {
   '222': {},
-  '222-d226': { '00583ca0': ['006c63a0'] },
+  '222-d226': {},                 // W2-TOF: 00583ca0 no longer stops at 006c63a0
 };
 
 const SETS = { '222': caseSet('222'), '222-d226': caseSet('222-d226') };
