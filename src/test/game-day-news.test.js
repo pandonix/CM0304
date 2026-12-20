@@ -32,7 +32,7 @@ test('game-day-news.js: every port has a SPEC entry', () => {
 // the other four once W2-ITEM ported the items' vf 0x48 00586b10), and the
 // broadcasting GAME steps all get past NEWS to CONTRACT's body (005df0c7).
 const NEWS_OK = [500, 698, 844, 1132, 1792, 2268];
-const NEXT = '005df0c7';
+const NEXT = ['005ddfb0', '006a3497'];  // W2-CON: past CONTRACT's body, at 005ddfb0 or SHORTLIST's body
 
 test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['0064b460', '0043f9d0']) });
@@ -44,7 +44,7 @@ test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it',
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
   assert.deepStrictEqual(stopped.map(r => r.n), BCAST);
-  assert.deepStrictEqual(stopped.filter(r => !(r.status === 'stopped' && r.at === NEXT)).map(line), []);
+  assert.deepStrictEqual(stopped.filter(r => !(r.status === 'stopped' && NEXT.includes(r.at))).map(line), []);
 });
 
 // The body against the original on the broadcasting GAME steps: every
