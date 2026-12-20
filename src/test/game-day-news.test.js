@@ -28,27 +28,23 @@ test('game-day-news.js: every port has a SPEC entry', () => {
   assert.deepStrictEqual(Object.keys(NEWS.PORTS).filter(a => !NEWS.SPEC[a]), []);
 });
 
-// On save 222's day (W2-NEWS hand-back): the NEWS steps of records 500 and
-// 698 give 0; the other four and three of the broadcasting GAME steps
-// (1387, 1425, 2209) stop in an item's vf 0x48 (00586b10, not ported); the
-// first four GAME steps get past NEWS to CONTRACT's body (005df0c7).
-const NEWS_OK = [500, 698];
-const PAST = [13, 165, 423, 735];
-const INNER = '00586b10';
+// On save 222's day: all six NEWS steps give 0 (500 and 698 with W2-NEWS,
+// the other four once W2-ITEM ported the items' vf 0x48 00586b10), and the
+// broadcasting GAME steps all get past NEWS to CONTRACT's body (005df0c7).
+const NEWS_OK = [500, 698, 844, 1132, 1792, 2268];
+const NEXT = '005df0c7';
 
-test('save 222: 0064b460 steps give 0 or stop at 00586b10; the broadcasting GAME steps get past it or stop there', { skip }, () => {
+test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['0064b460', '0043f9d0']) });
   const rows = res.rows;
   const news = rows.filter(r => r.callee === '0064b460');
   assert.strictEqual(news.length, 6);
   assert.deepStrictEqual(news.filter(r => r.status === 'ok').map(r => r.n), NEWS_OK);
-  assert.deepStrictEqual(news.filter(r => r.status !== 'ok').filter(r => !(r.status === 'stopped' && r.at === INNER)).map(line), []);
   const game = rows.filter(r => r.callee === '0043f9d0');
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
   assert.deepStrictEqual(stopped.map(r => r.n), BCAST);
-  assert.deepStrictEqual(stopped.filter(r => !(r.status === 'stopped' && !NADDR.has(r.at) && r.at !== '0064b4b3' &&
-    (PAST.includes(r.n) ? r.at !== INNER : r.at === INNER))).map(line), []);
+  assert.deepStrictEqual(stopped.filter(r => !(r.status === 'stopped' && r.at === NEXT)).map(line), []);
 });
 
 // The body against the original on the broadcasting GAME steps: every
@@ -59,7 +55,8 @@ test('save 222: 0064b460 steps give 0 or stop at 00586b10; the broadcasting GAME
 // the port put over the wrapper they are never matched, so the splice
 // loses step with the records after them (13 of 53 matched) and the step
 // cannot be checked this way; records 500 and 698 give 0 on their own
-// (above). 735, 1387, 1425 and 2209 stop at 00586b10.
+// (above). The same holds for 735 (844, 1132), 1425 (1792) and 2209 (2268)
+// since W2-ITEM let NEWS run to its end; 1387 holds none and gives 0.
 const spliced = (put, only = ['0043f9d0']) => W2S.runSave('222', { only: new Set(only), splice: true, spliceAll: true,
   plant: R => R.ports.set(0x0064b460, put) }).rows.filter(r => BCAST.includes(r.n));
 const mine = NEWS.PORTS[0x0064b460];
@@ -67,8 +64,7 @@ const mine = NEWS.PORTS[0x0064b460];
 test('save 222: the broadcasting GAME steps give 0 with 0064b460 run and the other handlers spliced', { skip }, () => {
   const rows = spliced(mine);
   assert.deepStrictEqual(rows.map(r => r.n), BCAST);
-  assert.deepStrictEqual(rows.filter(r => [13, 165].includes(r.n) && r.status !== 'ok').map(line), []);
-  assert.deepStrictEqual(rows.filter(r => !PAST.includes(r.n) || r.n === 735).filter(r => !(r.status === 'stopped' && r.at === INNER)).map(line), []);
+  assert.deepStrictEqual(rows.filter(r => [13, 165, 1387].includes(r.n) && r.status !== 'ok').map(line), []);
 });
 
 // reverse check on the path records 500 and 698 take (+0x21 set: 0043bae0
@@ -82,7 +78,7 @@ test('save 222: faults planted on the path NEWS takes are reported', { skip }, (
   };
   for (const [name, f] of Object.entries(plants)) {
     const res = W2S.runSave('222', { only: new Set(['0064b460']), plant: R => R.ports.set(0x0043bae0, f(R.ports.get(0x0043bae0))) });
-    const rows = res.rows.filter(r => NEWS_OK.includes(r.n));
+    const rows = res.rows.filter(r => [500, 698].includes(r.n));
     assert.strictEqual(rows.length, 2);
     assert.ok(rows.every(r => r.status === 'diff'), name + '\n' + rows.map(line).join('\n'));
   }
