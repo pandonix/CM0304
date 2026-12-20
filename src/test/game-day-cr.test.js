@@ -41,8 +41,8 @@ test('save 222: the rules steps give 0; the noon step stops past this file', { s
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
   assert.deepStrictEqual(stopped.map(r => r.n), [13, 165, 423, 735, 1387, 1425, 2209]);
-  // past the rules: the next handler in the broadcast order (HUMAN_NON_PLAYER)
-  assert.ok(stopped.every(r => r.at === '006074b6'), stopped.map(line).join('\n'));
+  // past the rules and HUMAN_NON_PLAYER (W2-HNP): NEWS 0064b460's body
+  assert.ok(stopped.every(r => r.at === '0064b4b3'), stopped.map(line).join('\n'));
 });
 
 // reverse check on paths the day takes: the per-period pass (007b64d0,
