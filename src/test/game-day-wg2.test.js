@@ -174,7 +174,9 @@ function runCase(name, plant) {
   // the result too: the whole of eax (a port that sets only al / ax keeps
   // the high bytes eax held at entry: R.regs.eax below)
   const eaxBad = (eax >>> 0) !== (st.meta.eax >>> 0) ? 1 : 0;
-  const d = r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_nonzero[0] + r.slack_nonzero[1]
+  // slack compared side against side (game-cmp.js rule 3, W2-SLK; as
+  // w2s_steps.js diffCount): slack_nonzero is for information only
+  const d = r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_differs
     + r.dead_bytes_differ + r.data_bytes + same.length + eaxBad;
   return { diffs: d, first: r.first, same, eax: eax >>> 0, want: st.meta.eax >>> 0 };
 }

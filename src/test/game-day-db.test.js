@@ -103,7 +103,9 @@ function runVariant(name, plant) {
   GS.applyRecord(st, read(path.join(VDIR, name + '-post.cmgs')));
   const r = compare(st, got, { limit: 4 });
   const same = GS.sameState(st, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
-  const n = r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_nonzero[0] + r.slack_nonzero[1]
+  // slack compared side against side (game-cmp.js rule 3, W2-SLK; as
+  // w2s_steps.js diffCount): slack_nonzero is for information only
+  const n = r.blocks_only_a + r.blocks_only_b + r.size_differs + r.live_bytes + r.slack_differs
     + r.dead_bytes_differ + r.data_bytes + same.length;
   return { diffs: n, first: r.first, same, eax: eax >>> 0, want: st.meta.eax >>> 0 };
 }

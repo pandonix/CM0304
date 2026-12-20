@@ -3,9 +3,9 @@
 // the original:
 //  - small getters against hand-made records;
 //  - the two season-change steps of save 222's day 231 (w2steps/222-d231,
-//    W2-REC2): group 0 (record 447) gives 0 differences, group 1 (record
-//    449) runs through every port here and stops at 007a8490 (a later
-//    relay);
+//    W2-REC2): group 0 (record 447) gives 0 differences, and so does
+//    group 1 (record 449) once W2-SZN2 ported 007a8490 (low byte of eax;
+//    its high bytes come from 007a8f30's tail, which writes al only);
 //  - faults planted on paths the day takes are reported.
 // Heavy (a replay of the day-231 records; about 1 GB): run it alone
 // through heavy.sh. Skipped without the save-derived records (copy/, not
@@ -23,7 +23,7 @@ const DIR = path.join(W2S.STEPS_DIR, '222-d231');
 const skip = !fs.existsSync(path.join(DIR, 'index.json')) && 'no ' + DIR;
 
 // the season-change steps (pre records) and where each must end
-const WANT = { 447: 'ok', 449: 'stopped 007a8490' };
+const WANT = { 447: 'ok', 449: 'ok' };
 
 const u32 = v => v >>> 0;
 
@@ -79,7 +79,7 @@ function seasonSteps(plant) {
 }
 const tag = r => (r ? (r.status === 'stopped' ? 'stopped ' + r.at : r.status) : 'missing');
 
-test('save 222 day 231: group 0 gives 0 differences, group 1 stops at 007a8490', { skip }, () => {
+test('save 222 day 231: both season-change groups give 0 differences', { skip }, () => {
   const by = seasonSteps();
   const got = {};
   for (const n of Object.keys(WANT)) got[n] = tag(by[n]);
