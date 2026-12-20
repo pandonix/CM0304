@@ -32,7 +32,7 @@ const AT_DUE = [13, 2209];
 // the CONTRACT L1 steps whose 005ddfb0 calls changed nothing in the
 // original (it wrote no L2 record for them): 0 with 005ddfb0 as a no-op
 const QUIET = [1158, 1522, 1722, 2210, 2250];
-const NOT_PORTED = new Set(['005ddfb0', '005dc790']);
+const NOT_PORTED = new Set(['005ddfb0', '005dc790', '0069a510']);  // W2-CDUE: 005ddfb0 ported, stops at 0069a510
 // the midnight step (sort, drop the past entries, cursor reset): 0 as it is
 const MIDNIGHT = [1330];
 
@@ -40,15 +40,15 @@ test('save 222: the midnight CONTRACT step gives 0, the others stop at 005ddfb0 
   const rows = W2S.runSave('222', { only: new Set(['005df060', '0043f9d0']), eaxFull: true }).rows;
   const con = rows.filter(r => r.callee === '005df060');
   assert.strictEqual(con.length, 14);
-  assert.deepStrictEqual(con.filter(r => r.status === 'ok').map(r => r.n), MIDNIGHT);
-  assert.deepStrictEqual(con.filter(r => !MIDNIGHT.includes(r.n) && !(r.status === 'stopped' && NOT_PORTED.has(r.at))).map(line), []);
+  assert.deepStrictEqual(con.filter(r => r.status === 'ok').map(r => r.n), [...MIDNIGHT, ...QUIET].sort((a, b) => a - b));  // W2-CDUE
+  assert.deepStrictEqual(con.filter(r => !MIDNIGHT.includes(r.n) && !QUIET.includes(r.n) && !(r.status === 'stopped' && NOT_PORTED.has(r.at))).map(line), []);
   assert.deepStrictEqual(con.filter(r => r.at === '005dc790').map(r => r.n), [1982]);
   const game = rows.filter(r => r.callee === '0043f9d0');
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
   assert.deepStrictEqual(stopped.map(r => r.n), BCAST);
   assert.deepStrictEqual(stopped.filter(r => r.status !== 'stopped' || CADDR.has(r.at) || r.at === '005df0c7' ||
-    (AT_DUE.includes(r.n) ? r.at !== '005ddfb0' : r.at === '005ddfb0')).map(line), []);
+    r.at === '005ddfb0').map(line), []);  // W2-CDUE: AT_DUE get past 005ddfb0 too (13 at 0069a510, 2209 past CONTRACT)
 });
 
 // 005ddfb0 (not ported) as a no-op: right where the original's call
@@ -71,7 +71,7 @@ test('save 222: GAME steps 165 and 1387 give 0 with 005df060 run and the other h
   const rows = W2S.runSave('222', { only: new Set(['0043f9d0']), splice: true, spliceAll: true,
     plant: R => R.ports.set(0x005df060, CON.PORTS[0x005df060]) }).rows.filter(r => BCAST.includes(r.n));
   assert.deepStrictEqual(rows.filter(r => [165, 1387].includes(r.n) && r.status !== 'ok').map(line), []);
-  assert.deepStrictEqual(rows.filter(r => ![165, 1387].includes(r.n) && !(r.status === 'stopped' && r.at === '005ddfb0')).map(line), []);
+  assert.deepStrictEqual(rows.filter(r => ![165, 1387, 2209].includes(r.n) && !(r.status === 'stopped' && r.at === '0069a510')).map(line), []);  // W2-CDUE: below 005ddfb0 at 0069a510; 2209 now runs past CONTRACT (and SHORTLIST, W2-SHL) and differs further on: left to the stream that reaches it
 });
 
 // reverse check: the port's source with one change, loaded as a module
