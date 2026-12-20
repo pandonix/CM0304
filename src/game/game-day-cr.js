@@ -390,11 +390,14 @@
           eax = hhmm32(p);
           if ((eax & 0xffff) !== 0) return exit();
         }
-        // untested from here: the start day's midnight
+        // the start day's midnight (first reached by day 231 record 447,
+        // W2-SZN1)
         m.w16(u32(s + 0x3c), m.u16(u32(s + 0x3c)) + 1);
         if (m.u8(u32(s + 0x14)) !== 0 && m.u16(u32(s + 0x3c)) >= m.u16(u32(m.u32(u32(s + 0x28)) + 8))) {
+          // 008212c0 takes the group pushed for 007ce630 (no argument of
+          // its own: entered at the same esp)
           const o = A(S1, 0x007ce630, m.u32(u32(m.u32(0x00d552ec) + 8)), s);
-          A(S0, 0x008212c0, o);
+          A(S1, 0x008212c0, o, s);
         }
         const g = m.u32(u32(s + 0x28));
         if (m.u32(u32(g + 0x4c)) !== 0) {
@@ -415,6 +418,9 @@
             m.w8(IDX, bl);
           } while (i8(bl) < nRules());
         }
+        // al: the rule count (mov al, [esi+8] at 0x7a9813 / 0x7a9870);
+        // the high bytes are not tracked
+        eax = u32((eax & ~0xff) | m.u8(u32(s + 8)));
         return exit();
       }
     } finally {

@@ -645,6 +645,7 @@
   Object.assign(PORTS, (node ? require('./game-day-hnp.js') : root.CMGameDayHnp).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-ai1.js') : root.CMGameDayAi1).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-news.js') : root.CMGameDayNews).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-szn.js') : root.CMGameDaySzn).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from
