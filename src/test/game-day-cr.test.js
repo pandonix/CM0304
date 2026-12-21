@@ -43,7 +43,7 @@ test('save 222: the rules steps give 0; the noon step stops past this file', { s
   assert.deepStrictEqual(stopped.map(r => r.n), [13, 165, 423, 735, 1387, 1425, 2209]);
   // past the rules, HUMAN_NON_PLAYER and NEWS (W2-NEWS): CONTRACT's body or
   // an item's vf 0x48 inside NEWS
-  assert.ok(stopped.every(r => r.at === '005ddfb0' || r.at === '0069de10' || r.at === '006861d0' || r.at === '00690ec0' || r.at === '0068b4b0' || r.at === '006dc327' || r.at === '0069a510'), stopped.map(line).join('\n'));
+  assert.ok(stopped.every(r => r.at === '005ddfb0' || r.at === '0069de10' || r.at === '006861d0' || r.at === '00690ec0' || r.at === '006dc327' || r.at === '0069a510'), stopped.map(line).join('\n'));
 });
 
 // reverse check on paths the day takes: the per-period pass (007b64d0,

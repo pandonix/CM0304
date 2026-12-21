@@ -47,7 +47,7 @@ const CON_OK = [1158, 1330, 1522, 1722, 2210, 2250];
 // CONTRACT L1 steps around them: they stop at the functions under
 // 005ddfb0 nobody ported yet
 const DUE = [25, 57, 701, 789, 903, 1547, 1687];
-const STOPS = new Set(['0068b4b0', '0069a510']);
+const STOPS = new Set(['0069a510']);  // W2-SCO: past 0068b4b0
 // the 12:00 step stops at 005dc790 (W2-CON, not this stream's)
 const NOON = 1982;
 
