@@ -300,7 +300,10 @@
     const club = u32(at(R, S0, 0x0074d2e0, fc()));
     if (club !== 0) {
       const o = m.u32(u32(club + 0x9c));
-      if (o !== 0 && u32(vat(R, S0, o, 8)) === 0x31c) throw new Rt.Unported('006dd820: club type 0x31c (007541e0)');
+      if (o !== 0 && u32(vat(R, S0, o, 8)) === 0x31c && (at(R, S1, 0x007541e0, club, 1) & 0xff) !== 0) {
+        const n = u32(at(R, u32(E - 0x3c), 0x00418180, m.u32(0x00d54ef4), 0x1bf46));
+        at(R, u32(E - 0x3c), 0x00761d90, u32(p + 4 + m.u32(u32(m.u32(u32(p + 4)) + 8))), n, 9, 0xf);
+      }
     }
     {
       const r = rnd(0xa);
