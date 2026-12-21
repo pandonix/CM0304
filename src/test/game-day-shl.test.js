@@ -30,7 +30,7 @@ test('game-day-shl.js: every port has a SPEC entry', () => {
 // big callees not ported yet
 const OK222 = [166, 424, 452, 502, 550, 602, 674, 704, 736, 792, 846, 870, 906, 984, 1084, 1108, 1134, 1160, 1186,
   1274, 1452, 1474, 1524, 1550, 1576, 1598, 1620, 1642, 1664, 1690, 1838, 1932, 1958, 2138, 2212, 2220, 2226, 2232, 2270];
-const NEXT = new Set(['0069de10', '00678810', '00690ec0', '00693610', '006a18f0', '0068b4b0', '006cd820']);  // W2-SLD: below 00690ec0
+const NEXT = new Set(['0069de10', '00727600', '00690ec0', '00693610', '006a18f0', '0068b4b0', '006cd820']);  // W2-SLD: below 00690ec0
 const SADDR = new Set(Object.keys(SHL.PORTS).map(a => (+a).toString(16).padStart(8, '0')));
 const run = (put) => W2S.runSave('222', { only: new Set(['006a3450']),
   plant: put ? R => { for (const [a, f] of Object.entries(put)) R.ports.set(Number(a), f); } : undefined }).rows;
