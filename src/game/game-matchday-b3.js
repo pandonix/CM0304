@@ -128,6 +128,9 @@
   def(0x007597d0, 0, 'u32', (R, t) => {
     const m = R.m;
     const E = R.sp;
+    // 007597d0 push esi; push edi: the caller's registers sit at E-4 and E-8 (a later table entry copies those bytes)
+    if (R.regs && R.regs.esi != null) m.w32(u32(E - 4), R.regs.esi);
+    if (R.regs && R.regs.edi != null) m.w32(u32(E - 8), R.regs.edi);
     let esi = 0;
     const c = i8(m.u8(u32(t + 0x60)));
     if (c !== 0) {
