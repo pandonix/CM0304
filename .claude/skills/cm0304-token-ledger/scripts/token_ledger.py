@@ -41,6 +41,8 @@ TOK = ['input', 'cw5m', 'cw1h', 'cache_read', 'output']
 # (prices changed, or a new model): see README "价格" and prices.tsv.
 PRICES = {
     'claude-opus-5-5': {'input': 4, 'cw5m': 5, 'cw1h': 8, 'cache_read': 0.2, 'output': 20},
+    # from the published price list (2026-12-22); no Claude Code snapshot has checked it yet
+    'claude-opus-5-6': {'input': 4, 'cw5m': 5, 'cw1h': 8, 'cache_read': 0.2, 'output': 20},
 }
 COLS = (['key', 'session', 'agent', 'kind', 'description', 'model', 'first', 'last', 'calls']
         + TOK + ['total', 'cost_usd', 'wall_h', 'api_h', 'turn_h', 'file_status'])
