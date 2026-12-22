@@ -663,6 +663,7 @@
   Object.assign(PORTS, (node ? require('./game-day-shn.js') : root.CMGameDayShn).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-wag.js') : root.CMGameDayWag).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-prw.js') : root.CMGameDayPrw).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-med.js') : root.CMGameDayMed).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-mor.js') : root.CMGameDayMor).PORTS);  // W2-MOR
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from

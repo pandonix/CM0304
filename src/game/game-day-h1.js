@@ -397,7 +397,7 @@
   // 006a3450 SHORTLIST_MAN and 0062c690 MEDIA_MANAGER (a, msg; ret 8): the
   // same dispatch: ecx pushed at E-4, esi saved at E-8; registry value (key
   // 00d0d309); returns when its 006e02b0 is clear, a != 0 or msg == 0.
-  function shortDispatch(addr, bodyAt) {
+  function shortDispatch(addr, bodyAt, rest) {
     def(addr, 2, 'u32', (R, s, a, msg) => {
       const E = R.sp;
       R.m.w32(u32(E - 4), u32(s));
@@ -408,11 +408,19 @@
       if (on === 0) return lo(o, 0);                     // untested
       if (u32(a) !== 0) return u32(a);
       if (u32(msg) === 0) return 0;                       // untested
+      if (rest) return rest(R, u32(s), u32(msg), E);
       return body(bodyAt, hx(addr) + ': the time-message body');
     });
   }
   shortDispatch(0x006a3450, 0x006a3497);
-  shortDispatch(0x0062c690, 0x0062c6d7);
+  // 0062c6d7 (W2-MED): the message's time into the slot E-4 (009741b0, not
+  // read again), the day's part of the persons' events, then of the clubs'
+  shortDispatch(0x0062c690, 0x0062c6d7, (R, s, msg, E) => {
+    const r = { esi: s };
+    C(R, E - 0x10, r, 0x009741b0, msg, u32(E - 4));
+    r.eax = u32(C(R, E - 0xc, r, 0x0062bd30, s));
+    return u32(C(R, E - 0xc, r, 0x00628080, s));
+  });
 
   // 006dc310 TRANSFER_MANAGER (a, msg; ret 8): ecx slot E-4 cleared, ebx
   // and edi saved at E-8, E-0xc. a == 1 (a transfer message: 00741360 and
