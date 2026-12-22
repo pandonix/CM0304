@@ -24,7 +24,7 @@ test('game-day-sld.js: every port has a SPEC entry', () => {
 
 // the SHORTLIST steps that stopped at 00690ec0 before W2-SLD, per sample;
 // none of save 222's got past it to 0 then, so the samples here are
-// 222-d226 and 222-d231 (W2-VAL: the others stopped at 0067a890, W2-SHN: at 00680150; W2-CDE: 006d8760; W2-WAG: 00777320)
+// 222-d226 and 222-d231 (W2-VAL: the others stopped at 0067a890, W2-SHN: at 00680150; W2-CDE: 006d8760; W2-CWG: 006da2c0, 006d8e10)
 const REACH = {
   '222': [476, 936, 960, 1062, 1252, 1296, 1388, 1496, 1724, 2242],
   '222-d226': [44, 60, 114, 132, 254, 734, 764, 1294, 1374, 1400, 1472, 1498, 1560, 1588, 1614, 1802, 1902, 1924, 1972,

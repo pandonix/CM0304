@@ -313,6 +313,9 @@
     const r0 = R.regs || {};
     saveReg(R, u32(E - 4), 'ebx');
     saveReg(R, u32(E - 8), 'esi');
+    // the calls' return addresses stay in the frame: 0060a73b later copies
+    // the upper bytes of the word at E-0x1c into a table entry
+    const ra = (o, v) => R.m.w32(u32(E - o), v);
     if (x === 0) { h('3610:none'); return lo(eaxIn(R), 0); }      // untested
     saveReg(R, u32(E - 0xc), 'ebp');
     let edi = r0.edi;
@@ -322,16 +325,20 @@
       R.m.w32(u32(E - 0x10), b);
       R.m.w32(u32(E - 0x14), a);
       eax = u32(C(R, E - 0x18, rg(), 0x0074d2f0, x));
+      ra(0x1c, 0x00723648);
       eax = u32(C(R, E - 0x1c, rg(), 0x00723440, t, eax, a, b));
       if ((eax & 0xff) === 0) { h('3610:home'); return eax; }
     } else h('3610:no-nation');                                   // untested
     saveReg(R, u32(E - 0x10), 'edi');
+    ra(0x14, 0x0072365a);
     eax = u32(C(R, E - 0x14, rg(), 0x0074d310, x));
     edi = eax;
     if (edi !== 0) {
+      ra(0x14, 0x00723667);
       eax = u32(C(R, E - 0x14, rg(), 0x0074d2f0, x));
       if (edi !== eax) {
         h('3610:other');
+        ra(0x20, 0x00723679);
         eax = u32(C(R, E - 0x20, rg(), 0x00723440, t, edi, a, b));
         if ((eax & 0xff) === 0) { h('3610:other-home'); return eax; }     // untested
       }

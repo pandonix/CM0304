@@ -32,7 +32,7 @@ test('game-day-news.js: every port has a SPEC entry', () => {
 // the other four once W2-ITEM ported the items' vf 0x48 00586b10), and the
 // broadcasting GAME steps all get past NEWS to CONTRACT's body (005df0c7).
 const NEWS_OK = [500, 698, 844, 1132, 1792, 2268];
-const NEXT = ['005ddfb0', '0069de10', '00680150', '00690ec0', '006dc327', '00777320'];  // W2-SHN: 00680150 below 0067a890; W2-WAG: 00777320 below 0077d910; W2-CTR: 0077d910 below 0069a510; W2-SCO: past 0068b4b0; W2-CON: past CONTRACT's body, at 005ddfb0; W2-SHL: past SHORTLIST's body (0069de10, 00690ec0 below it, or TRANSFER's body 006dc327); W2-CDUE: 0069a510 below 005ddfb0
+const NEXT = ['005ddfb0', '0069de10', '00680150', '00690ec0', '006dc327', '0078f8b0'];  // W2-CWG: 0078f8b0 after 0069a510; W2-SHN: 00680150 below 0067a890; W2-WAG: 00777320 below 0077d910; W2-CTR: 0077d910 below 0069a510; W2-SCO: past 0068b4b0; W2-CON: past CONTRACT's body, at 005ddfb0; W2-SHL: past SHORTLIST's body (0069de10, 00690ec0 below it, or TRANSFER's body 006dc327); W2-CDUE: 0069a510 below 005ddfb0
 
 test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['0064b460', '0043f9d0']) });
