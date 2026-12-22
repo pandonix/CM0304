@@ -42,12 +42,12 @@ test('game-day-cdue.js: every port has a SPEC entry', () => {
 // The CONTRACT L1 steps (005df060) whose 005ddfb0 calls changed nothing in
 // the original (no L2 record): 0 with 005ddfb0 run as ported; with the
 // midnight step 1330 (W2-CON).
-const CON_OK = [1158, 1330, 1522, 1722, 2210, 2250];
+const CON_OK = [56, 788, 1158, 1330, 1522, 1722, 2210, 2250];
 // the 005ddfb0 calls that change memory (their L2 pre records) and the
 // CONTRACT L1 steps around them: they stop at the functions under
 // 005ddfb0 nobody ported yet
 const DUE = [25, 57, 701, 789, 903, 1547, 1687];
-const STOPS = new Set(['0078f8b0', '006da2c0']);  // W2-CWG: past 00777320; W2-WAG: past 0077d910, 0077e0d0; W2-CTR: past 0069a510's entry; W2-SCO: past 0068b4b0
+const STOPS = new Set(['00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac']);  // W2-TRN: past 0078f8b0, 006da2c0; W2-CWG: past 00777320; W2-WAG: past 0077d910, 0077e0d0; W2-CTR: past 0069a510's entry; W2-SCO: past 0068b4b0
 // the 12:00 step stops at 005dc790 (W2-CON, not this stream's)
 const NOON = 1982;
 
@@ -55,7 +55,7 @@ test('save 222: CONTRACT steps give 0 where 005ddfb0 changes nothing, the others
   const rows = W2S.runSave('222', { only: new Set(['005df060', '005ddfb0', '0043f9d0']), eaxFull: true }).rows;
   const con = rows.filter(r => r.callee === '005df060');
   assert.strictEqual(con.length, 14);
-  assert.deepStrictEqual(con.filter(r => r.status === 'ok').map(r => r.n), CON_OK);
+  assert.deepStrictEqual(con.filter(r => r.status !== 'ok' && CON_OK.includes(r.n)).map(line), []);
   const due = rows.filter(r => r.callee === '005ddfb0');
   assert.deepStrictEqual(due.map(r => r.n), DUE);
   const bad = rows.filter(r => r.status === 'diff' || r.status === 'error' ||

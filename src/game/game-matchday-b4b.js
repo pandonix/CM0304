@@ -170,6 +170,10 @@
     const m = R.m;
     const E = R.sp;
     m.w32(u32(E - 4), t);
+    // 0075f6b1..b4 push ebx, ebp, esi, edi: the caller's registers sit at E-8 .. E-0x14
+    // (a later callee's dead slot is compared there; W2-ASK)
+    for (const [o, r] of [[8, 'ebx'], [0xc, 'ebp'], [0x10, 'esi'], [0x14, 'edi']])
+      if (R.regs && R.regs[r] != null) m.w32(u32(E - o), R.regs[r]);
     let bl = 0;
     setLo(m, u32(E - 4), bl);
     if (i8(m.u8(u32(t - 0x64))) <= 0) return 0;

@@ -42,6 +42,11 @@
 //     writes w2s-base222.tsv: the keys of the steps that are ok in RUN_JSON
 //   node tools/game-oracle/w2s_steps.js --list-ports [--src DIR]
 //     every port address the runner registers (one per line), for build_w2_ledger.py
+//   --steps-dir DIR (W2b-REC): read the recordings from DIR/<save> instead of
+//     copy/game-oracle/w2steps (W2b samples: copy/game-oracle/w2b/steps); with
+//     no --save, every recording in DIR. Output and defaults are unchanged.
+//     The run JSON goes to --out (default copy/game-oracle/w2s/run); use
+//     --out copy/game-oracle/w2b/run for W2b samples.
 // Output: one row per step (stdout, TSV) and copy/game-oracle/w2s/run/<save>.json.
 'use strict';
 const fs = require('fs');
@@ -101,9 +106,9 @@ function registrar(SRC) {
   };
 }
 
-function saves() {
-  if (!fs.existsSync(STEPS_DIR)) return [];
-  return fs.readdirSync(STEPS_DIR).filter(s => fs.existsSync(path.join(STEPS_DIR, s, 'index.json'))).sort();
+function saves(dir = STEPS_DIR) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(s => fs.existsSync(path.join(dir, s, 'index.json'))).sort();
 }
 
 function startCopy(st) {
@@ -228,7 +233,7 @@ function runSave(save, opts = {}) {
   const GS = require(path.join(SRC, 'game', 'game-state.js'));
   const { compare } = require(path.join(SRC, 'game', 'game-cmp.js'));
   const reg = registrar(SRC);
-  const dir = path.join(STEPS_DIR, save);
+  const dir = path.join(opts.stepsDir || STEPS_DIR, save);
   const idx = GS.stepIndex(dir).records;
   const files = fs.readdirSync(dir).filter(x => /^\d{4}\.cmgs$/.test(x)).sort();
   if (files.length !== idx.length) throw new Error(`${save}: ${files.length} files, ${idx.length} index records`);
@@ -384,6 +389,7 @@ function main() {
     else if (a === '--splice') opt.splice = true;
     else if (a === '--splice-all') { opt.splice = true; opt.spliceAll = true; }
     else if (a === '--list-ports') list = true;
+    else if (a === '--steps-dir') opt.stepsDir = path.resolve(argv[++i]);
     else if (a === '--write-baseline') {
       const f = path.resolve(argv[++i]);
       console.log(`${BASELINE}: ${writeBaseline(f)} steps`);
@@ -395,7 +401,7 @@ function main() {
     for (const a of listPorts(opt.src || path.join(ROOT, 'src'))) console.log(a);
     return;
   }
-  const names = opt.saves.length ? opt.saves : saves();
+  const names = opt.saves.length ? opt.saves : saves(opt.stepsDir);
   fs.mkdirSync(opt.out, { recursive: true });
   console.log(COLS.join('\t'));
   for (const s of names) {

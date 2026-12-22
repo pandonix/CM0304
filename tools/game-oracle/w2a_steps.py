@@ -65,6 +65,21 @@ one per pass: 2.2 GB over save 222's 492-pass day 225, against 0.5 GB).
       --skip-passes 491 --save-state w2rec-d226-pre --skip-only --tag d226
   heavy.sh copy/venv-oracle/bin/python -I tools/game-oracle/w2a_steps.py --save 222 --from w2rec-d226-pre.state \
       --record-to 227:0 --ref week-d5,week-d6 --tag d226
+
+W2b-REC: --out-root DIR writes the recording to DIR/<save>[-<tag>]/ instead
+of copy/game-oracle/w2steps/ (W2b samples go to copy/game-oracle/w2b/steps,
+so that the runner's default set of saves stays the W2a one);
+--trace-calls also counts the functions entered while recording (W0's
+calltrace block hook, roots as w0b span --trace) and writes calls.tsv
+(W0's format) next to index.json, for build_w2_ledger.py. Neither changes
+the machine: the end digest is the same with or without them.
+--cmdline TEXT (W2b-REC): the command line WinMain's 00989220 would have
+copied (as UTF-16, into a block from the game's own allocator 009740c0)
+to 00eef0f8 before the game set-up; W0's machine does not run WinMain, so
+the pointer is 0 there and the option check 00988db0 (e.g. '-safe_match'
+in 005ac800, first reached on 2003-240's 1 September) reads a null
+pointer. Given (normally ''), and only when the pointer is still 0, the
+block is made before the first record, so it is part of the start state.
 """
 import argparse
 import collections
@@ -108,8 +123,54 @@ def func_sizes():
     return out
 
 
+OUT_ROOT = None                   # --out-root (W2b-REC); None: copy/game-oracle/w2steps
+
+
 def out_dir(save, tag=None):
-    return os.path.join(gamevm.OUT, 'w2steps', save + (f'-{tag}' if tag else ''))
+    root = OUT_ROOT or os.path.join(gamevm.OUT, 'w2steps')
+    return os.path.join(root, save + (f'-{tag}' if tag else ''))
+
+
+class _NoTrace:
+    def __enter__(self):
+        return None
+
+    def __exit__(self, *exc):
+        return False
+
+
+CMDLINE_PTR, GAME_NEW = 0x00eef0f8, 0x009740c0
+
+
+def set_cmdline(mc, text):
+    """--cmdline: what 00989220 does with lpCmdLine (one wide char per
+    byte, a 0 at the end; the block is (len * 2 + 6) bytes), if the
+    pointer is still 0. Returns the block's address or None."""
+    if text is None or mc.u32(CMDLINE_PTR):
+        return None
+    raw = text.encode('latin-1')
+    p, _ = mc.call(GAME_NEW, [len(raw) * 2 + 6])
+    mc.write(p, b''.join(struct.pack('<H', c) for c in raw) + b'\0\0')
+    mc.w32(CMDLINE_PTR, p)
+    mc.uc.ctl_flush_tb()
+    return p
+
+
+def call_counter(mc, on):
+    """--trace-calls: W0's calltrace counter (block hook on every
+    function entry) with w0b span's roots; a no-op context otherwise."""
+    if not on:
+        return _NoTrace()
+    import calltrace
+    import w0b
+    return calltrace.CallCounter(mc, w0b.trace_roots(mc))
+
+
+def write_calls(counter, d, res):
+    if counter is None:
+        return
+    p = w0.write_calls(None, counter, os.path.join(d, 'calls.tsv'))
+    res['calls_tsv'] = {'path': p, 'functions': len(counter.calls)}
 
 
 def state_path(save, src=None):
@@ -345,12 +406,13 @@ def continue_days(mc, game, rec, days=1, max_ticks=4000):
         mc.call = real_call
 
 
-def run(save, src=None, tag=None, days=1, cap=64, l2=True, max_ticks=4000):
+def run(save, src=None, tag=None, days=1, cap=64, l2=True, max_ticks=4000, trace_calls=False, cmdline=None):
     t0 = time.time()
     st = pickle.loads(zlib.decompress(open(state_path(save, src), 'rb').read()))
     mc = gamevm.GameVM()
     mc.restore(st)
     mc.uc.ctl_flush_tb()
+    cmd = set_cmdline(mc, cmdline)
     game = st['game']
     del st
     rec = Recorder(out_dir(save, tag), cap)
@@ -373,6 +435,8 @@ def run(save, src=None, tag=None, days=1, cap=64, l2=True, max_ticks=4000):
            'handlers': {f'{f:08x}': list(v) for f, v in sorted(hs.items())},
            'l2_functions': sorted(f'{f:08x}' for f in l2funcs) if l2 else [],
            'sites': len(sites)}
+    if cmd is not None:
+        res['cmdline'] = {'text': cmdline, 'block': f'{cmd:08x}'}
     # record 0: after continue's set-up, at the first main-loop pass
     real_mls = rec.main_loop_step
 
@@ -382,7 +446,9 @@ def run(save, src=None, tag=None, days=1, cap=64, l2=True, max_ticks=4000):
         return real_mls(mc2, procs2, **k)
     rec.main_loop_step = first_pass
     t1 = time.time()
-    out = continue_days(mc, game, rec, days, max_ticks)
+    with call_counter(mc, trace_calls) as counter:
+        out = continue_days(mc, game, rec, days, max_ticks)
+    write_calls(counter, rec.dir, res)
     res['run'] = out
     res['seconds_day'] = round(time.time() - t1, 1)
     end = rec.snap()
@@ -439,7 +505,8 @@ def ref_check(refs, mc, dg):
 
 
 def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l2=True, max_ticks=4000,
-             save_state=None, skip_only=False, refs=(), max_minutes=None, skip_passes=0):
+             save_state=None, skip_only=False, refs=(), max_minutes=None, skip_passes=0, trace_calls=False,
+             cmdline=None):
     """W2-REC: run the original WITHOUT recording (no hooks, W0 speed) up to
     the main-loop pass in which the date reaches record_from, then record
     from the state before that pass, as run() does, until the date reaches
@@ -466,10 +533,13 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     if st.get('ui_skip'):
         raise gamevm.OracleError('a state with a client attached (ui_skip) is not supported here')
     del st
+    cmd = set_cmdline(mc, cmdline)
     refd = ref_states(save, refs)
     res = {'save': save, 'from': path, 'start_date': list(w0.date(mc)), 'resumed': bool(mc.u8(game + 0xe0)),
            'record_from': record_from, 'record_to': record_to, 'cap': cap,
            'refs': {n: list(r[0]) for n, r in refd.items()}}
+    if cmd is not None:
+        res['cmdline'] = {'text': cmdline, 'block': f'{cmd:08x}'}
     if not res['resumed']:
         import w0b
         w0b.press_continue(mc, game, days)
@@ -549,24 +619,26 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     t1 = time.time()
     stop = 'running flag cleared'
     seen = {}
-    while mc.u8(game + 0xe0):
-        if rec.passno >= max_ticks:
-            stop = 'max_ticks'
-            break
-        status = rec.main_loop_step(mc, procs, names=names)
-        now = date_key(mc)
-        for n, r in refd.items():        # a W0-B state of this date: the first pass that reaches it
-            if r[0] == now and n not in seen:
-                seen[n] = {'pass': rec.passno, 'same': heapdiff.digest(mc.snapshot()) == r[1]}
-        if d_to and now >= d_to:
-            stop = 'record_to'
-            break
-        if status:
-            stop = f'status {status}'
-            break
-        if max_minutes and time.time() - t1 > max_minutes * 60:
-            stop = 'max_minutes'
-            break
+    with call_counter(mc, trace_calls) as counter:
+        while mc.u8(game + 0xe0):
+            if rec.passno >= max_ticks:
+                stop = 'max_ticks'
+                break
+            status = rec.main_loop_step(mc, procs, names=names)
+            now = date_key(mc)
+            for n, r in refd.items():        # a W0-B state of this date: the first pass that reaches it
+                if r[0] == now and n not in seen:
+                    seen[n] = {'pass': rec.passno, 'same': heapdiff.digest(mc.snapshot()) == r[1]}
+            if d_to and now >= d_to:
+                stop = 'record_to'
+                break
+            if status:
+                stop = f'status {status}'
+                break
+            if max_minutes and time.time() - t1 > max_minutes * 60:
+                stop = 'max_minutes'
+                break
+    write_calls(counter, rec.dir, res)
     res['run'] = {'passes': rec.passno, 'stop': stop, 'to': list(w0.date(mc)), 'running': mc.u8(game + 0xe0)}
     res['seconds_recording'] = round(time.time() - t1, 1)
     end = rec.snap()
@@ -622,7 +694,13 @@ def main():
     ap.add_argument('--ref', default='', help='W2-REC: W0-B state names to compare digests with at their date')
     ap.add_argument('--max-minutes', type=float, help='W2-REC: stop recording after this long')
     ap.add_argument('--skip-passes', type=int, default=0, help='W2-REC: run this many passes first, keeping no state')
+    ap.add_argument('--out-root', help='W2b-REC: write recordings to OUT_ROOT/<save>[-<tag>] (default copy/game-oracle/w2steps)')
+    ap.add_argument('--trace-calls', action='store_true', help='W2b-REC: also write calls.tsv (functions entered while recording)')
+    ap.add_argument('--cmdline', help="W2b-REC: WinMain's command line copy at 00eef0f8 if it is 0 (normally '')")
     a = ap.parse_args()
+    global OUT_ROOT
+    if a.out_root:
+        OUT_ROOT = os.path.abspath(a.out_root)
     d = out_dir(a.save, a.tag)
     if a.verify:
         print(json.dumps(verify(d), indent=1))
@@ -641,11 +719,12 @@ def main():
         if a.skip_only and not ((a.record_from or a.skip_passes) and a.save_state):
             ap.error('--skip-only needs --record-from or --skip-passes, and --save-state')
         res = run_from(a.save, a.src, a.tag, a.record_from, a.record_to, a.days, a.cap, not a.no_l2, a.max_ticks,
-                       a.save_state, a.skip_only, [x for x in a.ref.split(',') if x], a.max_minutes, a.skip_passes)
+                       a.save_state, a.skip_only, [x for x in a.ref.split(',') if x], a.max_minutes, a.skip_passes,
+                       a.trace_calls, a.cmdline)
         print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
                          indent=1, default=str), flush=True)
         return
-    res = run(a.save, a.src, a.tag, a.days, a.cap, not a.no_l2, a.max_ticks)
+    res = run(a.save, a.src, a.tag, a.days, a.cap, not a.no_l2, a.max_ticks, a.trace_calls, a.cmdline)
     print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
                      indent=1, default=str), flush=True)
 

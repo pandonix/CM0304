@@ -4443,7 +4443,7 @@
       // 1: lent for the season, 2: for the last month
       const lend = () => {
         if (pv(0x68) & 0xff) return 0;
-        if (price > -1 || i32(worth) > -1 || mine === 0) return 0;
+        if (price > -1 || m.i32(u32(E0 + 0x10)) > -1 || mine === 0) return 0;   // (the slot: 00692a69 fills it in)
         g.ebx = con;
         if (con === 0) return 0;
         const lg = m.u32(u32(grp + 0x30));
@@ -4472,7 +4472,7 @@
       w4(0x50, 0);
       for (let j = 0; j < m.i8(u32(rec() + 1)); j++) {
         w4(0x50, j);
-        open(cl, grp, u32(m.u32(u32(rec() + 4)) + 0x28 * j), loan);
+        if (open(cl, grp, u32(m.u32(u32(rec() + 4)) + 0x28 * j), loan)) return true;
       }
       w4(0x50, Math.max(0, m.i8(u32(rec() + 1))));
       return true;

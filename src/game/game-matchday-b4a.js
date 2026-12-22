@@ -83,11 +83,11 @@
   // +0x4c (only ax is set; the callers read ax). Otherwise a count of days
   // through 007722a0 / 007722e0: not ported, not reached on the saves.
   def(0x007723d0, 1, 'u16', (R, t, d) => {
-    if (u32(d) !== 0) throw new Rt.Unported('007723d0: the date branch (007722a0)');
+    if (u32(d) !== 0) throw new Rt.Unported('0x007722a0 not ported');
     return R.m.u16(u32(t + 0x4e));
   });
   def(0x007724a0, 1, 'u16', (R, t, d) => {
-    if (u32(d) !== 0) throw new Rt.Unported('007724a0: the date branch (007722e0)');
+    if (u32(d) !== 0) throw new Rt.Unported('0x007722e0 not ported');
     return R.m.u16(u32(t + 0x4c));
   });
 

@@ -32,6 +32,21 @@ W1's pace).
   copy/venv-oracle/bin/python -I tools/game-oracle/build_w2_ledger.py [--print]
 Writes tools/game-oracle/w2-ledger.tsv and w2-plan.tsv (addresses, names from
 the Ghidra export, sizes; nothing save-derived beyond the labels above).
+
+W2b scope (W2b-REC): --extra LABEL=PATH (repeatable) takes in the calls.tsv
+of a further sample (w2a_steps.py --trace-calls, w0b.py span --trace). A
+function it reached that is not a w0-ledger row becomes a new row: name and
+size from that file, W0 subsystem by build_ledger.py's rules (match closure,
+class name, the process with 80 % of its calls, else shared), process from
+its roots; samples = the labels that reached it. Rows already in w0-ledger
+get the labels appended to `samples`. The 222 calls files stay first for
+the process of a row. --out DIR writes the two files to DIR instead (keep
+the committed ones while the W2b scope is a proposal); the summary adds a
+scope `new` (rows outside w0-ledger). Without --extra/--out the output is
+unchanged.
+
+  copy/venv-oracle/bin/python -I tools/game-oracle/build_w2_ledger.py --out SCRATCH
+      --extra 'acm-0901=copy/game-oracle/w2b/steps/AC Milan-0901/calls.tsv' --extra ...
 """
 import argparse
 import collections
@@ -86,9 +101,9 @@ def rows(path):
     return out
 
 
-def roots():
+def roots(extra=()):
     out = {}
-    for p in CALLS:
+    for p in list(CALLS) + [p for _, p in extra]:
         if not os.path.exists(p):
             continue
         for r in rows(p):
@@ -104,11 +119,46 @@ def ports():
     return {x.strip() for x in r.stdout.split() if x.strip()}
 
 
-def build():
-    w0 = rows(W0)
+def extra_rows(w0, extra):
+    """--extra: w0 rows with the labels appended, plus the new functions."""
+    if not extra:
+        return w0
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import build_ledger
+    closure, mledger = build_ledger.match_sets()
+    by = {r['address'].lower(): dict(r) for r in w0}
+    new = {}
+    for label, p in extra:
+        for r in rows(p):
+            a = r['entry'].lower()
+            if a in by:
+                if label not in by[a]['samples'].split(','):
+                    by[a]['samples'] += ',' + label
+                continue
+            x = new.get(a)
+            if x is None:
+                x = new[a] = {'address': a, 'name': r['name'], 'bytes': r['bytes'], 'roots': collections.Counter(),
+                              'samples': label}
+            elif label not in x['samples'].split(','):
+                x['samples'] += ',' + label
+            for kv in (r.get('roots') or '').split(','):
+                if ':' in kv:
+                    k, v = kv.rsplit(':', 1)
+                    x['roots'][k] += int(v)
+    for a, x in new.items():
+        n = int(a, 16)
+        sub, _ = build_ledger.classify(x['name'], x['roots'], n in closure or n in mledger)
+        by[a] = {'address': a, 'name': x['name'], 'bytes': x['bytes'], 'subsystem': sub, 'samples': x['samples'],
+                 'new': True}
+    return [by[a] for a in sorted(by)]
+
+
+def build(extra=()):
+    w0 = extra_rows(rows(W0), extra)
     w1 = {r['address'].lower(): r['status'] for r in rows(W1)}
     ma = {r['address'].lower(): r['status'] for r in rows(MATCH) if r.get('address')}
-    rt = roots()
+    rt = roots(extra)
     pt = ports()
     out = []
     for r in w0:
@@ -132,7 +182,7 @@ def build():
         tier = 'B' if r['subsystem'] == 'shared' or size <= 64 else 'A'
         out.append({'address': a, 'name': r['name'], 'bytes': size, 'group': group, 'process': proc,
                     'w0_subsystem': r['subsystem'], 'samples': r['samples'], 'tier': tier, 'status': status,
-                    'source': source, 'relay': ''})
+                    'source': source, 'relay': '', 'new': bool(r.get('new'))})
     # relays: todo rows of one group, address order, cut by size
     plan = []
     for g in ORDER:
@@ -180,8 +230,15 @@ PHEAD = """# W2 relay plan (proposal, W2-MAP): todo rows of tools/game-oracle/w2
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--print', action='store_true')
+    ap.add_argument('--extra', action='append', default=[], help='W2b: LABEL=PATH of a further calls.tsv')
+    ap.add_argument('--out', help='W2b: write w2-ledger.tsv and w2-plan.tsv to this directory')
     a = ap.parse_args()
-    out, plan = build()
+    global OUT, PLAN
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
+        OUT, PLAN = os.path.join(a.out, 'w2-ledger.tsv'), os.path.join(a.out, 'w2-plan.tsv')
+    extra = [tuple(x.split('=', 1)) for x in a.extra]
+    out, plan = build(extra)
     cols = ['address', 'name', 'bytes', 'group', 'process', 'w0_subsystem', 'samples', 'tier', 'status', 'source', 'relay']
     with open(OUT, 'w') as f:
         f.write(HEAD + '\t'.join(cols) + '\n')
@@ -196,11 +253,11 @@ def main():
     by = collections.defaultdict(collections.Counter)
     kb = collections.defaultdict(collections.Counter)
     for x in out:
-        for scope in ('all',) + (('day1',) if 'day1' in x['samples'].split(',') else ()):
+        for scope in ('all',) + (('day1',) if 'day1' in x['samples'].split(',') else ()) + (('new',) if x['new'] else ()):
             by[scope][x['status']] += 1
             kb[scope][x['status']] += x['bytes']
     print('scope\tstatus\tfunctions\tKB')
-    for scope in ('day1', 'all'):
+    for scope in ('day1', 'all') + (('new',) if extra else ()):
         for s in ('w1-verified', 'match-verified', 'ported', 'todo'):
             print(f'{scope}\t{s}\t{by[scope][s]}\t{kb[scope][s] / 1024:.0f}')
     g = collections.defaultdict(collections.Counter)
