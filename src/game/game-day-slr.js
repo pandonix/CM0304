@@ -557,7 +557,14 @@
         }
       }
     }
-    if (fl & 0x40) return body(0x006a0a1d, 'flag 0x40');   // untested
+    // the second half (0069f919 to the end) is in game-day-slt.js; R.firstHalf
+    // (src/test/game-day-slr.test.js) stops before it
+    const half = (from, addr) => {
+      if (R.firstHalf) return body(addr, 'the second half');
+      const T = node ? require('./game-day-slt.js') : root.CMGameDaySlt;
+      return ret(T.tail(R, { S, E, rec, p, fl, a2, ebx, esi, edi }, from));
+    };
+    if (fl & 0x40) return half('fill', 0x006a0a1d);        // untested
 
     // ---- 0069e325: the arrays cleared; the entries sorted by kind
     for (const o of [0x1628, 0x1948, 0xa70, 0x430, 0x750, 0x110]) {
@@ -1221,8 +1228,8 @@
         }
       }
     }
-    if (b(0x27) === 0) return body(0x006a033d, 'the tail');
-    return body(0x0069f919, 'the own people');
+    if (b(0x27) === 0) return half('sum', 0x006a033d);
+    return half('own', 0x0069f919);
   });
 
   const api = { PORTS: P, SPEC, HIT };

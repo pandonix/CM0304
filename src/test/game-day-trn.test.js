@@ -355,8 +355,7 @@ test('the branch labels reached by the recorded calls', { skip: SAVES[0].skip },
 
 // the handlers of the steps that ran into this file's functions
 const HANDLERS = new Set(['005ddfb0', '006a28a0', '006db8b0', '006dc310']);
-// a branch nobody ported, reported as an error (game-matchday-b4a.js, 007723d0; two steps of 222-d226)
-const NOT_MINE = /007722a0/;
+const NOT_MINE = /^$/;
 
 for (const save of ['222', '222-d226', '222-d231']) {
   test(`${save}: the steps of those handlers: no differences or errors, none stops at a port of this file`,

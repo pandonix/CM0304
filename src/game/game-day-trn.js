@@ -639,6 +639,7 @@
       r.ebp = u32(n);
       const o = caller(R, E - 0xc, r);
       o.A(0x00a4010e, null, p, n, 4, 0x006c2650);
+      m.w32(u32(E - 0x20), 0x006c8c89);       // read later: 006d2790's message, its byte +0x1d
     } else h('8c8c');
     m.w32(u32(t + 0x44c), 0);
     return r.eax;
@@ -883,7 +884,7 @@
             const w = windowOf(e, u32(E - 0x64));
             if (m.u8(0x00d54fb0) !== 0) {
               r.eax = w;
-              c.A(0x006c1c60, t, e, w, j === 0 ? 0 : 7, 0, date !== 0 ? 1 : 0, k === 1 ? MSG : 0);
+              c.A(0x006c1c60, t, e, w, j === 0 ? 0 : 7, 0, date !== 0 ? 1 : 0, k === 0 ? MSG : 0);
             }
           } else h('2a8a');
           p = r.ebp = u32(p + 4);
@@ -1457,6 +1458,10 @@
     const r = regs(R, { esi: o, edi: t });
     const c = caller(R, E - 0xc, r);
     const p = r.ebx = c.A(0x00722050, m.u32(u32(o + 4)));
+    // the cast's count of the player class's bases (msvcr71.dll 7c35a214, the
+    // loop of 7c35a15a) stays there: 006d3960 builds its message over it and
+    // never sets the byte +0x1d, which goes into the stream (0074b440)
+    if (p !== 0) m.w32(u32(E - 0xa8), 8);
     if (p === 0 || c.A(0x00723c90, vb(m, p, 4)) === 0) {
       h('764a');                                                        // untested
       return (flag & 0xff) !== 0 ? r.eax : c.A(0x006d3960, t, o, 0);
@@ -3345,7 +3350,11 @@
       h('6142');
       m.w32(A, 0);
       m.w32(B1, 0);
-      if (c.A(0x007220f0, who) !== 0 && twoClubs(R, c, who, A, B1) && club !== 0
+      const pl = c.A(0x007220f0, who);
+      // the cast leaves the person there (msvcr71.dll 7c35a312): 006d3960, after
+      // 00719fa0, builds its message over it and never sets the byte +0x1d
+      if (pl !== 0) m.w32(u32(E - 0x50), who);
+      if (pl !== 0 && twoClubs(R, c, who, A, B1) && club !== 0
         && (c.A(0x0074d2e0, club) === m.u32(A) || c.A(0x0074d2e0, club) === m.u32(B1))) {
         const x = c.A(0x006c47b0, t, who);
         if (x !== 0) {
@@ -4401,7 +4410,69 @@
     const comp = c.A(0x0074d2f0, club);
     share = i8(share);
     if (comp !== 0 && c.X(c.A(0x0074d2f0, club), 8) === 0x308 && share < 0x64) return bad('0f17');
-    return no(0x006c0f1d);
+    // 006c0f1d: a score, 0 or more to go on
+    const more = n => m.w32(SCORE, m.u32(SCORE) + n);
+    const id = x => c.X(c.A(0x0074d2f0, x), 8);
+    const f26 = m.u8(u32(con + 0x26));
+    const half = div(share, 2);
+    r.ebx = lo(buyer, share);
+    const theirs = N(buyer);
+    c.under([theirs], () => N(club));
+    if (c.a(0x007558c0, r.eax, theirs) !== 0) { h('0f39'); more(-0xc8); r.edi = m.u32(SCORE); }
+    if (f26 & 2) { h('0f4f'); more(share); more(0xc8); }
+    else {
+      if (c.A(0x0074d2f0, club) !== 0 && id(club) === 0x31d) { h('0f82'); more(-0x4b); r.edi = m.u32(SCORE); }
+      if (f26 & 1) { h('10cb'); more(2 * share); }
+      else {
+        h('0f97');
+        r.ebx = u32(share);
+        r.edi = u32(half);
+        more(half - 0x64);
+        const kind = i8(c.X(vb(m, p, 4), 0x158, club));
+        if (kind > 0 && kind <= 3) return bad('0fc6');
+        if (kind === 4) { h('0fd2'); more(half - 0x32); }
+        else {
+          h('0fdf');
+          more(share);
+          if (c.A(0x0074d2f0, club) !== 0 && (id(club) === 0x308 || id(club) === 0x322)) {
+            r.edi = buyer;
+            if (c.A(0x0074d2f0, buyer) !== 0) {
+              h('1039');
+              let same;
+              if (id(club) === 0x308) {
+                same = id(buyer) === 0x308;
+                if (!same && m.i16(u32(buyer + 0x48)) > 0x128e) { h('106b'); more(0x19); }
+              } else same = id(club) === 0x322 && id(buyer) === 0x322;
+              if (same) { h('10a5'); more(i8(c.X(vb(m, p, 4), 0x28, 0)) >= 0x15 ? 0x4b : 0x96); }
+            }
+          }
+        }
+      }
+    }
+    if (m.u32(u32(con + 0x28)) & 0x10) { h('10e5'); more(0x32); }
+    if (u32(entry) !== 0) {
+      const k = m.i8(u32(u32(entry) + 0x26));
+      if (k >= 1 && k <= 3) { h('110a'); more(0x64); }
+      else if (k >= 5 && k <= 7) return bad('11e3');
+    }
+    if (c.x(p, 0x44) === 0) {
+      h('111e');
+      const K1 = r.edi = N(buyer);
+      const K2 = r.ebx = N(club);
+      const rank = K => m.u16(u32(c.X(K, 0x34) + 0x60));
+      r.edi = lo16(K1, rank(K1));
+      m.w16(u32(E + 8), rank(K2));
+      r.ebx = buyer;
+      m.w16(u32(E + 0x14), rank(N(buyer)));
+      const x10 = c.X(p, 0x10);
+      c.under([p, 2, x10], () => N(club));
+      const v = i16(c.A(0x00756600, r.eax, p, 2, x10));
+      r.esi = u32(v);
+      const w = div(i16(c.A(0x00754570, N(buyer))), -100) - 5 * m.i16(u32(E + 0x14));
+      more(10 * (i16(r.edi) - m.i16(u32(E + 8))) - Math.abs(v + w));
+    }
+    const all = m.i32(SCORE);
+    return lo(u32(all), all >= 0 ? 1 : 0);
   });
   // 006c1460 (the club, a buying club, a person, his entry, the share paid
   // at once, the fee, what comes later or -1; ret 0x1c): al = 1 when the
@@ -5043,7 +5114,8 @@
 
   // 006d9be0 (thiscall on the manager; an offer, a byte; ret 8): the deal
   // done when everyone has said yes (+0x2c = 2): state 0xb, then 006d7270 (the
-  // move itself, not ported) for the club that takes him and the one he leaves
+  // move itself, game-day-mov.js) for the club that takes him and the one he
+  // leaves, then the message to the managers of both (0064c160, 00583b70)
   def(0x006d9be0, 2, 'u32', (R, t, o, both) => {
     const m = R.m, E = R.sp;
     t = u32(t); o = u32(o);
@@ -5093,7 +5165,22 @@
       if (per !== 0 && c.x(per, 0x140) !== 0) no(0x006d9de0);
       if (kind() === 8) { h('9e45'); return r.eax; }
       const reg = r.ebp = m.u32(u32(S + 0x1c));
-      if (c.a(0x00649430, reg, from) !== 0 || c.a(0x00649430, reg, club) !== 0) no(0x006d9e6b);
+      if (c.a(0x00649430, reg, from) === 0 && c.a(0x00649430, reg, club) === 0) return r.eax;
+      const tell = (MSG, cl, state) => {
+        c.A(0x0064c160, MSG);
+        if (state === 0) m.w32(u32(E - 4), 0); else m.w8(u32(E - 4), state);
+        c.A(0x00583b70, MSG, o);
+        m.w32(u32(MSG + 0x2c), cl);
+        if (cl !== 0) c.A(0x0064fd50, reg, MSG, cl, 0);
+      };
+      const told = () => { const x = c.A(0x00719ff0, o); return x !== 0 && c.x(m.u32(u32(x + 0x1c)), 0x1c) !== 0; };
+      const M1 = u32(S + 0x20), M2 = u32(S + 0x88);
+      tell(M1, club, 0);
+      if (m.u8(u32(o + 0x3c)) === 0 && c.a(0x00719fa0, o) === 0 && kind() !== 5 && !told()) {
+        tell(M2, from, 1);
+        c.A(0x0064c1f0, M2);
+      }
+      c.A(0x0064c1f0, M1);
       return r.eax;
     } finally { done(); }
   });
@@ -5804,9 +5891,11 @@
           w(0x1c, i8(c.x(pl, 0xe8)));
           c.under([7], () => wF(0x50, d(0x1c) * K(0x00b054f0)));
           const a = r.edi = c.A(0x007680c0, pl, 7);
-          c.A(0x007680c0, pl, 3);
-          if (i16(a) !== 0) no(0x00716915);
-          let y = F(0x50) * F(0x84) * K(0x00adb650);
+          const g = i16(c.A(0x007680c0, pl, 3)), n = i16(a);
+          let y = F(0x50);
+          if (n > 0x32) { h('691b'); w(0x1c, n); y = g / n; }
+          else if (n !== 0) { h('6935'); w(0x1c, g); y = ((0x32 - n) * y + g) * K(0x00beda40); }   // untested
+          y = y * F(0x84) * K(0x00adb650);
           rest = r.ebp = d(0x14);
           if (rest > 0) {
             w(0x20, d(0x38) < 0x2710 ? 0x2710 : d(0x38));
@@ -6009,7 +6098,8 @@
     const mark = k => c.a(0x0071e9b0, at, k) !== 0;
     let peak = 0x1d;
     if (mark(6)) { h('86e4'); peak = 0x1c; wF(0x40, K(0x00bedad0)); } else if (mark(5) || mark(4)) wF(0x40, K(0x00bedac8));
-    else no(0x005d871b);
+    else if (mark(3)) no(0x005d8728);
+    else if (mark(0)) { h('873d'); peak = 0x21; wF(0x40, K(0x00bedab8)); } else no(0x005d874a);
     m.w8(at0(0x12), peak);
     const age = i8(c.X(who, 0x28, DATE));
     m.w8(at0(0x13), age);
@@ -6064,11 +6154,30 @@
     }
     w(0x18, v);
     r.edi = u32(v);
-    if (i16(c.X(pl, 0xc)) > 0x1388) no(0x005d89ec);
+    if (i16(c.X(pl, 0xc)) > 0x1388 && age < peak + 4) {
+      const half = div(v, 2);
+      w(0x14, half);
+      if (i16(c.X(pl, 0xc)) + half - 0x9c4 > v) {
+        h('8a23');
+        v = i16(c.X(pl, 0xc)) + half - 0x9c4 | 0;
+        r.edi = u32(v);
+        w(0x18, v);
+      }
+      if (i16(c.X(pl, 0xc)) > 0x1f40) no(0x005d8a4d);
+    }
     w(0x3c, Math.imul(v, v));
     wF(0x40, d(0x3c) * F(0x40) * K(0x00beda58));
-    if (c.x(who, 0x68) !== 0) no(0x005d8af4);
-    let n = i8(peak - age + 0xa);
+    let older = age;
+    if (c.x(who, 0x68) !== 0 && c.X(who, 0x60) !== 0) {
+      const y_ = m.i16(u32(c.X(who, 0x60) + 0xbc));
+      r.esi = lo16(pl, y_);
+      const q_ = i16(div(Math.imul(c.x(who, 0x68), y_), 0x12)), left = peak - age;
+      if (Math.min(q_, left) < 0) no(0x005d8b41);
+      h('8b45');
+      older = age + Math.min(q_, left);
+      m.w8(at0(0x13), older);
+    }
+    let n = i8(peak - older + 0xa);
     if (n < 0) { h('8b5b'); n = 0; } else if (n >= 0x14) n = 0x13;      // (8b5b untested)
     r.edi = club;
     w(0x3c, m.i8(u32(0x00d18eb4 + n)));

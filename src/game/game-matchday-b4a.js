@@ -14,7 +14,7 @@
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
   const Rt = node ? require('./game-rt.js') : root.CMGameRt;
-  const { at, vat } = B;
+  const { at, vat, withRegs, saveReg } = B;
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -80,15 +80,46 @@
     return at(R, u32(E - 0x14), 0x00796f10, o);
   });
   // 007723d0 / 007724a0 (thiscall; date): with date 0 the u16 at +0x4e /
-  // +0x4c (only ax is set; the callers read ax). Otherwise a count of days
-  // through 007722a0 / 007722e0: not ported, not reached on the saves.
+  // +0x4c (only ax is set; the callers read ax). Otherwise the days between
+  // the date and the one 007722a0 / 007722e0 (game-day-slt.js) gives, made at
+  // E-0x1c or E-0x14: 975770 for a date after it, else 975ee0.
+  const TEB = 0x0efe0000;
+  function dateFrame(R, handler) {
+    const m = R.m, E = R.sp;
+    m.w32(u32(E - 4), 0xffffffff);
+    m.w32(u32(E - 8), handler);
+    if (!m.segments.some(g => g.base === TEB)) return () => {};
+    m.w32(u32(E - 0xc), m.u32(TEB));
+    m.w32(TEB, u32(E - 0xc));
+    return () => m.w32(TEB, m.u32(u32(E - 0xc)));
+  }
   def(0x007723d0, 1, 'u16', (R, t, d) => {
-    if (u32(d) !== 0) throw new Rt.Unported('0x007722a0 not ported');
-    return R.m.u16(u32(t + 0x4e));
+    const m = R.m, E = R.sp;
+    if (u32(d) === 0) return m.u16(u32(t + 0x4e));
+    const done = dateFrame(R, 0x00a76f90);
+    saveReg(R, u32(E - 0x20), 'esi');
+    saveReg(R, u32(E - 0x24), 'edi');
+    const c = (sp, addr, ecx, a) => withRegs(R, Object.assign({}, R.regs, { esi: u32(d), edi: u32(t) }), () => at(R, u32(sp), addr, ecx, a));
+    const end = u32(c(E - 0x2c, 0x007722a0, t, u32(E - 0x1c)));
+    const y = m.u16(u32(d + 6)), y2 = m.u16(u32(end + 6));
+    const later = y > y2 || (y === y2 && i16(m.u16(u32(d + 4))) > i16(m.u16(u32(end + 4))));
+    const o = u32(c(E - 0x2c, 0x007722a0, t, u32(E - (later ? 0x1c : 0x14))));
+    m.w32(u32(E - 4), later ? 0 : 1);
+    const n = later ? c(E - 0x2c, 0x00975770, d, o) : c(E - 0x2c, 0x00975ee0, o, u32(d));
+    done();
+    return n;
   });
   def(0x007724a0, 1, 'u16', (R, t, d) => {
-    if (u32(d) !== 0) throw new Rt.Unported('0x007722e0 not ported');
-    return R.m.u16(u32(t + 0x4c));
+    const m = R.m, E = R.sp;
+    if (u32(d) === 0) return m.u16(u32(t + 0x4c));
+    const done = dateFrame(R, 0x00a76fa8);
+    saveReg(R, u32(E - 0x18), 'esi');
+    const c = (addr, ecx, a) => withRegs(R, Object.assign({}, R.regs, { esi: u32(d) }), () => at(R, u32(E - 0x20), addr, ecx, a));
+    const end = u32(c(0x007722e0, t, u32(E - 0x14)));
+    m.w32(u32(E - 4), 0);
+    const n = c(0x00975ee0, end, u32(d));
+    done();
+    return n;
   });
 
   // 00609ae0 (thiscall; flags): first the six function-static dates at
@@ -356,14 +387,34 @@
       m.w32(u32(E - 4), 0);
       const diff = at(R, C1, 0x00975770, GAME_DATE, d) | 0;
       m.w32(u32(E - 4), 0xffffffff);
-      if (diff > i16(at(R, C1, 0x007724a0, best, 0))) {
-        throw new Rt.Unported('00609ae0: an injury past its first part (0x0060a055)');
-      }
-      if ((flags & 2) !== 0) {                                                                // untested
+      const past = diff > i16(at(R, C1, 0x007724a0, best, 0));
+      if (past) {
+        // 0060a055: past the days of 007724a0; before or after those of 007723d0
+        const n23 = () => i16(at(R, C1, 0x007723d0, best, 0)), n24 = () => i16(at(R, C1, 0x007724a0, best, 0));
+        const within = v => (v < 0 ? 0 : v > days ? days : v);
+        let hurt, back = 0;                                            // kinds 1 and 2
+        if (diff <= n23()) {
+          m.w32(L(0x18), cap - i16(Math.imul(n23() - diff, 0x1f4)));
+          hurt = days < n24() + diff ? within(diff - n24()) : days;
+          const a = Math.min(days - hurt, days);
+          if (a > 0) entry(0, u32(a));
+        } else if (days > diff - n24()) {
+          back = within(days - n23());
+          hurt = within(diff - back - n24());
+          const a = Math.min(hurt - back + days, days);
+          if (a > 0) entry(0, u32(a));
+        } else if (diff < n23()) {                                      // untested
+          back = within(diff - n23());
+          hurt = days - back;
+        } else { back = days; hurt = 0; }
+        if (hurt !== 0) entry(1, u32(hurt));
+        if (back !== 0) entry(2, u32(back));
+        m.w32(L(0x28), u32(Math.min(m.i32(L(0x18)), 0x251c)));
+      } else if ((flags & 2) !== 0) {                                                                // untested
         m.w8(L(0x3c), 0);
         entry(0, u32(i16(at(R, C1, 0x007723d0, best, GAME_DATE))));
       } else if (days !== 0) entry(0, u32(days));
-      m.w32(L(0x28), u32(cap - 1000));
+      if (!past) m.w32(L(0x28), u32(cap - 1000));
     }
     // 0060a74c: before the date 00d54fa4 (a break), the condition +0xc
     // loses ground by the days since it
@@ -448,7 +499,7 @@
       else if (kind === 1) {
         esi += Math.imul(i16(t2 & 0xffff), val);
         if (esi < floor) esi = floor;
-        else if (esi > cap) esi = cap;                                                        // untested
+        else if (esi > m.i32(L(0x18))) esi = m.i32(L(0x18));                                  // 0060ad27: as the injury left it
         continue;
       } else if (kind === 2) {
         esi = prev + Math.imul(i16(t1 & 0xffff), val);

@@ -285,6 +285,7 @@ function runCall(cs, name, plant) {
     });
   }
   if (plant) plant(R);
+  R.firstHalf = true;                  // the rest: src/test/game-day-slt.test.js
   let eax = null, stop = null;
   try { eax = withRegs(R, regsOf(meta), () => R.call(0x0069de10, meta.ecx >>> 0, ...meta.args.slice(0, 4))); } catch (e) {
     if (process.env.SLR_DEBUG && !/0069f919/.test(String(e.message))) console.log(name, e.stack.split('\n').slice(0, 8).join('\n'));

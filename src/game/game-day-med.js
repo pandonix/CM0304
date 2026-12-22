@@ -1294,9 +1294,8 @@
     c.A(0x0071e9d0, abil, u32(S + 0x18));
     const pos = m.u32(u32(S + 0x1c));
     r.ebx = 0x4000000;
-    if ((pos & 1) !== 0) no(0x0042f138);
-    const mark = b => m.w32(u32(t + 8), m.u32(u32(t + 8)) | b);
-    if ((pos & 4) !== 0 && (pos & 0x880) === 0) { h('f15a'); mark(0x4000000); } else {
+    const mark = b => m.w32(u32(t + 8), m.u32(u32(t + 8)) | b), markC = b => m.w32(u32(t + 0xc), m.u32(u32(t + 0xc)) | b);
+    if ((pos & 1) !== 0) { h('f138'); mark(0x1000000); } else if ((pos & 4) !== 0 && (pos & 0x880) === 0) { h('f15a'); mark(0x4000000); } else {
       if ((pos & 2) !== 0) no(0x0042f168);
       if ((pos & 4) !== 0) {
         if ((pos & 0x200) === 0) { h('f180'); mark(0x2000000); } else {
@@ -1307,7 +1306,16 @@
         if ((pos & 0x200) === 0) no(0x0042f1af);
         h('f1c1');
         mark(0x8000000);
-      } else no(0x0042f1ce);
+      } else if ((pos & 0x10) !== 0 && (pos & 0x20) === 0 && (pos & 0x880) === 0x880) no(0x0042f1e2);
+      else if ((pos & 0x30) === 0) {
+        if ((pos & 0x40) !== 0) { h('f205'); markC(1); } else h('f203');                        // untested: without
+      } else if ((pos & 0x60) === 0x60) no(0x0042f21a);
+      else if ((pos & 0x280) === 0x280) no(0x0042f237);
+      else if ((pos & 0x200) !== 0) { h('f269'); mark(0x10000000); } else {
+        if ((pos & 0x80) === 0) no(0x0042f255);
+        h('f25a');
+        mark(0x40000000);
+      }
     }
     let sum = 0;
     for (const k of [0x17, 0x16, 0x15, 0x12, 0x11, 0x10, 0xf, 0xe, 0xd]) r.ebx = u32(sum += i8(m.u8(u32(c.X(p, 0x80) + k))));
@@ -1316,20 +1324,51 @@
     const b = k => i8(c.X(p, k));
     const age = () => i8(c.X(who, 0x28, 0));
     if (w(4) >= 0x91 && w(8) >= 0xb4) no(0x0042f339);
-    if (w(4) >= 0x8c && w(0x10) >= 0x2328) no(0x0042f387);
+    if (w(4) >= 0x8c && w(0x10) >= 0x2328 && (c.X(base(m, p), 0x68) & 0xff) >= 0x50) no(0x0042f39c);
     const m0 = m.u32(u32(t + 8));
     r.ebx = m.u32(u32(t + 0xc));
 
-    // ten ratings together over a limit
-    const over = (first, list) => {
+    // ten ratings together over a limit (kept in the argument's slot, or in +0x14)
+    const over = (first, list, at_ = 0x24) => {
       let x = first;
-      for (const k of list) { x += b(k); r.ebx = u32(x); }
-      m.w32(u32(S + 0x24), x);
+      for (const k of list) { x += k === 0x168 ? i8(c.X(base(m, p), k)) : b(k); r.ebx = u32(x); }
+      m.w32(u32(S + at_), x);
       return x * f32(m, 0x00adc664) > f64(m, 0x00adc668);
     };
+    // the marks of his age: old (0043095a), past his best, young
+    // with a reputation of 0x1194 at most
+    const ages = (old, past, few) => {
+      if (age() > old) no(0x0043095a);
+      if (age() > past) {
+        h('0983');
+        const x = u32(m.u32(u32(t + 0xc)) | 0x400000);
+        m.w32(u32(t + 0xc), x);
+        return x;
+      }
+      if (age() < few && w(0x10) <= 0x1194) { h('09b9'); markC(0x1000000); return m.u32(u32(t + 0xc)); }
+      return r.eax;
+    };
+    const all = list => list.every(k => (k === 0x168 ? i8(c.X(base(m, p), 0x168)) : b(k)) >= 0xf);
     let young;
-    if ((m0 & 0x1000000) !== 0) no(0x0042f3ea);
-    else if ((m0 & 0x2000000) !== 0) {
+    if ((m0 & 0x1000000) !== 0) {
+      h('f3ea');
+      const f = k => i8(c.X(p, 0x18, k));
+      const v = f(0x19), v3 = f(0x1b);
+      r.ebx = u32(v);
+      const v2 = f(0x2d);
+      m.w8(u32(S + 0x13), v3);
+      m.w8(u32(S + 0x12), v2);
+      const v1 = f(0x1c);
+      m.w8(u32(S + 0x11), v1);
+      const x = f(0x18) + b(0x134) + b(0x120) + b(0xf4) + v1 + v2 + v3 + v;
+      m.w32(u32(S + 0x14), x);
+      if (x * f32(m, 0x00adc670) > f64(m, 0x00adc668)) no(0x0042f48a);
+      if (f(0x19) >= 0x12) no(0x0042f4a8);
+      if (f(0x2c) >= 0xf) no(0x0042f4e1);
+      if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x18) no(0x0042f54f);
+      if (b(0x15c) >= 0xf && b(0x148) >= 0xf) no(0x0042f595);
+      return ages(0x26, 0x20, 0x18);
+    } else if ((m0 & 0x2000000) !== 0) {
       h('f5ea');
       if (over(0, SUM_A)) no(0x0042f699);
       if (b(0xdc) >= 0x12) no(0x0042f6b8);
@@ -1358,11 +1397,40 @@
       if (d() >= 0xf && b(0x15c) >= 0xf) no(0x0042fd20);
       if (b(0x128) >= 0xf) no(0x0042fd52);
       young = 1;
-    } else if ((m0 & 0x10000000) !== 0) no(0x0042fd9f);
+    } else if ((m0 & 0x10000000) !== 0) {
+      h('fd9f');
+      if (over(0, [0x15c, 0x158, 0x14c, 0x148, 0x144, 0x140, 0x13c, 0x128, 0xdc, 0x168], 0x14)) no(0x0042fe58);
+      if (all([0x128, 0x14c, 0x110])) no(0x0042fe93);
+      if (all([0x128, 0x14c, 0x168, 0x108, 0x144])) no(0x0042ff11);
+      if (all([0x128, 0x14c, 0x110])) no(0x0042ff64);
+      if (all([0x168, 0x15c])) no(0x0042ff9c);
+      if (b(0x15c) >= 0x12) no(0x0042ffef);
+      if (all([0x168, 0x15c])) no(0x0043004c);
+      if (all([0x128, 0x14c, 0xe4])) no(0x004300ad);
+      if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x16) no(0x004300ea);
+      if (b(0x15c) >= 0xf) no(0x00430122);
+      return ages(0x22, 0x1e, 0x15);
+    }
     else if ((m0 & 0x20000000) !== 0) no(0x0043017e);
-    else if ((m0 & 0x40000000) !== 0) no(0x0043035f);
+    else if ((m0 & 0x40000000) !== 0) {
+      h('035f');
+      if (over(0, [0x158, 0x14c, 0x128, 0x124, 0x110, 0xec, 0xe4, 0xdc, 0xd8, 0xb8])) no(0x0043040e);
+      if (b(0x128) >= 0xf) no(0x0043042d);
+      if (b(0x128) >= 0xf) no(0x00430469);
+      if (b(0x124) >= 0x12) no(0x004304a9);
+      young = 1;
+    }
     else if ((m0 & 0x80000000) !== 0) no(0x004304e5);
-    else if ((r.ebx & 1) !== 0) no(0x004306da);
+    else if ((r.ebx & 1) !== 0) {
+      h('06da');
+      if (over(0, [0x158, 0x14c, 0x140, 0x128, 0x124, 0x118, 0x110, 0xf8, 0xe8, 0xb8])) no(0x00430789);
+      if (all([0x140, 0xf8, 0x104, 0xcc, 0x168])) { h('0801'); markC(0x80000); return m.u32(u32(t + 0xc)); }
+      if (all([0x128, 0x14c, 0x110, 0x158])) { h('0854'); markC(0x4000); return m.u32(u32(t + 0xc)); }
+      if (b(0xe8) >= 0x12 && b(0x110) >= 0xf) no(0x00430889);
+      if (b(0x124) >= 0x12 && b(0xb8) >= 0x12) { h('08d0'); markC(0x8000); return m.u32(u32(t + 0xc)); }
+      if (all([0x128, 0x14c])) no(0x0043090d);
+      young = 1;
+    }
     else { h('09ca'); return 0; }
     if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x16) {
       if (young === 2) no(0x0042fb5b);
@@ -1370,15 +1438,7 @@
       h('f843');                                                        // untested
     }
     if (b(0x15c) >= 0xf && b(0x148) >= 0xf) no(0x0042f867);
-    if (age() > 0x22) no(0x0043095a);
-    if (age() > 0x1e) {
-      h('0983');
-      const x = u32(m.u32(u32(t + 0xc)) | 0x400000);
-      m.w32(u32(t + 0xc), x);
-      return x;
-    }
-    if (age() < 0x15) no(0x004309ac);
-    return r.eax;
+    return ages(0x22, 0x1e, 0x15);
   });
 
   // 00754fe0 (thiscall on a club): the size of its place in its nation, al
@@ -1683,7 +1743,7 @@
 
   // 0064fed0 (thiscall on the news; a message, a person, a number; ret
   // 0xc): the managers (the list at +0xc) that follow the person get it.
-  // al: sent. None does in the recorded steps.
+  // al: sent.
   def(0x0064fed0, 3, 'u32', (R, t, msg, who) => {
     const m = R.m, E = R.sp, S = u32(E - 0x20);
     t = u32(t); who = u32(who);
@@ -1697,10 +1757,11 @@
     saveReg(R, S, 'esi');
     const r = regs(R, { ebx: lo(regIn(R, 'ebx'), 0), edi: 0 });
     const c = caller(R, S, r);
+    let sent = 0;
     for (let i = 0; ; i++, m.w32(u32(S + 0x1c), i)) {
       const M = r.eax = m.u32(u32(t + 0xc));
       r.edi = u32(i);
-      if (i16(i) >= m.i16(u32(M + 0x10))) return lo(r.eax, 0);
+      if (i16(i) >= m.i16(u32(M + 0x10))) return lo(r.eax, sent);
       const x = r.esi = c.X(u32(M + 8), 0x24, i);
       if (x === 0) { h('ffb7'); continue; }                             // untested
       const y = r.ebp = c.A(0x0076f250, x, 0, 0);
@@ -1712,7 +1773,14 @@
       let j = 0;
       do {
         const e = c.X(L, 0x24, i16(j));
-        if (e !== 0 && m.u32(e) !== 0 && m.u32(e) === who) no(0x0064ff5f);
+        if (e !== 0 && m.u32(e) !== 0 && m.u32(e) === who) {
+          h('ff5f');
+          msg = r.ebx = u32(msg);
+          if (i16(c.X(msg, 0x1c)) === 0xc8 && m.u8(u32(x + 0xa2)) === 0 && m.i16(u32(x + 0xa0)) !== -2) { h('ff84'); m.w8(u32(S + 0x10), 1); }
+          c.A(0x0064f8d0, t, msg, x, 0, m.u32(u32(S + 0x10)));
+          sent = 1;
+          r.ebx = lo(msg, 1);
+        }
         j = i32(m.u32(u32(S + 0x18)) + 1);
         m.w32(u32(S + 0x18), j);
       } while (i16(j) < m.i32(u32(y + 0x1fc)));

@@ -353,10 +353,9 @@
 
   // 007fc850 (thiscall; a, b, c): the static object at 00d556cc
   // (009824d0(byte 00d0d30c), guard bit 1 of 00d556d0); its +8's 007ce650;
-  // al 0 when this's 00769330 gives 0. The rest (a list of this's entries
-  // built on the stack, 007f9f70, 0046d250, 007fc7b0) is not ported: the
-  // traced calls on 2007-205 all return at that test.
-  def(0x007fc850, 3, 'u8', (R, t) => {
+  // al 0 when this's 00769330 gives 0. The rest (this's entries) is
+  // shutOut in game-day-slt.js.
+  def(0x007fc850, 3, 'u8', (R, t, a, b, l) => {
     const m = R.m;
     const E = R.sp;
     const done = seh(R, E, 0x00a7d581);
@@ -364,10 +363,11 @@
     // the return addresses of the two calls stay in the slot E-0x30, where
     // a later frame (00609ae0's E-0x1c, W2-MD3) reads them back
     m.w32(u32(E - 0x30), 0x007fc8af);
-    at(R, u32(E - 0x30), 0x007ce650, m.u32(u32(m.u32(0x00d556cc) + 8)));
+    m.w32(u32(E - 0x24), at(R, u32(E - 0x30), 0x007ce650, m.u32(u32(m.u32(0x00d556cc) + 8))));
     m.w32(u32(E - 0x30), 0x007fc8ba);
     if (u32(at(R, u32(E - 0x30), 0x00769330, t)) === 0) { done(); return 0; }
-    throw new Rt.Unported('007fc850: the body past 00769330 (0x007fc8c2)');
+    const more = node ? require('./game-day-slt.js') : root.CMGameDaySlt;
+    try { return more.shutOut(R, t, a, b, l); } finally { done(); }
   });
 
   // ---------------------------------------------------------------------

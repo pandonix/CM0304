@@ -47,8 +47,8 @@ const CON_OK = [56, 788, 1158, 1330, 1522, 1722, 2210, 2250];
 // CONTRACT L1 steps around them: they stop at the functions under
 // 005ddfb0 nobody ported yet
 const DUE = [25, 57, 701, 789, 903, 1547, 1687];
-const STOPS = new Set(['00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac']);  // W2-TRN: past 0078f8b0, 006da2c0; W2-CWG: past 00777320; W2-WAG: past 0077d910, 0077e0d0; W2-CTR: past 0069a510's entry; W2-SCO: past 0068b4b0
-// the 12:00 step stops at 005dc790 (W2-CON, not this stream's)
+const STOPS = new Set(['00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac', '0088f710', '006d6aea', '00758cc0']);  // W2-TRN: past 0078f8b0, 006da2c0; W2-CWG: past 00777320; W2-WAG: past 0077d910, 0077e0d0; W2-CTR: past 0069a510's entry; W2-SCO: past 0068b4b0
+// the 12:00 step (005dc790: W2-CDY)
 const NOON = 1982;
 
 test('save 222: CONTRACT steps give 0 where 005ddfb0 changes nothing, the others stop below it; GAME steps get past it', { skip: !has('222') && 'no 222' }, () => {
@@ -63,7 +63,7 @@ test('save 222: CONTRACT steps give 0 where 005ddfb0 changes nothing, the others
   assert.deepStrictEqual(bad.map(line), []);
   const stopped = [...con, ...due].filter(r => r.status !== 'ok' && r.n !== NOON);
   assert.deepStrictEqual(stopped.filter(r => !STOPS.has(r.at)).map(line), []);
-  assert.strictEqual(con.find(r => r.n === NOON).at, '005dc790');
+  assert.strictEqual(con.find(r => r.n === NOON).status, 'ok');
   const by = {};
   for (const r of rows) if (r.status !== 'ok') by[r.at] = (by[r.at] || 0) + 1;
   console.log(JSON.stringify(by));

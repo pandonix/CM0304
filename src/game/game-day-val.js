@@ -161,13 +161,22 @@
   // competitions 0 .. 9; a default double; ret 0x10): the figure, in st0.
   // The record of the competitions' matches is [t + 4 * which + 0xc]: the
   // words +4 and +6 are the matches started and as a substitute. Ported:
-  // the figures 0x1f, 0x20 and 0x32, for one record (which other than 6,
-  // which sums 1 .. 3); the others stop.
+  // the figures below 0x1c (the record's own words: 007c7d50), 0x1f, 0x20 and
+  // 0x32, for one record (which other than 6, which sums 1 .. 3); the others
+  // stop.
   def(0x007c97a0, 4, 'f64', (R, t, kind, which, dlo, dhi) => {
     const m = R.m;
     t = u32(t);
     const k = i8(kind), w = i8(which);
     if (w < 0 || w >= 0xa || k < 0 || k >= 0x39) { h('97a0:out'); return f64(m, 0x00ae4f30); }  // untested
+    if (w < 6 && k < 0x1c) {
+      const x = m.u32(u32(t + 4 * w + 0xc)), A = u32((u32(R.sp) - 4) & ~7);
+      if (x === 0) { h('97a0:no-own'); return 0; }
+      h('97a0:own');
+      const v = i16(C(R, A - 0x70, { ebx: u32(kind), esi: t }, 0x007c7d50, x, kind));
+      m.w32(u32(A - 0x58), v);
+      return v;
+    }
     if (w === 6 || (k !== 0x1f && k !== 0x20 && k !== 0x32)) {
       throw new Error('0x007c97a0 not ported (figure 0x' + k.toString(16) + ', ' + w + ')');
     }
@@ -473,6 +482,7 @@
       if (off > 0) { h('3970:old'); q = (q - Math.imul(off, off)) | 0; }
       const x = (i16(X(p, 8)) + err) | 0;
       q = div((Math.imul(x, k) + Math.imul(0x14 - k, i16(q))) | 0, 20);
+      m.w32(u32(S - 0x10), 0x00723c4c);     // (0060a704 copies its upper bytes)
       const r = u32(C(R, S - 0x10, { esi: p, edi: u32(q) }, 0x00723970, t, p, 2, val));
       if (i16(q) > i16(r)) h('3970:above');
       else { h('3970:capped'); q = r | 0; }

@@ -43,7 +43,7 @@ test('save 222: the rules steps give 0; the noon step stops past this file', { s
   assert.deepStrictEqual(stopped.map(r => r.n).filter(n => ![13, 165, 423, 735, 1387, 1425, 2209].includes(n)), []);  // W2-TRN: some give 0
   // past the rules, HUMAN_NON_PLAYER and NEWS (W2-NEWS): CONTRACT's body or
   // an item's vf 0x48 inside NEWS
-  assert.ok(stopped.every(r => r.at === '005ddfb0' || r.at === '0069de10' || r.at === '00680150' || r.at === '0069f919' || r.at === '00690ec0' || r.at === '006dc327' || ['00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac'].includes(r.at)), stopped.map(line).join('\n'));
+  assert.ok(stopped.every(r => r.at === '005ddfb0' || r.at === '0069de10' || r.at === '00680150' || r.at === '0069f919' || r.at === '00690ec0' || r.at === '006dc327' || ['00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac', '0088f710', '006d6aea', '00758cc0'].includes(r.at)), stopped.map(line).join('\n'));
 });
 
 // reverse check on paths the day takes: the per-period pass (007b64d0,

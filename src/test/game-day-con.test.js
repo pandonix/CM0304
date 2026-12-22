@@ -32,7 +32,7 @@ const AT_DUE = [13, 2209];
 // the CONTRACT L1 steps whose 005ddfb0 calls changed nothing in the
 // original (it wrote no L2 record for them): 0 with 005ddfb0 as a no-op
 const QUIET = [1158, 1522, 1722, 2210, 2250];
-const NOT_PORTED = new Set(['005ddfb0', '005dc790', '00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac']);  // W2-TRN: past 0078f8b0, 006da2c0; W2-CDUE: 005ddfb0 ported; W2-CTR: 0069a510 too; W2-WAG, W2-CWG: the wage limit too, stops at 0078f8b0 after it
+const NOT_PORTED = new Set(['005ddfb0', '005dc790', '00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac', '0088f710', '006d6aea', '00758cc0']);  // W2-TRN: past 0078f8b0, 006da2c0; W2-CDUE: 005ddfb0 ported; W2-CTR: 0069a510 too; W2-WAG, W2-CWG: the wage limit too, stops at 0078f8b0 after it
 // the midnight step (sort, drop the past entries, cursor reset): 0 as it is
 const MIDNIGHT = [1330];
 
@@ -42,7 +42,7 @@ test('save 222: the midnight CONTRACT step gives 0, the others stop at 005ddfb0 
   assert.strictEqual(con.length, 14);
   assert.deepStrictEqual(con.filter(r => r.status !== 'ok' && (MIDNIGHT.includes(r.n) || QUIET.includes(r.n))).map(line), []);  // W2-CDUE
   assert.deepStrictEqual(con.filter(r => !MIDNIGHT.includes(r.n) && !QUIET.includes(r.n) && r.status !== 'ok' && !(r.status === 'stopped' && NOT_PORTED.has(r.at))).map(line), []);
-  assert.deepStrictEqual(con.filter(r => r.at === '005dc790').map(r => r.n), [1982]);
+  assert.deepStrictEqual(con.filter(r => r.n === 1982).map(r => r.status), ['ok']);  // W2-CDY: the 12:00 step
   const game = rows.filter(r => r.callee === '0043f9d0');
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
@@ -71,7 +71,12 @@ test('save 222: GAME steps 165 and 1387 give 0 with 005df060 run and the other h
   const rows = W2S.runSave('222', { only: new Set(['0043f9d0']), splice: true, spliceAll: true,
     plant: R => R.ports.set(0x005df060, CON.PORTS[0x005df060]) }).rows.filter(r => BCAST.includes(r.n));
   assert.deepStrictEqual(rows.filter(r => [165, 1387].includes(r.n) && r.status !== 'ok').map(line), []);
-  assert.deepStrictEqual(rows.filter(r => ![165, 1387, 2209].includes(r.n) && r.status !== 'ok' && !(r.status === 'stopped' && NOT_PORTED.has(r.at))).map(line), []);  // W2-CDUE: below 005ddfb0 at 0069a510; 2209 now runs past CONTRACT (and SHORTLIST, W2-SHL) and differs further on: left to the stream that reaches it
+  // The others hold a CONTRACT L1 record. 005df060 runs to its end there now
+  // (W2-CDY), its own record is never taken, so the later ones no longer match
+  // (13: 4 of 15): such a row says nothing about the port. A row whose records
+  // all matched must give 0 or stop. The CONTRACT L1 steps are compared directly above.
+  const misaligned = r => !!r.splice_bad && r.splice_bad.matched < r.splice_bad.total;
+  assert.deepStrictEqual(rows.filter(r => r.status !== 'ok' && !misaligned(r) && !(r.status === 'stopped' && NOT_PORTED.has(r.at))).map(line), []);
 });
 
 // reverse check: the port's source with one change, loaded as a module

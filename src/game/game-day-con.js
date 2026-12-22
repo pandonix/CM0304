@@ -12,8 +12,9 @@
 //   007d0970  a pointer list's vf 0x14 (remove entries from..to)
 //   005d7cf0  the dated list's vf 0x28 (delete an entry)
 //   00426a20  a dated entry's destructor
-// Not ported (the next stops): 005ddfb0 (an entry due now) and 005dc790
-// (the per-person check at 12:00), and what the 12:00 pass calls after it.
+// 005ddfb0 (an entry due now) is in game-day-cdue.js, 005dc790 (the
+// per-person check at 12:00) and what the 12:00 pass calls after it in
+// game-day-cdy.js.
 //
 // Conventions as in game-day-h1.js / game-day-news.js: a port is fn(R, ecx,
 // ...stack arguments); E is its entry esp; callees are entered at the
@@ -303,8 +304,7 @@
       m.w32(u32(E + 8), 0);
       if ((edi | 0) > 0) {
         for (;;) {
-          // the person i. untested from here on: save 222's 12:00 step
-          // stops at 005dc790 (not ported) on its first person
+          // the person i (src/test/game-day-cdy.test.js)
           if (ebx === 0xffffffff) edi = 0;                // untested
           else {
             const S = m.u32(PEOPLE);

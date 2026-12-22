@@ -455,7 +455,14 @@
         if (m.u8(0x00d54fb0) === 0 || (how & 0xff) !== 0xff) q = u32(quiet);                    // untested
         else {
           q = u32(at(R, S, 0x00722050, vbase(m, m.u32(u32(E - 0x28)))));
-          if (q !== 0 && (quiet & 0xff) === 0) throw stop(0x0075a150, 'the new player\'s contract'); // untested
+          if (q !== 0 && (quiet & 0xff) === 0) {
+            // his value to the club, then his worth to it (00685e10, 0067e930)
+            B.withRegs(R, Object.assign({}, R.regs, { ebx: u32(t), esi: q, edi: list }), () => {
+              at(R, S2, 0x007852e0, q, u32(at(R, u32(E - 0x44), 0x00685e10, t, q, t)));
+              const rep = u32(vat(R, S2, q, 8));
+              at(R, S2, 0x00769f00, q, u32(at(R, u32(E - 0x4c), 0x0067e930, q, t, 1, rep, 0)));
+            });
+          }
         }
         if (u32(at(R, S, 0x00753030, t)) !== 0) {
           const y = u32(at(R, S, 0x00753030, t));
