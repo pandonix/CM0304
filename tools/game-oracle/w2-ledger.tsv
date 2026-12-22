@@ -1441,7 +1441,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 00775e40	FUN_00775e40	145	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	w1-verified	w1-ledger step-verified	
 00776420	FUN_00776420	543	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	todo		W2-MD5
 00776b20	CLUB_FINANCE::vf37_00776b20	11	news	NEWS_MANAGER	finance	day1,days1-3	B	ported	game runtime port	
-00777320	FUN_00777320	7729	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	todo		W2-SL8
+00777320	FUN_00777320	7729	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 00779510	CLUB_FINANCE_BASE::vf12_00779510	14	shortlist	SHORTLIST_MAN	finance	day1,days1-3	B	ported	game runtime port	
 00779520	CLUB_FINANCE::vf12_00779520	14	shortlist	SHORTLIST_MAN	finance	day1,days1-3	B	ported	game runtime port	
 0077a080	CLUB_FINANCE::vf28_0077a080	120	contracts	CONTRACT_MANAGER	finance	days1-3	A	todo		W2-CT5
@@ -1457,7 +1457,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 007828c0	FUN_007828c0	47	matchday	MATCHDAY_MANAGER	matchday	days1-3	B	todo		W2-MD5
 00782a40	FUN_00782a40	70	matchday	MATCHDAY_MANAGER	matchday	days1-3	A	w1-verified	w1-ledger step-verified	
 00782c60	FUN_00782c60	44	matchday	MATCHDAY_MANAGER	matchday	days1-3	B	todo		W2-MD5
-00782c90	FUN_00782c90	53	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
+00782c90	FUN_00782c90	53	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
 00782cd0	FUN_00782cd0	44	matchday	MATCHDAY_MANAGER	matchday	days1-3	B	todo		W2-MD5
 00782d00	FUN_00782d00	219	matchday	MATCHDAY_MANAGER	matchday	days1-3	A	todo		W2-MD5
 00783930	SHORT_FIXTURE::vf1_00783930	193	fixtures	MATCHDAY_MANAGER	fixtures	days1-3	A	todo		W2-FX1
@@ -1515,7 +1515,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 00790100	ACTUAL_NON_PLAYER::vf5_00790100	59	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 00790ac0	ACTUAL_NON_PLAYER::vf79_off56_00790ac0	11	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 00790ae0	ACTUAL_NON_PLAYER::vf114_off56_00790ae0	8	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
-00790be0	FUN_00790be0	1006	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	todo		W2-SL8
+00790be0	FUN_00790be0	1006	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	todo		W2-SL7
 007925b0	FUN_007925b0	109	transfers	SCOUT_MANAGER	transfers	day1,days1-3	A	w1-verified	w1-ledger step-verified	
 00796260	FUN_00796260	93	contracts	CONTRACT_MANAGER	transfers	days1-3	A	todo		W2-CT5
 007963b0	FUN_007963b0	107	contracts	CONTRACT_MANAGER	transfers	days1-3	A	todo		W2-CT5
@@ -1557,9 +1557,9 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 007997d0	TRAINING_MANAGER::get_modified_player_data	510	matchday	MATCHDAY_MANAGER	development	day1,days1-3	A	todo		W2-MD5
 007999d0	FUN_007999d0	136	sim-stats	SIMULATED_STATS_MANAGER	shared	day1,days1-3	B	w1-verified	w1-ledger step-verified	
 00799a60	TRAINING_MANAGER::get_modified_player_data	138	matchday	MATCHDAY_MANAGER	development	day1,days1-3	A	todo		W2-MD5
-0079a460	ACTUAL_PLAYER_AND_NON_PLAYER::vf9_off220_0079a460	11	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	B	todo		W2-SL8
-0079a4d0	ACTUAL_PLAYER_AND_NON_PLAYER::vf51_off220_0079a4d0	11	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
-0079a4f0	ACTUAL_PLAYER_AND_NON_PLAYER::vf78_off220_0079a4f0	14	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
+0079a460	ACTUAL_PLAYER_AND_NON_PLAYER::vf9_off220_0079a460	11	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	B	todo		W2-SL7
+0079a4d0	ACTUAL_PLAYER_AND_NON_PLAYER::vf51_off220_0079a4d0	11	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
+0079a4f0	ACTUAL_PLAYER_AND_NON_PLAYER::vf78_off220_0079a4f0	14	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
 0079a500	ACTUAL_PLAYER_AND_NON_PLAYER::vf79_off220_0079a500	11	sim-stats	SIMULATED_STATS_MANAGER	matchday	day1,days1-3	B	ported	game runtime port	
 0079a510	ACTUAL_PLAYER_AND_NON_PLAYER::vf90_off220_0079a510	26	morale	MORALE_MANAGER	development	day1,days1-3	B	ported	game runtime port	
 0079a560	ACTUAL_PLAYER_AND_NON_PLAYER::vf114_off220_0079a560	16	sim-stats	SIMULATED_STATS_MANAGER	shared	day1,days1-3	B	ported	game runtime port	
@@ -1570,7 +1570,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 0079ab20	FUN_0079ab20	79	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 0079ab70	FUN_0079ab70	101	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 0079abe0	FUN_0079abe0	100	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	ported	game runtime port	
-0079b270	FUN_0079b270	14	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	B	todo		W2-SL8
+0079b270	FUN_0079b270	14	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	B	todo		W2-SL7
 0079b310	FUN_0079b310	243	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 0079b9d0	FUN_0079b9d0	30	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	B	todo		W2-MA1
 0079bf30	FUN_0079bf30	50	sim-stats	SIMULATED_STATS_MANAGER	shared	day1,days1-3	B	ported	game runtime port	
@@ -1779,7 +1779,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 007f8680	FUN_007f8680	14	injuries	INJURY_MANAGER	development	day1,days1-3	B	todo		W2-IN2
 007f8690	FUN_007f8690	836	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	todo		W2-MD5
 007f9ec0	FUN_007f9ec0	169	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	todo		W2-MD5
-007f9f70	FUN_007f9f70	456	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
+007f9f70	FUN_007f9f70	456	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
 007fabf0	FUN_007fabf0	518	matchday	MATCHDAY_MANAGER	matchday	days1-3	A	todo		W2-MD6
 007fb8a0	FUN_007fb8a0	1497	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	todo		W2-MD6
 007fbe80	FUN_007fbe80	406	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	todo		W2-MD6
@@ -1802,11 +1802,11 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 00806120	FUN_00806120	62	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	B	w1-verified	w1-ledger step-verified	
 00806350	FUN_00806350	267	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 00806460	FUN_00806460	380	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
-008065e0	FUN_008065e0	253	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL8
+008065e0	FUN_008065e0	253	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL7
 008066e0	FUN_008066e0	204	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 008067b0	FUN_008067b0	188	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 008069c0	FUN_008069c0	68	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	w1-verified	w1-ledger step-verified	
-00806b00	FUN_00806b00	98	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL8
+00806b00	FUN_00806b00	98	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL7
 00806b70	FUN_00806b70	1249	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 00807060	FUN_00807060	252	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 00807160	FUN_00807160	510	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
@@ -1815,7 +1815,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 008075f0	FUN_008075f0	285	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 00807710	FUN_00807710	285	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 00807830	FUN_00807830	114	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
-008078b0	FUN_008078b0	91	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL8
+008078b0	FUN_008078b0	91	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL7
 00807910	FUN_00807910	86	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 00807970	FUN_00807970	86	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 008079d0	FUN_008079d0	86	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
@@ -1830,9 +1830,9 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 008086b0	FUN_008086b0	274	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 008087d0	FUN_008087d0	201	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 00808b20	FUN_00808b20	67	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
-00808e20	TRANSFER_RULES::vf2_00808e20	67	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL8
-00808e70	FUN_00808e70	193	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL8
-008092f0	FUN_008092f0	266	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
+00808e20	TRANSFER_RULES::vf2_00808e20	67	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL7
+00808e70	FUN_00808e70	193	shortlist	SHORTLIST_MAN	transfers	days1-3	A	todo		W2-SL7
+008092f0	FUN_008092f0	266	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
 00809400	FUN_00809400	229	shortlist	SHORTLIST_MAN	shared	days1-3	B	ported	game runtime port	
 00809670	FUN_00809670	141	contracts	CONTRACT_MANAGER	transfers	day1,days1-3	A	ported	game runtime port	
 00809700	FUN_00809700	469	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
@@ -2305,7 +2305,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 009ad430	FUN_009ad430	52	match	MATCHDAY_MANAGER	match	day1,days1-3	B	w1-verified	w1-ledger step-verified	
 009b0610	FUN_009b0610	185	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	ported	game runtime port	
 009b08c0	FUN_009b08c0	317	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	A	ported	game runtime port	
-009b0cb0	FILTER::vf12_009b0cb0	139	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL8
+009b0cb0	FILTER::vf12_009b0cb0	139	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	todo		W2-SL7
 009b8160	FUN_009b8160	4	transfers	TRANSFER_MANAGER	shared	day1,days1-3	B	todo		W2-TR4
 009be490	FUN_009be490	78	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	w1-verified	w1-ledger fn-verified	
 009be530	FUN_009be530	36	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	B	w1-verified	w1-ledger fn-verified	
