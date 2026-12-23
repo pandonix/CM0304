@@ -332,7 +332,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 005d70a0	FUN_005d70a0	1868	misc	AWOL_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 005d7a60	AWOL_MANAGER::vf4_005d7a60	75	misc	AWOL_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 005d7cf0	FUN_005d7cf0	39	contracts	CONTRACT_MANAGER	transfers	day1,days1-3	B	ported	game runtime port	
-005d7d20	FUN_005d7d20	39	contracts	CONTRACT_MANAGER	transfers	days1-3	B	todo		W2-CT1
+005d7d20	FUN_005d7d20	39	contracts	CONTRACT_MANAGER	transfers	days1-3	B	ported	game runtime port	
 005d8670	FUN_005d8670	2276	shortlist	SHORTLIST_MAN	transfers	day1,days1-3	A	ported	game runtime port	
 005d8fe0	FUN_005d8fe0	84	contracts	CONTRACT_MANAGER	shared	day1,days1-3	B	ported	game runtime port	
 005d9890	FUN_005d9890	642	contracts	CONTRACT_MANAGER	transfers	day1,days1-3	A	ported	game runtime port	
@@ -544,12 +544,12 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 00648c60	FUN_00648c60	39	transfers	TRANSFER_MANAGER	transfers	days1-3	B	w1-verified	w1-ledger step-verified	
 00648c90	TRANSFER_OFFER_ACCEPTED_NEWS::vf7_00648c90	5	transfers	TRANSFER_MANAGER	transfers	days1-3	B	todo		W2-TR1
 00648ca0	FUN_00648ca0	42	transfers	TRANSFER_MANAGER	transfers	days1-3	B	w1-verified	w1-ledger step-verified	
-00648cd0	TRANSFER_OFFER_REJECTED_NEWS::vf7_00648cd0	5	transfers	TRANSFER_MANAGER	transfers	days1-3	B	todo		W2-TR1
+00648cd0	TRANSFER_OFFER_REJECTED_NEWS::vf7_00648cd0	5	transfers	TRANSFER_MANAGER	transfers	days1-3	B	ported	game runtime port	
 00648d20	FUN_00648d20	42	transfers	TRANSFER_MANAGER	transfers	days1-3	B	w1-verified	w1-ledger step-verified	
 00648d50	TRANSFER_OFFER_CONTRACT_NEWS::vf7_00648d50	5	transfers	TRANSFER_MANAGER	transfers	days1-3	B	todo		W2-TR1
 00649430	FUN_00649430	72	contracts	CONTRACT_MANAGER	transfers	day1,days1-3	A	ported	game runtime port	
 00649480	FUN_00649480	1116	development	REGENERATION_MANAGER	development	day1,days1-3	A	ported	game runtime port	
-00649c00	FUN_00649c00	8	contracts	CONTRACT_MANAGER	transfers	days1-3	B	todo		W2-CT1
+00649c00	FUN_00649c00	8	contracts	CONTRACT_MANAGER	transfers	days1-3	B	ported	game runtime port	
 0064a680	FUN_0064a680	202	matchday	MATCHDAY_MANAGER	matchday	days1-3	A	ported	game runtime port	
 0064a790	FUN_0064a790	65	matchday	MATCHDAY_MANAGER	matchday	days1-3	A	todo		W2-MD1
 0064a9d0	FUN_0064a9d0	103	transfers	TRANSFER_MANAGER	shared	day1,days1-3	B	ported	game runtime port	
