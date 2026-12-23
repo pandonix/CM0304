@@ -454,7 +454,7 @@
   function fixtures(R, t, from, to, inRange, comp, club, unplayed, b48, b49) {
     const m = R.m;
     const E = R.sp;
-    R.alloca(0xb0);
+    R.sp = u32(E - 0xb0);      // no 0xcd fill: a later news record (+0x1d) copies what the stack held
     const cur = u32(E - 0x90), buf = u32(E - 0x70), out = u32(E - 0x7c);
     let list = 0;
     // esi, edi as the original holds them (ebp is from, ebx 0), for the frames below
@@ -697,6 +697,8 @@
   Object.assign(PORTS, (node ? require('./game-day-clb.js') : root.CMGameDayClb).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-fin.js') : root.CMGameDayFin).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-tr2.js') : root.CMGameDayTr2).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-mdx.js') : root.CMGameDayMdx).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-d22.js') : root.CMGameDayD22).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from

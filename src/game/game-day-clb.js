@@ -1094,8 +1094,13 @@
               r.edi = lo16(0, k);
               const x = r.esi = c.X(l, 0x24, r.edi);
               r.ebx = m.u32(x);
-              if (c.x(x, 0x24, c.X(p, 8)) !== 0) no(0x006cf5bb);
+              const same = c.x(x, 0x24, c.X(p, 8)) !== 0;
               r.ebx = at_;
+              // a clause of his move (game-day-mdx.js): out when it is done
+              if (same && c.a(0x006cacf0, t, q, x, u32(m.u32(u32(A - 0x40)) - 4), m.u32(u32(A - 0x30)), m.u32(u32(A - 0x48)), club, at_) !== 0) {
+                h('6cf5e6');
+                c.X(l, 0x10, r.edi, 1, 1);
+              }
             }
             r.esi = p;
           }

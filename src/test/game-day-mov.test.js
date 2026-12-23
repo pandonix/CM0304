@@ -356,7 +356,7 @@ const PLANTS = [
     'if ((crowd() + seats | 0) > 0x9c40 + 100000) {'],
   ['Math.imul(10 - k, T(i)) + Math.imul(T(i + 1), k)',
     'Math.imul(10 - k, T(i)) + Math.imul(T(i), k)'],
-  ['p = r.ebp = u32(c.ftol(0x005e8216, w * K(0x00beeba0)));',
+  ['p = r.ebp = u32(c.ftol(big ? 0x005e8216 : 0x005e826d, w * K(big ? 0x00beeba0 : 0x00adb5c8)));',
     'p = r.ebp = u32(w);'],
   [`if (w < 0x64) {
       h('a0dd');`,

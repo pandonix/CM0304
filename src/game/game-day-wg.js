@@ -941,27 +941,33 @@
     saveReg(R, u32(E - 0x10), 'edi');
     const rg = Object.assign({}, R.regs, { ebx: m.u32(0x00ab5208), ebp: th, esi: out, edi: fmt });
     const found = (needle) => strstr(R, fmt, needle) !== 0;
-    const tail = (tpl, k, kind) => {
+    const tail = (tpl, k, kind, plain) => {
       if (kind) { if (kind !== NONE_) C(R, u32(E - 0x1c), rg, 0x00977690, out, kind, 0); } else
-      C(R, u32(E - 0x14), rg, 0x0097cef0, out, tpl);
+      C(R, u32(E - 0x18), rg, 0x0097cef0, out, tpl);
       const club = m.u32(u32(th + 0x10));
-      C(R, u32(E - 0x20), rg, 0x00979650, out, 1, club === 0 ? 0 : u32(club + 0xc), 0xffffffff);
-      const r = u32(C(R, u32(E - 0x18), rg, 0x0074d810, u32(th - 0xc), out));
+      const v = C(R, u32(E - 0x20), rg, 0x00979650, out, 1, club === 0 ? 0 : u32(club + 0xc), 0xffffffff);
+      const r = u32(plain ? v : C(R, u32(E - 0x18), rg, 0x0074d810, u32(th - 0xc), out));
       return lo(r, m.u8(u32(m.u32(u32(th + 0x10)) + k)));
     };
     if (found(0x00d21e04)) throw notTaken('0074de80', 0x0074dea3);
     if (found(0x00d21e10)) throw notTaken('0074de80', 0x0074e090);
     if (found(0x00d21e1c)) {
-      if (m.u8(u32(th + 0x18)) !== 0) throw notTaken('0074de80', 0x0074e53d);
       const k1 = m.u32(u32(th + 0x14));
+      if (m.u8(u32(th + 0x18)) !== 0) {                                     // 0074e53d: a side of its own kind
+        if (k1 === 0 || found(0x00d21e64)) return tail(0x00aec644, 0x30);
+        return KIND2_SHORT[k1] ? tail(0, 0x30, KIND2_SHORT[k1]) : tail(0x00c11bfc, 0x30);
+      }
       if (k1 === 0 || found(0x00d21e64)) return tail(0x00aeecc4, 0x30);
       return k1 === 8 ? tail(0x00c11d88, 0x30) : tail(0, 0x30, KIND_SHORT[k1] || NONE_);
     }
     if (found(0x00d21e30)) throw notTaken('0074de80', 0x0074e627);
     if (found(0x00d21e24)) throw notTaken('0074de80', 0x0074e672);
     if (found(0x00d21e50)) throw notTaken('0074de80', 0x0074e6c6);
-    if (m.u8(u32(th + 0x18)) !== 0) throw notTaken('0074de80', 0x0074e937);
     const kind = m.u32(u32(th + 0x14));
+    if (m.u8(u32(th + 0x18)) !== 0) {                                       // 0074e937 (without 0074d810)
+      if (kind === 0 || found(0x00d21e64)) return tail(0x00af6c20, 0x20, 0, true);
+      return tail(0, 0x20, KIND2_FORMS[kind] || NONE_, true);
+    }
     if (kind === 0 || found(0x00d21e64)) return tail(0x00be6790, 0x20);
     return kind === 8 ? tail(0x00c118d0, 0x20) : tail(0, 0x20, KIND_FORMS[kind] || NONE_);
   });
@@ -975,6 +981,10 @@
   const KIND_SHORT = { 1: 0x00c11be0, 2: 0x00c11ddc, 3: 0x00c11dc8, 4: 0x00c11ddc, 5: 0x00c11dc8, 6: 0x00c11db4, 7: 0x00c11da0,
     9: 0x00c11bc4, 0xa: 0x00c11ba8, 0xb: 0x00c11b70, 0xc: 0x00c11b54, 0xd: 0x00c11db4, 0xe: 0x00c11e54, 0xf: 0x00c11e40,
     0x10: 0x00c11ce4, 0x11: 0x00c11cbc, 0x12: 0x00c11b8c };
+
+  // the same of a team with the byte +0x18 (0074e937, 0074e53d on)
+  const KIND2_FORMS = { 3: 0x00c118ac, 9: 0x00c11890, 0xa: 0x00c11874, 0xb: 0x00c1183c, 0xc: 0x00c11820, 0x12: 0x00c11858 };
+  const KIND2_SHORT = { 3: 0x00c11c84, 9: 0x00c11b38, 0xa: 0x00c11b1c, 0xb: 0x00c11ae4, 0xc: 0x00c11ac8, 0x12: 0x00c11b00 };
 
   // 0075b4a0 (a name vf +4; plain ret: the caller's pushed argument stays):
   // the dword at 00d2213c

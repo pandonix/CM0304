@@ -1864,7 +1864,32 @@
         if (why === 0) {
           const fl = r.ebx = m.u32(b(0x14));
           m.w32(b(0x14), fl & 0x40);
-          if ((fl & 0x1c1) !== 0) no(0x00695a45);
+          let say = 0;
+          if ((fl & 0x1c1) !== 0) {
+            // he is not for sale: his mouth, or his temper, may speak
+            h('5a45');
+            const him = byte(who, 0x174);
+            r.ebp = u32(him);
+            if (him < i32(c.A(0x00982790, RNG, 6)) + 9) say = 9;
+            else {
+              h('5b93');
+              const lim = 0xf - c.A(0x00982790, RNG, 5);
+              r.ebp = u32(lim);
+              if (byte(who, 0x16c) > lim) { h('5bb7'); say = 0x13; }        // untested
+            }
+            r.ebp = con;
+          }
+          if (say !== 0) {
+            h('5a6e');
+            const X = b(0x20);
+            m.w8(b(0x10), say);
+            m.w8(b(0x23), 0); m.w8(b(0x20), 0x55); m.w8(b(0x22), 0x3c); m.w32(b(0x24), 0); m.w8(b(0x21), 0);
+            m.w32(b(-4), X);
+            c.esp = u32(S - 4);
+            const him2 = c.A(0x00722030, who);
+            c.esp = S;
+            c.A(0x00761e90, him2, X);
+          } else {
           if (rel() !== 0 && near(0x28) && fl === 0 && score < f64(m, 0x00bfe078)) {
             h('5bf6');
             const p = part();
@@ -1882,6 +1907,7 @@
           }
           h('5aa3');
           return lo(r.eax, m.u8(b(0x10)));
+          }
         }
         h('5ab0:morale');                                               // untested
       } else if (score > -5000) {

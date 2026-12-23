@@ -161,9 +161,9 @@
   // competitions 0 .. 9; a default double; ret 0x10): the figure, in st0.
   // The record of the competitions' matches is [t + 4 * which + 0xc]: the
   // words +4 and +6 are the matches started and as a substitute. Ported:
-  // the figures below 0x1c (the record's own words: 007c7d50), 0x1f, 0x20 and
-  // 0x32, for one record (which other than 6, which sums 1 .. 3); the others
-  // stop.
+  // the figures below 0x1c (the record's own words: 007c7d50), 0x1d (the
+  // matches), 0x1f, 0x20 and 0x32, for one record, and any of them for the
+  // records 1 .. 3 together (which 6); the others stop.
   def(0x007c97a0, 4, 'f64', (R, t, kind, which, dlo, dhi) => {
     const m = R.m;
     t = u32(t);
@@ -177,12 +177,32 @@
       m.w32(u32(A - 0x58), v);
       return v;
     }
-    if (w === 6 || (k !== 0x1f && k !== 0x20 && k !== 0x32)) {
+    if (w === 6) {
+      const S = u32(((u32(R.sp) - 4) & ~7) - 0x68);
+      const one = n => C(R, u32(S - 0x14), { ebx: u32(kind), esi: t }, 0x007c97a0, t, k, n, dlo, dhi);
+      const keep = (o, v) => {
+        dv.setFloat64(0, v, true);
+        m.w32(u32(S + o), dv.getUint32(0, true)); m.w32(u32(S + o + 4), dv.getUint32(4, true));
+        return v;
+      };
+      if (k !== 0x1f) {
+        h('97a0:6');
+        const a = keep(0x28, one(1)), b = keep(0x30, one(2));
+        return one(3) + b + a;
+      }
+      // the average is weighted by itself, not by the matches
+      h('97a0:6-1f');
+      const a = keep(0x18, one(1)), b = keep(0x10, one(2)), d = keep(0x30, one(3));
+      const x = keep(0x20, one(1)), y = keep(0x28, one(2)), z = one(3);
+      return (x * a + y * b + z * d) / (z + y + x);
+    }
+    if (k !== 0x1d && k !== 0x1f && k !== 0x20 && k !== 0x32) {
       throw new Error('0x007c97a0 not ported (figure 0x' + k.toString(16) + ', ' + w + ')');
     }
     const e = m.u32(u32(t + 4 * w + 0xc));
     if (e === 0) { h('97a0:no-record'); return 0; }
     const g = i16(m.u16(u32(e + 4))) + i16(m.u16(u32(e + 6)));
+    if (k === 0x1d) { h('97a0:1d'); return g; }
     dv.setUint32(0, u32(dlo), true);
     dv.setUint32(4, u32(dhi), true);
     const x = dv.getFloat64(0, true);

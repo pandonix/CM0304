@@ -232,6 +232,24 @@
       return b;
     } finally { R.sp = u32(t + 4); }
   }
+  // the dead stack 007ced80 and 006c5840 leave, entered at E: a later frame
+  // copies some of it into the heap (a round of 0088f710). Only for callers
+  // that keep the registers and the stack pointer (R.regs).
+  function nodeLeft(m, E, regs, own) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    if (regs.esi !== undefined && regs.esi !== null) w(4, regs.esi);
+    if (own & 0xff) { w(8, 4); w(0xc, 0x007ceda0); }
+  }
+  function addLeft(m, E, regs, l, p, own, first, node) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    w(4, first ? 0 : 1); w(8, 0x00a6cca6);
+    if (m.segments.some(g => g.base === 0x0efe0000)) w(0xc, m.u32(0x0efe0000));
+    w(0x10, node);
+    if (regs.esi !== undefined && regs.esi !== null) w(0x14, regs.esi);
+    if (node === 0) return;
+    w(0x18, own); w(0x1c, p); w(0x20, first ? 0x006c588a : 0x006c58d2);
+    nodeLeft(m, (E - 0x20) >>> 0, { esi: l }, own);
+  }
   // 007ced80 (this, p, own): a list node: +8 / +4 links 0; +0 the value:
   // with `own` a new 4-byte copy of *p, else p itself
   function nodeNew(R, o, p, own) {
@@ -811,8 +829,16 @@
     // small objects
     0x007995a0: (R, p) => oneTwoThree(R, p),
     0x00799140: (R, o, s, db) => threeInts(R, o, s, db),
-    0x007ced80: (R, o, p, own) => nodeNew(R, o, p, own),
-    0x006c5840: (R, l, p, own) => listAdd(R, l, p, own),
+    0x007ced80: (R, o, p, own) => {
+      const v = nodeNew(R, o, p, own);
+      if (R.regs) nodeLeft(R.m, R.sp, R.regs, own);
+      return v;
+    },
+    0x006c5840: (R, l, p, own) => {
+      const first = R.m.u16(l) === 0, v = listAdd(R, l, p, own);
+      if (R.regs) addLeft(R.m, R.sp, R.regs, l, p, own, first, R.m.u32(l + 8));
+      return v;
+    },
     0x007a5500: (R, o, s) => datedRecord(R, o, s),
     0x00787900: (R, o, s) => fiveFields(R, o, s),
     0x0075b780: (R, o, s) => smallTriple(R, o, s),

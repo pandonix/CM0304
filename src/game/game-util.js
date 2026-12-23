@@ -381,6 +381,23 @@
     return 1;
   }
 
+  // the dead stack 0097f3d0 leaves, entered at R.sp: the four registers it
+  // saves, the size it asks 0097f1f0 for, the return address and the ebx
+  // saved there. A later message built on the same stack keeps the byte at
+  // its +0x1d unset, and 0074b440 writes it out. Only for callers that keep
+  // the registers and the stack pointer (R.regs).
+  function writeLeft(R, s, n) {
+    if (!R.regs) return;
+    const m = R.m, E = R.sp;
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((k, i) => {
+      const v = R.regs[k];
+      if (v !== undefined && v !== null) m.w32(u32(E - 4 - 4 * i), v);
+    });
+    m.w32(u32(E - 0x14), u32(m.u32(s + 0x1c) + n));
+    m.w32(u32(E - 0x18), 0x0097f3e5);
+    m.w32(u32(E - 0x1c), s);
+  }
+
   // -- property tables ------------------------------------------------------------
   // 009824d0: the registry's value for a key byte (vf +0x24 of the object
   // at 00eee4fc), 0 without one
@@ -464,7 +481,7 @@
     0x00981f20: (R, s) => msgConstruct11(R, s),
     0x0097f180: (R, s) => msgDestruct(R, s),
     0x0097f1f0: (R, s, n) => msgReserve(R, s, n),
-    0x0097f3d0: (R, s, p, n, got) => msgWrite(R, s, p, n, got),
+    0x0097f3d0: (R, s, p, n, got) => { writeLeft(R, s, n); return msgWrite(R, s, p, n, got); },
     0x00983b80: () => 1,
     // property tables
     0x009824d0: (R, _, k) => regValue(R, k),

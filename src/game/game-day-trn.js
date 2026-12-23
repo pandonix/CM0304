@@ -573,11 +573,41 @@
       const back = () => copyDay(m, D, c.A(0x009762d0, D, 1));
       if ((flag & 0xff) === 0) { h('a0f6'); back(); } else h('a113');
       r.ebp = arr;
-      if (c.A(0x00436850, arr, KEY, 0x006c3130) !== 0) no(0x006da130);
+      // from the entry p on, those of the same day as the key: with the flag
+      // told (006d8590), else taken out (the first time) or marked (+0x14)
+      const GONE = u32(E - 0x35), day = u32(m.u32(KEY) + 0xc);
+      const from = (p, again) => {
+        for (;;) {
+          h(again ? 'a200' : 'a130');
+          const e = m.u32(p);
+          r.esi = p;
+          if ((flag & 0xff) !== 0) c.A(0x006d8590, t, e, again);           // untested
+          else if (again) m.w8(u32(e + 0x14), 0);
+          else { m.w32(e, 0xffffffff); m.w8(GONE, 1); }
+          p = r.esi = u32(p + 4);
+          r.eax = m.u32(u32(arr + 8));
+          if (p > u32(m.u32(u32(arr + 4)) + 4 * r.eax - 4)) return;
+          const q = r.eax = m.u32(p), y = m.u16(u32(q + 0xe)), a = m.i16(day), b = m.i16(u32(q + 0xc));
+          r.edi = lo16(r.edi || 0, y);
+          if (m.u16(u32(day + 2)) !== y || a < b) return;
+          r.eax = lo(q, a > b ? 1 : 0);
+          if (a > b) return;
+        }
+      };
+      const first = c.A(0x00436850, arr, KEY, 0x006c3130);
+      if (first !== 0) from(first, 0);
       r.esi = 0;
       copyDay(m, D, c.A(0x009761a0, D, 0x16c));
       if ((flag & 0xff) === 0) back();
-      if (c.A(0x00436850, arr, KEY, 0x006c3130) !== 0) no(0x006da1ff);
+      const later = c.A(0x00436850, arr, KEY, 0x006c3130);
+      if (later !== 0) from(later, 1);
+      if (m.u8(GONE) !== 0) {
+        h('a274');
+        for (let i = m.i32(u32(t + 0x498)) - 1; i > -1; i--) {
+          r.esi = u32(i);
+          if (m.u32(m.u32(c.X(arr, 0x20, i))) === 0xffffffff) c.X(arr, 0x10, i, 1, 1);
+        }
+      }
       return r.eax;
     } finally {
       done();
@@ -1681,7 +1711,33 @@
         m.w8(u32(E - 4), 0);
       } else c.A(0x006cf120, t, m.u32(u32(o + 8)), m.u32(u32(o + 4)), o, 0);
       m.w8(u32(E - 0x8c), 0);
-      if (i8(c.x(o, COUNT)) > 0) no(0x006d3b76);
+      if (i8(c.x(o, COUNT)) > 0) {
+        // the persons given in exchange: each is offered terms by the club of
+        // the first (a player's club, else his team)
+        h('3b76');
+        const M2 = u32(E - 0x4c), N = u32(E - 0x8c), mov = m.u32(u32(o + 4));
+        let to = 0;
+        do {
+          const e = r.ebp = c.X(o, 0x3c, m.u32(N));
+          if (to === 0) {
+            to = r.edi = c.A(0x00722d30, mov);
+            if (to === 0) { h('3b96'); to = r.edi = c.A(0x00723c90, mov); }
+          }
+          const chief = () => c.A(0x00753030, m.u32(u32(to + 0x1c)));
+          if (to !== 0 && m.u32(u32(to + 0x1c)) !== 0 && chief() !== 0 && c.x(vb(m, chief(), 4), 0x140) !== 0) {
+            h('3bde');                                                      // untested
+            c.A(0x00648d20, M2);
+            m.w8(u32(E - 4), 2);
+            c.A(0x00583720, M2, o, m.u32(e), 0, 0);
+            const man = c.A(0x00722090, vb(m, chief(), 4));
+            c.A(0x0064f8d0, news, M2, man, 0xa, 0);
+            m.w8(u32(E - 4), 0);
+            m.w32(u32(M2 + 0xc), DATE_VT); m.w32(u32(M2 + 4), 0x00ab5e84); m.w32(M2, 0x00ab534c);
+          } else { h('3c49'); c.A(0x006cf120, t, to, m.u32(e), o, 0); }
+          m.w8(N, m.u8(N) + 1);
+        } while (m.i8(N) < i8(c.x(o, COUNT)));
+        r.ebp = t;
+      }
       return again(o, 7, 0);
     } finally {
       done();
@@ -6687,7 +6743,7 @@
     const got = x => { m.w32(out, x); return x; };
     got(0);
     if (c.a(0x00974210, s, IDX) === 0) { h('f531'); return lo(r.eax, 0); }          // untested
-    if (m.u32(IDX) === 0xffffffff) no(0x0040f5e4);
+    if (m.u32(IDX) === 0xffffffff) { h('f5e4'); return lo(0xffffffff, 1); }
     if (c.a(0x00974210, s, ID) === 0) { h('f550'); return lo(r.eax, 0); }           // untested
     const i = m.i32(IDX);
     if (i < 0) { h('f558'); return lo(i, 0); }                                      // untested

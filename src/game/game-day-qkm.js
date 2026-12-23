@@ -1817,7 +1817,7 @@
       c.A(0x0074b770, u32(E - 0x11c));
       m.w32(u32(E - 0x11c), 0x00bfa4d4); m.w32(u32(E - 0x118), 0x00bfa4c8);
       for (const k of [0xfc, 0xf8, 0xf4, 0xf0, 4]) m.w32(u32(E - k), 0);
-      if (m.u8(u32(q + 0x1a)) !== 0) no(0x007fb905);
+      if (m.u8(u32(q + 0x1a)) !== 0) (node ? require('./game-day-d22.js') : root.CMGameDayD22).cards(R, E, t, p, club, e, q, m.u32(u32(E + 0x14)), m.u32(u32(E + 0x18)));
     } finally { done(); }
   });
   // 007db830 (thiscall; record): a competition that counts who played: one
@@ -2947,8 +2947,12 @@
       c.A(0x004222b0, mind, si, 1);
       wd(0x34, i16(si));
       c.A(0x00422320, mind, c.under([1], () => ftol(i16(si) * K(0x00ac3710))), 1);
-      if (i16(si) < -0x19) no(0x006153db);
-      if (Y(mind, 0x32) !== 0 && (how & 0x1000) === 0) { h('54bf'); c.A(0x00421560, mind); }   // untested
+      if (i16(si) < -0x19) {
+        // what the club does about it (00422390, game-day-d22.js)
+        h('53db');
+        const what = c.a(0x00422390, mind, 1);
+        if (what >= 1 && what <= 4) no([0x0061542d, 0x00615493, 0x0061545f, 0x006153f8][what - 1]);
+      } else if (Y(mind, 0x32) !== 0 && (how & 0x1000) === 0) { h('54bf'); c.A(0x00421560, mind); }   // untested
       r.edi = club;
       if (c.A(HOLD, club, 1) === 0) return;
       if (c.A(0x00982790, 0x00eee510, 4) !== 0) return;

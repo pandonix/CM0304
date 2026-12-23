@@ -160,12 +160,24 @@ function run(save, opt = {}) {
       throw new Error(`the process list has no ${r.callee} at ${r.ecx}`);
     }
   }
+  const pressed = new Set((GS.stepIndex(dir).result.pressed_again || []).map(x => x[0]));
   const rows = [];
   let chain = 0, longest = 0;
   const t0 = Date.now();
   for (let pass = p0; pass <= Math.min(passes, opt.passes || passes); pass++) {
     const t = Date.now();
     const row = { pass, date: [R.m.u16(DAY), R.m.u16(YEAR), R.m.u8(PERIOD)].join('-'), status: null };
+    // `continue` pressed between two passes by the recorder (--again): input from
+    // outside, so what it changed is written into our state
+    if (pressed.has(pass - 1) && i + 1 < files.length && idx[i + 1].kind === 'pre' && idx[i + 1].pass === pass) {
+      const was = ['data', 'heap'].map(n => [n, st.regions[n].buf.slice(0, st.regions[n].len)]);
+      apply(++i);
+      row.pressed = 0;
+      for (const [n, b] of was) {
+        const g = st.regions[n];
+        for (let k = 0; k < g.len; k++) if (b[k] !== g.buf[k]) { R.m.w8(g.lo + k, g.buf[k]); row.pressed++; }
+      }
+    }
     let err = null;
     const trail = opt.watch && opt.watch.pass === pass ? watch(R) : null;
     try {
