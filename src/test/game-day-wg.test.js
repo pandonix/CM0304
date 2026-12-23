@@ -33,7 +33,7 @@ const cskip = skip || (!fs.existsSync(path.join(CDIR, 'index.json')) && 'no ' + 
 // pre records of the day's four set-ups (play_fixture 0061a7e0)
 const SETUP = [137, 265, 329, 393];
 // where each set-up step stops now (the next world function nobody ported)
-const STEP_STOPS = new Set(['0096f380']);
+const STEP_STOPS = new Set([]);
 // per recorded function whose full eax waits on a callee outside this
 // relay's files (docs/game-day.md, W2-EAX): only al is compared there; the
 // rest is reported. Remove an entry when its callee returns the full eax.

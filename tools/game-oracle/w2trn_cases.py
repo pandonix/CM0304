@@ -151,6 +151,8 @@ def survey(st):
             lst.append([W.r32(mc, uc_.reg_read(UC_X86_REG_ESP)), set()])
             last[fn] = addr
             return
+        if inside[0] and uc_.reg_read(UC_X86_REG_ESP) > inside[0]:
+            inside[0] = 0             # (back in its caller)
         c = lst[-1] if lst else None
         if c is not None:
             c[1].add((last[fn], addr))

@@ -33,7 +33,7 @@ const cskip = skip || (!fs.existsSync(path.join(CDIR, 'index.json')) && 'no ' + 
 // pre records of the day's four set-ups (play_fixture 0061a7e0)
 const SETUP = [137, 265, 329, 393];
 // where each set-up step stops now (the first world getter nobody ported)
-const STEP_STOPS = new Set(['0096f380']);
+const STEP_STOPS = new Set([]);
 // per recorded function whose full eax waits on a callee outside this
 // relay's files (docs/game-day.md, W2-EAX): only al is compared there; the
 // rest is reported. Remove an entry when its callee returns the full eax.
@@ -43,8 +43,6 @@ const EAX_PENDING = {
 // per recorded function: 'ok' (0 differences) or the getters it may stop at
 // (world getters, docs/game-day.md W2-MB); a function not listed must give 0
 const CASE_STOPS = {
-  '00964720': ['0096f380'],     // create_squad: TEAM_BASE vf0
-  '00972580': ['0096f380'],     // the match manager: the results object's vf +0x60
   '00428b70': ['00428b96'],     // the x87 part (a match to be played)
 };
 
@@ -67,7 +65,7 @@ function setupSteps(plant) {
   return { rows: res.rows, by };
 }
 
-test('save 222: the set-up steps run the port and stop at a world getter', { skip }, () => {
+test('save 222: the set-up steps run the port and give 0', { skip }, () => {
   const { rows, by } = setupSteps();
   assert.strictEqual(rows.length, 4);
   for (const n of SETUP) {

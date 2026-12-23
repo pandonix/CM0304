@@ -779,6 +779,8 @@
       const g = m.u32(u32(t + 0x444));
       const me = u32(at(R, C0, 0x007ce5c0, u32(m.u32(u32(m.u32(u32(hm + 4)) + 4)) + hm + 4)));
       if (m.u32(u32(g + 0x788)) === me) m.w32(u32(g + 0x788), 0);
+      done();
+      return me;                                 // eax: the person
     }
     return fail();
   });
@@ -922,8 +924,9 @@
       m.w16(u32(g + 0x7e4), 0x1388);
       m.w16(u32(g + 0x7e6), 0x1388);
     }
-    at(R, C0, 0x0096f380, g);
+    const eax = at(R, C0, 0x0096f380, g);
     m.w16(u32(g + 0x7e2), 0xffff);
+    return eax;
   });
 
   // ---- 008e97c0: build the MATCH from the database ---------------------------

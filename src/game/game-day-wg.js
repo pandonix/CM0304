@@ -351,7 +351,7 @@
   // (thiscall on a FIXTURE): the rules object for the fixture. esi saved at
   // E-4 (edi at E-8 from 007af731). The competition (+4) answers when its
   // vf +0x100 gives non-zero (asked twice, the second a tail jump entered
-  // at E). Without a home club (+0x10): 0. Without an away club (+0x18):
+  // at E). Without a competition: 0. Without a home club (+0x10): 0. Without an away club (+0x18):
   // the home club's group (0074d2f0) vf +0x20 (1) when its byte +0x14 is
   // set, else the group's +0x88 +0x70 when its +0x14 is set, else 007af130
   // (2) of the object at the key 00d0d30c (009824d0). With both: 007af130
@@ -369,7 +369,7 @@
       if (u32(V(R, u32(E - 8), rg, comp, 0x100)) !== 0) {
         return u32(V(R, E, R.regs, m.u32(u32(f + 4)), 0x100));               // the tail jump (esi restored)
       }
-    }
+    } else return 0;                                                         // 007af638
     const home = m.u32(u32(f + 0x10));
     if (home === 0) return 0;                                                // untested
     const away = m.u32(u32(f + 0x18));
@@ -924,9 +924,10 @@
   // text; ret 8): the team's name into out by the options in the format
   // (strstr for 00d21e04, 00d21e10, 00d21e1c, 00d21e30, 00d21e24,
   // 00d21e50, in that order). Ported: the paths of a club's first team
-  // (the byte +0x18 0, the kind +0x14 0) for the option 00d21e1c (template
-  // 00aeecc4, result the club's byte +0x30) and for none of the options
-  // (template 00be6790, result the club's byte +0x20): 0097cef0 (out,
+  // (the byte +0x18 0) for the option 00d21e1c (template 00aeecc4, result
+  // the club's byte +0x30) and for none of the options (template 00be6790,
+  // result the club's byte +0x20); another kind of team (+0x14, and not the
+  // option 00d21e64) has a template of its own, by 00977690: 0097cef0 (out,
   // template), 00979650 (out, 1, the club's +0xc text, -1), 0074d810
   // (this - 0xc, out); al = the club's byte. The other options and kinds
   // stop (Unported with the branch address). ebx (strstr's address from
@@ -940,7 +941,8 @@
     saveReg(R, u32(E - 0x10), 'edi');
     const rg = Object.assign({}, R.regs, { ebx: m.u32(0x00ab5208), ebp: th, esi: out, edi: fmt });
     const found = (needle) => strstr(R, fmt, needle) !== 0;
-    const tail = (tpl, k) => {
+    const tail = (tpl, k, kind) => {
+      if (kind) { if (kind !== NONE_) C(R, u32(E - 0x1c), rg, 0x00977690, out, kind, 0); } else
       C(R, u32(E - 0x14), rg, 0x0097cef0, out, tpl);
       const club = m.u32(u32(th + 0x10));
       C(R, u32(E - 0x20), rg, 0x00979650, out, 1, club === 0 ? 0 : u32(club + 0xc), 0xffffffff);
@@ -951,16 +953,28 @@
     if (found(0x00d21e10)) throw notTaken('0074de80', 0x0074e090);
     if (found(0x00d21e1c)) {
       if (m.u8(u32(th + 0x18)) !== 0) throw notTaken('0074de80', 0x0074e53d);
-      if (m.u32(u32(th + 0x14)) !== 0) throw notTaken('0074de80', 0x0074e373);
-      return tail(0x00aeecc4, 0x30);
+      const k1 = m.u32(u32(th + 0x14));
+      if (k1 === 0 || found(0x00d21e64)) return tail(0x00aeecc4, 0x30);
+      return k1 === 8 ? tail(0x00c11d88, 0x30) : tail(0, 0x30, KIND_SHORT[k1] || NONE_);
     }
     if (found(0x00d21e30)) throw notTaken('0074de80', 0x0074e627);
     if (found(0x00d21e24)) throw notTaken('0074de80', 0x0074e672);
     if (found(0x00d21e50)) throw notTaken('0074de80', 0x0074e6c6);
     if (m.u8(u32(th + 0x18)) !== 0) throw notTaken('0074de80', 0x0074e937);
-    if (m.u32(u32(th + 0x14)) !== 0) throw notTaken('0074de80', 0x0074e750);
-    return tail(0x00be6790, 0x20);
+    const kind = m.u32(u32(th + 0x14));
+    if (kind === 0 || found(0x00d21e64)) return tail(0x00be6790, 0x20);
+    return kind === 8 ? tail(0x00c118d0, 0x20) : tail(0, 0x20, KIND_FORMS[kind] || NONE_);
   });
+
+  // the forms of the kinds (0074e763 on; only 3 has been seen)
+  const NONE_ = -1;
+  const KIND_FORMS = { 1: 0x00c11a74, 2: 0x00c11a60, 3: 0x00c11a4c, 4: 0x00c119c8, 5: 0x00c119ac, 6: 0x00c11990, 7: 0x00c11974,
+    9: 0x00c11958, 0xa: 0x00c1193c, 0xb: 0x00c11904, 0xc: 0x00c118e8, 0xd: 0x00c11a38, 0xe: 0x00c11a0c, 0xf: 0x00c11e40,
+    0x10: 0x00c119f8, 0x11: 0x00c119e4, 0x12: 0x00c11920 };
+  // and with the option 00d21e1c (0074e386 on)
+  const KIND_SHORT = { 1: 0x00c11be0, 2: 0x00c11ddc, 3: 0x00c11dc8, 4: 0x00c11ddc, 5: 0x00c11dc8, 6: 0x00c11db4, 7: 0x00c11da0,
+    9: 0x00c11bc4, 0xa: 0x00c11ba8, 0xb: 0x00c11b70, 0xc: 0x00c11b54, 0xd: 0x00c11db4, 0xe: 0x00c11e54, 0xf: 0x00c11e40,
+    0x10: 0x00c11ce4, 0x11: 0x00c11cbc, 0x12: 0x00c11b8c };
 
   // 0075b4a0 (a name vf +4; plain ret: the caller's pushed argument stays):
   // the dword at 00d2213c

@@ -457,16 +457,22 @@
     R.alloca(0xb0);
     const cur = u32(E - 0x90), buf = u32(E - 0x70), out = u32(E - 0x7c);
     let list = 0;
+    // esi, edi as the original holds them (ebp is from, ebx 0), for the frames below
+    const known = R.regs !== undefined && R.regs !== null && R.regs.esi !== undefined && R.regs.esi !== null;
+    let esi = known ? u32(R.regs.esi) : 0, whole = known, edi = u32(to);
     m.w16(cur + 6, 0x76c); m.w16(cur + 4, 0); m.w32(cur, 0x00add61c); m.w8(cur + 8, 0);
     const n = R.call(0x007d6480, t, buf, club, 0, comp) & 0xff;
     m.w16(cur + 6, m.u16(from + 6)); m.w16(cur + 4, m.u16(from + 4)); m.w8(cur + 8, m.u8(from + 8));
     while (!dateBefore(m, to, cur)) {
+      esi = u32((esi & 0xffff0000) | m.u16(to + 6)); edi = u32(to);
       if (s8(n) > 0) {
         for (let j = 0; j < n; j++) {
           const day = R.call(0x007d7150, t, cur, m.u8(u32(buf + j)));
+          edi = u32(day);
           if (day === 0 || m.i16(day + 8) <= 0) continue;
           for (let i = 0; s16(i) < m.i16(day + 8); i = u32(i + 1)) {
             const e = R.vcall(day, 0x24, i);
+            esi = u32(e); whole = true;
             if ((inRange & 0xff) !== 0 && (dateBefore(m, e + 0x24, from) || dateBefore(m, to, e + 0x24))) continue;
             if (comp !== 0 && m.u32(e + 4) !== u32(comp)) continue;
             if ((b48 & 0xff) !== 0xff && m.u8(e + 0x48) !== (b48 & 0xff)) continue;
@@ -483,6 +489,15 @@
           }
         }
       }
+      const X = u32(E - 0xbc);                                  // 00995c20's entry (from 007d9da2)
+      const w = (o, v) => m.w32(u32(X + o), v);
+      w(8, 1); w(4, out); w(0, 0x007d9da7);
+      w(-4, 1); w(-8, 0x00a8ba00); w(-0xc, u32(E - 0xc));
+      w(-0x20, 0x00ab53bc); m.w16(u32(X - 0x1c), m.u16(cur + 4)); m.w16(u32(X - 0x1a), m.u16(cur + 6));
+      w(-0x18, 0x00add61c); m.w16(u32(X - 0x14), 0); m.w16(u32(X - 0x12), 0x76c); m.w8(u32(X - 0x10), 0);
+      w(-0x24, 0);
+      if (whole) w(-0x28, esi); else m.w16(u32(X - 0x28), esi & 0xffff);
+      w(-0x2c, 1); w(-0x30, 0x00995c89); w(-0x34, cur); w(-0x38, u32(from)); w(-0x3c, edi);   // 009761a0
       const p = R.call(0x00995c20, cur, out, 1);
       m.w16(cur + 6, m.u16(p + 6)); m.w16(cur + 4, m.u16(p + 4)); m.w8(cur + 8, m.u8(p + 8));
       m.w32(out, 0x00ab53bc);
@@ -522,7 +537,12 @@
     const p = R.call(0x009957d0, u32(o + 0x18), d);
     m.w16(o + 0x12, m.u16(p + 6)); m.w16(o + 0x10, m.u16(p + 4)); m.w8(o + 0x14, m.u8(p + 8));
     m.w32(d, VT_SHORT_DATE);
+    // (61cab0, entered at the original's esp: messages made later copy
+    // stack bytes left below it)
+    R.sp = u32(E - 0x40);
+    [0x00d54f98, 0x00d54f98, 0].forEach((v, i) => m.w32(u32(E - 0x3c + 4 * i), v));
     const list = R.call(0x0061c430, o, 0x00d54f98, 0x00d54f98, 0);
+    R.sp = u32(E - 0x30);
     m.w32(o + 8, list);
     if (list === 0) { R.sp = E; return 0; }
     const arr = m.u32(o + 0x3c), n = m.i16(o + 0x40);
@@ -673,6 +693,8 @@
   Object.assign(PORTS, (node ? require('./game-day-mov.js') : root.CMGameDayMov).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-sm1.js') : root.CMGameDaySm1).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-sm2.js') : root.CMGameDaySm2).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-qkm.js') : root.CMGameDayQkm).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-clb.js') : root.CMGameDayClb).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from

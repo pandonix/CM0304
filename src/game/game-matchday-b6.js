@@ -429,11 +429,13 @@
       }
       if (flag !== 0) m.w8(u32(E - 0x46), flag);
       m.w8(u32(E - 0x40), 0);
+      let last = u32(f);                                      // esi: the last entry, its low word the count
       for (;;) {
         const g = i8(m.u8(u32(E - 0x40)));
         const dl = i8(m.u8(u32(E + 8)));
         const cl = i8(m.u8(u32(E - 0x45)));
         if (g !== 0 && dl >= 0x16) break;
+        last = u32((last & 0xffff0000) | (i8(m.u8(u32(E - 0x3c))) & 0xffff));
         if (i8(m.u8(u32(E - 0x3c))) > i16(m.u16(u32(E - 0x38)))) break;
         if (cl === 3 && g !== 0 && dl > 0xf) break;
         const lim = u32(t + 0xa10 + g + cl * 8);
@@ -456,9 +458,11 @@
               m.w32(u32(x + 0xc), s);
               m.w8(u32(x + 8), bl);
               const vb = u32(x + 4 + m.u32(u32(m.u32(u32(x + 4)) + 4)));
+              last = vb;
               vat(R, u32(S - 0x1c), m.u32(u32(s + 0x1c)), 0x2c, vb, 1, s, 0, 0xffffffff, 0);
               e2(x);
             } else {
+              last = e;
               at(R, u32(S - 0x10), 0x0068ec20, K, 0, m.u32(u32(E - 0x2c)), 1);
               bl |= m.u8(u32(E - 0x46));
               m.w8(u32(e + 8), bl);
@@ -482,6 +486,7 @@
       }
       markRest();
       const r = u32(at(R, u32(S - 4), 0x00753030, m.u32(u32(s + 0x1c))));
+      m.w32(u32(S - 0x18), last);                                                 // saved by 0074f5b0 (esi: the last entry)
       if (r !== 0 && (vat(R, u32(S - 4), vbase(m, r), 0x140) & 0xff) !== 0) {     // untested
         const q = u32(at(R, u32(S - 4), AS_PERSON, vbase(m, r)));
         const x = u32(at(R, u32(S - 4), 0x006a65b0, q));

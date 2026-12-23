@@ -446,8 +446,8 @@
   //   - bit 1 of +0x21, with q's +0x20 3: the virtual base's vf +0x28(0)
   //     above 0x18;
   //   - the byte +3 not 0xff: by the object at +0x1c's byte +0xc (bits 3
-  //     and 2, the virtual base's vf +0x28(0) below 0x16); the q branch
-  //     (0074d2e0, p's vf +0x54) throws Unported;
+  //     and 2, the virtual base's vf +0x28(0) below 0x16); with q, p's vf
+  //     +0x54 for q's club (0074d2e0) can let him pass;
   //   - c's 0072ac30 below 0x28 and no +0x1c's 00774ad0: p's vf +0x28 of
   //     a date (year c's +0x7c, 009773e0) above it.
   // Arg slot 1 is set to 0 at the byte +3 test (an out slot).
@@ -466,17 +466,20 @@
     let pass = false;
     if (m.u8(u32(t + 3)) !== 0xff) {
       m.w32(u32(E + 4), 0);
-      if (u32(q) !== 0) throw new Rt.Unported('007fcf30: the 0074d2e0 / vf +0x54 test (0x007fcff6)');
-      const bl = 0;
+      let bl = 0;                                  // bl is the answer of p's vf +0x54 (his club of q, the byte +3, &slot 1)
+      if (u32(q) !== 0) {
+        const cl = at(R, u32(E - 0x30), 0x0074d2e0, q);
+        if ((vat(R, u32(E - 0x34), p, 0x54, cl, m.u8(u32(t + 3)), u32(E + 4)) & 0xff) !== 0) bl = 1;
+      }
       const o = m.u32(u32(m.u32(u32(E - 0x14)) + 0x1c));
       if (o === 0) return ret(bl);
       const b = m.u8(u32(o + 0xc));
       if ((b & 8) !== 0) pass = true;
       else {
         const s = m.u32(u32(E + 4));
-        if (s !== 0 && m.u8(s) === 0x1c) return ret(0);
+        if (bl === 0 && s !== 0 && m.u8(s) === 0x1c) return ret(0);
         if ((b & 4) !== 0 && i8(vat(R, u32(E - 0x2c), vbase(m, p), 0x28, 0)) < 0x16) pass = true;
-        else return ret(0);
+        else if (bl === 0) return ret(0);
       }
     } else pass = true;
     void pass;

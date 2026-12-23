@@ -3,8 +3,8 @@
 // original, run with every port registered (tools/game-oracle/w2s_steps.js):
 //  - its 6 L1 steps on save 222's day (the calls that change something)
 //    give 0;
-//  - the 7 broadcasting GAME steps run its body and get past it (to a later
-//    handler's body, never at a port here) without --splice;
+//  - the 64 GAME steps, 7 of them broadcasting (they run its body), give 0
+//    without --splice;
 //  - with the other handlers spliced in, the 7 steps give 0 with this port
 //    running, and faults planted on its taken paths are reported.
 // Skipped without the save-derived snapshots (copy/, not in git).
@@ -30,11 +30,11 @@ test('game-day-news.js: every port has a SPEC entry', () => {
 
 // On save 222's day: all six NEWS steps give 0 (500 and 698 with W2-NEWS,
 // the other four once W2-ITEM ported the items' vf 0x48 00586b10), and the
-// broadcasting GAME steps all get past NEWS to CONTRACT's body (005df0c7).
+// broadcasting GAME steps, which all get past NEWS, give 0 as whole steps
+// since W2-CLB (no step of the save stops any more).
 const NEWS_OK = [500, 698, 844, 1132, 1792, 2268];
-const NEXT = ['005ddfb0', '0069de10', '00680150', '0069f919', '00690ec0', '006dc327', '00680150', '006d7270', '005e5ae1', '0069ca50', '00693610', '0069f919', '0064ff5f', '0063feac', '0088f710', '006d6aea', '00758cc0'];  // W2-TRN: past 0078f8b0, 006da2c0; W2-CWG: 0078f8b0 after 0069a510; W2-SHN: 00680150 below 0067a890; W2-WAG: 00777320 below 0077d910; W2-CTR: 0077d910 below 0069a510; W2-SCO: past 0068b4b0; W2-CON: past CONTRACT's body, at 005ddfb0; W2-SHL: past SHORTLIST's body (0069de10, 00690ec0 below it, or TRANSFER's body 006dc327); W2-CDUE: 0069a510 below 005ddfb0
 
-test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it', { skip }, () => {
+test('save 222: 0064b460 steps give 0; so do the 64 GAME steps, the 7 broadcasting ones included', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['0064b460', '0043f9d0']) });
   const rows = res.rows;
   const news = rows.filter(r => r.callee === '0064b460');
@@ -42,9 +42,8 @@ test('save 222: 0064b460 steps give 0; the broadcasting GAME steps get past it',
   assert.deepStrictEqual(news.filter(r => r.status === 'ok').map(r => r.n), NEWS_OK);
   const game = rows.filter(r => r.callee === '0043f9d0');
   assert.strictEqual(game.length, 64);
-  const stopped = game.filter(r => r.status !== 'ok');
-  assert.deepStrictEqual(stopped.map(r => r.n), BCAST);
-  assert.deepStrictEqual(stopped.filter(r => !(r.status === 'stopped' && NEXT.includes(r.at))).map(line), []);
+  assert.deepStrictEqual(game.filter(r => BCAST.includes(r.n)).map(r => r.n), BCAST);
+  assert.deepStrictEqual(game.filter(r => r.status !== 'ok').map(line), []);
 });
 
 // The body against the original on the broadcasting GAME steps: every
