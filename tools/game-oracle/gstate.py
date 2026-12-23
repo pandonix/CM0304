@@ -127,9 +127,27 @@ def _file_rows(files, pay, prev=None):
     return rows
 
 
-def record(prev, cur, meta=None):
+def _common(a, b):
+    """length of the common beginning of two sequences"""
+    lo, hi = 0, min(len(a), len(b))
+    if a[:hi] == b[:hi]:
+        return hi
+    while hi - lo > 1:                    # a[:lo] == b[:lo], a[:hi] != b[:hi]
+        mid = (lo + hi) // 2
+        if a[lo:mid] == b[lo:mid]:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
+def record(prev, cur, meta=None, lean=False):
     """(header, payload) of the change prev -> cur; prev None gives a full
-    record. Both are gamevm snapshot dicts (or states from apply())."""
+    record. lean (W2b-REC3): the free lists as a change of prev's ([cap, offset,
+    n, keep]: the first `keep` entries of prev's list, then n new ones) and
+    vfs deleted/dirs null when unchanged, a changed file as [name, offset, n,
+    first, last]: the old one's first and last bytes around n new ones; without it every record carries
+    them whole (about 100 KB before compression). Both are gamevm snapshot dicts (or states from apply())."""
     pay = Payload()
     full = prev is None
     h = {'kind': 'full' if full else 'delta', 'meta': meta or {}, 'regions': {}, 'ranges': []}
@@ -153,8 +171,16 @@ def record(prev, cur, meta=None):
     h['sizes'] = {'reset': full,
                   'set': [pay.add(struct.pack(f'<{2 * len(items)}I', *[x for kv in items for x in kv])), len(items)],
                   'del': [pay.add(struct.pack(f'<{len(dels)}I', *dels)), len(dels)]}
-    h['free'] = [[cap, pay.add(struct.pack(f'<{len(lst)}I', *lst)), len(lst)]
-                 for cap, lst in sorted(cur['free'].items()) if lst]
+    if lean and not full:
+        h['free'] = []
+        for cap, lst in sorted(cur['free'].items()):
+            if lst:
+                old = prev['free'].get(cap) or []
+                keep = _common(old, lst)
+                h['free'].append([cap, pay.add(struct.pack(f'<{len(lst) - keep}I', *lst[keep:])), len(lst) - keep, keep])
+    else:
+        h['free'] = [[cap, pay.add(struct.pack(f'<{len(lst)}I', *lst)), len(lst)]
+                     for cap, lst in sorted(cur['free'].items()) if lst]
     for k in ('brk', 'live', 'tick', 'rand', 'tm', 'next_find'):
         h[k] = cur[k]
     if 'game' in cur:
@@ -163,9 +189,23 @@ def record(prev, cur, meta=None):
     h['finds'] = [[k, [list(e) for e in v]] for k, v in sorted(cur['finds'].items())]
     ov, de, di = cur['vfs']
     pov = {} if full else prev['vfs'][0]
-    h['vfs'] = {'set': [[k, pay.add(v), len(v)] for k, v in sorted(ov.items()) if pov.get(k) != v],
+    h['vfs'] = {'set': [[k, pay.add(v), len(v)] for k, v in sorted(ov.items()) if (full or not lean) and pov.get(k) != v],
                 'del': sorted(k for k in pov if k not in ov),
                 'deleted': sorted(de), 'dirs': sorted(di)}
+    if lean and not full:
+        for k, x, y in (('deleted', prev['vfs'][1], de), ('dirs', prev['vfs'][2], di)):
+            if set(x) == set(y):
+                h['vfs'][k] = None
+        h['vfs']['set'] = []
+        for k, v in sorted(ov.items()):
+            old = pov.get(k)
+            if old == v:
+                continue
+            old = old or b''
+            a = _common(old, v)
+            z = _common(old[a:][::-1], v[a:][::-1])
+            new = v[a:len(v) - z]
+            h['vfs']['set'].append([k, pay.add(new), len(new), a, z])
     return h, pay
 
 
@@ -202,7 +242,9 @@ def apply(st, h, pay):
     po, k = s['del']
     for a in (struct.unpack_from(f'<{k}I', pay, po) if k else ()):
         del st['sizes'][a]
-    st['free'] = {cap: list(struct.unpack_from(f'<{k}I', pay, po)) for cap, po, k in h['free']}
+    of = st.get('free') or {}
+    st['free'] = {cap: (of[cap][:keep[0]] if keep and keep[0] else []) + list(struct.unpack_from(f'<{k}I', pay, po))
+                  for cap, po, k, *keep in h['free']}
     for k in ('brk', 'live', 'tick', 'rand', 'tm', 'next_find'):
         st[k] = h[k]
     if 'game' in h:
@@ -212,13 +254,16 @@ def apply(st, h, pay):
                        'data': old[f]['data'] if po == -1 else bytes(pay[po:po + n])}
                    for f, p, m, pos, w, d, po, n in h['files']}
     st['finds'] = {k: [tuple(e) for e in v] for k, v in h['finds']}
-    ov, _, _ = st['vfs']
+    ov, ode, odi = st['vfs']
     ov = dict(ov)
-    for name, po, n in h['vfs']['set']:
-        ov[name] = bytes(pay[po:po + n])
+    for name, po, n, *k in h['vfs']['set']:
+        a, z = k or (0, 0)
+        old = ov.get(name, b'')
+        ov[name] = old[:a] + bytes(pay[po:po + n]) + old[len(old) - z:]
     for name in h['vfs']['del']:
         ov.pop(name, None)
-    st['vfs'] = (ov, set(h['vfs']['deleted']), set(h['vfs']['dirs']))
+    de, di = h['vfs']['deleted'], h['vfs']['dirs']
+    st['vfs'] = (ov, set(ode if de is None else de), set(odi if di is None else di))
     st['meta'] = h.get('meta', {})
     return st
 

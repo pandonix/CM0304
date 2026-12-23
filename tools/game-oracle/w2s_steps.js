@@ -414,5 +414,5 @@ function main() {
   }
 }
 
-module.exports = { runSave, listPorts, gamePorts, saves, readBaseline, writeBaseline, BASELINE, STEPS_DIR };
+module.exports = { runSave, listPorts, gamePorts, diffCount, saves, readBaseline, writeBaseline, BASELINE, STEPS_DIR };
 if (require.main === module) main();

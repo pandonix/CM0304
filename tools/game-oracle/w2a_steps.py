@@ -73,6 +73,10 @@ so that the runner's default set of saves stays the W2a one);
 calltrace block hook, roots as w0b span --trace) and writes calls.tsv
 (W0's format) next to index.json, for build_w2_ledger.py. Neither changes
 the machine: the end digest is the same with or without them.
+--save-end NAME, --l0-only, --again (W2b-REC3): the end state for the next
+segment's --from; main-loop passes only (whole months: every pass is still
+compared in full from the original's own input); continue pressed again at
+the stop date, so one recording can cross it.
 --cmdline TEXT (W2b-REC): the command line WinMain's 00989220 would have
 copied (as UTF-16, into a block from the game's own allocator 009740c0)
 to 00eef0f8 before the game set-up; W0's machine does not run WinMain, so
@@ -218,7 +222,8 @@ class Recorder:
     """Records with no-op elision: a step's pre snapshot is held until the
     step (or a step inside it) changes something outside the stack."""
 
-    def __init__(self, d, cap):
+    def __init__(self, d, cap, lean=False):
+        self.lean = lean
         self.dir = d
         os.makedirs(d, exist_ok=True)
         for x in os.listdir(d):
@@ -247,7 +252,7 @@ class Recorder:
         return s
 
     def write(self, cur, meta):
-        h, pay = gstate.record(self.prev, cur, meta)
+        h, pay = gstate.record(self.prev, cur, meta, self.lean)
         k = len(self.index)
         path = os.path.join(self.dir, f'{k:04d}.cmgs')
         size = gstate.write(path, h, pay)
@@ -506,7 +511,7 @@ def ref_check(refs, mc, dg):
 
 def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l2=True, max_ticks=4000,
              save_state=None, skip_only=False, refs=(), max_minutes=None, skip_passes=0, trace_calls=False,
-             cmdline=None):
+             cmdline=None, save_end=None, l0_only=False, again=False):
     """W2-REC: run the original WITHOUT recording (no hooks, W0 speed) up to
     the main-loop pass in which the date reaches record_from, then record
     from the state before that pass, as run() does, until the date reaches
@@ -597,7 +602,7 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
         res['seconds'] = round(time.time() - t0, 1)
         json.dump(res, open(os.path.join(d, 'skip.json'), 'w'), indent=1, default=str)
         return res
-    rec = Recorder(d, cap)
+    rec = Recorder(d, cap, lean=l0_only)
     rec.mc = mc
     hs = handlers(mc, procs)
     sizes = func_sizes()
@@ -611,6 +616,9 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     l2funcs = set(hs) | {PLAY_FIXTURE}
     if l2:
         sites += [(2,) + s for s in l2_sites(mc, l2funcs, sizes)]
+    if l0_only:
+        sites = []
+        res['l0_only'] = True
     rec.install(sites)
     res.update(handlers={f'{f:08x}': list(v) for f, v in sorted(hs.items())},
                l2_functions=sorted(f'{f:08x}' for f in l2funcs) if l2 else [], sites=len(sites))
@@ -620,7 +628,11 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     stop = 'running flag cleared'
     seen = {}
     with call_counter(mc, trace_calls) as counter:
-        while mc.u8(game + 0xe0):
+        while mc.u8(game + 0xe0) or again:
+            if not mc.u8(game + 0xe0):       # the stop date: the user's next continue (between two passes)
+                import w0b
+                w0b.press_continue(mc, game, 7)
+                res.setdefault('pressed_again', []).append([rec.passno, list(w0.date(mc))])
             if rec.passno >= max_ticks:
                 stop = 'max_ticks'
                 break
@@ -646,6 +658,16 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     res['digest'] = heapdiff.digest(mc.snapshot())
     res['refs_same'] = ref_check(refd, mc, res['digest'])
     res['refs_on_the_way'] = seen
+    if save_end:
+        s = mc.snapshot()
+        s['game'] = game
+        s.update(carry)
+        blob = zlib.compress(pickle.dumps(s, protocol=5), 1)
+        p = state_file(save, save_end)
+        with open(p, 'xb') as f:              # never over an existing state
+            f.write(blob)
+        res['saved_end'] = {'path': p, 'mb': round(len(blob) / 2**20, 1), 'date': list(w0.date(mc))}
+        del s, blob
     res.update(seconds=round(time.time() - t0, 1), snapshot_seconds=round(rec.t_snap, 1), snapshots=rec.n_snap,
                records=len(rec.index), replay_mismatch=rec.mismatch, open_frames=len(rec.frames),
                pending_left=sum(len(v) for v in rec.pending.values()),
@@ -696,6 +718,11 @@ def main():
     ap.add_argument('--skip-passes', type=int, default=0, help='W2-REC: run this many passes first, keeping no state')
     ap.add_argument('--out-root', help='W2b-REC: write recordings to OUT_ROOT/<save>[-<tag>] (default copy/game-oracle/w2steps)')
     ap.add_argument('--trace-calls', action='store_true', help='W2b-REC: also write calls.tsv (functions entered while recording)')
+    ap.add_argument('--l0-only', action='store_true', help='W2b-REC3: only the main-loop passes are steps (no hooks inside): '
+                    'small and fast, for whole months')
+    ap.add_argument('--again', action='store_true', help='W2b-REC3: when the stop date is reached, press continue again '
+                    '(7 days, between two passes) and go on recording')
+    ap.add_argument('--save-end', help='W2b-REC3: write the state after the last recorded pass (the next segment\'s --from)')
     ap.add_argument('--cmdline', help="W2b-REC: WinMain's command line copy at 00eef0f8 if it is 0 (normally '')")
     a = ap.parse_args()
     global OUT_ROOT
@@ -715,12 +742,12 @@ def main():
             out[f'planted {reg} @{k}'] = verify(d, (k, reg))
         print(json.dumps(out, indent=1))
         return
-    if a.record_from or a.record_to or a.skip_only or a.skip_passes:
+    if a.record_from or a.record_to or a.skip_only or a.skip_passes or a.save_end or a.l0_only or a.again:
         if a.skip_only and not ((a.record_from or a.skip_passes) and a.save_state):
             ap.error('--skip-only needs --record-from or --skip-passes, and --save-state')
         res = run_from(a.save, a.src, a.tag, a.record_from, a.record_to, a.days, a.cap, not a.no_l2, a.max_ticks,
                        a.save_state, a.skip_only, [x for x in a.ref.split(',') if x], a.max_minutes, a.skip_passes,
-                       a.trace_calls, a.cmdline)
+                       a.trace_calls, a.cmdline, a.save_end, a.l0_only, a.again)
         print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
                          indent=1, default=str), flush=True)
         return

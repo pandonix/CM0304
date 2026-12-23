@@ -94,7 +94,9 @@
     const set = u32s(pay, s.set[0], 2 * s.set[1]);
     for (let i = 0; i < s.set[1]; i++) st.sizes.set(set[2 * i], set[2 * i + 1]);
     for (const a of u32s(pay, s.del[0], s.del[1])) st.sizes.delete(a);
-    st.free = new Map(h.free.map(([cap, po, k]) => [cap, u32s(pay, po, k)]));
+    // a 4th field (W2b-REC3, gstate.record lean): the first `keep` entries stay
+    const oldFree = st.free;
+    st.free = new Map(h.free.map(([cap, po, k, keep]) => [cap, keep ? oldFree.get(cap).slice(0, keep).concat([...u32s(pay, po, k)]) : u32s(pay, po, k)]));
     st.brk = h.brk; st.live = h.live; st.tick = h.tick; st.rand = h.rand; st.tm = h.tm;
     st.nextFind = h.next_find;
     if ('game' in h) st.game = h.game;
@@ -103,10 +105,17 @@
     st.files = new Map(h.files.map(([f, path, mode, pos, writing, dirty, po, n]) =>
       [f, { path, mode, pos, writing, dirty, data: po === -1 ? oldFiles.get(f).data : pay.slice(po, po + n) }]));
     st.finds = new Map(h.finds.map(([k, v]) => [k, v.map(e => e.slice())]));
-    for (const [name, po, n] of h.vfs.set) st.vfs.overlay.set(name, pay.slice(po, po + n));
+    for (const [name, po, n, a, z] of h.vfs.set) {
+      const p = pay.subarray(po, po + n);
+      if (!a && !z) { st.vfs.overlay.set(name, p.slice()); continue; }
+      const old = st.vfs.overlay.get(name);      // lean: a first and z last bytes of the old file around it
+      const f = new Uint8Array(a + n + z);
+      f.set(old.subarray(0, a), 0); f.set(p, a); f.set(old.subarray(old.length - z), a + n);
+      st.vfs.overlay.set(name, f);
+    }
     for (const name of h.vfs.del) st.vfs.overlay.delete(name);
-    st.vfs.deleted = new Set(h.vfs.deleted);
-    st.vfs.dirs = new Set(h.vfs.dirs);
+    if (h.vfs.deleted) st.vfs.deleted = new Set(h.vfs.deleted);     // null: unchanged
+    if (h.vfs.dirs) st.vfs.dirs = new Set(h.vfs.dirs);
     st.meta = h.meta || {};
     return st;
   }

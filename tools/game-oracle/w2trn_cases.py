@@ -129,8 +129,24 @@ def frame(mc, fn, last):
     return n
 
 
+# where calls of FRONTIER made by a function that is no target return to: the
+# end of such a call is seen by a hook there (W2b-REC3)
+BACK = set()
+
+
 def survey(st):
-    """pass 1: function -> its calls in order: [return address, edges]"""
+    """pass 1: function -> its calls in order: [return address, edges].
+    Run again when a FRONTIER call came from a function that is no target:
+    its end was not seen the first time (W2b-REC3)."""
+    while True:
+        n = len(BACK)
+        calls = survey_once(st)
+        if len(BACK) == n:
+            return calls
+        gc.collect()
+
+
+def survey_once(st):
     mc, _ = start(st, False)
     uc = mc.uc
     calls = {a: [] for a in TARGETS}
@@ -164,7 +180,17 @@ def survey(st):
         sp = uc_.reg_read(UC_X86_REG_ESP)
         if sp >= inside[0]:
             inside[0] = sp if addr in FRONTIER else 0
+            if inside[0]:
+                ra = W.r32(mc, sp)
+                if not any(a <= ra <= end for a, end in TARGETS.items()):
+                    BACK.add(ra)
 
+    def hook_back(uc_, addr, size, _):
+        if inside[0] and uc_.reg_read(UC_X86_REG_ESP) > inside[0]:
+            inside[0] = 0
+
+    for a in sorted(BACK):
+        uc.hook_add(UC_HOOK_BLOCK, hook_back, None, a, a)
     for a in list(TARGETS) + sorted(FRONTIER):       # (before the edges' hooks)
         uc.hook_add(UC_HOOK_BLOCK, hook_front, None, a, a)
     for a, end in TARGETS.items():
