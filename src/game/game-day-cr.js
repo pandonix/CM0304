@@ -1607,12 +1607,12 @@
               m.w16(u32(esi + 4), m.u16(u32(ebp + 4)));
             }
             if (m.u8(u32(E + 8)) !== 0) {
-              A(E - 0x2c, 0x0080d670, s, edi, m.u32(u32(E + 4)));
+              A(E - 0x30, 0x0080d670, s, edi, m.u32(u32(E + 4)));
               eax = A(E - 0x2c, 0x0080be80, s, ebp);
             }
           }
         }
-        if (other) eax = A(E - 0x34, 0x0080dcf0, s, edi, m.u32(u32(E + 4)), 0, m.u32(u32(E + 8)));
+        if (other) eax = A(E - 0x38, 0x0080dcf0, s, edi, m.u32(u32(E + 4)), 0, m.u32(u32(E + 8)));
       }
       m.w32(u32(E - 0x14), m.u32(u32(E - 0x14)) + 8);
       m.w32(u32(E - 0x10), m.u32(u32(E - 0x10)) - 1);

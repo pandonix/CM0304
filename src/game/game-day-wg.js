@@ -902,11 +902,11 @@
 
   // 0074d810 (thiscall on the TEAM_BASE; out STRING; ret 4): the team's
   // club group (+0x1c, or its +0x9c when the byte +0x24 is 0); when that
-  // group's vf +8 gives 0x31c, a suffix is appended to out (not ported:
-  // the day never takes it, Unported at 0074d860). Frame: the SEH record
+  // group's vf +8 gives 0x31c, the words of out for the side are
+  // shortened (shortForms in game-day-sm1.js). Frame: the SEH record
   // (handler 00a76158), 0x18 bytes of locals (the vf entered at E-0x28).
   // eax: the vf's value (the +0x1c when there is no group; untested).
-  def(0x0074d810, 1, 4, (R, c) => {
+  def(0x0074d810, 1, 4, (R, c, out) => {
     const m = R.m, E = R.sp;
     const done = seh(R, E, 0x00a76158);
     const dl = m.u8(u32(c + 0x24));
@@ -916,7 +916,8 @@
     if (dl === 0) eax = m.u32(u32(eax + 0x9c));
     const v = u32(vat(R, u32(E - 0x28), eax, 8));
     if (v !== 0x31c) { done(); return v; }
-    throw notTaken('0074d810', 0x0074d860);
+    const more = node ? require('./game-day-sm1.js') : root.CMGameDaySm1;
+    try { return more.shortForms(R, out); } finally { done(); }
   });
 
   // 0074de80 (TEAM_BASE vf 0 through the +0xc base; out STRING, format

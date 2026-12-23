@@ -270,6 +270,7 @@
         eax = u32(C(R, E - 0x24, rg(), 0x00787aa0, edi));
         if ((eax & 0xff) !== 0) {
           if ((a & 0xff) !== 0) {
+            m.w32(u32(E - 0x28), 0x007234d0);     // (0088f710 copies this return address)
             eax = u32(C(R, E - 0x28, rg(), 0x0075bb10, n, m.u32(u32(edi + 4))));
             if ((eax & 0xff) === 0) { h('3440:second-home'); return eax; }
           } else if (n === m.u32(u32(edi + 4))) { h('3440:second-same'); return lo(eax, 0); }   // untested

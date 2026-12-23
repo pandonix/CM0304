@@ -117,7 +117,13 @@
     });
   }
   // 007220f0 / 007220b0: dynamic_cast of a PERSON to PLAYER / NON_PLAYER
-  const castTo = target => (R, o) => R.call(0x00a40114, null, o, 0, 0x00d0b6d4, target, 0);
+  const castTo = target => (R, o) => {
+    const s = R.sp, a = u32(s - 0x18);
+    [o, 0, 0x00d0b6d4, target, 0].forEach((v, i) => R.m.w32(u32(a + 4 + 4 * i), v));
+    R.m.w32(a, target === 0x00d0b704 ? 0x00722104 : 0x007220c4);
+    R.sp = a;
+    try { return R.call(0x00a40114, null, o, 0, 0x00d0b6d4, target, 0); } finally { R.sp = s; }
+  };
 
   // -- the record arrays' element access (vf8, +0x20) -----------------------------
   // index checked against the count (16-bit or 8-bit, signed), the

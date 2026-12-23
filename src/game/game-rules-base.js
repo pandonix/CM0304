@@ -524,8 +524,99 @@
   // traced call (DLL thunks; the comparator is called from the DLL), so
   // they are inline in the checks: what they call counts as 00404230's.
   const DC = () => (node ? require('./game-db-crt.js') : root.CMGameDbCrt);
-  def(0x00a40114, 5, 'u32', false, (R, _, p, vfDelta, src, target, isRef) =>
-    D_cast(R, p, vfDelta, src, target, isRef));
+  def(0x00a40114, 5, 'u32', false, (R, _, p, vfDelta, src, target, isRef) => {
+    castStack(R, u32(p), vfDelta, u32(src), u32(target));
+    return D_cast(R, p, vfDelta, src, target, isRef);
+  });
+  // The dead stack below a cast: later frames copy pieces of it (00609ae0
+  // into .data, 0088f710 into the heap). Every dword the DLL's functions
+  // write, in their order: the prolog 7c34230b, 7c35a28f, one of 7c359f91 /
+  // 7c35a061 / 7c35a15a with its name comparisons, 7c359fe6, the epilog
+  // 7c342346. Only in a game thread (TEB mapped) and when the arguments are
+  // really at R.sp (a caller that doesn't keep the original's esp writes
+  // none).
+  function castStack(R, p, vf, src, dst) {
+    const m = R.m, T = R.sp, TEB = 0x0efe0000;
+    if (!m.segments.some(g => g.base === TEB)) return;
+    if (m.u32(u32(T + 4)) !== p || m.u32(u32(T + 0xc)) !== src || m.u32(u32(T + 0x10)) !== dst) return;
+    const g = R.regs || {};
+    const w = (a, v) => { if (v !== undefined && v !== null) m.w32(u32(a), v); };
+    const end = () => { w(T - 0x58, 0x7c35a2a9); w(T - 4, 0x7c35a2a9); };
+    w(T - 8, 0xffffffff); w(T - 0xc, 0x7c380f78); w(T - 0x10, 0x7c34240d); w(T - 0x14, m.u32(TEB));
+    w(T - 0x1c, u32(T - 0x54));
+    w(T - 0x4c, g.ebx); w(T - 0x50, g.esi); w(T - 0x54, g.edi);
+    if (p === 0) { end(); return; }
+    const col = m.u32(u32(m.u32(p) - 4)), cd = m.u32(u32(col + 8));
+    const obj = u32(p - m.u32(u32(col + 4)) + (cd !== 0 ? m.u32(u32(p - cd)) : 0));
+    const from = u32(p - vf), delta = (from - obj) | 0;
+    w(T + 4, from); w(T - 0x28, obj); w(T - 0x2c, col); w(T - 0x30, delta); w(T - 0x58, dst);
+    const chd = m.u32(u32(col + 0x10)), attr = m.u32(u32(chd + 4)), n = m.u32(u32(chd + 8)), arr = m.u32(u32(chd + 0xc));
+    // a name comparison with its arguments at a (none for the same type)
+    const same = (x, y, a, ra) => {
+      if (x === y) return true;
+      w(a, u32(y + 8)); w(a - 4, u32(x + 8)); w(a - 8, ra);
+      for (let k = 8; ; k++) {
+        const c = m.u8(u32(x + k));
+        if (c !== m.u8(u32(y + k))) return false;
+        if (c === 0) return true;
+      }
+    };
+    // 7c359fe6: a base's offset, its argument at a
+    const offset = (b, a, ra, esi) => {
+      const pdisp = m.i32(u32(b + 0xc));
+      w(a, obj); w(a - 4, ra);
+      if (pdisp < 0) return m.i32(u32(b + 8));
+      w(a - 8, esi);
+      return (m.i32(u32(b + 8)) + pdisp + m.i32(u32(m.u32(u32(obj + pdisp)) + m.i32(u32(b + 0x10))))) | 0;
+    };
+    let b = 0;
+    if (!(attr & 1)) {
+      const V = u32(T - 0x5c);
+      w(V, 0x7c35a2df); w(V - 4, u32(T - 4)); w(V - 0xc, delta); w(V - 0x10, obj); w(V - 8, 0);
+      for (let i = 0; i < n; w(V - 8, ++i)) {
+        const x = m.u32(u32(arr + 4 * i));
+        if (same(m.u32(x), dst, V - 0x14, 0x7c359fbf) && !(m.u8(u32(x + 0x14)) & 1)) { b = x; break; }
+      }
+    } else {
+      const vi = (attr & 2) !== 0;
+      const V = u32(T - (vi ? 0x6c : 0x68)), J = u32(V - (vi ? 0x14 : 0x10)), Q = u32(V - (vi ? 0x10 : 0xc));
+      const X = u32(V - (vi ? 0x18 : 0x14)), A = u32(V - (vi ? 0x28 : 0x20)), FOUND = u32(V - 0xc);
+      w(T - 0x5c, delta); w(T - 0x60, src);
+      if (vi) { w(T - 0x64, col); w(V - 0x1c, col); w(V - 0x20, delta); w(V - 0x24, obj); w(FOUND, 0); } else { w(V - 0x18, delta); w(V - 0x1c, obj); }
+      w(V + 4, obj); w(V, vi ? 0x7c35a2fc : 0x7c35a2f0); w(V - 4, u32(T - 4)); w(V - 8, 0);
+      let stop = false;
+      for (let i = 0; i < n && !stop; w(V - 8, ++i)) {
+        const x = m.u32(u32(arr + 4 * i));
+        if (!same(m.u32(x), dst, A, vi ? 0x7c35a195 : 0x7c35a095)) continue;
+        const nc = m.u32(u32(x + 4));
+        w(J, 0); w(Q, u32(arr + 4 * i + 4));
+        for (let j = 0; j < nc; w(J, ++j), w(Q, u32(arr + 4 * (i + 1 + j)))) {
+          const s = m.u32(u32(arr + 4 * (i + 1 + j)));
+          w(X, s);
+          if (!same(m.u32(s), src, A, vi ? 0x7c35a1cd : 0x7c35a0c9)) continue;
+          if (offset(s, A, vi ? 0x7c35a1e1 : 0x7c35a0dd, vi ? x : u32(arr + 4 * i)) !== delta) continue;
+          if (!vi) { b = x; stop = true; break; }
+          if (b !== 0) {
+            const o = offset(x, A, 0x7c35a1f8, x);
+            if (offset(b, A - 4, 0x7c35a208, x) !== o) { b = 0; stop = true; break; }
+          }
+          b = x;
+          w(FOUND, x);
+        }
+        if (stop) break;
+      }
+      if (!stop && b === 0) {
+        w(V - 8, 0);
+        for (let i = 0; i < n; w(V - 8, ++i)) {
+          const x = m.u32(u32(arr + 4 * i));
+          if (same(m.u32(x), dst, A, vi ? 0x7c35a267 : 0x7c35a12f) && !(m.u8(u32(x + 0x14)) & 3)) { b = x; break; }
+        }
+      }
+    }
+    w(T - 0x20, b);
+    w(T - 0x24, b !== 0 ? u32(obj + offset(b, T - 0x58, 0x7c35a30f, delta)) : 0);
+    end();
+  }
   function D_cast(R, p, vfDelta, src, target, isRef) {
     return DC().PORTS[0x00a40114](R, 0, p, vfDelta, src, target, isRef);
   }

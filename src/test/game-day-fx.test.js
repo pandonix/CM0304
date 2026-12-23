@@ -1,9 +1,7 @@
 // W2-FX: the fixture's crowd function 007b31a0 and its callees
 // (src/game/game-day-fx.js; docs/game-day.md, W2-FX) against the original:
 //  - the four play_fixture steps of save 222's day (0061be04/0061a7e0) get
-//    past 007b31a0 and stop at the next function nobody ported:
-//    TRAINING_MANAGER::update_team 006ba760 (under 00616980's 006bae00,
-//    before the match engine's constructor 008e9170);
+//    past 007b31a0: each is ok, or stops at a function that is not here;
 //  - each call of 007b31a0 inside those steps, and variants of it with an
 //    input changed, as the original ran them
 //    (tools/game-oracle/w2fx_cases.py), give 0 differences and the
@@ -44,10 +42,11 @@ test('_ftol: toward zero, low dword', () => {
     [2, -2, 0, 0, -2147483648, 2147483647, 0, 0]);
 });
 
-test('save 222: the play_fixture steps get past 007b31a0 and stop at 006ba760', { skip }, () => {
+test('save 222: the play_fixture steps get past 007b31a0', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['0061a7e0']) });
-  assert.deepStrictEqual(res.rows.map(r => `${r.call}/${r.callee} @${r.n} ${r.status} ${r.at || ''}`),
-    [128, 260, 324, 388].map(n => `0061be04/0061a7e0 @${n} stopped 006ba760`));
+  assert.deepStrictEqual(res.rows.map(r => `${r.call}/${r.callee} @${r.n}`), [128, 260, 324, 388].map(n => `0061be04/0061a7e0 @${n}`));
+  assert.deepStrictEqual(res.rows.filter(r => r.status !== 'ok' && !(r.status === 'stopped' && !ADDRS.includes(parseInt(r.at, 16))))
+    .map(r => `@${r.n} ${r.status} ${r.at || ''}`), []);
 });
 
 // --- the calls of 007b31a0 ---------------------------------------------

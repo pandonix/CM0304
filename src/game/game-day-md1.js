@@ -188,7 +188,7 @@
   // object of vf +0x20 (1) (004028a0 / 004028d0), or without one a date
   // in the game year (009773e0: day 1, month 6) / the next year (day 0x15,
   // month 5). eax = out. Frame: a dword local at E-4, esi saved.
-  const contractDate = (from, d, mo, dy) => (R, t, out) => {
+  const contractDate = (from, d, mo, dy, ra) => (R, t, out) => {
     const m = R.m;
     const E = R.sp;
     B.saveReg(R, u32(E - 8), 'esi');
@@ -197,6 +197,7 @@
     const c = u32(vat(R, u32(E - 0x10), t, 0x20, 1));
     if (c !== 0) {
       at(R, u32(E - 0xc), from, c, out);
+      m.w32(u32(E - 0x10), ra);
       return u32(out);
     }
     m.w16(u32(E - 4), m.u16(0x00d54f9e));                                                   // untested
@@ -204,8 +205,8 @@
     at(R, u32(E - 0x1c), 0x009773e0, out, d, mo, u32(m.u32(u32(E - 4)) + dy), 0);
     return u32(out);
   };
-  def(0x007a7360, 1, 'u32', contractDate(0x004028a0, 1, 6, 0));
-  def(0x007a73c0, 1, 'u32', contractDate(0x004028d0, 0x15, 5, 1));
+  def(0x007a7360, 1, 'u32', contractDate(0x004028a0, 1, 6, 0, 0x007a7381));
+  def(0x007a73c0, 1, 'u32', contractDate(0x004028d0, 0x15, 5, 1, 0x007a73e1));
 
   // 007d71c0 (FIXTURES; from, to, a, b, comp, flag): the first fixture from
   // the date `from` (a DATE local, 009957d0) up to `to` between club a and

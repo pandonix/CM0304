@@ -183,6 +183,7 @@
         let take = (vat(R, u32(E - 0x18), e, 0x1c) & 0xff) === 0;
         if (!take) take = (vat(R, u32(E - 0x18), e, 0x1c) & 0xff) === 5;
         if (take) {
+          m.w32(u32(E - 0x18), 0x0075f6ff);     // (0088f710 copies this return address)
           if ((vat(R, u32(E - 0x18), e, 0x58) & 0xff) === 0) return e;
           const o = m.u32(u32(t - 0x7c));
           if (o === 0) return e;

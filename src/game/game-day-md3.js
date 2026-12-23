@@ -286,7 +286,7 @@
     let src;
     if (u32(vat(R, u32(E - 0x18), t, 0x24)) !== 0) {
       const o = u32(vat(R, u32(E - 0x18), t, 0x24));
-      src = u32(vat(R, u32(E - 0x1c), o, 0x10, u32(E - 8)));
+      src = u32(B.withRegs(R, { esi: u32(t) }, () => vat(R, u32(E - 0x1c), o, 0x10, u32(E - 8))));
     } else {                                                                                   // untested
       m.w32(u32(E - 0x10), NULL_DATE);
       m.w16(u32(E - 0xc), 0);

@@ -2751,8 +2751,9 @@
   }, { n: 4 });
 
   // 0063fe30 (thiscall; a player, his contract, the group, another group,
-  // the flag; ret 0x14; eax dropped by 00645b2a): the bit 0x80. Without the
-  // flag, as 00645b2a calls it, it ends by chance.
+  // the flag; ret 0x14; eax dropped): the bit 0x80, unsettled by a bigger
+  // club. Without the flag, as 00645b2a calls it, it ends by chance; with it
+  // it may begin.
   def(0x0063fe30, 5, null, (R, t, p, con, grp, other, on) => {
     const F = frame(R), { m, E, g } = F;
     t = u32(t); p = u32(p); con = u32(con); grp = u32(grp);
@@ -2766,7 +2767,65 @@
     F.sv(0x38, 'esi'); g.esi = p;
     F.sv(0x3c, 'ebp');
     const K = deep(F, 0x40, p);
-    if ((on & 0xff) !== 0) stop(0x0063feac, 'the bit is asked for');
+    if ((on & 0xff) !== 0) {
+      other = u32(other);
+      const L = u32(E - 0x18), news = m.u32(u32(E - 0x24)), end = l => { h('fe30:' + l); off(); return 0; };
+      m.w32(u32(E - 0x1c), m.u32(u32(con + 0x2c)));
+      if ((m.u32(u32(con + 0x28)) & 0x80) !== 0) return end('has');
+      if (K.al(0x007630f0, con, 0x80, 0) === 0) return end('no');
+      if (other === 0) return end('none');                               // untested
+      const d = i16(m.u16(u32(grp + 0x48)) - m.i16(u32(other + 0x48)));
+      let x = i32(d / 500) + (d > 0 ? 1 : 0);
+      g.ebp = u32(x);
+      if (x > 0 && (m.u32(u32(con + 0x28)) | m.u32(u32(con + 0x2c))) === 0) return end('ff20');
+      m.w32(u32(E - 0x20), m.u32(u32(con + 0x28)));
+      m.w32(u32(E - 0x1c), m.u32(u32(con + 0x2c)));
+      if ((m.u32(u32(con + 0x28)) | m.u32(u32(con + 0x2c))) !== 0 && K.f(0x16c) < 0xa) { h('ff50'); g.ebp = u32(--x); }
+      if (K.f(0x164) < 5) return end('ff67');
+      const y = 5 - i16(x);
+      g.ebx = u32(y);
+      if (K.f(0x16c) < y && K.f(0x174) < y) return end('ffa9');
+      if (K.no(t, con, grp, 0x1000003b, 0)) return end('ffc9');
+      g.ebx = 0;
+      m.w32(L, 0x00aca3cc); m.w32(u32(L + 4), 0); m.w8(u32(L + 8), 0);
+      m.w32(u32(E - 4), 0);
+      K.c(0x00760950, vb(m, p, 8), L, 0);
+      const free = l => { K.c(0x00419050, L); return end(l); };
+      if (m.i8(u32(L + 8)) > 0) return free('fffe');                     // untested
+      let n = 3 * K.f(0x16c);
+      n += 2 * K.f(0x174);
+      n += 2 * K.f(0x17c);
+      n += 2 * (5 * x + 0x14 - K.f(0x164));
+      if (((m.u8(u32(con + 0x26)) >> 3) & 1) === 0) { h('0081'); n += 0x19; }
+      n = i16(n);
+      if (n < 1) { h('008a'); n = 1; }                                   // untested
+      const N = u32(E + 0x14);
+      g.ebx = u32(n); g.ebp = u32(n);
+      m.w32(N, n);
+      if (n >= K.rnd(0x78)) return free('00a4');
+      h('00aa');
+      K.says(news, grp, 0x27, 0x38);
+      K.set(con, 0x80, 0);
+      g.ebp = grp;
+      K.log(t, grp, 0x80, 0, 1);
+      if (K.no(t, con, grp, 0x90000804, 0)) return free('0109');
+      if (n >= 0x46 || K.rnd(m.i32(N)) !== 0) return free('0113');
+      if ((K.v(0xf8) & 0xff) !== 0) return free('0146');
+      const b = vb(m, p), eight = () => ((m.u8(u32(b + 0x10)) >> 3) & 1) !== 0;
+      if (eight() && K.f(0x174) < 0xf && K.no(t, con, grp, 0x1000, 0)) stop(0x0064018b, 'he asks to go');
+      if (eight() && K.f(0x174) < 0xf) {
+        const md = m.i8(u32(con + 0x30));
+        g.ebx = lo(g.ebx, md);
+        if (md < -K.rnd(0x1e)) stop(0x00640208, 'he asks to go');
+      }
+      if (K.c(0x0074f5b0, grp, 1) !== 0 && m.i32(N) < K.rnd(0x46)) {
+        h('0268');
+        const z = K.c(0x0074f5b0, grp, 1);
+        g.edi = m.u32(b);
+        K.v(0x1c0, F.c(0x48, 0x007ce5c0, vb(m, z)), 0x32, 0);
+      }
+      return free('029f');
+    }
     if (m.u32(u32(con + 0x28)) & 0x80) {
       const b = g.ebx = vb(m, p);
       let x = 0x69 - K.f(0x16c);
@@ -4716,6 +4775,7 @@
     g.esi = 0; g.ebx = 0x76c;
     if (m.u8(u32(t + 0x50)) !== 0) {
       F.sv(0x44, 'edi');
+      m.w32(u32(E - 0x4c), 0x007e363c);
       const q = g.edi = F.v(0x4c, u32(t + 0x48), 0x24, 0);
       if (q !== 0) {
         h('3653');

@@ -2928,13 +2928,24 @@
         const nation = c.under([p1, 0], () => c.A(0x0074d2e0, m.u32(u32(o + 8))));
         const e = r.ebp = c.A(0x0067b570, reg, nation, p1, 0);
         if (e === 0) no(0x006d6b29);
-        if (m.u8(e) !== 1 || c.A(0x00722050, m.u32(u32(o + 4))) === 0) no(0x006d6aea);
-        const loan = c.x(o, KIND) === 3 || c.x(o, KIND) === 4;
-        if (loan) h('6abd');                                            // untested
-        const f = loan ? 1 : lo(r.eax, 0), k = m.u8(u32(e + 0x26));
-        const n2 = c.under([f, k, 0, 0], () => c.A(0x0074d2e0, m.u32(u32(o + 8))));
-        const p = c.under([n2, f, k, 0, 0], () => c.A(0x00722050, m.u32(u32(o + 4))));
-        m.w32(u32(o + 0x50), c.A(0x0068b4b0, p, n2, f, k, 0, 0));
+        if (m.u8(e) !== 1 || c.A(0x00722050, m.u32(u32(o + 4))) === 0) {
+          h('6aea');
+          const other = () => c.A(0x00722010, m.u32(u32(o + 4)));
+          if (other() === 0) { h('6b9c'); m.w32(u32(o + 0x50), 0xffffd8f0); } else {   // 6b9c untested
+            m.w8(KEEP, m.u8(u32(o + 0x18)));
+            const w = [m.u32(KEEP), 0xffffffff, 0xffffffff, 0, 0];
+            const n2 = c.under(w, () => c.A(0x0074d2e0, m.u32(u32(o + 8))));
+            const p = c.under([n2, ...w], other);
+            m.w32(u32(o + 0x50), c.A(0x00697b00, p, n2, ...w));
+          }
+        } else {
+          const loan = c.x(o, KIND) === 3 || c.x(o, KIND) === 4;
+          if (loan) h('6abd');                                            // untested
+          const f = loan ? 1 : lo(r.eax, 0), k = m.u8(u32(e + 0x26));
+          const n2 = c.under([f, k, 0, 0], () => c.A(0x0074d2e0, m.u32(u32(o + 8))));
+          const p = c.under([n2, f, k, 0, 0], () => c.A(0x00722050, m.u32(u32(o + 4))));
+          m.w32(u32(o + 0x50), c.A(0x0068b4b0, p, n2, f, k, 0, 0));
+        }
       } else no(0x006d6ba5);
       if (m.u8(u32(o + 0x3c)) !== 0) {
         h('6bb3');
@@ -5912,9 +5923,15 @@
             tw(0x78, e);
             const q = i8(Math.imul(i8(toInt(0x00716a0c, y * K(0x00adb7d8) * K(0x00adb5f0))), 0xa));
             twb(0x7c, q);
-            if (rest <= 0) no(0x00716a28);
-            rest = r.ebp = i32(rest - div(e, 2));
-            w(0x14, rest);
+            if (rest > 0) {
+              rest = r.ebp = i32(rest - div(e, 2));
+              w(0x14, rest);
+            } else {
+              h('6a28');
+              const x = i32(e + rest), z = i32(td(0x14) - (x < 0 ? 0 : x));
+              r.edi = z < 0 ? 0 : u32(z);
+              tw(0x14, r.edi);
+            }
           }
         }
         // a part of the next sale

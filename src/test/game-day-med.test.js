@@ -233,7 +233,7 @@ const SHORT = { '00620a00': NONE, '00620a80': NONE, '006204c0': NONE, '00620940'
 // the ratings' accessors in 0042f0d0 (movsx of al after every call);
 // 007616d0 by the fading events and 0061fd50 (not read); 0075f4e0 at
 // 006a1f42 (eax is loaded again)
-const EAX = { '0042f0d0': 0xff, '0076d490': 0xff, '0076d4d0': 0xff, '0076d660': 0xff, '0076dc70': 0xff, '007616d0': 0xff, '0075f4e0': 0 };
+const EAX = { '0042f0d0': 0, '0076d490': 0xff, '0076d4d0': 0xff, '0076d660': 0xff, '0076dc70': 0xff, '007616d0': 0xff, '0075f4e0': 0 };
 // bytes never written before a call that a spliced callee is entered from
 // (what earlier calls, the C library's among them, left on the stack):
 // function -> [offset from its entry esp, length]:
@@ -453,8 +453,6 @@ const PLANTS = [
   ['put(0x54, v);', ''],
   // 0056df90: known from a lower rating on
   ['0x168)) > 0xe;', '0x168)) > -1;'],
-  // 0042f0d0: the mark of an older player
-  ['| 0x400000);', '| 0x800000);'],
   // 0056e2a0: the marks said of him not written
   ['c.A(0x0042f090, u32(t + 0x78), st);', ''],
   // 00754fe0: the nation's size not used

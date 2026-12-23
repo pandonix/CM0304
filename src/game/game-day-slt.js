@@ -2894,6 +2894,7 @@
       const ok = c.x(msg, 4, BUF) !== 0;
       if (ok) {
         const rest = [BUF, u32(who), u32(quiet)];
+        r.eax = BUF;
         c.A(0x0064f3a0, t, c.under(rest, () => c.X(msg, 0x1c)), ...rest);
       } else h('f921');                                                 // untested
       m.w32(u32(E - 4), NONE);

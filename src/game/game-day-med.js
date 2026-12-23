@@ -1203,7 +1203,18 @@
     c.A(0x00974400, st, m.u8(u32(t + 0xac)));
     if (!ok()) { h('2102'); return lo(r.eax, 0); }                      // untested
     if (m.u8(u32(t + 0xac)) === 0) { h('2126'); return lo(r.eax, 1); }
-    if (i8(b) > 0) no(0x007320ac);
+    if (i8(b) > 0) {
+      h('20ac');
+      c.A(0x00974440, st, m.u32(u32(o + 4)));
+      if (ok()) c.A(0x00548270, 0x00d54ec8, m.u32(u32(o + 0x4c)), st);
+      if (ok()) c.A(0x00457390, 0x00d54ec8, m.u32(u32(o + 0x48)), st);
+      if (!ok()) return lo(r.eax, 0);                                   // untested
+    }
+    if (b === 4) {                                                      // untested
+      c.X(u32(o + 0x18), 4, st);
+      if (ok()) c.X(u32(o + 0x28), 4, st);
+      return lo(r.eax, ok() ? 1 : 0);
+    }
     if (b === 0xff) {
       c.A(0x00974440, st, m.u32(u32(o + 4)));
       if (!ok()) { h('211f'); return r.eax; }                           // untested
@@ -1267,179 +1278,8 @@
   });
 
   // 0042f0d0 (thiscall on a set of 64 marks, +8 and +0xc; a person; ret
-  // 4): what can be said of a player: one mark for where he plays, others
-  // for his ratings, reputation and age. Only the marks the recorded
-  // players get; the others stop (no()).
-  const SUM_A = [0x14c, 0x144, 0x140, 0x130, 0x128, 0x124, 0x114, 0xf8, 0xdc, 0xb8];
-  const SUM_B = [0x144, 0x140, 0x130, 0x124, 0x114, 0x108, 0x104, 0xf8, 0xdc, 0xb8];
-  const SUM_C = [0x15c, 0x14c, 0x148, 0x144, 0x140, 0x13c, 0x128, 0xdc, 0xcc];
-  def(0x0042f0d0, 1, 'u32', (R, t, who) => {
-    const m = R.m, E = R.sp, S = u32(E - 0x20);
-    t = u32(t); who = u32(who);
-    saveReg(R, u32(E - 0x14), 'ebx');
-    saveReg(R, u32(E - 0x18), 'ebp');
-    saveReg(R, u32(E - 0x1c), 'edi');
-    m.w32(u32(t + 8), 0);
-    m.w32(u32(t + 0xc), 0);
-    const r = regs(R, { ebx: 0, ebp: who, edi: t });
-    if (who === 0) { h('09cb'); return r.eax; }                         // untested
-    saveReg(R, S, 'esi');
-    const c = caller(R, S, r);
-    const p = r.esi = c.A(0x00722050, who);
-    if (p === 0) { h('09ca:cast'); return 0; }                          // untested
-    if (c.X(p, 0x80) === 0) { h('09ca:80'); return 0; }                 // untested
-    c.esp = S - 4;                                                      // the set's address pushed first
-    const abil = c.X(p, 0x80);
-    c.esp = S;
-    c.A(0x0071e9d0, abil, u32(S + 0x18));
-    const pos = m.u32(u32(S + 0x1c));
-    r.ebx = 0x4000000;
-    const mark = b => m.w32(u32(t + 8), m.u32(u32(t + 8)) | b), markC = b => m.w32(u32(t + 0xc), m.u32(u32(t + 0xc)) | b);
-    if ((pos & 1) !== 0) { h('f138'); mark(0x1000000); } else if ((pos & 4) !== 0 && (pos & 0x880) === 0) { h('f15a'); mark(0x4000000); } else {
-      if ((pos & 2) !== 0) no(0x0042f168);
-      if ((pos & 4) !== 0) {
-        if ((pos & 0x200) === 0) { h('f180'); mark(0x2000000); } else {
-          h('f18f');
-          m.w32(u32(t + 0xc), m.u32(u32(t + 0xc)) | 0x4000000);
-        }
-      } else if ((pos & 8) !== 0 && (pos & 0x20) === 0) {
-        if ((pos & 0x200) === 0) no(0x0042f1af);
-        h('f1c1');
-        mark(0x8000000);
-      } else if ((pos & 0x10) !== 0 && (pos & 0x20) === 0 && (pos & 0x880) === 0x880) no(0x0042f1e2);
-      else if ((pos & 0x30) === 0) {
-        if ((pos & 0x40) !== 0) { h('f205'); markC(1); } else h('f203');                        // untested: without
-      } else if ((pos & 0x60) === 0x60) no(0x0042f21a);
-      else if ((pos & 0x280) === 0x280) no(0x0042f237);
-      else if ((pos & 0x200) !== 0) { h('f269'); mark(0x10000000); } else {
-        if ((pos & 0x80) === 0) no(0x0042f255);
-        h('f25a');
-        mark(0x40000000);
-      }
-    }
-    let sum = 0;
-    for (const k of [0x17, 0x16, 0x15, 0x12, 0x11, 0x10, 0xf, 0xe, 0xd]) r.ebx = u32(sum += i8(m.u8(u32(c.X(p, 0x80) + k))));
-    if (sum > 0x96) no(0x0042f310);
-    const w = k => i16(c.X(p, k));
-    const b = k => i8(c.X(p, k));
-    const age = () => i8(c.X(who, 0x28, 0));
-    if (w(4) >= 0x91 && w(8) >= 0xb4) no(0x0042f339);
-    if (w(4) >= 0x8c && w(0x10) >= 0x2328 && (c.X(base(m, p), 0x68) & 0xff) >= 0x50) no(0x0042f39c);
-    const m0 = m.u32(u32(t + 8));
-    r.ebx = m.u32(u32(t + 0xc));
-
-    // ten ratings together over a limit (kept in the argument's slot, or in +0x14)
-    const over = (first, list, at_ = 0x24) => {
-      let x = first;
-      for (const k of list) { x += k === 0x168 ? i8(c.X(base(m, p), k)) : b(k); r.ebx = u32(x); }
-      m.w32(u32(S + at_), x);
-      return x * f32(m, 0x00adc664) > f64(m, 0x00adc668);
-    };
-    // the marks of his age: old (0043095a), past his best, young
-    // with a reputation of 0x1194 at most
-    const ages = (old, past, few) => {
-      if (age() > old) no(0x0043095a);
-      if (age() > past) {
-        h('0983');
-        const x = u32(m.u32(u32(t + 0xc)) | 0x400000);
-        m.w32(u32(t + 0xc), x);
-        return x;
-      }
-      if (age() < few && w(0x10) <= 0x1194) { h('09b9'); markC(0x1000000); return m.u32(u32(t + 0xc)); }
-      return r.eax;
-    };
-    const all = list => list.every(k => (k === 0x168 ? i8(c.X(base(m, p), 0x168)) : b(k)) >= 0xf);
-    let young;
-    if ((m0 & 0x1000000) !== 0) {
-      h('f3ea');
-      const f = k => i8(c.X(p, 0x18, k));
-      const v = f(0x19), v3 = f(0x1b);
-      r.ebx = u32(v);
-      const v2 = f(0x2d);
-      m.w8(u32(S + 0x13), v3);
-      m.w8(u32(S + 0x12), v2);
-      const v1 = f(0x1c);
-      m.w8(u32(S + 0x11), v1);
-      const x = f(0x18) + b(0x134) + b(0x120) + b(0xf4) + v1 + v2 + v3 + v;
-      m.w32(u32(S + 0x14), x);
-      if (x * f32(m, 0x00adc670) > f64(m, 0x00adc668)) no(0x0042f48a);
-      if (f(0x19) >= 0x12) no(0x0042f4a8);
-      if (f(0x2c) >= 0xf) no(0x0042f4e1);
-      if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x18) no(0x0042f54f);
-      if (b(0x15c) >= 0xf && b(0x148) >= 0xf) no(0x0042f595);
-      return ages(0x26, 0x20, 0x18);
-    } else if ((m0 & 0x2000000) !== 0) {
-      h('f5ea');
-      if (over(0, SUM_A)) no(0x0042f699);
-      if (b(0xdc) >= 0x12) no(0x0042f6b8);
-      if (b(0xf8) >= 0xf) no(0x0042f6f4);
-      if (b(0x140) >= 0xf && b(0xcc) >= 0xf) no(0x0042f756);
-      if (b(0x140) >= 0x12 && b(0xf8) >= 0xf) no(0x0042f78e);
-      if (b(0x128) >= 0xf) no(0x0042f7bc);
-      if (b(0x124) >= 0x12) no(0x0042f7f8);
-      young = 1;
-    } else if ((m0 & 0x4000000) !== 0) {
-      h('f8a4');
-      if (over(0, SUM_B)) no(0x0042f953);
-      if (b(0xdc) >= 0x12) no(0x0042f972);
-      if (b(0xf8) >= 0xf && b(0x144) >= 0xf && b(0x140) >= 0xf) no(0x0042f9e1);
-      if (b(0x140) >= 0xf) no(0x0042fa2e);
-      if (b(0x140) >= 0x12) no(0x0042fa7d);
-      if (b(0x128) >= 0xf) no(0x0042fad0);
-      if (b(0x124) >= 0x12) no(0x0042fb15);
-      young = 2;
-    } else if ((m0 & 0x8000000) !== 0) {
-      h('fb97');
-      const d = () => i8(c.X(base(m, p), 0x168));
-      if (over(d(), SUM_C)) no(0x0042fc50);
-      if (d() >= 0xf && b(0x15c) >= 0xf) no(0x0042fc87);
-      if (b(0x15c) >= 0x12) no(0x0042fcda);
-      if (d() >= 0xf && b(0x15c) >= 0xf) no(0x0042fd20);
-      if (b(0x128) >= 0xf) no(0x0042fd52);
-      young = 1;
-    } else if ((m0 & 0x10000000) !== 0) {
-      h('fd9f');
-      if (over(0, [0x15c, 0x158, 0x14c, 0x148, 0x144, 0x140, 0x13c, 0x128, 0xdc, 0x168], 0x14)) no(0x0042fe58);
-      if (all([0x128, 0x14c, 0x110])) no(0x0042fe93);
-      if (all([0x128, 0x14c, 0x168, 0x108, 0x144])) no(0x0042ff11);
-      if (all([0x128, 0x14c, 0x110])) no(0x0042ff64);
-      if (all([0x168, 0x15c])) no(0x0042ff9c);
-      if (b(0x15c) >= 0x12) no(0x0042ffef);
-      if (all([0x168, 0x15c])) no(0x0043004c);
-      if (all([0x128, 0x14c, 0xe4])) no(0x004300ad);
-      if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x16) no(0x004300ea);
-      if (b(0x15c) >= 0xf) no(0x00430122);
-      return ages(0x22, 0x1e, 0x15);
-    }
-    else if ((m0 & 0x20000000) !== 0) no(0x0043017e);
-    else if ((m0 & 0x40000000) !== 0) {
-      h('035f');
-      if (over(0, [0x158, 0x14c, 0x128, 0x124, 0x110, 0xec, 0xe4, 0xdc, 0xd8, 0xb8])) no(0x0043040e);
-      if (b(0x128) >= 0xf) no(0x0043042d);
-      if (b(0x128) >= 0xf) no(0x00430469);
-      if (b(0x124) >= 0x12) no(0x004304a9);
-      young = 1;
-    }
-    else if ((m0 & 0x80000000) !== 0) no(0x004304e5);
-    else if ((r.ebx & 1) !== 0) {
-      h('06da');
-      if (over(0, [0x158, 0x14c, 0x140, 0x128, 0x124, 0x118, 0x110, 0xf8, 0xe8, 0xb8])) no(0x00430789);
-      if (all([0x140, 0xf8, 0x104, 0xcc, 0x168])) { h('0801'); markC(0x80000); return m.u32(u32(t + 0xc)); }
-      if (all([0x128, 0x14c, 0x110, 0x158])) { h('0854'); markC(0x4000); return m.u32(u32(t + 0xc)); }
-      if (b(0xe8) >= 0x12 && b(0x110) >= 0xf) no(0x00430889);
-      if (b(0x124) >= 0x12 && b(0xb8) >= 0x12) { h('08d0'); markC(0x8000); return m.u32(u32(t + 0xc)); }
-      if (all([0x128, 0x14c])) no(0x0043090d);
-      young = 1;
-    }
-    else { h('09ca'); return 0; }
-    if (w(4) >= 0x2d && w(8) >= 0x96 && age() <= 0x16) {
-      if (young === 2) no(0x0042fb5b);
-      if (w(0x10) <= 0x1194) no(0x004300f7);
-      h('f843');                                                        // untested
-    }
-    if (b(0x15c) >= 0xf && b(0x148) >= 0xf) no(0x0042f867);
-    return ages(0x22, 0x1e, 0x15);
-  });
+  // 4): what can be said of a player, whose marks are all in game-day-sm1.js
+  def(0x0042f0d0, 1, 'u32', (R, t, who) => (node ? require('./game-day-sm1.js') : root.CMGameDaySm1).PORTS[0x0042f0d0](R, t, who));
 
   // 00754fe0 (thiscall on a club): the size of its place in its nation, al
   // = 1 (9000 or more) to 6, from its word (00752b10) against four limits

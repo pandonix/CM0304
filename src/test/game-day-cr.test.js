@@ -29,14 +29,13 @@ test('game-day-cr.js: every port has a SPEC entry', () => {
   assert.deepStrictEqual(Object.keys(CR.PORTS).filter(a => !CR.SPEC[a]), []);
 });
 
-test('save 222: the rules steps give 0; the noon step stops past this file', { skip }, () => {
+test('save 222: the rules steps and the noon step give 0', { skip }, () => {
   const res = W2S.runSave('222', { only: new Set(['007afe50', '007a8f30', '0043f9d0']) });
   const rows = res.rows;
   const bad = rows.filter(r => !(r.status === 'ok' || (r.status === 'stopped' && !CRADDR.has(r.at))));
   assert.deepStrictEqual(bad.map(line), []);
   const rules = rows.filter(r => r.callee === '007afe50' || r.callee === '007a8f30');
-  assert.deepStrictEqual(rules.map(r => `${r.n}:${r.status}`), ['20:ok', '21:ok', '190:ok', '1980:stopped']);
-  assert.strictEqual(rules[3].at, '0080dcf0');
+  assert.deepStrictEqual(rules.map(r => `${r.n}:${r.status}`), ['20:ok', '21:ok', '190:ok', '1980:ok']);
   const game = rows.filter(r => r.callee === '0043f9d0');
   assert.strictEqual(game.length, 64);
   const stopped = game.filter(r => r.status !== 'ok');
@@ -64,7 +63,7 @@ test('save 222: faults planted in 007b64d0, 007eca50 and 007f7a90 are reported',
         : (R2, s, ...x) => { const r = g(R2, s, ...x); return (r & 0xff) === 0 ? 1 : r; });
     } });
     const st = res.rows.map(r => `${r.n}:${r.status}`);
-    if (+a === 0x007b64d0) assert.deepStrictEqual(st, ['20:ok', '21:ok', '190:ok', '1980:stopped'], 'control');
+    if (+a === 0x007b64d0) assert.deepStrictEqual(st, ['20:ok', '21:ok', '190:ok', '1980:ok'], 'control');
     else {
       // the two L1 steps that give 0 unplanted (record 21 is 007a8f30 on
       // rule group 0 only: no league stage there, and 007f7a90 is under

@@ -507,6 +507,29 @@
     return 0;
   }
 
+  // the same with the original's frame (the registers it saves where the
+  // calling port knows them, its counter, the call's argument and return
+  // address): 0088f710 copies some of what is left there
+  function teamFramed(R, o, id) {
+    const m = R.m, E = R.sp, old = R.regs, r = old || {};
+    const put = (a, v) => { if (v !== undefined && v !== null) m.w32(u32(E - a), v); };
+    put(4, o); put(8, r.ebx); put(0xc, r.ebp); put(0x10, r.esi); put(0x14, r.edi);
+    m.w8(u32(E - 4), 0);
+    let p = 0;
+    R.sp = u32(E - 0x1c);
+    try {
+      for (let b = 0; s8(b) < s8(m.u8(u32(o + 0x60))); b = (b + 1) & 0xff) {
+        const k = u32((o & 0xffffff00) | b);
+        m.w32(u32(E - 4), k); m.w32(u32(E - 0x18), k); m.w32(u32(E - 0x1c), 0x00752b3c);
+        R.regs = Object.assign({}, r, { esi: u32(o + 0x58), edi: u32(o), ebp: u32(id) });
+        const x = u32(R.vcall(u32(o + 0x58), 0x24, k));
+        if (m.u32(u32(x + 0x20)) === u32(id)) { p = x; break; }
+        m.w8(u32(E - 4), b + 1);
+      }
+    } finally { R.sp = E; R.regs = old; }
+    return p;
+  }
+
   // -- CLUB --------------------------------------------------------------------
   // 0075b320 CLUB constructor (0x138)
   function clubNew(R, p) {
@@ -532,8 +555,8 @@
   // the reference value of the club's +0x58 entries 0 or 2 (+0x48), else
   // 1500 (007582f7 / 0075833c)
   function refValue(R, o) {
-    let p = u32(R.call(0x00752b10, o, 0));
-    if (p === 0) p = u32(R.call(0x00752b10, o, 2));
+    let p = u32(teamFind(R, o, 0));                 // (00752b10)
+    if (p === 0) p = u32(teamFind(R, o, 2));
     return p === 0 ? 0x5dc : s16(R.m.u16(p + 0x48));
   }
 
@@ -811,7 +834,7 @@
     // TEAM_CONTAINER, CLUB, LEAGUE_BODY_CLUB
     0x00759a40: (R, p, f) => teamNew(R, p, f),
     0x00752470: (R, o, ...a) => teamRead(R, o, ...a),
-    0x00752b10: (R, o, id) => teamFind(R, o, id),
+    0x00752b10: (R, o, id) => teamFramed(R, o, id),
     0x0075b320: (R, p) => clubNew(R, p),
     0x007581e0: (R, o, ...a) => clubRead(R, o, ...a),
     0x007a1b80: (R, p) => leagueClubNew(R, p),

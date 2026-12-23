@@ -715,7 +715,7 @@
 
   // -- the fixtures: 007da1e0 and what it runs -----------------------------------------------
   // msvcr71 sprintf (narrow) for the formats used here: literal bytes
-  // and plain %d / %ld conversions (anything else is not modelled: it throws, as
+  // and plain %d / %ld / %u conversions (anything else is not modelled: it throws, as
   // tools/game-oracle/crtfmt.py does for an unmodelled conversion). In
   // the oracle sprintf is a Python stand-in whose reads the read check
   // does not see, so the format is read here through GameMem.read, which
@@ -730,8 +730,9 @@
       // %d, or %ld (the same on this target)
       const l = b(u32(p + 1)) === 0x6c ? 1 : 0;
       const d = b(u32(p + 1 + l));
-      if (d !== 0x64) throw new Error('sprintf: conversion %' + String.fromCharCode(d) + ' not modelled');
-      for (const ch of String(args[k++] | 0)) out.push(ch.charCodeAt(0));
+      if (d !== 0x64 && d !== 0x75) throw new Error('sprintf: conversion %' + String.fromCharCode(d) + ' not modelled');
+      const v = args[k++];
+      for (const ch of String(d === 0x75 ? u32(v) : v | 0)) out.push(ch.charCodeAt(0));
       p = u32(p + 1 + l);
     }
     out.forEach((x, i) => m.w8(u32(buf + i), x));

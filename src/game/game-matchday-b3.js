@@ -151,8 +151,10 @@
   def(0x00754570, 0, 'u32', (R, t) => {
     const m = R.m;
     const sp = u32(R.sp - 0xc);
-    let r = u32(at(R, sp, 0x00752b10, t, 0));
-    if (r === 0) r = u32(at(R, sp, 0x00752b10, t, 2));
+    B.saveReg(R, u32(R.sp - 4), 'esi');
+    const team = (k, ra) => { m.w32(sp, ra); return u32(B.withRegs(R, { esi: u32(t) }, () => at(R, sp, 0x00752b10, t, k))); };
+    let r = team(0, 0x0075457a);
+    if (r === 0) r = team(2, 0x00754587);
     if (r === 0) return 0x5dc;
     return u32((r & 0xffff0000) | m.u16(u32(r + 0x48)));
   });
@@ -224,8 +226,7 @@
   // The arguments' slots are reused: f's slot holds this + 0x1c from the
   // seeding on, p's slot's low byte the count from vf +0xa8 minus 1, then
   // the whole slot 006dce50's result.
-  // Not reached on the saves (thrown as not ported): the loop over p's
-  // vf +0xa8 count (007616d0) and the club type 0x31c with 007541e0.
+  // Not reached on the saves: the club type 0x31c with 007541e0.
   // ---------------------------------------------------------------------
   def(0x006dd820, 2, 'u32', (R, t, p, f) => {
     const m = R.m;
@@ -235,6 +236,7 @@
     const V0 = slot => vat(R, S0, vb(), slot);
     const V1 = (slot, a) => vat(R, S1, vb(), slot, a);
     m.w32(u32(E - 4), 0xffffffff);
+    for (const [a, r] of [[0x20, 'ebx'], [0x24, 'ebp'], [0x28, 'esi'], [0x2c, 'edi']]) B.saveReg(R, u32(E - a), r);
     m.w32(u32(E - 8), 0x00a6dfe8);
     const teb = m.segments.some(g => g.base === TEB);
     if (teb) { m.w32(u32(E - 0xc), m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
@@ -299,7 +301,13 @@
     V1(0x120, u32(E - 0x14));
     const cnt = (u32(V0(0xa8)) - 1) & 0xff;
     m.w8(u32(E + 4), cnt);
-    if (cnt < 0x80) throw new Rt.Unported('006dd820: the loop over vf +0xa8 (007616d0)');
+    const K = u32(E + 4);
+    if (cnt < 0x80) {
+      do {
+        at(R, S1, 0x007616d0, u32(p + 4 + m.u32(u32(m.u32(u32(p + 4)) + 8))), m.u32(K));
+        m.w8(K, m.u8(K) - 1);
+      } while (m.u8(K) < 0x80);
+    }
     const club = u32(at(R, S0, 0x0074d2e0, fc()));
     if (club !== 0) {
       const o = m.u32(u32(club + 0x9c));
