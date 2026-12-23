@@ -2050,12 +2050,14 @@
             y = y < 0x64 ? 0x64 : y > 0x1f4 ? 0x1f4 : y;
             wd(0x70, 0);
             h('be60:' + (since > y ? 'all' : 'part'));
+            r.edi = u32(old());                                         // (0078eb30 and 0078ed50 push it; a clause's kind lies over it)
             if (since > y) setw(old());
             else setw(wage() + Math.trunc(Math.imul(old() - wage(), since) / y));
           } else { h('be9b'); setw(old()); wd(0x70, 0); }   // untested
         } else if (A(0x00722010, cb) !== 0) {
           const v = wage();
           wd(0x70, 0);
+          r.edi = u32(old());
           if (old() > (u32(v + v) | 0) && since < 0x64) { h('bede'); setw(v + div(Math.imul(old() - v, since), 100)); }   // untested
           else { h('bf02'); setw(old()); }   // untested
         } else h('bec3');   // untested

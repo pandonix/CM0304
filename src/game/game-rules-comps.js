@@ -16,7 +16,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
-  const { at, vat } = B;
+  const { at, vat, withRegs, saveReg } = B;
   const CRT = node ? require('../core/crt.js') : root.CMCrt;
 
   const u32 = v => v >>> 0;
@@ -30,6 +30,21 @@
     P[addr] = fn;
     SPEC[addr] = Object.assign({ args, ret }, extra || {});
   }
+
+  // a call of fn inside the SEH frame of a function entered at E: state -1,
+  // the handler, the old fs:[0] (E - 0xc); `last` is the state left at the
+  // end. Without a thread block only the state and the handler are written.
+  const TEB = 0x0efe0000;
+  function inFrame(R, handler, last, fn) {
+    const m = R.m, E = R.sp, reg = u32(E - 0xc), on = m.segments.some(g => g.base === TEB);
+    m.w32(u32(reg + 8), 0xffffffff); m.w32(u32(reg + 4), handler);
+    if (on) { m.w32(reg, m.u32(TEB)); m.w32(TEB, reg); }
+    try { return fn(); } finally {
+      m.w32(u32(reg + 8), last);
+      if (on) m.w32(TEB, m.u32(reg));
+    }
+  }
+  const NO_REGS = { ebx: null, ebp: null, esi: null, edi: null };
 
   const DB = 0x00d54ec8;                 // the database object
   const VT_FILE_TYPE0 = 0x00ab534c, VT_FILE_TYPE = 0x00ab60ac, TYPE_DAT = 0x00adda74;
@@ -3177,7 +3192,14 @@
   // marks (0097c380 for the texts at 00c52d4c, 00c52d44, 00c52d3c,
   // 00c52d34; 0097bd00, 0097bc80). out is copied from the static.
   // Returns out.
-  def(0x009e19e0, 11, 'u32', (R, t, out) => {
+  // Frame: SEH (handler 00a9201b, state 0 at the end), then ebx, ebp, esi,
+  // edi saved at E-0x4c .. E-0x58 (where the caller's are known).
+  def(0x009e19e0, 11, 'u32', (R, t, out) => inFrame(R, 0x00a9201b, 0, () => {
+    const E = R.sp;
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((r, k) => saveReg(R, u32(E - 0x4c - 4 * k), r));
+    return withRegs(R, NO_REGS, () => grammarPass(R, t, out));
+  }));
+  function grammarPass(R, t, out) {
     const m = R.m, E = R.sp, S = u32(E - 0x58);
     t = u32(t); out = u32(out);
     const A = u32(S + 0x60), B = u32(S + 0x6c), C = u32(S + 0x78), TMP = u32(S + 0x40), ST = 0x00f91930;
@@ -3274,11 +3296,15 @@
         for (let j = 0; j < k; j++) at(R, u32(S - 8), 0x0097bc80, ST, u32(r + 2));
       }
     }
-    at(R, u32(S - 8), S_COPY, out, ST);
+    // esi = out; ebx = the flags, ebp = n and edi = 0 but for the languages
+    // whose rules take edi or change them after
+    const lang = m.u8(0x00eecca8);
+    withRegs(R, { esi: out, ebp: n, ebx: lang === 4 ? null : fl, edi: lang === 4 || lang === 7 || lang === 9 ? null : 0 },
+      () => at(R, u32(S - 8), S_COPY, out, ST));
     m.w32(u32(S + 0x14), m.u32(u32(S + 0x14)) | 0x10);
     for (const s of [S + 0x34, S + 0x1c, S + 0x28, A, B, C]) at(R, u32(S - 4), S_DTOR, u32(s));
     return out;
-  });
+  }
 
   // 00978b90 (text; value, i8 kind, wide key, extra): the template engine.
   // The text is scanned unit by unit; a field is '<' or '[' followed by
@@ -3302,7 +3328,9 @@
   // not match appends the units from the field's start up to it
   // (0097cb50); other units are appended one by one (0097bb50). The text
   // takes the output. With S = esp after the prologue (E - 0x1128).
-  def(0x00978b90, 4, null, (R, t, v, kind, key, extra) => {
+  // SEH frame: handler 00a88266, state -1 at the end.
+  def(0x00978b90, 4, null, (R, ...a) => inFrame(R, 0x00a88266, 0xffffffff, () => template(R, ...a)));
+  function template(R, t, v, kind, key, extra) {
     const m = R.m, E = R.sp, S = u32(E - 0x1128);
     t = u32(t); v = u32(v); key = u32(key); extra = u32(extra);
     const OUT = u32(S + 0x28), VAL = u32(S + 0x14), WORD = u32(S + 0x68), SUF = u32(S + 0x50), PIECE = u32(S + 0x5c);
@@ -3431,9 +3459,12 @@
         // a suffix name right after the field
         node = m.u32(u32(t + 4));
         const e1 = u32(i + 1);
+        // ebx, esi at the grammar pass's call, known after a suffix look-up
+        let rb = null, rs = null;
         if (e1 <= m.u16(u32(node + 4)) && m.u16(u32(m.u32(u32(node + 8)) + 2 * e1)) === 0x7b) {
           const b = u32(e1 + 1);
           const end = u32(at(R, u32(S - 0xc), 0x00977ed0, u32(t + 4), b, 0x7d));
+          rb = b; rs = end;
           if ((end | 0) < (m.u32(u32(S + 0x34)) | 0)) {
             const r = sub(u32(S + 0xb4), b, end - 1);
             at(R, u32(S - 8), S_SET, SUF, r);
@@ -3444,12 +3475,13 @@
         // the grammar pass: the word S+0x3c, then the suffix, the value and
         // the word name copied into the argument slots
         m.w32(u32(S - 4), m.u32(u32(S + 0x3c)));
+        const held = { ebx: rb, ebp: i, esi: rs, edi: u32(t + 4) };
         for (const [V, src, slot] of [[S - 0x10, SUF, S + 0x7c], [S - 0x1c, VAL, S + 0x74], [S - 0x28, WORD, S + 0x78]]) {
           m.w32(u32(slot), u32(V));
-          at(R, u32(V - 8), S_COPY, u32(V), src);
+          withRegs(R, held, () => at(R, u32(V - 8), S_COPY, u32(V), src));
         }
         const w = k => m.u32(u32(S - 0x28 + 4 * k));
-        const r = at(R, u32(S - 0x30), 0x009e19e0, t, u32(S + 0xcc), w(0), w(1), w(2), w(3), w(4), w(5), w(6), w(7), w(8), w(9));
+        const r = withRegs(R, held, () => at(R, u32(S - 0x30), 0x009e19e0, t, u32(S + 0xcc), w(0), w(1), w(2), w(3), w(4), w(5), w(6), w(7), w(8), w(9)));
         at(R, u32(S - 8), S_SET, PIECE, r);
         at(R, u32(S - 4), S_DTOR, u32(S + 0xcc));
         if (at(R, u32(S - 4), 0x00985730, extra) & 0xffff) {
@@ -3484,7 +3516,7 @@
     m.w32(VAL, RAW);
     at(R, u32(S - 4), S_DTOR, VAL);
     return u32(at(R, u32(S - 4), S_DTOR, PIECE));
-  });
+  }
 
   // -- COMP_MANAGER::load (007d0dd0), the whole J3 step (W1-J3d) -----------------------
   // 007d0dd0 (folder): with S = esp after the prologue (E - 0x49c), a

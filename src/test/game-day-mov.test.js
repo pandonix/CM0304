@@ -376,8 +376,8 @@ const PLANTS = [
     'if (m.u8(u32(t + k)) === 0x13) n++;'],
   ['i16(c.X(e, 4)) * 0x32 <= i16(lim)',
     'i16(c.X(e, 4)) * 0x20 <= i16(lim)'],
-  ['m.w8(x, big ? 0x28 : 0x23);',
-    'm.w8(x, big ? 0x27 : 0x22);'],
+  ['m.w8(x, [0x1e, 0x20, 0x23, 0x28][k]);',
+    'm.w8(x, [0x1e, 0x20, 0x22, 0x27][k]);'],
 ];
 
 test('planted faults on the recorded paths are reported; the unplanted code reports nothing', { skip: SAVES.some(cs => cs.skip) && 'no samples' }, () => {

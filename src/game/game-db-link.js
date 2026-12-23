@@ -263,6 +263,34 @@
     setTextAt(m, (E - 0x1c) >>> 0, Object.assign({}, regs, { esi: s }), s, text, empty, r);
   }
 
+  // 0097abc0 (the node slot at `at` takes the shared empty node), entered at
+  // E: SEH frame (state 0, handler 00a88348, the old fs:[0]), `at` and the
+  // caller's esi saved, then 009c6b20 (return 0097abea) with the pools made:
+  // its SEH frame (state -1, handler 00a8fc1d), ecx (= at), edi saved.
+  function emptyAt(m, E, regs, at, fs) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    w(4, 0); w(8, 0x00a88348); if (fs !== null) w(0xc, fs);
+    w(0x10, at); sv(0x14, regs.esi); w(0x18, 0x0097abea);
+    w(0x1c, 0xffffffff); w(0x20, 0x00a8fc1d); w(0x24, E - 0xc); w(0x28, at); sv(0x2c, regs.edi);
+  }
+  // 0097ac50 (a STRING s copied from STRING src), entered at E: SEH frame
+  // (state 1 at the end, handler 00a88373, the old fs:[0]), s and the
+  // caller's esi saved; 0097abc0 on s + 4 (its return slot is written again
+  // below); then src, the return address 0097ac8f and 0097ab00's three saves
+  // (ebx, esi = s, edi).
+  function copyAt(m, E, regs, s, src, fs) {
+    const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
+    const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    s >>>= 0;
+    w(4, 1); w(8, 0x00a88373); if (fs !== null) w(0xc, fs);
+    w(0x10, s); sv(0x14, regs.esi);
+    emptyAt(m, (E - 0x18) >>> 0, Object.assign({}, regs, { esi: s }), s + 4, E - 0xc);
+    w(0x18, src); w(0x1c, 0x0097ac8f);
+    sv(0x20, regs.ebx); w(0x24, s); sv(0x28, regs.edi);
+  }
+  function oldFrame(m) { try { return pk32(m, TEB); } catch (e) { return null; } }
+
   function textPorts() {
     const out = {};
     for (const [a, f] of Object.entries(Text.PORTS)) {
@@ -283,6 +311,13 @@
           if (empty.cnt < 0xffff) empty.cnt = (empty.cnt + 1) & 0xffff;
           const r = f(R.m, ecx, args, { io });
           constructAt(R.m, E, regs, ecx, args[0], empty, pk32(R.m, (ecx + 4) >>> 0));
+          return r;
+        }
+        if (addr === 0x0097ac50 || addr === 0x0097abc0) {
+          const r = f(R.m, ecx, args, { io });
+          const E = R.sp >>> 0, regs = R.regs || {}, fs = oldFrame(R.m);
+          if (addr === 0x0097ac50) copyAt(R.m, E, regs, ecx, args[0], fs);
+          else emptyAt(R.m, E, regs, ecx, fs);
           return r;
         }
         if (addr === 0x0097cbb0) {

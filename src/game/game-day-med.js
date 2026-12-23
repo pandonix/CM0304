@@ -1783,17 +1783,21 @@
       const top = o => c.A(0x007ce5c0, base(m, o));
       const part = () => c.A(0x00722050, who);
       // the manager of a contract's club (00753030), into a slot
-      const boss = (x, slot, dead) => {
-        if (club(x) !== 0 && m.u32(u32(club(x) + 0xb4)) !== 0) no(dead);
+      const boss = (x, slot, label, slot2) => {
+        if (club(x) !== 0 && m.u32(u32(club(x) + 0xb4)) !== 0) {
+          h(label);
+          const second = () => c.A(0x007ce5c0, base(m, m.u32(u32(club(x) + 0xb4))));
+          if (second() !== 0) m.w32(slot2, second());
+        }
         if (club(x) === 0) return;
         const y = () => c.A(0x00753030, club(x));
         if (y() === 0 || top(y()) === 0) return;
         m.w32(slot, top(y()));
       };
-      boss(con, b(0x28), 0x006956d4);
+      boss(con, b(0x28), '56d4', b(0x34));
       let own = 0;
       if (c.X(who, 0x90) !== 0 && (own = r.edi = c.A(0x00723c90, who)) !== 0) {
-        boss(own, b(0x40), 0x006957ba);
+        boss(own, b(0x40), '57ba', b(0x48));
         if (con !== 0) {
           r.eax = m.u32(u32(own + 0x1c));
           if (r.eax === m.u32(u32(con + 0x1c))) { h('5863'); return r.eax; }   // untested
@@ -1824,8 +1828,18 @@
       let x = club(con);
       c.esp = S;
       x = c.A(0x0067b570, s, x, who, 0);
-      if (x === 0) no(0x0069598a);
-      m.w8(b(0x18), m.u8(u32(x + 0x26)));
+      if (x === 0) {
+        h(part() !== 0 ? '5995' : '59b1');                              // (59b1 untested)
+        let v = 2;
+        if (part() !== 0) {
+          const y = club(con);
+          c.esp = S - 4;
+          const p = part();
+          c.esp = S;
+          v = c.A(0x00769960, p, y);
+        }
+        m.w8(b(0x18), v);
+      } else m.w8(b(0x18), m.u8(u32(x + 0x26)));
       const state = m.u32(b(0x18));
       m.w32(b(0x10), 0xfffffff5);
       m.w32(b(0x14), 0xfffffff5);

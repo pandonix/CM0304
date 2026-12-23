@@ -2028,6 +2028,8 @@
         if ((eax & 0xff) !== 0) return eax;
       }
       // 006c657a
+      // (its return address: a byte of the message 006d7270 builds later)
+      m.w32(u32(E - 0x3c), 0x006c6587);
       eax = u32(C(R, E - 0x3c, rg(), 0x006c4d60, edi, u32(E - 0x1c), ebp));
       const cx = m.u16(u32(eax + 6)), ax = m.u16(u32(eax + 4));
       m.w16(u32(E - 0xe), cx);

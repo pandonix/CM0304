@@ -4483,8 +4483,8 @@
 
   // ---- a player signed: 006ce120 and what it needs --------------------------------
 
-  // 00808560 (thiscall; two clubs, a person, -, -; ret 0x14): is there a
-  // tie between them (there was none)
+  // 00808560 (thiscall; two clubs, a person, a place for a word, one for a
+  // byte and a dword; ret 0x14): does a rule of the league stop the move (2)
   def(0x00808560, 5, 'u8', (R, t, a, b, p) => {
     const m = R.m, E = R.sp, S = u32(E - 0x10);
     t = u32(t); a = u32(a); p = u32(p);
@@ -4497,8 +4497,24 @@
     if (u32(b) !== a) return lo(at0, 0);
     h('808583');
     const nat = m.u32(u32(a + 0x30));
-    if ((r.esi = c.A(0x008075f0, t, nat, p)) !== 0) return no(0x00808595);
-    if ((r.esi = c.A(0x00807710, t, nat, p)) !== 0) return no(0x008085f5);
+    const team = () => c.A(0x0074d2e0, b), most = x => m.i8(u32(x + 0xa));
+    let x = r.esi = c.A(0x008075f0, t, nat, p);
+    if (x !== 0) {
+      // how many moves of its kind so far
+      h('808595');
+      const k = [0, 0, m.i8(u32(x + 9))];
+      const y = c.A(0x00755f60, c.under(k, team), ...k);
+      if ((y !== 0 ? m.i8(u32(y + 4)) : 0) >= most(x)) return no(0x008085c2);
+    }
+    x = r.esi = c.A(0x00807710, t, nat, p);
+    if (x !== 0) {
+      // how many people its test counts
+      h('8085f5');
+      const k = m.u8(u32(x + 9)), fn = r.ebx = k === 0 ? 0x007295b0 : k === 1 ? 0x00729600 : 0x00729660;
+      const tm = c.under([0], team), n = c.under([tm, 0], () => c.A(0x007220f0, p));
+      if (c.a(fn, null, n, tm, 0) !== 0 && i16(c.A(0x00755ec0, c.under([fn], team), fn)) >= most(x)) return no(0x00808649);
+      r.ebx = a;
+    }
     if (c.A(0x00807830, t, a, at0) !== 0) return no(0x00808678);
     return 0;
   });
@@ -4585,7 +4601,14 @@
       if (x === 0) break;                                                   // untested
       const y = m.u32(u32(x + 4));
       if (y === 0) continue;                                                // untested
-      if (m.u32(u32(y + 8)) !== m.u32(u32(club + 0x1c))) return no(0x006ce3db);
+      if (m.u32(u32(y + 8)) !== m.u32(u32(club + 0x1c))) {
+        // another club's: gone, unless he is there now
+        h('6ce3db');
+        const his = m.u32(u32(y + 8));
+        w(4, his);
+        if (c.A(0x00722d10, s) !== his) { h('6ce3f3'); c.A(0x005db860, links, x); }
+        continue;
+      }
       m.w16(u32(y + 0x1a), m.u16(u32(TODAY + 2)));
       m.w16(u32(y + 0x18), m.u16(TODAY));
       c.A(0x0075ef70, c.under([y], () => c.A(0x00722030, s)), y);
@@ -4696,7 +4719,13 @@
     if (offer === 0) return;                                                // untested
     const c = caller(R, u32(E - 0xc), regs(R, { ebx: t, esi: tm, edi: offer }));
     const x = c.X(tm, 0x34);
-    if (c.A(0x008075f0, t, x, m.u32(u32(offer + 4))) !== 0) return no(0x00807e8c);
+    const rule = c.A(0x008075f0, t, x, m.u32(u32(offer + 4)));
+    if (rule !== 0) {
+      // one more move of its kind
+      h('807e8c');
+      const y = c.A(0x00755f60, tm, 0, 1, m.i8(u32(rule + 9)));
+      if (y !== 0) m.w8(u32(y + 4), m.u8(u32(y + 4)) + 1);
+    }
   });
   def(0x007db090, 0, 'u32', R => {
     const m = R.m, E = R.sp, r = regs(R, {});

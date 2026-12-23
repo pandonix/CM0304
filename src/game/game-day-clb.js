@@ -207,8 +207,29 @@
           if (m.i32(u32(m.u32(u32(t + 0x18)) + 8)) > 0) no(0x005e5b24);
           c.A(0x00435a40, x);
           if ((c.A(0x00976110, DATE) & 0xffff) === 1) no(0x005e5b7d);
-          if ((c.A(0x00976090, DATE) & 0xffff) === 1) no(0x005e5c93);
           const list = () => m.u32(m.u32(u32(t + 8)));
+          if ((c.A(0x00976090, DATE) & 0xffff) === 1) {
+            // game-day-fin.js: each club's month (007814f0), and what the
+            // finance manager makes of it (005e4520)
+            h('5c93');
+            const n = r.ebx = m.u32(u32(list() + 8));
+            m.w32(u32(E + 8), n);
+            c.A(0x00435a40, x);
+            for (let i = 0; i < i32(n); i++) {
+              r.ebp = i;
+              if (i >= m.i32(u32(list() + 8))) continue;                    // untested
+              const club = r.esi = c.X(list(), 0x24, i);
+              if (club === 0) continue;                                     // untested
+              const f = r.ebx = m.u32(u32(club + 0xd0));
+              if (f === 0 || c.x(f, 0x14) !== 1) continue;
+              const full = c.A(0x00612bd0, m.u32(u32(t + 0x14)), club);
+              c.A(0x007814f0, f, full);
+              c.A(0x005e4520, t, club, 1);
+            }
+            c.A(0x00435a40, m.u32(u32(E - 0x24)));
+            r.ebp = x;
+            r.esi = 0;
+          }
           const n = r.ebx = m.u32(u32(list() + 8));
           m.w32(u32(E + 8), n);
           c.A(0x00435a40, x);

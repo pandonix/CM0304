@@ -478,6 +478,8 @@
     const setbl = v => { bl = v & 0xff; if (ebx !== undefined && ebx !== null) ebx = lo(ebx, bl); };
     setbl(bl);
     edi = p;
+    // _ftol's return address and the ebp it saves (a byte of a later message)
+    const ftolA = (ra, x) => { m.w32(u32(top - 4), ra); if (ebp !== undefined && ebp !== null) m.w32(u32(top - 8), ebp); return ftol(x); };
     if (fl & 0x100) {
       ebp = cb;
       const a = div(i8(bv(0x160)), 2);
@@ -487,12 +489,12 @@
       m.w32(u32(E + 0xc), cl);
       const x = f64(m, 0x00bfdcf8) - cl * f64(m, 0x00bfdd00);
       w64(m, u32(E - 8), x);
-      if (!(i8(bl) > x)) { h('44a0:age'); setbl(ftol(x)); }
+      if (!(i8(bl) > x)) { h('44a0:age'); setbl(ftolA(0x0068457a, x)); }
       else h('44a0:known');
     } else {
       const x = (m.u32(p) | 0) * f64(m, 0x00bf8d38) - f64(m, 0x00bfdcf0);
       m.w32(u32(E + 0xc), i8(bl));
-      if (i8(bl) < x) { h('44a0:by-score'); setbl(ftol(x < f64(m, 0x00adb7d8) ? x : f64(m, 0x00adb7d8))); }
+      if (i8(bl) < x) { h('44a0:by-score'); setbl(ftolA(0x006845ba, x < f64(m, 0x00adb7d8) ? x : f64(m, 0x00adb7d8))); }
       else h('44a0:known-2');
     }
     if (i8(bl) < 0xa && bv(0x98) === club) {
