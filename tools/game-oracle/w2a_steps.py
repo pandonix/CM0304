@@ -90,6 +90,7 @@ import collections
 import json
 import os
 import pickle
+import resource
 import struct
 import sys
 import time
@@ -509,9 +510,15 @@ def ref_check(refs, mc, dg):
     return {n: dg == r[1] for n, r in refs.items() if r[0] == now}
 
 
+def peak_mb():
+    """The process's peak memory so far, MB (ru_maxrss is bytes on macOS)."""
+    n = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(n / (2**20 if sys.platform == 'darwin' else 2**10))
+
+
 def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l2=True, max_ticks=4000,
              save_state=None, skip_only=False, refs=(), max_minutes=None, skip_passes=0, trace_calls=False,
-             cmdline=None, save_end=None, l0_only=False, again=False):
+             cmdline=None, save_end=None, l0_only=False, again=False, max_rss=None):
     """W2-REC: run the original WITHOUT recording (no hooks, W0 speed) up to
     the main-loop pass in which the date reaches record_from, then record
     from the state before that pass, as run() does, until the date reaches
@@ -627,6 +634,7 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
     t1 = time.time()
     stop = 'running flag cleared'
     seen = {}
+    rss0 = peak_mb()
     with call_counter(mc, trace_calls) as counter:
         while mc.u8(game + 0xe0) or again:
             if not mc.u8(game + 0xe0):       # the stop date: the user's next continue (between two passes)
@@ -650,6 +658,10 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
             if max_minutes and time.time() - t1 > max_minutes * 60:
                 stop = 'max_minutes'
                 break
+            if max_rss and peak_mb() > max(max_rss, rss0):    # end on a whole pass, with room for the end state
+                stop = 'max_rss'
+                break
+    rss1 = peak_mb()
     write_calls(counter, rec.dir, res)
     res['run'] = {'passes': rec.passno, 'stop': stop, 'to': list(w0.date(mc)), 'running': mc.u8(game + 0xe0)}
     res['seconds_recording'] = round(time.time() - t1, 1)
@@ -668,6 +680,7 @@ def run_from(save, src, tag, record_from=None, record_to=None, days=1, cap=64, l
             f.write(blob)
         res['saved_end'] = {'path': p, 'mb': round(len(blob) / 2**20, 1), 'date': list(w0.date(mc))}
         del s, blob
+    res['peak_mb'] = {'before_recording': rss0, 'after_last_pass': rss1, 'end': peak_mb()}
     res.update(seconds=round(time.time() - t0, 1), snapshot_seconds=round(rec.t_snap, 1), snapshots=rec.n_snap,
                records=len(rec.index), replay_mismatch=rec.mismatch, open_frames=len(rec.frames),
                pending_left=sum(len(v) for v in rec.pending.values()),
@@ -722,6 +735,8 @@ def main():
                     'small and fast, for whole months')
     ap.add_argument('--again', action='store_true', help='W2b-REC3: when the stop date is reached, press continue again '
                     '(7 days, between two passes) and go on recording')
+    ap.add_argument('--max-rss', type=int, help='W2b-REC3: stop recording after the pass in which the peak memory (MB) '
+                    'goes over this')
     ap.add_argument('--save-end', help='W2b-REC3: write the state after the last recorded pass (the next segment\'s --from)')
     ap.add_argument('--cmdline', help="W2b-REC: WinMain's command line copy at 00eef0f8 if it is 0 (normally '')")
     a = ap.parse_args()
@@ -747,7 +762,7 @@ def main():
             ap.error('--skip-only needs --record-from or --skip-passes, and --save-state')
         res = run_from(a.save, a.src, a.tag, a.record_from, a.record_to, a.days, a.cap, not a.no_l2, a.max_ticks,
                        a.save_state, a.skip_only, [x for x in a.ref.split(',') if x], a.max_minutes, a.skip_passes,
-                       a.trace_calls, a.cmdline, a.save_end, a.l0_only, a.again)
+                       a.trace_calls, a.cmdline, a.save_end, a.l0_only, a.again, a.max_rss)
         print(json.dumps({k: v for k, v in res.items() if k not in ('noops', 'capped', 'handlers', 'l2_functions')},
                          indent=1, default=str), flush=True)
         return
