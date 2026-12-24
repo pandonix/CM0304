@@ -1242,7 +1242,14 @@
     c.A(0x00974400, st, m.u8(u32(o + 0x20)));
     if (m.u8(u32(E + 0xc)) !== 0) no(0x00732171);
     c.A(0x00974400, st, -1);
-    if (m.u8(u32(o + 0x24)) !== 0) no(0x007321d4);
+    if (m.u8(u32(o + 0x24)) !== 0) {
+      h('21d4');
+      c.A(0x00974400, st, m.u8(u32(o + 0x24)));
+      r.edi = m.u32(u32(o + 0x1c));
+      if (m.u8(u32(st + 8)) !== 0) no(0x007321f7);
+      c.A(0x00414530, DB, r.edi, st);
+      return lo(r.eax, 1);
+    }
     c.A(0x00974400, st, 0x32);
     c.A(0x0040e1a0, DB, m.u32(u32(o + 0x1c)), st);
     return lo(r.eax, 1);

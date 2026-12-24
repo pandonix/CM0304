@@ -409,7 +409,7 @@ const PLANTS = [
   ['v < 1 ? 1 : v > 0x14 ? 0x14 : v', 'v < 1 ? 0 : v > 0x14 ? 0x14 : v'],
   ['v < 1 ? 1 : v > 0x14 ? 0x14 : v', 'v < 3 ? 3 : v > 0x14 ? 0x14 : v'],
   ['div(n - 5000, 1700)', 'div(n - 5000, 1500)', 0x006a4030],
-  ['add(0x16, i8(div(x, 40)));', 'add(0x16, i8(div(x, 4)));', 0x006a4030],
+  ['part = i8(div(x, 20)); more = i8(div(x, 40)); } }', 'part = i8(div(x, 20)); more = i8(div(x, 4)); } }', 0x006a4030],
   ['P(0x19) + 2 * P(0x1a)', '2 * P(0x19) + P(0x1a)'],
   // 007cba20: a win, the minutes, the ratings kept, the figures' places
   ['if (goals > u8(other + 9)) K(9, 1);', 'if (goals >= u8(other + 9)) K(9, 1);'],

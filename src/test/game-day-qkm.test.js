@@ -424,7 +424,7 @@ const PLANTS = [
   // 00614700: strengths by 40, held in 100; home or not
   ['div(W(foe, 0x48) + rep, 2)) | 0, -40);', 'div(W(foe, 0x48) + rep, 2)) | 0, -41);'],
   ['if (i16(diff) < -100) diff = -100;', 'if (i16(diff) < -10) diff = -10;'],
-  ['set(-20); }', 'set(-19); }'],
+  ['r.esi = D(x, 8); set(-20); }', 'r.esi = D(x, 8); set(-19); }'],
   // 00617cd0: a mood
   ['if (I(mood, 0x24) > 0x32 && calm())', 'if (I(mood, 0x24) > 0x7e && calm())'],
   // 0074f750: a half, a third

@@ -1891,9 +1891,25 @@
       if ((m.u8(u32(q + 0xc)) & 0x81) !== 0) { h('a0bf'); s8(0x1e, 0); }    // untested
       s8(0x18, 0); s8(0x16, 0);
       if (n > 0) {
-        for (let k = 0; k <= 1;) {
+        // the places of each kind given out from the top: idx goes on from one
+        // kind to the next
+        let idx = 0;
+        for (let k = 0; k <= 1 && idx < n;) {
           m.w32(u32(S + 0x2c), u32(S + 0x20 + k));
-          if (g8(0x20 + k) > 0) no(0x007ea103);
+          while (g8(0x20 + k) > 0 && idx < n) {
+            const x = r.ebp = row(idx), kind = m.i8(u32(x + 0x40)), w = m.u16(u32(x + 0x44));
+            const own = kind >= 1 && kind <= 5 ? (kind - 1) % 4 : 4;
+            const give = v => { m.w8(u32(P2 + 2 * idx), v); m.w8(u32(P2 + 2 * idx + 1), 1); };
+            if (own <= k) h('a144');
+            else if (kind === 2 && k === 0) {
+              h('a15a');                                                    // untested
+              s8(0x21, g8(0x21) + 1); give(0); s8(0x20, g8(0x20) - 1);
+            } else if ((w & 1) === 0 && kind === 0) {
+              if ((w & 0x10) === 0) { h('a19f:' + k); give(k); s8(0x20 + k, g8(0x20 + k) - 1); }
+              else if (g8(0x1d) !== 0) { h('a1af'); s8(0x20 + k, g8(0x20 + k) - 1); }   // untested
+            }
+            s8(0x18, ++idx);
+          }
           s8(0x16, ++k);
         }
       }
@@ -1909,11 +1925,21 @@
         }
         s8(0x23, d);
       }
-      if (g8(0x23) < 0) no(0x007ea225);
+      if (g8(0x23) < 0) { h('a225'); s8(0x23, 0); }                         // untested
       s8(0x16, 3);
       if (n > 0) {
-        for (let k = 3; k >= 2;) {
-          if (g8(0x20 + k) !== 0) no(0x007ea24b);
+        // and from the bottom
+        let idx = n - 1;
+        for (let k = 3; k >= 2 && idx >= 0;) {
+          while (g8(0x20 + k) !== 0 && idx >= 0) {
+            const kind = m.u8(u32(row(idx) + 0x40));
+            if (kind !== 1 && kind !== 2 && kind !== 4) {
+              h('a26f');                                                    // untested
+              m.w8(u32(P2 + 2 * idx), k); m.w8(u32(P2 + 2 * idx + 1), 1);
+              s8(0x20 + k, g8(0x20 + k) - 1);
+            }
+            idx--;
+          }
           s8(0x16, --k);
         }
       }
@@ -1921,7 +1947,45 @@
       if (n > 0) {
         for (let i = 0; i < n; i++) {
           r.ebp = row(i);
-          if (m.u8(u32(r.ebp + 0x42)) !== m.u8(u32(r.ebp + 0x43))) no(0x007ea2d8);
+          if (m.u8(u32(r.ebp + 0x42)) !== m.u8(u32(r.ebp + 0x43))) {
+            // the best (+0x42) and the worst place (+0x43) he can still have:
+            // with the points of all the matches left
+            const x = r.ebp, lim = g8(0x1a), win = g8(0x19), I8 = (p, o) => m.i8(u32(p + o)), pts = p => m.i16(u32(p + 0x1e));
+            const played = I8(x, 0x14) >= lim, tie = g8(0x1b) !== 0;
+            const best = i16(Math.imul(lim - I8(x, 0x14), win) + pts(x));
+            m.w16(u32(S + 0x38), lim); m.w16(u32(S + 0x3c), win);
+            m.w8(u32(x + 0x42), i);
+            for (let j = 0; j < i; j++) {
+              const y = row(j), done_ = I8(y, 0x14) >= lim;
+              const over = !played && !done_ ? best >= pts(y) : !done_ ? best === pts(y) : !played ? best >= pts(y) : best === pts(y) && tie;
+              if (over) { h('a35a:' + (played ? 2 : 0) + (done_ ? 1 : 0)); m.w8(u32(x + 0x42), I8(x, 0x42) - 1); }
+              m.w32(u32(S + 0x2c), i - 1 - j);
+            }
+            m.w8(u32(x + 0x43), i);
+            for (let j = i + 1; j < n; j++) {
+              m.w32(u32(S + 0x2c), j * 0x48); m.w32(u32(S + 0x34), n - j);
+              const y = row(j), si = i16(Math.imul(lim - I8(y, 0x14), win) + pts(y));
+              let over;
+              if (I8(y, 0x14) < lim) over = si >= pts(x);
+              else if (!played) over = si === pts(x);
+              else {
+                const l = u32(m.u32(u32(t + 0x24)) + 0x1c);
+                let found = false;
+                s8(0x1d, 3);
+                m.w32(u32(S + 0x4c), u32(S + 0x1d)); m.w32(u32(S + 0x48), 0x00adb9a8);
+                if (m.u32(u32(l + 4)) !== 0) {
+                  const top = m.i8(u32(l + 8)) - 1;
+                  m.w32(u32(S + 0x40), top);
+                  for (let e = 0; e <= top && !found; e++) found = c.x(u32(S + 0x48), 0, u32(m.u32(u32(l + 4)) + e)) !== 0;
+                }
+                over = found && c.A(0x007e0e50, t, u32(si)) !== 0;
+                if (!over) over = si === pts(x) && tie;
+              }
+              if (over) { h('a460:' + (played ? 2 : 0) + (I8(y, 0x14) < lim ? 0 : 1)); m.w8(u32(x + 0x43), I8(x, 0x43) + 1); }
+            }
+            r.edi = t;
+            if (m.u8(u32(x + 0x43)) === m.u8(u32(x + 0x42))) { h('a489'); c.A(0x007e7190, t, x, m.u8(u32(x + 0x42)), 0, 0); }
+          }
           s8(0x18, i + 1);
           m.w32(u32(S + 0x20), i + 1);
           m.w32(u32(S + 0x30), (i + 1) * 0x48);
@@ -1943,12 +2007,16 @@
         const pair = off => { const p = u32(P2 + 2 * m.i8(u32(x + off))); return m.u8(u32(p + 1)) !== 0 ? m.u8(p) : 0xff; };
         const k = m.u8(u32(x + 0x40)), f = m.u8(u32(x + 0x44));
         const a = pair(0x43);
-        if (a === 0) { if ((k === 0 || k === 2) && (f & 0x11) === 0) no(0x007ea56d); }
+        if (a === 0) { if ((k === 0 || k === 2) && (f & 0x11) === 0) {
+            const w = m.u16(u32(q + 0xc));
+            if ((w & 2) !== 0) no(0x007ea57d);
+            if ((w & 4) !== 0 && k !== 5) { h('a5f8'); m.w8(u32(x + 0x40), 5); m.w8(u32(x + 0x41), 0); c.A(0x007e7190, t, x, NONE, 0, 0); }
+          } }
         else if (a === 1) { if (k === 0 && (f & 0x11) === 0) no(0x007ea63e); }
         else {
           const b = pair(0x42);
           if (b === 3) { if (k === 0 || k === 3) no(0x007ea6bf); }
-          else if (b === 2 && k === 0) no(0x007ea717);
+          else if (b === 2 && k === 0) { h('a717'); m.w8(u32(x + 0x40), 3); m.w8(u32(x + 0x41), 0); c.A(0x007e7190, t, x, NONE, 0, 0); }   // untested
         }
         r.ebp = c.A(0x0074f520, m.u8(0x00d54f74) !== 0 ? m.u32(x) : 0);
         if ((m.u8(u32(m.u32(u32(t + 0x24)) + 0xc)) & 8) !== 0) no(0x007ea781);

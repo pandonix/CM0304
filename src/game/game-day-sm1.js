@@ -3479,7 +3479,45 @@
     const who = r.edi = m.u32(u32(club + 0x30));
     m.w32(u32(t + 0xc), who);
     if (who === 0 || c.x(who, 0x1c, 1) === 0) return lo(r.eax, 0);
-    return no(0x0041c610);
+    // the club in the table of its competition: the places it plays for
+    const b = (o, v) => m.w8(u32(t + o), v), U = (p, o) => m.u8(u32(p + o)), w16 = (o, v) => m.w16(u32(t + o), v);
+    m.w32(u32(t + 0x4c), m.u32(u32(who + 0xb0)));
+    b(0x4b, c.x(who, 0x48));
+    const stage = c.X(who, 0x110, club);
+    if (stage === 0) { h('c5f8'); return lo(r.eax, 0); }
+    saveReg(R, u32(E - 0x1c), 'ebx');
+    c.esp = u32(E - 0x1c);
+    const row = r.ebx = c.A(0x007c3e50, stage, club, 0);
+    if (row === 0) { h('c643'); return lo(r.eax, 0); }                      // untested
+    const man = c.A(0x0074f5b0, club, 1);
+    r.ebp = 0;
+    m.w32(u32(t + 0x10), man === 0 ? 0 : vb(m, man, 4));
+    b(0x14, 0);
+    const own = m.u32(u32(t + 4));
+    if (own !== 0 && m.u32(u32(own + 0xd0)) !== 0) no(0x0041c67a);
+    b(0x15, 0);
+    const OUT = u32(E - 0xc), COUNT = u32(E + 4), POINTS = 0xcc;
+    c.X(who, POINTS, NONE, 0, COUNT);
+    b(0x44, U(row, 6)); b(0x18, U(row, 9)); b(0x28, U(row, 7)); b(0x30, U(row, 8));
+    const teams = m.i8(COUNT), I8 = o => m.i8(u32(t + o));
+    if (I8(0x30) < 0 || I8(0x30) >= teams) { h('c6ca'); b(0x30, teams - 1); }   // untested
+    if (I8(0x28) >= teams) { h('c6d6'); b(0x28, teams - 1); }               // untested
+    if (U(t, 0x18) === 0xff) no(0x0041c6e4);
+    if (I8(0x18) >= teams) { h('c6f7'); b(0x18, teams - 1); }               // untested
+    // the points and matches at those places
+    for (const [at_, pts, played] of [[0x18, 0x1c, 0x3a], [0x28, 0x2c, 0x38], [0x30, 0x34, 0x39], [0x44, 0x24, 0x3b]]) {
+      c.X(who, POINTS, U(t, at_), OUT, COUNT);
+      b(played, U(E, -4));
+      m.w32(u32(t + pts), m.u32(u32(E - 8)));
+    }
+    b(0x3c, U(row, 0xa)); b(0x3d, 3); b(0x3e, 2);
+    if (own !== 0) no(0x0041c7b1);
+    w16(0x40, 0);
+    b(0x45, U(t, 0x3b)); b(0x49, U(t, 0x3b)); w16(0x42, 0x1388); w16(0x46, 0x1388); b(0x48, U(t, 0x44)); b(0x4a, 0);
+    m.w32(u32(t + 0x50), 0);
+    for (const o of [0x54, 0x55, 0x16, 0x17]) b(o, 0);
+    b(0, 1);
+    return 1;
   });
   def(0x0041c840, 2, 'u8', (R, t, a, b) => ((a & 0xff) !== 0 ? no(0x0041c854) : (b & 0xff) !== 0 ? 1 : 0));
   def(0x00420ef0, 0, 'none', (R, t) => {

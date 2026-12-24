@@ -2184,7 +2184,8 @@
   // the three objects' own records (their vf +4 at +0xc, or the empty text
   // when there is none) and, for 8, the object vf +0x4c gives (0079c580 /
   // 0079c560). Returns 0 at the first failed write.
-  def(0x0072c4d0, 3, 'u8', (R, ecx, comp, s, kind) => {
+  // (what it calls saves its registers: the competition in esi, 0 for none)
+  def(0x0072c4d0, 3, 'u8', (R, ecx, comp, s, kind) => B.withRegs(R, { ebp: u32(ecx), esi: u32(comp), edi: u32(s) }, () => {
     const m = R.m, E = R.sp, db = u32(ecx);
     s = u32(s); comp = u32(comp);
     m.w32(E + 0xc, kind);
@@ -2235,7 +2236,7 @@
     }
     at(R, E - 0x4c, 0x00606b40, T);
     return done();
-  });
+  }));
 
   // 007c2b50 (stream, part, other, word): a competition record, every part
   // (part 0xff) or one: ids, words and bytes in a fixed order (see the
