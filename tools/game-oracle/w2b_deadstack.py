@@ -4,6 +4,7 @@ recording in the original, from the recorded state before it, and prints for
 each stack address every read together with the write before it, and the
 return addresses above the writer (words in .text that follow a call).
 READER,... (optional): only the reads made in these functions.
+The last write of each address follows (a byte nobody reads).
 
   heavy.sh copy/venv-oracle/bin/python -I tools/game-oracle/w2b_deadstack.py STEPS_DIR PASS[-LAST] ADDR,ADDR,... [READER,...]
 """
@@ -81,6 +82,8 @@ def main():
         w0.main_loop_step(mc, procs, names=names)
     for a, r, w in order:
         print(f'{a:08x} read by {r} x{seen[(a, r, w)]}: written {w}')
+    for a in addrs:
+        print(f'{a:08x} at the end: written {last[a]}')
 
 
 if __name__ == '__main__':

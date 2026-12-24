@@ -1653,7 +1653,7 @@
       if (d(0x24) === 0) no(0x00690c69);                                // an error report
       const room = m.i32(u32(s + 0x54)), k = m.i32(u32(K + 8));
       wd(0x14, room >= 0 && k < room ? m.u32(u32(s + 0x50)) + 20 * k : 0);
-      const row = i8(c.A(0x006786f0, s, d(0x1c)));
+      const row = i8(c.A(0x006786f0, s, d(0x18)));                      // the entry's word +2 (00690c9d)
       const n = r.esi = m.u32(u32(s + 4 * row + 0xc));
       const AT = u32(E + 4);
       m.w32(AT, m.u32(u32(m.u32(u32(s + 0x4c)) + 4 * row)));

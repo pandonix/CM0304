@@ -424,7 +424,7 @@ const PLANTS = [
   ['} else if (age < 0x1c) {', '} else if (age < 0x18) {'],
   // the next injury: another list
   ['0x3c].includes(id) ? 0x50 : 0x4e;', '0x3c].includes(id) ? 0x50 : 0x4f;'],
-  ['const long = whole() > 0x3c;', 'const long = whole() > 0x1;'],
+  [': whole()) > 0x3c;', ': whole()) > 0x1;'],
   ['return i16(c.X(s, 4)) * 0x32 > i16(k) ? 1 : 0;', 'return i16(c.X(s, 4)) * 0x32 < i16(k) ? 1 : 0;'],
   // a yes or no
   ['(i32(v) > 0x5dc ? 1 : 0)', '(i32(v) < 0x5dc ? 1 : 0)'],

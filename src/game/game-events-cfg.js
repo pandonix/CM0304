@@ -655,7 +655,7 @@
     }
 
     try {
-      R.alloca(0x5a0);
+      R.sp = u32(E - 0x5a0);   // the frame as the stack held it: no 0xcd fill
       cl(0, 0x0097ac30, MSG);
       cl(1, 0x009800e0, FOLDER, 0x00eee4f8);
       cl(0, 0x0097ac30, LINE);

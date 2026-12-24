@@ -650,7 +650,30 @@
     },
   };
   // (inline: the tracer records no entry or exit of a DLL thunk)
+  // Up to 8 elements (one range) the DLL's frames are kept as it leaves
+  // them, for messages copy such dead bytes (006d53e0, then 008176b0):
+  // qsort (7c36695f) and its short sort (7c3668fb), the comparator entered
+  // at the original's esp. Above 8 only the order is the DLL's.
+  function smallSort(R, base, num, width, call) {
+    const m = R.m, E = R.sp, hi = u32(base + (num - 1) * width), w = (o, v) => m.w32(u32(E - o), v);
+    saveReg(R, u32(E - 0x104), 'ebp'); saveReg(R, u32(E - 0x108), 'ebx');
+    saveReg(R, u32(E - 0x10c), 'esi'); saveReg(R, u32(E - 0x110), 'edi');
+    w(0xf8, 0); w(0x100, base); w(0xfc, hi);
+    w(0x114, m.u32(u32(E + 0x10))); w(0x118, width); w(0x11c, base); w(0x120, 0x7c3669c3);
+    w(0x124, width); saveReg(R, u32(E - 0x128), 'edi');
+    let first = true;
+    Q().qsort(m, base, num, width, (mm, a, b) => {
+      if (first) { w(0x12c, base); w(0x130, hi); first = false; }
+      w(0x134, b); w(0x138, a);
+      return call(u32(E - 0x13c), a, b);
+    });
+    w(0xf8, 0xffffffff);
+  }
   def(0x00a4010e, 4, null, false, (R, _, base, num, width, cmp) => {
+    if (u32(num) >= 2 && u32(num) <= 8 && u32(width) !== 0) {
+      const g = CMP[u32(cmp)];
+      return smallSort(R, u32(base), u32(num), u32(width), g ? (sp, a, b) => g(R, sp, a, b) : (sp, a, b) => at(R, sp, cmp, null, a, b) | 0);
+    }
     const sp = u32(R.sp - 0x100);
     const f = CMP[u32(cmp)];
     Q().qsort(R.m, base, num, width, f ? (m, a, b) => f(R, sp, a, b)

@@ -699,7 +699,7 @@
           const Pq = d50 * d60;
           if (A < Pq) x = K(0x00adb5d8) * A;
           else if (A * K(0x00adb5d8) < A - Pq) x = K(0x00adb5d8) * A;
-          else x = A - Pq;
+          else x = A - d50 * d58;                                               // 007b41f4: the other factor
         } else x = K(0x00ab5ec8) * A;                                          // untested
         let ecx = ftol(x);
         const am = A * K(0x00adb640);

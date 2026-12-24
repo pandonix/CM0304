@@ -239,7 +239,7 @@
         // 00609df8: no injury, a contract: set the condition outright
         const p74 = () => u32(at(R, C0, 0x0074d2e0, c));
         let note;
-        if ((at(R, C0, 0x006096f0, t) & 0xff) !== 0) {
+        if ((withRegs(R, { ebx: u32(days), ebp: u32(t), esi: c, edi: 0 }, () => at(R, C0, 0x006096f0, t)) & 0xff) !== 0) {
           const v = p74() !== 0 && m.u8(u32(p74() + 0xa3)) === 1 ? 0x2710 : 0x9c4;
           m.w16(u32(t + 0xc), 0);
           at(R, C1, 0x0076aa30, t, 0x2710);

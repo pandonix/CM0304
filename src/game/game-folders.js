@@ -189,7 +189,9 @@
     const p = m.u32(f + 4);
     if (p === 0) return 0;
     const sp = R.sp;
-    const st = R.alloca(0x40), loc = R.alloca(1000);
+    // the frame (8-aligned) as the stack held it: no 0xcd fill
+    const S = u32((u32(sp - 4) & ~7) - 0x418), st = u32(S + 0xc), loc = u32(S + 0x30);
+    R.sp = u32(S - 8);
     try {
       if (m.u16(p) !== 0) {
         if ((R.call(0x00986630, 0, p, st) | 0) === -1) return 0;
@@ -241,7 +243,9 @@
   // name2 + type2 (type2 passed by value: its address here)
   function folderMove(R, f, name, type, name2, type2, to) {
     const sp = R.sp;
-    const a = R.alloca(0x3f0), b = R.alloca(0x3f0);
+    // the frame as the stack held it: no 0xcd fill
+    const a = u32(sp - 0x3f4), b = u32(sp - 0x7dc);
+    R.sp = u32(sp - 0x7ec);
     R.wcscpy(a, R.call(0x0097fc00, f, name, type));
     R.wcscpy(b, R.call(0x0097fc00, to, name2, type2));
     const r = renameW(R, a, b);

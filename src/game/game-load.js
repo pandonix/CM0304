@@ -78,7 +78,8 @@
   function reportStep(R, g, kind, text, a, b) {
     const m = R.m;
     const sp = R.sp;
-    const str = R.alloca(0xc), msg = R.alloca(0x24);
+    const str = u32(sp - 0x3c), msg = u32(sp - 0x30);
+    R.sp = u32(sp - 0x50);     // the frame as the stack held it: no 0xcd fill
     R.call(0x00981f20, msg);
     sender(R, 0x00d4a43c);
     R.call(0x0097ac50, str, text);
@@ -507,66 +508,7 @@
   }
   // 0061c430 (the fixtures of a date range, handled): game-matchday-b6.js
   // (W1-Z10), registered below.
-  // 0061c970: MATCH_DAY's set-up after a load: drop the old fixture list,
-  // reset the lists, the date +0x10 from +0x18, then today's fixtures
-  // (0061c430 on the game date 00d54f98); 0 when there are none. The rest
-  // (sorting, linking, 0042cb50, 00618950, 0043b950) runs only with
-  // fixtures: it calls functions of other legs, and is ported as calls.
-  function matchDaySetUp(R, o) {
-    const m = R.m;
-    const E = R.sp;
-    R.alloca(0x30);
-    if ((m.u8(0x00d51904) & 1) === 0) {
-      m.w32(0x00d51904, m.u32(0x00d51904) | 1);
-      m.w32(0x00d51900, R.call(0x009824d0, 0, m.u8(0x00d0d321)));
-    }
-    const media = R.call(0x009824d0, 0, m.u8(0x00d0d309));
-    m.w8(o + 0x5c, 0);
-    const old = m.u32(o + 8);
-    if (old !== 0) { R.vcall(old, 0, 1); m.w32(o + 8, 0); }
-    m.w16(o + 0x48, 0); m.w32(o + 8, 0); m.w8(o + 0x70, 1); m.w8(o + 0x71, 0);
-    clr(R, o + 0x24);
-    clr(R, o + 0x38);
-    R.vcall(m.u32(0x00d51900), 0x2c);
-    R.vcall(m.u32(o + 0x34), 0x18, 1, 1);
-    clr(R, o + 0x4c);
-    clr(R, o + 0x60);
-    clr(R, u32(m.u32(0x00d51900) + 0x10));
-    const d = u32(E - 0x14);
-    m.w32(d, VT_SHORT_DATE); m.w16(d + 4, 0); m.w16(d + 6, 0x76c);
-    const p = R.call(0x009957d0, u32(o + 0x18), d);
-    m.w16(o + 0x12, m.u16(p + 6)); m.w16(o + 0x10, m.u16(p + 4)); m.w8(o + 0x14, m.u8(p + 8));
-    m.w32(d, VT_SHORT_DATE);
-    // (61cab0, entered at the original's esp: messages made later copy
-    // stack bytes left below it)
-    R.sp = u32(E - 0x40);
-    [0x00d54f98, 0x00d54f98, 0].forEach((v, i) => m.w32(u32(E - 0x3c + 4 * i), v));
-    const list = R.call(0x0061c430, o, 0x00d54f98, 0x00d54f98, 0);
-    R.sp = u32(E - 0x30);
-    m.w32(o + 8, list);
-    if (list === 0) { R.sp = E; return 0; }
-    const arr = m.u32(o + 0x3c), n = m.i16(o + 0x40);
-    if (arr !== 0 && n >= 2) R.call(0x00a4010e, 0, arr, n, 4, 0x00616a10);
-    const rules = R.call(0x009824d0, 0, m.u8(0x00d0d327));
-    for (let i = 0; i < m.i16(m.u32(o + 8) + 8); i++) {
-      const f = R.vcall(m.u32(o + 8), 0x24, i);
-      if (f === 0) continue;
-      const g = R.call(0x00652ff0, rules, f);
-      if (g !== 0) { const q = u32(m.u32(m.u32(g + 4) + 4) + g + 4); if (q !== 0) m.w32(f + 0x20, q); }
-      for (const k of [0x10, 0x18]) {
-        const c = m.u32(f + k);
-        m.w16(c + 0xbc, m.u16(f + 0x28)); m.w16(c + 0xbe, m.u16(f + 0x2a));
-      }
-    }
-    if (m.u16(o + 0x54) !== 0) R.call(0x0042cb50, R.call(0x009824d0, 0, m.u8(0x00d0d321)), m.u32(o + 8), u32(o + 0x38));
-    R.call(0x00618950, o);
-    R.call(0x0043b950, media);
-    R.sp = E;
-    return 1;
-  }
-
   const PORTS = {
-    0x0061c970: (R, o) => matchDaySetUp(R, o),
     0x007d6480: (R, t, buf, club, match, comp) => compIds(R, t, buf, club, match, comp),
     0x007d9b40: (R, t, from, to, inRange, comp, club, unplayed, b48, b49) => fixtures(R, t, from, to, inRange, comp, club, unplayed, b48, b49),
     0x007d7150: (R, t, d, k) => dayList(R, t, d, k),
@@ -700,6 +642,9 @@
   Object.assign(PORTS, (node ? require('./game-day-mdx.js') : root.CMGameDayMdx).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-d22.js') : root.CMGameDayD22).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-tre.js') : root.CMGameDayTre).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-s07.js') : root.CMGameDayS07).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-m22.js') : root.CMGameDayM22).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-s08.js') : root.CMGameDayS08).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from

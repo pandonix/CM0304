@@ -254,6 +254,7 @@
     const rg = () => ({ ebx, ebp: n, esi, edi });
     const v0 = u32(V(R, E - 0x1c, rg(), t, 0x60));
     if ((a & 0xff) !== 0) {
+      m.w32(u32(E - 0x20), 0x0072346c);           // (0088f710 copies this return address)
       eax = u32(C(R, E - 0x20, Object.assign(rg(), { eax: v0 }), 0x0075bb10, n, v0));
       if ((eax & 0xff) === 0) { h('3440:home'); return eax; }
     } else if (n === v0) { h('3440:same'); return lo(v0, 0); }    // untested
@@ -263,10 +264,13 @@
     let bl = 0;
     const setbl = () => { if (ebx !== undefined && ebx !== null) ebx = lo(ebx, bl); m.w8(u32(E + 4), bl); };
     setbl();
+    m.w32(u32(E - 0x24), 0x0072349d);             // return addresses, as below
     eax = u32(V(R, E - 0x24, rg(), t, 0xa8));
     if (i8(eax) > 0) {
       for (;;) {
         edi = u32(V(R, E - 0x28, rg(), t, 0xa4, m.u32(u32(E + 4))));
+        m.w32(u32(E - 0x28), 0x007234b0);
+        m.w32(u32(E - 0x24), 0x007234b9);
         eax = u32(C(R, E - 0x24, rg(), 0x00787aa0, edi));
         if ((eax & 0xff) !== 0) {
           if ((a & 0xff) !== 0) {
@@ -277,11 +281,13 @@
         }
         bl = (bl + 1) & 0xff;
         setbl();
+        m.w32(u32(E - 0x24), 0x007234ed);
         eax = u32(V(R, E - 0x24, rg(), t, 0xa8));
         if (!(i8(bl) < i8(eax))) break;
       }
     }
     if ((b & 0xff) === 0) { h('3440:no-b'); return lo(eax, 1); }// untested
+    m.w32(u32(E - 0x24), 0x00723505);
     eax = u32(V(R, E - 0x24, rg(), n, 8));
     if (eax !== 0x314) return lo(eax, 1);
     eax = u32(C(R, E - 0x28, rg(), 0x00722860, t, n));
@@ -506,7 +512,10 @@
         setbl(al < 0 ? 0 : al > 0xa ? 0xa : al);
       } else h('44a0:back-long');
     }
-    if ((bv(0x68) & 0xff) !== 0 && i8(bv(0x28, 0)) < 0x1d) {
+    // (the return address of the call at 00684659 is a byte of a later record: 0074b440's
+    // object +0x1d, which nobody sets)
+    const age68 = () => { m.w32(u32(top - 8), 0x0068465c); return i8(bv(0x28, 0)); };
+    if ((bv(0x68) & 0xff) !== 0 && age68() < 0x1d) {
       const n = bv(0x60);
       m.w16(u32(E + 0xc), m.u16(u32(n + 0xbc)));
       ebp = cb;

@@ -1754,7 +1754,7 @@
     if (Y(club, 0x24) === 1) {
       // a national team: every player of its nation who was not picked
       // elsewhere (vf 0x68 of the person)
-      const n = D(D(0x00d54efc, 0), 8) | 0, land = D(club, 0x1c);
+      const n = D(D(D(0x00d54efc, 0), 0), 8) | 0, land = D(club, 0x1c);   // (the list's own count: 007fbec0)
       m.w32(u32(E + 0xc), land);
       r.ebp = rule; r.ebx = n;
       for (let i = 0; i < n; i++) {
@@ -1911,7 +1911,7 @@
           const p = r.esi = c.A(PLAYER, who);
           if (p === 0) continue;
           const land = r.ebx = c.X(vb(m, p, 4), 0x60);
-          if (land !== c.A(LAND, club) && Y(E, -0x19) === 0) { h('c80e'); c.A(0x00762230, vb(m, p, 8), c.A(LAND, club)); }   // untested
+          if (land !== c.A(LAND, club) && Y(E, -0x19) !== 0) { h('c80e'); c.A(0x00762230, vb(m, p, 8), c.A(LAND, club)); }   // untested
           if (Y(E, -0x1c) === 0) { r.ebx = q; continue; }        // untested
           const caps = c.x(vb(m, p, 4), 0x68);
           r.ebx = x;
@@ -2790,7 +2790,76 @@
           if (who === 0 || c.A(HIRED, who) === 0 || c.X(c.A(HIRED, who), 0x80) === 0 || c.x(who, 0x144) !== 0) continue;
           r.ebx = club;
           const job = r.edi = c.X(who, 0xe4, club);
-          if (job !== 0 && c.x(job, 0x1c) !== 1 && c.A(HOLDER, club, 1) !== 0) no(0x0062a923);
+          if (job !== 0 && c.x(job, 0x1c) !== 1 && c.A(HOLDER, club, 1) !== 0) {
+            // his figures in the competition against its average: only throws
+            // of the dice come of it
+            const sc = D(G, 0x1c), w8 = (k, v) => m.w8(u32(G + k), v), wf = (k, v) => wf32(m, u32(G + k), v), F4 = k => f32(m, u32(G + k));
+            const wq = (k, v) => w64(m, u32(G + k), v), Q = k => f64(m, u32(G + k)), K = a => f64(m, a);
+            const rand = n => i32(c.A(0x00982790, 0x00eee510, n));
+            const looked = () => {
+              h('a943');
+              wd(0x18, 0x40d9999a);
+              const pl = () => c.A(0x00722050, who);
+              if (pl() !== 0 && c.A(0x007cb1f0, pl()) !== 0) { h('a968'); wf(0x18, C(R, G - 4, r, 0x007c87b0, c.A(0x007cb1f0, pl()))); }
+              const all = c.under([1], () => c.A(0x007ce5f0, D(b, 8)));
+              wq(0x68, C(R, G - 8, r, 0x007cb100, all, 1));
+              const fig = k => C(R, G - 0xc, r, 0x007c5150, sc, who, k), num = (ra, k) => ftolAt(R, G, ra, fig(k));
+              const n = i8(num(0x0062a9ab, 1));
+              r.edi = sc; r.ebx = lo(r.ebx, n);
+              wf(0x10, fig(0x11));
+              wd(0x2c, n);
+              const at1 = Math.max(n, K(0x00ab62b8));
+              m.w32(u32(G - 4), 2);
+              wq(0x58, at1);
+              const goals = fig(2);
+              wf(0x48, at1);
+              m.w32(u32(G - 4), 2);
+              wf(0x58, goals / at1);
+              w8(0xf, num(0x0062aa0a, 2));
+              w8(0xe, num(0x0062aa1d, 5));
+              r.edi = club;
+              wd(0x54, 0);
+              const team = () => c.A(0x0074d2e0, club);
+              if (team() === 0) no(0x0062aa56);
+              const rank = m.i8(u32(team() + 0x110));
+              wd(0x48, rank);
+              const z = rank * K(0x00b054f0);
+              if (z > K(0x00ab6eb0)) no(0x0062aa67);
+              if (z < K(0x00bf3398)) no(0x0062aa7e);
+              wf(0x10, F4(0x10) + z);
+              if (n <= 1) return;
+              h('aa99');
+              if (!(Q(0x68) - K(0x00adb638) > F4(0x18) + z)) return;
+              if (!(F4(0x58) < K(0x00ab6c28))) return;
+              const k5 = m.i8(u32(G + 0xe));
+              if (k5 >= 0xa || k5 + m.i8(u32(G + 0xf)) >= 0xf) return;
+              if (team() === 0 || m.i8(u32(team() + 0x110)) >= 1) return;
+              h('ab13');
+              m.w32(u32(G - 4), 5);
+              wq(0x48, F4(0x10));
+              const one = rand(5);
+              wd(0x58, one);
+              if (!(one * K(0x00adb5f0) + (Q(0x68) - K(0x00ae5260)) > Q(0x48))) return;
+              h('ab50');
+              const two = rand(0xa) + 5;
+              r.edi = u32(n);
+              if (n <= two && !(Q(0x68) + K(0x00adb5f0) > F4(0x10))) return;
+              if (!(Q(0x68) - K(0x00ae87d8) > F4(0x18))) return;
+              if (n <= rand(0xa) + 5) {
+                h('abb0');
+                wd(0x30, F4(0x18) < F4(0x10) ? D(G, 0x18) : D(G, 0x10));
+                const p = c.A(HIRED, who);
+                wq(0x48, F4(0x30));
+                r.esi = lo16(who, W(club, 0x48));
+                const over = i16(c.X(p, 0x10)) - W(club, 0x48);
+                wd(0x58, over);
+                if (!(over * K(0x00bf66c0) + Q(0x68) + K(0x00adb5f0) > Q(0x48))) return;
+              }
+              h('ac1a');
+              if (Q(0x68) + K(0x00adb638) > F4(0x10)) { h('ac31'); rand(0xf); }
+            };
+            if (sc !== 0 && m.i8(u32(job + 0x24)) > 0x14 && m.i8(u32(job + 0x32)) > 2) looked();
+          }
           r.ebx = rec; r.edi = side;
         }
         // (every contract of the side is looked at and nothing done with it)
@@ -2814,7 +2883,7 @@
     if (D(two, 0x20) !== 0) no(0x0062ad49);
     if (c.A(LIST, D(one, 0x1c), 0) === 0 || c.A(LIST, D(two, 0x1c), 0) === 0) return;
     if (W(one, 0x48) <= 0x1388 && W(two, 0x48) <= 0x1388) return;
-    if (c.A(0x00982790, 0x00eee510, 5) === 0) no(0x0062adcc);
+    if (c.A(0x00982790, 0x00eee510, 5) === 0) { h('adcc'); c.A(0x00626470, D(G, 0x20), rec); }
     h('add6');
   });
   // 0062ade0 (thiscall; record): the news of a big win: for a club run by
@@ -2886,7 +2955,7 @@
           if (i > 0xa && Y(q, 0x687) === 0) {
             // on the bench all match: he may take it badly
             if (c.A(PLAYER, who) === 0) continue;                // untested
-            if (i8(c.X(vb(m, c.A(PLAYER, who), 4), 0x174)) <= 5) continue;
+            if (i8(c.X(c.A(PLAYER, who), 0x174)) <= 5) continue;       // (not the virtual base's, as next)
             const n = i8(c.X(vb(m, c.A(PLAYER, who), 4), 0x174));
             if (c.A(RANDOM, 0x00eee510, n) !== 0) continue;
             h('10c1');
@@ -2897,13 +2966,25 @@
           const job = c.X(who, 0xe4, club);
           wd(0xc, job);
           if (c.A(PLAYER, who) !== 0 && job !== 0) {
-            if ((Y(q, 0x694) & 3) !== 0) no(0x00641111);
-            wd(0x30, D(job, 0x28));
-            if ((D(job, 0x2c) & 8) !== 0) no(0x006411fe);
-            if ((D(job, 0x2c) & 0x40000) !== 0) no(0x00641224);
+            if ((Y(q, 0x694) & 3) !== 0) {
+              // taken off or sent off: one well enough known minds it
+              h('1111');
+              const fame = () => i16(c.X(c.A(PLAYER, who), 0x10));
+              let known = fame() > 0x1c52;
+              if (!known) { m.w16(u32(G + 0x10), W(club, 0x48)); known = fame() > W(club, 0x48) - 0x2ee; }
+              if (known) {
+                h('1152');
+                if (c.x(job, 0x20) !== 3) no(0x0064115f);
+                if (i8(c.X(who, 0x174)) < 6) no(0x0064118f);
+              }
+            } else {
+              wd(0x30, D(job, 0x28));
+              if ((D(job, 0x2c) & 8) !== 0) no(0x006411fe);
+              if ((D(job, 0x2c) & 0x40000) !== 0) no(0x00641224);
+            }
           }
           if (c.A(PLAYER, who) !== 0 && i16(c.X(c.A(PLAYER, who), 0x16c)) >= 0x41a) no(0x006412bb);
-          if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && Y(q, 0x682) > 0) no(0x0064148c);
+          if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && Y(q, 0x682) > 0 && (Y(q, 0x694) & 0x10) !== 0) no(0x00641499);
           if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && (Y(q, 0x694) & 8) !== 0) no(0x006415b4);
           if (c.a(HAS, club, 0) !== 0) no(0x00641717);
           if (c.A(PLAYER, who) !== 0) c.X(c.A(PLAYER, who), 0x190, u32(i8(Y(q, 0x686))));
@@ -2912,7 +2993,7 @@
           if (one === 0 || c.A(LAND, one) === 0 || two === 0 || c.A(LAND, two) === 0) continue;
           wd(0x18, one);
           const land = r.ebx = c.A(LAND, two);
-          if (c.A(LAND, one) === land) no(0x006419c1);
+          if (c.A(LAND, one) === land && Y(q, 0x682) !== 0) no(0x006419d3);
         }
       }
     } finally { done(); }
@@ -3582,7 +3663,12 @@
         else if (w >= 0xf && town_ && won) how |= 0x20;
         else if (w <= -0x14 && (how & 0x80) !== 0 && lost) how |= 4;
         else if (w <= -0xf && town_ && lost) how |= 2;
-        if ((how & 0x28) !== 0 ? won : (how & 3) !== 0 && lost) no(0x0061531f);
+        if ((how & 0x28) !== 0 ? won : (how & 3) !== 0 && lost) {
+          h('531f');
+          const a = i => m.u32(u32(E + i));
+          r.ebx = u32(how);
+          c.A(0x00629340, c.A(PART, null, m.u8(0x00d0d315)), a(4), a(8), how, a(0x10), a(0xc));
+        }
       }
       if (i16(si) > 0xfa) { h('535e'); wd(0x34, i16(si) - 0xfa); si = ftol((i16(si) - 0xfa) * K(0x00ab6c28) + K(0x00bf46b8)); }   // untested
       else if (i16(si) < -0xfa) { h('5383'); wd(0x34, i16(si) + 0xfa); si = ftol((i16(si) + 0xfa) * K(0x00ab6c28) - K(0x00bf46b8)); }   // untested
@@ -3594,12 +3680,41 @@
         // what the club does about it (00422390, game-day-d22.js)
         h('53db');
         const what = c.a(0x00422390, mind, 1);
-        if (what >= 1 && what <= 4) no([0x0061542d, 0x00615493, 0x0061545f, 0x006153f8][what - 1]);
+        const boss = () => { const p = c.A(HOLD, club, 1); return p === 0 ? 0 : vb(m, p, 4); };
+        r.edi = what >= 1 && what <= 4 ? club : r.edi;
+        if (what === 1 || what === 4) {
+          h('542d:' + what);
+          const p = boss();
+          const its = c.under([p], () => c.A(0x0074d2e0, club));
+          c.A(what === 1 ? 0x006132d0 : 0x00614160, D(G, 0x2c), its, p);
+        } else if (what === 3) {
+          h('545f');
+          const p = boss();
+          const its = c.under([p, 0], () => c.A(0x0074d2e0, club));
+          c.A(0x00612c10, D(G, 0x2c), its, p, 0);
+        } else if (what === 2) {
+          h('5493');
+          const its = c.under([1, 0, 1], () => c.A(0x0074d2e0, club));
+          c.A(0x00613c60, D(G, 0x2c), its, 1, 0, 1);
+        }
       } else if (Y(mind, 0x32) !== 0 && (how & 0x1000) === 0) { h('54bf'); c.A(0x00421560, mind); }   // untested
       r.edi = club;
       if (c.A(HOLD, club, 1) === 0) return;
       if (c.A(0x00982790, 0x00eee510, 4) !== 0) return;
-      if (i16(si) < -0x4b && W(mind, 8) < 0xdac && W(mind, 0x18) < 0xbb8) no(0x00615508);
+      if (i16(si) < -0x4b && W(mind, 8) < 0xdac && W(mind, 0x18) < 0xbb8) {
+        // the press on a manager in danger (game-day-s07.js)
+        h('5508');
+        const MSG = u32(G + 0x4c);
+        c.A(0x00611920, MSG);
+        m.w32(u32(E - 4), 0);
+        const news = r.esi = c.A(0x009824d0, null, m.u8(0x00d0d30e));
+        if (news === 0) return;                                  // untested
+        const p = c.A(HOLD, club, 1), who = p === 0 ? 0 : vb(m, p, 4);
+        const its = c.under([who, 1, 0], () => c.A(0x0074d2e0, club));
+        c.A(0x0055f2d0, MSG, its, who, 1, 0);
+        const its2 = c.under([0xa], () => c.A(0x0074d2e0, club));
+        c.A(0x006500c0, news, MSG, its2, 0xa);
+      }
     } finally { done(); }
   });
 

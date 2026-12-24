@@ -112,7 +112,9 @@
       randLog: v => St.stepArrayAppend(m, m.u32(u32(mt + RANDOM_LOG)), v),
     };
     m.eventTable = eventTable(R);
-    try { return f(m); } finally { m.hooks = hooks; m.eventTable = table; }
+    const uid = m.recordUid;
+    m.recordUid = rec => R.vcall(u32(rec), 8);   // a record's number (its slot 8)
+    try { return f(m); } finally { m.hooks = hooks; m.eventTable = table; m.recordUid = uid; }
   }
 
   // ---- world code the core asks for --------------------------------------
@@ -472,7 +474,7 @@
     engine(R, u32(mt), m => Post().afterMatch(m, u32(mt)));
   });
 
-  const api = { PORTS: P, SPEC, setCode, eventTable, stringDtorEax };
+  const api = { PORTS: P, SPEC, setCode, eventTable, stringDtorEax, engine };
   if (node && module.exports) module.exports = api;
   else root.CMGameDayMa = api;
 })(this);

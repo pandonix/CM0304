@@ -196,7 +196,7 @@
     m.w32(u32(E - 4), 0);
     const c = u32(vat(R, u32(E - 0x10), t, 0x20, 1));
     if (c !== 0) {
-      at(R, u32(E - 0xc), from, c, out);
+      at(R, u32(E - 0x10), from, c, out);
       m.w32(u32(E - 0x10), ra);
       return u32(out);
     }
@@ -307,11 +307,16 @@
     }
     m.w32(u32(A - 4), 0);
     m.w8(u32(A - 4), 4);
-    const fin = al => { done(); return al; };
+    // esi is the player from here, ebx 0
+    const held = R.regs;
+    if (held) R.regs = Object.assign({}, held, { esi: u32(t), ebx: 0 });
+    const fin = al => { R.regs = held; done(); return al; };
     if (u32(VB(R, C0, t, 0x84)) !== 0 && (at(R, C0, 0x0078c690, u32(VB(R, C0, t, 0x84))) & 0xff) !== 0 &&
       (at(R, C1, 0x00435020, GAME_DATE, 0x00d54fa4) & 0xff) !== 0) m.w8(L(0x17), 1);
     const tail = () => {
-      if (u32(VB(R, C0, t, 0x90)) !== 0 || m.u8(L(0x17)) !== 0) return fin(1);
+      const his = u32(VB(R, C0, t, 0x90));
+      m.w32(C0, 0x00609aa7);
+      if (his !== 0 || m.u8(L(0x17)) !== 0) return fin(1);
       return fin(0);                                                                          // untested
     };
     if (m.u16(0x00d54f9e) < 0x7d3) return fin(1);                                             // untested

@@ -812,8 +812,11 @@
     o.esp = u32(E - 0x20);
     const age = i8(o.X(pb, 0x28, 0));
     r.ebx = lo(r.ebx || 0, age);
-    if (con !== 0 && o.X(pb, 0x98) === club) {
-      const k = i8(o.X(con, 0x20));
+    // the return address of a call without arguments stays at E-0x24: a later
+    // message (008176b0) copies two bytes of that slot
+    const X = (ra, p, slot) => { m.w32(u32(E - 0x24), ra); return o.X(p, slot); };
+    if (con !== 0 && X(0x007699bf, pb, 0x98) === club) {
+      const k = i8(X(0x007699d0, con, 0x20));
       r.eax = u32(k);
       const mo = i8(m.u8(u32(con + 0x24)));
       const low = (lim, l) => ret(mo <= lim ? 7 : 4, l);
@@ -822,14 +825,14 @@
           if (age > 0x15) return mo > 0x4b ? ret(1, '0a') : mo >= 0x28 ? ret(2, '0b') : mo >= 0xa ? ret(3, '0c') : low(-30, '0d');
           if (mo > 0) return ret(5, '0e');
           if (mo > -30) return ret(6, '0f');
-          return i8(o.X(pb, 0x164)) > 5 ? ret(6, '0g') : ret(7, '0h');
+          return i8(X(0x00769c24, pb, 0x164)) > 5 ? ret(6, '0g') : ret(7, '0h');
         case 1: return mo > 0x2d ? ret(1, '1a') : ret(mo <= 0x19 ? 3 : 2, '1b');
         case 2:
           if (mo > 0x4b) {
-            const a = 10 * i8(o.X(pb, 0x16c));
+            const a = 10 * i8(X(0x00769a4f, pb, 0x16c));
             m.w32(u32(E + 4), a);
-            r.ebp = u32(i8(o.X(pb, 0x164)) * 0x19 - a);
-            r.ebp = u32(r.ebp + i16(o.X(t, 0xc)));
+            r.ebp = u32(i8(X(0x00769a66, pb, 0x164)) * 0x19 - a);
+            r.ebp = u32(r.ebp + i16(X(0x00769a79, t, 0xc)));
             if ((r.ebp | 0) > 0x186a && age > 0x17 && age < 0x22) return ret(1, '2a');
           }
           return mo > 0x19 ? ret(2, '2b') : ret(mo <= 0 ? 4 : 3, '2c');
@@ -838,19 +841,19 @@
           if (mo > 0x41 && age > 0x17) return ret(age > 0x22 ? 3 : 2, '4a');
           return mo > -30 ? ret(4, '4b') : ret(age >= 0x18 ? 7 : 5, '4c');
         case 5:
-          if (age <= 0x18) return i8(o.X(pb, 0x164)) > 5 && i16(o.X(t, 0x10)) > 0x4e2 ? ret(5, '5a') : ret(6, '5b');
+          if (age <= 0x18) return i8(X(0x00769b48, pb, 0x164)) > 5 && i16(X(0x00769b57, t, 0x10)) > 0x4e2 ? ret(5, '5a') : ret(6, '5b');
           if (age > 0x22) return ret(4, '5c');
           return mo > 0x4b ? ret(2, '5d') : mo <= 0 ? low(-30, '5e') : ret(3, '5f');
         case 6:
-          if (age <= 0x17) return i16(o.X(t, 0x10)) > 0x4e2 && i8(o.X(pb, 0x164)) > 0xf ? ret(5, '6a') : ret(6, '6b');
+          if (age <= 0x17) return i16(X(0x00769ba9, t, 0x10)) > 0x4e2 && i8(X(0x00769bc7, pb, 0x164)) > 0xf ? ret(5, '6a') : ret(6, '6b');
           return mo > 0x4b ? ret(1, '6c') : mo > 0x1e ? ret(2, '6d') : mo > 0 ? ret(3, '6e') : low(-50, '6f');
         default: return ret(7, '7');
       }
     }
-    r.edi = u32(i16(o.X(t, 4)) * 0x32);
+    r.edi = u32(i16(X(0x00769c3f, t, 4)) * 0x32);
     const pot = r.edi | 0;
     m.w32(u32(E - 8), pot);
-    const now = i16(o.X(t, 0x10));
+    const now = i16(X(0x00769c50, t, 0x10));
     // the two getters above load ax only: the high half is the table's
     r.eax = lo16(m.u32(t), now);
     r.ebp = u32(now);
@@ -859,7 +862,8 @@
     r.edi = club;
     w64(m, E - 0x10, now);
     // the club's reputation times a factor below x (fcomp, fnstsw ax)
-    const below = (k, x, own) => {
+    const below = (k, x, own, ra) => {
+      m.w32(u32(E - 0x24), ra);
       const v = i16(o.A(0x00754570, club));
       m.w32(u32(E + 4), v);
       if (own) r.eax = u32(v);
@@ -867,18 +871,18 @@
       r.eax = lo16(r.eax, a < x ? 0x100 : a === x ? 0x4000 : 0);
       return a < x;
     };
-    if (below(0x00adb5c8, now, true) && now > 0x109a) return ret(1, 'now');
+    if (below(0x00adb5c8, now, true, 0x00769c76) && now > 0x109a) return ret(1, 'now');
     w64(m, E - 8, pot);
-    if (below(0x00bfdca0, pot, false)) return ret(1, 'pot1');
-    if (below(0x00afbe08, pot, false)) return ret(2, 'pot2');
-    if (below(0x00ae87d8, pot, true)) return ret(3, 'pot3');
+    if (below(0x00bfdca0, pot, false, 0x00769cad)) return ret(1, 'pot1');
+    if (below(0x00afbe08, pot, false, 0x00769cd4)) return ret(2, 'pot2');
+    if (below(0x00ae87d8, pot, true, 0x00769d03)) return ret(3, 'pot3');
     if (age >= 0x16) return ret(4, 'old');
-    r.eax = u32(i16(o.X(t, 8)) * 0x32);
+    r.eax = u32(i16(X(0x00769d37, t, 8)) * 0x32);
     const fut = r.eax | 0;
     m.w32(u32(E + 4), fut);
     if (fut > 0x1b58) return ret(5, 'fut');
     w64(m, E - 8, fut);
-    return below(0x00adc648, fut, true) ? ret(5, 'fut5') : ret(6, 'fut6');
+    return below(0x00adc648, fut, true, 0x00769d5b) ? ret(5, 'fut5') : ret(6, 'fut6');
   });
 
   // 0078eae0 (cdecl; a person's base p or 0; the value): sets the shared

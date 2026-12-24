@@ -527,7 +527,9 @@
     }
     x = u32(x);
     const xa = x !== 0 ? m.u32(u32(x + 4)) : 0;
-    if ((vat(R, u32(E - 0x34), t, 0x60, xa, x, b) & 0xff) !== 0) return no(5);
+    // ebx, ebp, esi at 007ce828: 007fc850 saves ebx, and 00609ae0 later copies three
+    // bytes of that slot into the table 00d516e0
+    if ((withRegs(R, { ebx: x, ebp: club, esi: u32(t) }, () => vat(R, u32(E - 0x34), t, 0x60, xa, x, b)) & 0xff) !== 0) return no(5);
     if ((vat(R, S0, vb(), 0xcc) & 0xff) !== 0) return no(7);
     f = u32(f);
     if (f !== 0) {

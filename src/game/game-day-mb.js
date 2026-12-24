@@ -290,8 +290,7 @@
 
   // 00428b70 MATCH::compute_home_edge (thiscall): +0xa0f50 = 1; the rest
   // (x87, from the competition's stage and its ground) only for a match
-  // that is played (+8 clear) in a competition (+0x18): not ported, the
-  // day's matches are all quick results
+  // that is played (+8 clear) in a competition (+0x18): game-day-m22.js
   // eax: the competition (+0x18) on the quick way out (0 without one)
   def(0x00428b70, 0, 0, (R, mt) => {
     const m = R.m;
@@ -299,7 +298,7 @@
     m.w32(u32(mt + 0xa0f50), 1);
     const comp = m.u32(u32(mt + 0x18));
     if (comp === 0 || m.u8(u32(mt + 8)) !== 0) return comp;
-    throw stop(0x00428b96, 'the home edge of a played match');            // untested
+    return (node ? require('./game-day-m22.js') : root.CMGameDayM22).homeEdge(R, u32(mt));
   });
 
   // 00428530 (thiscall on the MATCH): the competition's class: 0 without

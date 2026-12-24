@@ -2738,7 +2738,23 @@
     return 1;
   }, { t: 4 });
   small(0x0063e140, 5, 2, ['ebp', 'esi', 'ebx', 'edi'], 8, 0x18, ({ K, t, con, grp, x, has, n }) => {
-    if (x !== -1) stop(0x0063e17d, 'mode ' + x);
+    if (x === 1) {
+      // asked for: unless he has it, or something stands against it
+      if (has || K.al(0x007630f0, con, 0, 2) === 0 || K.no(t, con, grp, 0x2000003f, 0x10)) { h('e2a4'); return 0; }
+      h('e1c3');
+      K.set(con, 0, 2);
+      K.log(t, grp, 0, 2, 1);
+      return 1;
+    }
+    if (x === 0) {
+      if (!has) { h('e1eb'); return 0; }
+      h('e1fb');
+      K.clear(con, 0, 2);
+      K.mood(con, 0x14);
+      K.log(t, grp, 0, 2, 0);
+      return 1;
+    }
+    if (x !== -1) return 0;                                        // untested
     if (i8(K.pv(0x19c)) <= 0x3c) { h('e23a'); return 0; }
     if (K.rnd(0x3e8) !== 0) { h('e250'); return 0; }
     if (!has) { h('e257'); return 0; }                             // untested
@@ -2804,7 +2820,7 @@
       m.w32(N, n);
       if (n >= K.rnd(0x78)) return free('00a4');
       h('00aa');
-      K.says(news, grp, 0x27, 0x38);
+      K.says(news, other, 0x27, 0x38);                                  // the bigger club (006400ad: the fourth argument)
       K.set(con, 0x80, 0);
       g.ebp = grp;
       K.log(t, grp, 0x80, 0, 1);

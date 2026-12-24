@@ -43,7 +43,6 @@ const EAX_PENDING = {
 // per recorded function: 'ok' (0 differences) or the getters it may stop at
 // (world getters, docs/game-day.md W2-MB); a function not listed must give 0
 const CASE_STOPS = {
-  '00428b70': ['00428b96'],     // the x87 part (a match to be played)
 };
 
 test('game-day-mb.js: every port has a SPEC entry', () => {

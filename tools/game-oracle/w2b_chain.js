@@ -20,7 +20,23 @@
 //     stack in (diagnosis: a difference that goes away comes from dead stack bytes)
 //   --watch PASS:ADDR,...: during that pass list who writes these addresses (chain of
 //     port addresses, value, source of a copy)
+//   --keep-pad: put our own padding back after the second comparison, so that a later
+//     pass that reads or copies it shows; the histories known so far stay left out while
+//     they are in the original's pool (a pass without a full match: `ok`, with `pad_kept`)
 //   --plant PASS: flip one heap byte of ours after that pass (reverse control: must be reported)
+//   --plant PASS:hist+HEX: flip the byte at that offset of a position history a match of the pass used
+//
+// Position histories. A match played in full copies what its stack held into
+// the padding of the 0x1c-byte records of a person's history (+9..+0xb,
+// +0x12, +0x13: the rule of src/io/shadow-run.js; nothing reads them), and
+// src/core has no stack. Such a pass is compared strictly first; then those
+// bytes alone are taken from the original and everything is compared again.
+// Nothing else differs: the status is `ok-pad` with their number (`pad`),
+// counted apart from `ok`; anything else: `diff`, with the bytes outside the
+// rule. The bases come from the match itself, at the entry and the return of
+// 008e3100, before its people are freed: person +0x14, for the people
+// shadow-run.js lists for that function; the history blocks stay (in the pool
+// at 00eecadc), and a base that is not in the original's pool then is not used.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -47,6 +63,31 @@ function heapDiffs(a, b) {
     return `${p.toString(16)} ${cls} ${cls === 'live' ? `${k.toString(16)}+${(p - k).toString(16)}/${z.toString(16)}` : ''} ${x.buf[o].toString(16)}!=${y.buf[o].toString(16)}`;
   });
   return { heap, heap_live: heap.filter(t => / live /.test(t)).length, heap_free: heap.filter(t => / free /.test(t)).length };
+}
+
+const SIMULATE = 0x008e3100, HISTORY_POOL = 0x00eecadc, HISTORY = 0x10680, RECORD = 0x1c;
+const PAD = new Set([9, 0xa, 0xb, 0x12, 0x13]);
+
+// the histories of everybody in the match at mt (src/io/shadow-run.js, MATCH_ALL_PADDED_FNS)
+function histories(m, mt, into) {
+  const people = [0x70, 0x74, 0x78, 0x80, 0x84].map(o => m.u32(mt + o));
+  for (const o of [0x88, 0x8c]) {
+    const t = m.u32(mt + o);
+    if (!t) continue;
+    for (const [list, n] of [[0x4cc, m.u8(t + 0x528)], [0x534, Math.min(m.u32(t + 0x568), 64)], [0x44c, m.u8(t + 0x564)]]) {
+      if (n < 0x80) for (let j = 0; j < n; j++) people.push(m.u32(t + list + 4 * j));
+    }
+    people.push(m.u32(t + 0x448));
+  }
+  for (const q of people) if (q) { const h = m.u32(q + 0x14); if (h) into.add(h); }
+}
+
+// the bases that are entries of the original's pool (T_DEL_STEP_ARRAY: +4 data, +8 count i16)
+function pooled(st, bases) {
+  const at = a => { for (const g of Object.values(st.regions)) if (a >= g.lo && a + 4 <= g.lo + g.len) return new DataView(g.buf.buffer, g.buf.byteOffset + a - g.lo, 4).getUint32(0, true); return 0; };
+  const pool = new Set(), data = at(HISTORY_POOL + 4), n = at(HISTORY_POOL + 8) & 0xffff;
+  for (let i = 0; i < n; i++) pool.add(at(data + 4 * i));
+  return [...bases].filter(b => pool.has(b)).sort((a, b) => a - b);
 }
 
 const stackSegs = (m, g) => m.segments.filter(x => x.base >= g.lo && x.base + x.bytes.length <= g.lo + g.len);
@@ -133,7 +174,10 @@ function run(save, opt = {}) {
   const top = (idx.find(r => r.kind === 'pre' && r.level === 0).esp - 4) >>> 0;     // the return address slot, as in w2s_steps.js
   const passes = Math.max(...idx.map(r => r.pass));
   let R, procs, base;
+  const hist = new Set();                 // the histories of the pass's full matches
+  const known = new Set();                // --keep-pad: those of the earlier passes
   const load = () => {
+    known.clear();
     base = GS.stateOf ? st : null;
     const c = Object.assign({}, st, { files: new Map([...st.files].map(([k, o]) => [k, Object.assign({}, o, { data: o.data.slice() })])) });
     R = T.runtimeAt(c, top, undefined, true);
@@ -141,6 +185,11 @@ function run(save, opt = {}) {
     if (teb && teb.len) R.m.addSegment(teb.lo, teb.buf.slice(0, teb.len));
     regAll(R);
     for (const [a, f] of Object.entries(extra)) if (!R.ports.has(Number(a))) R.ports.set(Number(a), f);
+    const sim = R.ports.get(SIMULATE);
+    if (sim) R.ports.set(SIMULATE, function (R_, mt, ...x) {
+      histories(R_.m, mt >>> 0, hist);
+      try { return sim.call(this, R_, mt, ...x); } finally { histories(R_.m, mt >>> 0, hist); }
+    });
     const sp = R.sp;
     const pl = R.m.u32(PROCESS_LIST), n = R.m.u32(pl + 8);
     procs = [];
@@ -179,6 +228,8 @@ function run(save, opt = {}) {
       }
     }
     let err = null;
+    const own = [];                       // our padding bytes, before the original's are set
+    hist.clear();
     const trail = opt.watch && opt.watch.pass === pass ? watch(R) : null;
     try {
       for (const [, f, p] of procs) {
@@ -197,7 +248,10 @@ function run(save, opt = {}) {
     } catch (e) { err = String(e && e.message || e); }
     row.ms = Date.now() - t;
     if (trail) row.writes = opt.watch.at.map(trail);
-    if (opt.plant === pass && !err) R.m.w8(R.m.arena.brk - 0x100000, R.m.u8(R.m.arena.brk - 0x100000) ^ 0x20);
+    if (opt.plant === pass && !err && opt.plantAt !== undefined) {
+      const at = Math.min(...hist) + opt.plantAt;      // no history: an error
+      R.m.w8(at, R.m.u8(at) ^ 0x20);
+    } else if (opt.plant === pass && !err) R.m.w8(R.m.arena.brk - 0x100000, R.m.u8(R.m.arena.brk - 0x100000) ^ 0x20);
     while (i + 1 < files.length && idx[i + 1].pass <= pass) apply(++i);
     if (err) {
       const m = /0x([0-9a-f]{8}) not ported/.exec(err);
@@ -205,26 +259,47 @@ function run(save, opt = {}) {
       row.error = err.slice(0, 200);
       if (m) row.at = m[1];
     } else {
-      const got = GS.stateOf(R.m, R.env, base);
-      const r = compare(st, got, { limit: 8 });
-      const all = GS.sameState(st, got);
-      const same = all.filter(x => x !== 'mem.stack' && x !== 'mem.teb');
+      let got, r, same;
+      const strict = () => {
+        got = GS.stateOf(R.m, R.env, base);
+        r = compare(st, got, { limit: 8 });
+        same = GS.sameState(st, got).filter(x => x !== 'mem.stack' && x !== 'mem.teb');
+        return W2S.diffCount(r, same, false);
+      };
+      row.diffs = strict();
+      if (opt.keepPad) {
+        for (const b of hist) known.add(b);
+        const live = new Set(pooled(st, known));
+        for (const b of [...known]) if (!live.has(b)) known.delete(b);
+      }
+      const left = opt.keepPad ? known : hist;
+      if (row.diffs && left.size) {
+        const o = st.regions.heap;
+        row.pad = 0;
+        for (const b of pooled(st, left)) {
+          for (let d = 0; d < HISTORY; d++) {
+            if (PAD.has(d % RECORD) && R.m.u8(b + d) !== o.buf[b + d - o.lo]) { own.push([b + d, R.m.u8(b + d)]); R.m.w8(b + d, o.buf[b + d - o.lo]); row.pad++; }
+          }
+        }
+        if (row.pad) { row.strict_diffs = row.diffs; row.diffs = strict(); }
+        if (!hist.size) { row.pad_kept = row.pad; row.pad = 0; }
+      }
       row.stack_differs = 0;
       for (const x of stackSegs(R.m, st.regions.stack)) {
         const o = st.regions.stack.buf.subarray(x.base - st.regions.stack.lo);
         for (let k = 0; k < x.bytes.length; k++) if (x.bytes[k] !== o[k]) row.stack_differs++;
       }
-      row.diffs = W2S.diffCount(r, same, false);
-      row.status = row.diffs ? 'diff' : 'ok';
+      row.status = row.diffs ? 'diff' : row.pad ? 'ok-pad' : 'ok';
       if (row.diffs) {
         row.same = same;
         row.first = r.first.slice(0, 5);
         Object.assign(row, heapDiffs(st, got));
       }
     }
+    if (opt.keepPad) for (const [a, v] of err ? [] : own) R.m.w8(a, v);
     row.compare_ms = Date.now() - t - row.ms;
     rows.push(row);
-    if (row.status === 'ok') { chain++; longest = Math.max(longest, chain); } else {
+    if (row.status === 'ok' || row.status === 'ok-pad') { chain++; longest = Math.max(longest, chain); } else {
       if (opt.stop) break;
       chain = 0;
       load();
@@ -244,7 +319,12 @@ function main() {
     else if (a[i] === '--src') opt.src = path.resolve(a[++i]);
     else if (a[i] === '--out') opt.out = path.resolve(a[++i]);
     else if (a[i] === '--passes') opt.passes = Number(a[++i]);
-    else if (a[i] === '--plant') opt.plant = Number(a[++i]);
+    else if (a[i] === '--keep-pad') opt.keepPad = true;
+    else if (a[i] === '--plant') {
+      const [p, h] = a[++i].split(':hist+');
+      opt.plant = Number(p);
+      if (h !== undefined) opt.plantAt = parseInt(h, 16);
+    }
     else if (a[i] === '--first') opt.first = Number(a[++i]);
     else if (a[i] === '--orig-stack') opt.origStack = true;
     else if (a[i] === '--watch') {
@@ -258,8 +338,9 @@ function main() {
     const r = run(s, opt);
     for (const x of r.rows) for (const w of x.writes || []) console.log(`${s} pass ${x.pass}: ${w}`);
     fs.writeFileSync(path.join(opt.out, s + '.json'), JSON.stringify(r, null, 1));
-    for (const x of r.rows) if (x.status !== 'ok') console.log([s, x.pass, x.date, x.status, x.at || '', x.diffs || '', x.error || (x.first || []).slice(0, 2).join(' | ') + ' ' + (x.same || '')].join('\t'));
-    console.log(`# ${s}: ${r.rows.length} passes ${JSON.stringify(r.by)}, longest chain ${r.longest}, dead stack bytes that differ after a pass: at most ${Math.max(0, ...r.rows.map(x => x.stack_differs || 0))}, `
+    for (const x of r.rows) if (x.status !== 'ok') console.log([s, x.pass, x.date, x.status, x.at || '', x.diffs || (x.status === 'ok-pad' ? x.pad + ' padding bytes of position histories left out' : ''), x.error || (x.first || []).slice(0, 2).join(' | ') + ' ' + (x.same || '')].join('\t'));
+    const pad = r.rows.filter(x => x.status === 'ok-pad');
+    console.log(`# ${s}: ${r.rows.length} passes ${JSON.stringify(r.by)}, ${pad.length ? `ok-pad: ${pad.reduce((a, x) => a + x.pad, 0)} padding bytes of position histories left out in ${pad.length} passes, ` : ''}longest chain ${r.longest}, dead stack bytes that differ after a pass: at most ${Math.max(0, ...r.rows.map(x => x.stack_differs || 0))}, `
       + `${r.seconds}s (our code ${(r.port_ms / 1000).toFixed(1)}s)`);
   }
 }

@@ -734,8 +734,23 @@
     const E = R.sp;
     save(R, E, 'esi', 'edi');
     const c = caller(R, u32(E - 8), regs(R, { edi: 0 }));
-    if (c.A(0x007d9b40, t, ...a) !== 0) no(0x007d9ef7);
-    return 0;
+    const L = c.r.esi = c.A(0x007d9b40, t, ...a);
+    if (L === 0) return 0;
+    h('9ef7');
+    const m = R.m, r = c.r;
+    save(R, u32(E - 8), 'ebx');
+    c.esp = u32(E - 0xc);
+    const n = r.ebx = c.A(0x009740c0, null, 0x10);
+    if (n !== 0) { for (const o of [4, 8, 0xc]) m.w32(u32(n + o), 0); m.w16(n, 0); }
+    for (let i = 0; i < m.i16(u32(L + 8)); i++) {
+      r.edi = i;
+      const y = c.under([0], () => c.X(L, 0x24, i));
+      c.A(0x007d6770, n, y, 0);                                             // game-day-s08.js
+      r.edi = i + 1;
+    }
+    c.X(L, 0x18, 0, 1);
+    c.X(L, 0, 1);
+    return n;
   });
   // 007dab20 (thiscall on the fixtures; a club, a date; ret 8): the club's
   // fixtures of that date
@@ -791,10 +806,61 @@
     m.w32(u32(S + 0x14), a);
     const p = r.esi = c.A(0x00722050, who);
     if (p === 0 || c.A(0x00635f60, t) !== who) { h('604e'); return 0; }
-    const club = c.X(who, 0x90);                                            // untested
+    const club = c.X(who, 0x90);
     m.w32(u32(E + 4), club);
-    if (club !== 0) no(0x00636059);
-    return 0;
+    if (club === 0) return 0;                                               // untested
+    // what the two have in common: their clubs, how good, how old and how
+    // well known each is
+    h('6059');
+    const save4 = v => m.w32(u32(E - 0x20), v), bits = () => m.u32(u32(E - 0x20)), pp = () => vb(m, p, 4);
+    save(R, S, 'ebx');
+    c.esp = u32(E - 0x34);
+    const own = r.ebx = c.X(t, 0x90);
+    m.w32(u32(E - 0x14), own);
+    if (own === 0) no(0x0063606f);
+    const deal = c.X(pp(), 0xe4, own);
+    m.w32(u32(E - 0x18), deal);
+    if (deal === 0) no(0x0063606f);
+    if (own === club) { h('609e'); m.w8(u32(E - 0x21), 1); }
+    const age = () => i8(c.X(who, 0x28, 0)), fame = () => i16(c.X(p, 0xc));
+    if (i8(c.X(p, 0x108)) > 0xe && i8(c.X(pp(), 0x28, 0)) > 0x19 && i8(c.X(p, 0x19c)) > 0) {
+      h('60d6');
+      save4(0x10);
+      if (c.a(0x00411df0, p) !== 0) no(0x00636101);
+      if (c.a(0x00411dd0, p) !== 0) no(0x006360f4);
+    }
+    const well = () => {
+      const w = m.i16(u32(club + 0x48));
+      r.ebx = lo16(r.ebx, w);
+      return fame() + 0x2ee > w;
+    };
+    if (i16(c.X(p, 4)) > 0x8c && fame() > 0x1676) {
+      h('6131');
+      if (!well()) no(0x0063614f);
+      save4(bits() | 0x20);
+    }
+    const born = (x, out) => c.under([out], () => c.X(x, 0x80));
+    const day = r.ebx = c.A(0x0071e9d0, born(p, u32(E - 0x10)), u32(E - 0x10));
+    if (m.u16(u32(day + 4)) === m.u16(u32(c.A(0x0071e9d0, born(a, u32(E - 8)), u32(E - 8)) + 4))) no(0x0063619b);
+    if (m.u8(u32(E - 0x21)) !== 0) {
+      h('61af');
+      if (m.i32(u32(who + 8)) % 2 === m.i32(u32(t + 8)) % 2) no(0x006361d6);
+    }
+    if (i16(c.X(p, 4)) > 0x64 && i16(c.X(p, 0x10)) > 0x109a && well() && m.u32(u32(club + 0x20)) === 0
+        && m.i8(u32(deal + 0x24)) > 0x19) { h('62e4'); save4(bits() | 4); }
+    if (c.x(p, 0x44) !== 0) no(0x006362f4);
+    if (age() < 0x18) no(0x00636309);
+    r.ebx = own;
+    if (c.A(0x0074d2f0, own) !== 0 && c.a(0x00723610, who, own, 1, 1) !== 0) no(0x0063635b);
+    let got = r.ebp = bits();
+    if (age() > 0x20) no(0x0063638a);
+    if (age() < 0x18) no(0x0063639c);
+    r.ebx = deal;
+    if (i16(c.A(0x00762880, deal, DATE, 0)) < 0xb4) no(0x006363b7);
+    if (i32(c.X(who, 0x1cc, 0)) < 0xb4) no(0x006363d2);
+    if (i8(c.X(p, 0x19c)) > 0x23 && (m.i8(u32(deal + 0x32)) > 0 || i8(c.X(p, 0x19c)) > 0x41)) { h('63fb'); got |= 0x80; }
+    else no(0x0063640d);
+    return u32(got);
   });
 
   // a list of persons and why (+4 its entries of 12 bytes, +8 how many)

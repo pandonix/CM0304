@@ -206,8 +206,40 @@
           c.A(0x00435a40, x);
           if (m.i32(u32(m.u32(u32(t + 0x18)) + 8)) > 0) no(0x005e5b24);
           c.A(0x00435a40, x);
-          if ((c.A(0x00976110, DATE) & 0xffff) === 1) no(0x005e5b7d);
           const list = () => m.u32(m.u32(u32(t + 8)));
+          if ((c.A(0x00976110, DATE) & 0xffff) === 1) {
+            // game-day-s08.js: each club's first of the month (00779530), and
+            // what is due of what it pays by the month
+            h('5b81');
+            const n = r.ebx = m.u32(u32(list() + 8));
+            m.w32(u32(E + 8), n);
+            c.A(0x00435a40, x);
+            r.ebp = 0;
+            m.w32(u32(E - 0x20), 0);
+            for (let i = 0; i < i32(n); r.ebp = ++i, m.w32(u32(E - 0x20), i)) {
+              if (i >= m.i32(u32(list() + 8))) continue;                    // untested
+              const club = r.esi = c.X(list(), 0x24, i);
+              if (club === 0) continue;                                     // untested
+              const f = r.ebx = m.u32(u32(club + 0xd0));
+              if (f === 0 || c.x(f, 0x14) !== 1) continue;
+              c.A(0x00779530, f);
+              const old = m.u32(u32(E - 0x18));
+              r.ebp = 0;
+              if (old !== 0) { h('5bee'); c.A(0x00a3ff52, null, old); m.w32(u32(E - 0x18), 0); }
+              m.w32(u32(E - 0x14), 0);
+              m.w32(u32(E - 0x10), 0);
+              c.A(0x005e4200, t, club, u32(E - 0x1c));
+              for (let j = 0; j < m.i32(u32(E - 0x14)); r.ebp = ++j) {
+                const y = r.esi = c.X(u32(E - 0x1c), 0x24, j);
+                if (y === 0) continue;                                      // untested
+                c.X(f, 0x50, m.u32(u32(y + 8)));
+                if (c.a(0x00461390, u32(y + 0xc), DATE) !== 0) no(0x005e5c4e);
+              }
+            }
+            c.A(0x00435a40, m.u32(u32(E - 0x24)));
+            r.ebp = x;
+            r.esi = 0;
+          }
           if ((c.A(0x00976090, DATE) & 0xffff) === 1) {
             // game-day-fin.js: each club's month (007814f0), and what the
             // finance manager makes of it (005e4520)
@@ -270,8 +302,21 @@
     h('5b71');
     save(R, u32(E - 4), 'ebx', 'edi');
     c.esp = u32(E - 0xc);
-    if ((c.A(0x00976110, DATE) & 0xffff) === 1 && m.i32(u32(t + 0xc)) > 0) no(0x00615b8c);
-    if ((c.A(0x00976090, DATE) & 0xffff) === 1 && m.i32(u32(t + 0xc)) > 0) no(0x00615bc6);
+    if ((c.A(0x00976110, DATE) & 0xffff) === 1) {
+      h('5b83');
+      r.edi = 0;
+      if (m.i32(u32(t + 0xc)) > 0) r.ebx = 0;
+      for (let i = 0; i < m.i32(u32(t + 0xc)); r.edi = ++i, r.ebx = i * 0x44) c.A(0x00426780, u32(m.u32(u32(t + 8)) + i * 0x44));
+    }
+    if ((c.A(0x00976090, DATE) & 0xffff) === 1 && m.i32(u32(t + 0xc)) > 0) {
+      // each club's figures of what was thought of its buys (00423680)
+      h('5bc6');
+      r.ebx = r.edi = 0;
+      for (let i = 0; i < m.i32(u32(t + 0xc)); r.ebx = ++i, r.edi = 0x44 * i) {
+        const k = i8(c.a(0x00423680, u32(m.u32(u32(t + 8)) + 0x44 * i)));
+        if (k >= 1 && k <= 4) no(0x00615be7);
+      }
+    }
     return r.eax;
   });
 
@@ -346,7 +391,10 @@
           if (word(0x00976090) === 2 && i32(c.A(0x00975770, date, u32(e + 0x10))) >= 7) no(0x005d194a);
         } else if (kind === 2) {
           h('1963');
-          if (word(0x00976110) === 1) no(0x005d1970);
+          if (word(0x00976110) === 1) {
+            h('5d1974');
+            if (i32(c.A(0x00975770, date, u32(e + 0x10))) >= 0x14 && i32(c.A(0x00975770, date, u32(e + 0x18))) <= 0xa) no(0x005d199c);
+          }
         } else if (kind === 5) {
           h('19b1');
           if (m.u16(u32(date + 4)) === 0) no(0x005d19bc);

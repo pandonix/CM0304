@@ -64,8 +64,10 @@
     const E = R.sp;
     save(R, E, 'esi', 'edi');
     const reg = u32(at(R, u32(E - 0x10), REGISTRY, null, R.m.u8(0x00d0d30c)));
-    if ((vat(R, u32(E - 0xc), t, 0x18) & 0xff) !== 0) return u32(at(R, u32(E - 0x14), 0x007af180, reg, t, a));
-    return u32(vat(R, u32(E - 0x10), t, 0x20, 1));                                           // untested
+    return B.withRegs(R, { esi: u32(t), edi: reg }, () => {
+      if ((vat(R, u32(E - 0xc), t, 0x18) & 0xff) !== 0) return u32(at(R, u32(E - 0x14), 0x007af180, reg, t, a));
+      return u32(vat(R, u32(E - 0x10), t, 0x20, 1));                                         // untested
+    });
   });
   // 007af180 (registry entry; p, flag): with p's vf +0x18 set, the object
   // vf +0x20(1) of p+0x9c when it answers (flag bit 0 or its byte +0x14),

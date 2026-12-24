@@ -434,7 +434,7 @@ const PLANTS = [
   ['const o = c.A(NEW, null, 0x24);', 'const o = c.A(NEW, null, 0x34);'],
   // the blocks in earlier ports
   ["m.w8(u32(e + 0x14), 0);\n          else { m.w32(e", "m.w8(u32(e + 0x14), 1);\n          else { m.w32(e", 'game-day-trn.js'],
-  ['c.A(0x006cf120, t, to, m.u32(e), o, 0); }\n          m.w8(N', 'c.A(0x006cf120, t, to, m.u32(e), o, 1); }\n          m.w8(N', 'game-day-trn.js'],
+  ['c.A(0x006cf120, t, to, m.u32(e), o, 0); }\n          m.w8(N', 'c.A(0x006cf120, t, 0, m.u32(e), o, 0); }\n          m.w8(N', 'game-day-trn.js'],
   ['m.w32(u32(x + at_ + 4), m.u32(u32(who + 8)));', 'm.w32(u32(x + at_ + 4), m.u32(u32(who + 4)));', 'game-day-mov.js'],
   ['n % 100 !== k + 10', 'n % 100 !== k + 20', 'game-day-sm1.js'],
   ['c.A(0x0052c560, con, 0xffffffec);\n      return said(', 'c.A(0x0052c560, con, 0xffffffed);\n      return said(', 'game-day-sm1.js'],

@@ -206,6 +206,9 @@
     const E = R.sp;
     if (m.u8(u32(t + 0x60)) === 0) return 0;
     m.w32(u32(E - 4), 1);
+    // the return address stays below: a news record made later on this stack
+    // has its byte in a field it never sets, and 0074b440 writes that out
+    m.w32(u32(E - 0xc), 0x00753047);
     const x = u32(vat(R, u32(E - 0xc), u32(t + 0x58), 0x24, 0));
     return u32(at(R, u32(E - 8), 0x0074f5b0, x, 1));
   });
@@ -237,6 +240,19 @@
     }
     return 1;
   });
+
+  // both push esi and hold their object in it for their calls: 0074f5b0's
+  // slot of it is read later as the byte +0x1d of 00608840's message
+  const holdsEsi = (addr, off) => {
+    const f = P[addr];
+    P[addr] = (R, t, a) => {
+      if (!R.regs) return f(R, t, a);
+      B.saveReg(R, u32(R.sp - off), 'esi');
+      return B.withRegs(R, { esi: u32(t) }, () => f(R, t, a));
+    };
+  };
+  holdsEsi(0x0074f5b0, 0xc);
+  holdsEsi(0x0074ecf0, 8);
 
   // 006dc570 (s, a, b; ecx unused): al 1 when s's byte +0x24 is 0, s's
   // person (0074d2f0) is absent or has the byte +0xbf set, s's +0x30 is set

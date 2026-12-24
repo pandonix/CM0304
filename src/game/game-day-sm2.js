@@ -921,7 +921,36 @@
         r.edi = p;
       }
       r.ebx = tm;
-      if (F.g(0x24) !== 0) no(0x006462bc);
+      if (F.g(0x24) !== 0) {
+        h('62bc');
+        const few = m.i8(u32(S + 0x24)), data = F.r(0x20), MSG = u32(S + 0x34);
+        if (data !== 0 && few >= 2) c.A(0x00a4010e, null, data, few, 4, 0x00722e30);
+        const top = r.edi = c.X(L, 0x24, 0);
+        if (top === 0) return end();                                    // untested
+        if (F.r(0x20) !== 0) { c.A(0x00a3ff52, null, F.r(0x20)); F.w(0x20, 0); }
+        const k1 = m.u8(0x00d0d30e);
+        F.b(0x24, 0);
+        const news = r.esi = c.A(0x009824d0, null, k1);
+        const w = c.under([k1], () => c.A(0x009824d0, null, m.u8(0x00d0d310)));
+        F.w(0x28, w);
+        c.A(0x00627a90, MSG);
+        F.b(0x18c, 1);
+        const boss = c.A(0x00753030, tm), y = r.ebx = boss === 0 ? 0 : vb(m, boss, 4);
+        const own = c.under([his, 0, 0, 0x14, 0, 2, L], () => c.A(0x007ce5c0, vb(m, F.r(0x14), 4)));
+        r.ebx = tm;
+        c.A(0x00570a50, MSG, tm, y, top, 0, own, his, 0, 0, 0x14, 0, 2, L);
+        for (const [to, a, b] of [[tm, 1, 0xfd], [his, 0, 0xff]]) {
+          F.b(0x52, F.g(0x52) | 8); F.b(0x54, a); F.b(0x50, b); F.b(0x51, 2);
+          c.A(0x0064fe90, news, MSG, to, 0);
+        }
+        c.A(0x0064fed0, news, MSG, top, 0xffffffff);
+        for (const cl of [club, F.r(0x2c)]) {
+          if (cl !== club) r.ebx = cl;
+          if (cl === 0 || m.u32(u32(cl + 0x30)) === 0) { h('6423'); continue; }
+          if (c.a(0x00679590, F.r(0x28), top, cl) !== 0) { h('6411'); c.A(0x006501d0, news, MSG, m.u32(u32(cl + 0x30)), 0xffffffff); }
+        }
+        c.A(0x00627ba0, MSG);
+      }
       return end();
     } finally { done(); }
   });
