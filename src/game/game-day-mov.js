@@ -533,7 +533,11 @@
         c.A(0x006a6e90, lists, tf, n, 0xfffffff6);
         c.A(0x006a6a40, lists, tf, nat());
       }
-      if (c.A(0x007220b0, who) !== 0) no(0x006d2298);
+      if (c.A(0x007220b0, who) !== 0) {
+        h('2298');
+        if (c.a(0x00722650, null, c.X(who, 0x9c)) === 0 && c.a(0x00722620, null, c.X(who, 0x9c)) === 0) no(0x006d22c6);
+        if (c.a(0x00755950, tf, 0) !== 0) no(0x006d22ea);
+      }
       r.ebx = m.u32(tf);
       const last = F.r(0x34);
       const v90 = c.under([0, last], () => c.X(who, 0x90));
@@ -687,6 +691,7 @@
         m.w32(u32(E - 4), 4);
         if (x !== 0) x = c.A(0x006c2ce0, x, o);
         m.w32(u32(E - 4), 0xffffffff);
+        c.ra(0x006cde2b, 2);              // (copied later by a message's byte +0x1d)
         if (x !== 0) c.A(0x006c5a80, u32(t + 0x5c), x, 0);
       }
       return r.eax;
@@ -1751,7 +1756,10 @@
             F.w(0x7c, m.u32(u32(deal + 0x28)));
             const hi = m.u32(u32(deal + 0x2c));
             if ((hi & 4) !== 0) no(0x00647b70);
-            if ((hi & 2) !== 0) no(0x00647c11);
+            if ((hi & 2) !== 0) {
+              h('7c11');
+              if (c.a(0x0076a7f0, q, p) !== 0 || i8(F.g(0x12)) < 2) no(0x00647c24);
+            }
             if ((hi & 1) !== 0) no(0x00647c89);
           }
           r.esi = cl;
@@ -3494,7 +3502,17 @@
       v = v + (v > K(0x00adb7d8) ? K(0x00ab5ec8) : K(0x00ab6d28));
       h(v > K(0x00adb7d8) ? '7e5e' : '7e69');
       keep();
-      if (rep() < 0x1676 && nat !== 0 && c.X(nat, 8) === 0x2fd) no(0x005e7f71);
+      if (rep() < 0x1676 && nat !== 0 && c.X(nat, 8) === 0x2fd) {
+        // the notes of one part of the game that name this club
+        h('7f71');
+        const notes = c.A(PART, null, m.u8(0x00d0d313));
+        F.w(0x2c, 0); F.w(0x30, 0); F.w(0x28, 0x00bec2b0); F.w(0x34, 0);
+        m.w32(u32(A - 4), 0);
+        c.A(0x005e4200, notes, cl, u32(S + 0x28));
+        if (m.u32(u32(S + 0x30)) !== 0) { h('7faf'); v = v - (v > K(0x00beebb8) ? K(0x00ab6c28) : K(0x00be8f98)); keep(); }
+        m.w32(u32(A - 4), 0xffffffff);
+        c.A(0x005c9ec0, u32(S + 0x28));
+      }
       if (c.A(0x00755b40, cl) !== 0) { h('7ff3'); v = v + K(0x00ab62b8); keep(); }
       if (c.x(t, 0xe8) !== 0) no(0x005e8013);
       if (v < K(0x00ab5ee0)) no(0x005e8026);
@@ -3928,7 +3946,11 @@
     if (g < i16(c.X(q, 0x10))) return out();
     const n = r.ebx = c.A(0x00982790, RND, 4);
     if (i8(c.x(own, 0x170)) >= 0xa - i32(n)) return out();
-    no(more);
+    if (more !== 0x0063e05f) no(more);
+    h('e05f');
+    const n2 = r.ebx = c.A(0x00982790, RND, 4);
+    if (i8(c.x(own, 0x17c)) >= 0xa - i32(n2)) return out();
+    no(0x0063e093);
   };
   def(0x0063df80, 5, 'u32', worry(4, false, 4, 0x47f, false, 0x0063e05f));
   def(0x0063e720, 5, 'u32', worry(0xc, true, 1, 0x43f, true, 0x0063e851));

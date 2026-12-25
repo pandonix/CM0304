@@ -4825,9 +4825,9 @@
     return out;
   });
 
-  // 0079a510 (vf 0x90 of a player who is staff too: 0079a520 on the whole
-  // object): the dword at -0xdc from it
-  def(0x0079a510, 0, 'u32', (R, t) => R.m.u32(u32(t - R.m.i32(u32(t - 4)) - 0xdc)));
+  // 0079a510 (vf 0x168 of a player who is staff too: 0079a520 on the whole
+  // object): the figure 0x40 of the object 0xdc before it
+  def(0x0079a510, 0, 'u32', (R, t) => u32(at(R, R.sp, 0x0079a520, u32(t - R.m.i32(u32(t - 4))))));
 
   // 007b5420 (vf 0x40 of a competition; al): has it reached the last round
   // its table (vf 0x100, byte +6 of the dword +0x28) counts

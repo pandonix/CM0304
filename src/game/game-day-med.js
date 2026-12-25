@@ -120,6 +120,7 @@
         i = (i + 1) & 0xff;
         r.ebx = lo(r.ebx, i);
         m.w8(u32(E - 4), i);
+        m.w32(u32(E - 0x14), addr + 0x57);                // its return address: a later story has a byte of it
         c.A(0x00535bd0, rec());
       } while (i8(i) < i8(r.eax));
       return r.eax;

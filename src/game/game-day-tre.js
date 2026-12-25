@@ -2289,7 +2289,18 @@
         const k = m.i8(u32(S + 0x13f));
         const kind = k >= 0 && k <= 0xb ? [0, 2, 2, 0, 2, 1, 1, 2, 2, 2, 2, 0][k] : 2;
         if (kind === 1) no(0x00628e26);
-        if (kind === 2) no(0x00628e97);
+        if (kind === 2) {
+          h('8e97');
+          m.w8(F, 0);
+          const comp = () => m.u32(u32(a + 0x30));
+          if (comp() === 0 || c.x(comp(), 0x1c, 1) === 0) return;
+          const g = c.a(0x007b6e70, comp(), 0);
+          r.ebx = lo(p, g);
+          m.w8(u32(S + 0x13), g);
+          m.w8(u32(S + 0x14), c.A(0x007b7030, comp()));
+          if (g !== 1) no(0x00628ed7);
+          return;                                                           // 0, as F
+        }
         const l = m.u8(u32(S + 0x57));
         if (l === 0 || l === 0xb) m.w8(F, 1);
         else { h('8d7d'); m.w8(F, l === 3 ? 1 : 0); }                       // untested
@@ -2452,13 +2463,26 @@
       c.A(0x0064fd50, part, L, club, 0);
       const big = () => {
         if (comp() !== 0 && c.x(comp(), 0x1c, 1) !== 0 && c.x(comp(), 0x58) !== 0) return;
-        if (bl >= 0xa) no(0x0080f3e3);
+        if (bl >= 0xa) {
+          h('f3e3');
+          c.A(0x00650040, part, L, club, m.u32(at0(0x10)));
+          c.A(0x00650290, part, L, comp(), m.u32(at0(0x10)));
+        }
         const p = m.u32(at0(0x44)), q = m.u32(at0(0x48));
         if (p !== 0 && q !== 0 && bl < 0xa && m.u32(u32(p + 0x30)) === m.u32(u32(q + 0x30))) return;
         if (m.u8(S8(a)) === 0xa || bl < 4) return;
         h('f439');                                                          // untested
         if (c.a(0x007b1b30, x) !== 0 || m.u8(at0(0x87)) !== 0) return;
-        no(0x0080f44f);
+        h('f44f');
+        const F = at0(0x88);
+        c.A(0x008c4360, F);
+        m.w8(u32(E - 4), 1);
+        if (c.a(0x007a6680, x, F) !== 0) {
+          const p2 = c.A(PART, null, m.u8(0x00d0d315));
+          if (p2 !== 0) c.A(0x006236a0, p2, F, m.u32(at0(0x10)));
+        }
+        m.w8(u32(E - 4), 0);
+        c.A(0x008c3660, F);
       };
       big();
       c.A(0x00648aa0, L);
@@ -2543,8 +2567,8 @@
         if (b(4) === m.u8(x) && (b(5) === 2 || b(5) === (n & 0xff))) {
           const kind = () => c.x(y, 0xc);
           if (kind() === 0x34) no(0x00814a70);
-          if (kind() === 0x35) no(0x00814b7b);
-          if (kind() === 0x36) { if (fits()) c.A(0x0074ec80, club(), m.u32(u32(y + 0xc))); }
+          if (kind() === 0x35) { h('4b7b'); if (fits()) c.A(0x007b5aa0, m.u32(u32(y + 0xc)), club(), m.u8(u32(y + 0x10))); }
+          else if (kind() === 0x36) { if (fits()) c.A(0x0074ec80, club(), m.u32(u32(y + 0xc))); }
           else if (kind() === 0x33) {
             h('4be0');                                                      // untested
             if (fits() && (tell & 0xff) !== 0) { m.w8(u32(E + 0x14), 0); c.A(0x0080f090, t, club(), match, u32(y + 0xc), 0, 0); }
@@ -2586,7 +2610,17 @@
         const real = m.u8(u32(club() + 0x24));
         m.w8(u32(S + 0x14), 1);
         r.ebx = lo(r.ebx, 1);
-        if (real === 0) no(0x00814df7);
+        if (real === 0) {
+          const row = c.A(0x0074d2e0, club());
+          if (c.X(row, 0x20, 1) !== 0) {
+            // the kinds of competition whose winner's manager is told of it
+            h('4e11');
+            r.esi = match;
+            const cp = () => m.u32(u32(match + 4)), kind = m.u8(u32(cp() + 0x8d));
+            if (kind === 2 || c.X(cp(), 8) === 0x13db94 || c.X(cp(), 8) === 0x13db92) no(0x00814fd0);
+            if (kind === 3) no(0x00814e5b);
+          }
+        }
         m.w8(u32(S + 0x18), 1);
         r.esi = match;
         const its = m.u32(u32(match + 4));
@@ -2772,7 +2806,9 @@
         w32(0x54, w); w32(0x58, l);
         c.A(0x00814000, t, m.u32(w), rd, 0);
         c.A(0x00814000, t, m.u32(l), rd, 1);
-        for (const [f, a] of [[0x48, 0x00816ef6], [0x40, 0x00816f28], [0x44, 0x00816f48]]) if (m.i32(u32(rd + f)) > 0) no(a);
+        if (m.i32(u32(rd + 0x48)) > 0) no(0x00816ef6);
+        if (m.i32(u32(rd + 0x40)) > 0) { h('6f28'); c.A(0x0080ee60, t, m.u32(w), rd, m.u32(l), m.u32(u32(rd + 0x40)), 4); }
+        if (m.i32(u32(rd + 0x44)) > 0) no(0x00816f48);
         if (RD(0x4d) === 0xff && (h('6f67'), RD(0x4e) === 0xff)) {          // untested
           m.w8(u32(w + 6), RD(0x4f)); m.w8(u32(l + 6), RD(0x50));
           c.A(0x008149e0, t, w, 0, rd, x, 1);
@@ -2962,7 +2998,7 @@
     if (m.u8(u32(t + 0xa)) === 0) return;
     if ((m.u8(u32(o() + 0xd)) & 1) === 0) c.A(0x007e9ea0, t);
     else { h('c1ff'); c.X(t, 0x70, 0, 0, 0, 0); }                           // untested
-    if (c.x(t, 0xb0) !== 0) no(0x007ec21a);
+    if (c.x(t, 0xb0) !== 0) { h('c21a'); c.A(0x006aff90, c.A(PART, null, m.u8(0x00d0d318)), t, 0); }
   });
   // 007ec360 (the same; ret 0x10): its places given out; nothing without a
   // list at +0x80 of its rules
@@ -3514,6 +3550,161 @@
   // 006256d0 (thiscall on the news; a match's record, a byte; ret 8): the
   // news of a national match, only when a side's nation is one that counts
   // (its byte +0xbf, or a person at the head of the side)
+  // 00625802..00626415 of 006256d0: a match with a side whose players are of
+  // clubs: the piece on it
+  function otherNation(m, R, c, r, E, S, rec, x, part, t, big) {
+    const D = o => m.u32(u32(S + o)), w32 = (o, v) => m.w32(u32(S + o), v), w8 = (o, v) => m.w8(u32(S + o), v), B = o => m.u8(u32(S + o));
+    const one = m.u32(u32(x + 0x10)), two = m.u32(u32(x + 0x18));
+    const has = who => who !== 0 && c.A(0x00753030, m.u32(u32(who + 0x1c))) !== 0
+      && c.x(vb(m, c.A(0x00753030, m.u32(u32(who + 0x1c))), 4), 0x140) !== 0;
+    const PEOPLE = 0x00d54efc;
+    let mine = 0;
+    if (has(one)) { r.ebp = mine = one; r.ebx = lo(r.ebx, 0); w32(0x14, one); w32(0x38, two); w8(0x70, 0); }
+    if (has(two) && mine === 0) { h('588f'); w32(0x38, one); r.ebp = mine = two; r.ebx = lo(r.ebx, 1); w32(0x14, two); w8(0x70, 1); }
+    if (mine === 0 || D(0x38) === 0 || c.A(0x0074f5b0, D(0x38), 1) === 0) return;
+    if (m.u32(u32(x + 8)) !== 0) w32(0x84, m.u32(u32(x + 8)));
+    c.A(0x004613d0, u32(S + 0xa0));
+    m.w32(u32(E - 4), 0);
+    c.A(0x007b17a0, x, u32(S + 0xa0), 1);
+    const side = r.ebx & 0xff, a = u32(rec + side * 0x688), z = u32(rec + (side === 0 ? 0x688 : 0));
+    w32(0x18, a); w32(0x54, z);
+    const g = m.u8(u32(a + 0x5a9)), g2 = m.u8(u32(z + 0x5a9)), d = i8(g - g2);
+    w8(0x8c, g); w8(0x90, g2);
+    w8(0x50, d >= 4 ? 7 : d > 1 ? 6 : d === 1 ? 5 : d === 0 ? 4 : d === -1 ? 3 : d > -4 ? 2 : 1);
+    // what the repute counts for, by the part of the world
+    const LESS = [0, 2, 0, 2, 2, 2, 2, 2, 0, 0, 1, 1, 2, 2, 2, 2, 2, 1];
+    r.ebx = m.u16(u32(mine + 0x48)); w32(0x3c, r.ebx);
+    const area = u32(m.u32(u32(mine + 0x20)) - 1), how = area <= 0x11 ? LESS[area] : 2;
+    if (how !== 2) {
+      if (how === 0) no(0x0062599f);
+      h('59b5');
+      r.ebx = u32(r.ebx - Math.max(div(i16(r.ebx) * 2, 3), 0x1388)); w32(0x3c, r.ebx);
+    }
+    r.ebx = lo16(r.ebx, m.u16(u32(D(0x38) + 0x48)));
+    if (u32(m.u32(u32(D(0x38) + 0x20)) - 1) <= 0xb) no(0x006259eb);
+    const gap = i16(D(0x3c) - r.ebx), low = i16(r.ebx) < 0x802;
+    w8(0x68, gap >= 0xfa0 && low ? 5 : gap >= 0x5dc ? 4 : gap >= -0x5dc ? 3 : gap >= -0xfa0 ? 2 : i16(D(0x3c)) >= 0x802 ? 2 : 1);
+    // the original adds the addresses of the two sides' figures
+    const pa = u32(a + 0x5cc), pz = u32(z + 0x5cc);
+    r.ebp = z;
+    w32(0x54, pz); w32(0x18, u32(pz + pa)); w32(0x40, pa);
+    r.ebx = lo(r.ebx, m.u8(u32(z + 0x5b1)));
+    const ga = m.u8(u32(a + 0x5b1)), q = f64(m, 0x00ab62b8) / i32(pz + pa), ZERO = f64(m, 0x00ab5ee0);
+    w8(0x12, r.ebx);
+    w64(m, u32(S + 0x94), i32(pz) * q * f64(m, 0x00adb7d0));
+    w64(m, u32(S + 0x78), i32(pa) * q * f64(m, 0x00adb7d0) - f64(m, 0x00bf5ff8));
+    if (ZERO > f64(m, u32(S + 0x78))) { h('5af9'); w64(m, u32(S + 0x78), ZERO); }
+    let v = f64(m, u32(S + 0x94)) - f64(m, 0x00bf5ff8);
+    if (ZERO > v) { h('5b1f'); v = ZERO; }
+    w32(0x18, i8(ga));
+    const n1 = c.ftol(0x00625b3b, i8(ga) + f64(m, u32(S + 0x78)));
+    w32(0x18, i8(B(0x12)));
+    r.ebx = lo(r.ebx, n1);
+    const n2 = c.ftol(0x00625b51, i8(B(0x12)) + v);
+    r.ebx = lo(r.ebx, n1 - n2);
+    const dd = i8(n1 - n2);
+    w8(0x3c, dd >= 0xf ? 1 : dd >= 5 ? 2 : dd >= -5 ? 3 : dd < -0xf ? 5 : 4);
+    r.ebp = 0;
+    w8(0x18, 0);
+    if (i16(c.A(0x00434fe0, u32(x + 0x24))) > 0x6a4) w8(0x18, 1);
+    for (const o of [0x60, 0x5c]) w8(o, 0);
+    for (const o of [0x4c, 0x64, 0x1c, 0x88]) w32(o, 0);
+    for (const o of [0x74, 0x13, 0x12, 0x54, 0x44, 0x11]) w8(o, 0);
+    w32(0x6c, u32(rec + 0x5a8)); w32(0x48, r.edi = u32(x + 0x10)); w32(0x9c, u32(0xfffffa58 - rec)); w32(0x40, 2);
+    for (let k = 0; k < 2; k++) {
+      const who = m.u32(D(0x48)), n = D(0x6c);
+      if (who !== 0 && who === D(0x14)) {
+        r.ebx = 0;
+        for (let i = 0; i < i8(m.u8(n)); r.ebx = ++i) {
+          w32(0x94, u32(D(0x9c) + n));
+          const p = r.edi = u32(D(0x94) + (i << 6) + rec), id = m.u32(u32(p + 0x66c));
+          if (id === NONE) continue;
+          const L = m.u32(PEOPLE);
+          if (i32(id) < m.i32(u32(L + 0x14))) no(0x00625c6c);
+          const l = m.u32(L), man = r.ebp = i32(id) < m.i32(u32(l + 8)) ? c.X(l, 0x24, id) : 0;
+          if (man === 0 || c.A(0x007220f0, man) === 0 || c.X(c.A(0x007220f0, man), 0x80) === 0 || c.x(man, 0x144) !== 0) continue;
+          m.w32(u32(S - 4), m.u16(u32(rec + 0xe2))); m.w8(u32(S - 8), i < 0xb ? 1 : 0);
+          const F = u32(S - 0x48);
+          w32(0x78, F);
+          c.esp = F;
+          c.A(0x00620240, F, u32(p + 0x668));
+          c.esp = S;
+          const by = [];
+          for (let j = 0; j < 18; j++) by.push(m.u32(u32(F + 4 * j)));
+          if (i8(c.A(0x00623650, t, ...by)) < 0x50) continue;
+          w8(0x11, B(0x11) + 1);
+          const mark = m.u8(u32(p + 0x68a));
+          if (mark < D(0x88)) continue;
+          w32(0x88, mark); w32(0x1c, man); w8(0x13, mark); w8(0x12, m.u8(u32(p + 0x676)));
+        }
+      }
+      w32(0x48, u32(D(0x48) + 8)); w32(0x6c, u32(n + 0x688)); w32(0x40, 1 - k);
+    }
+    if ((big & 0xff) === 0 && i8(B(0x11)) < 3) return;
+    const best = D(0x1c);
+    if (best !== 0) {
+      h('5d93');
+      const mark = i8(B(0x13));
+      w8(0x74, mark); w8(0x54, B(0x12));
+      if (i8(B(0x12)) > 1) w8(0x44, 2);
+      if (mark > 9) w8(0x74, 9); else if (mark < 5) w8(0x74, 5);
+    }
+    const count = () => i8(m.u8(u32(rec + 0x59c)));
+    if (count() > 0 && best !== 0 && B(0x44) === 0) {
+      const at = i => u32(rec + i * 24 + 0xec), sideOf = o => m.u32(u32(rec + 0x14 + i8(B(o)) * 8)), A = u32(S - 0x1c);
+      r.ebx = lo(r.ebx, 0); r.ebp = 0x00ab534c;
+      for (let i = 0; i < count(); r.ebx = lo(r.ebx, ++i)) {
+        c.A(0x00620200, u32(S + 0x20), at(i));
+        m.w32(u32(S - 4), rec);
+        w32(0x78, A);
+        m.w8(u32(E - 4), 1);
+        c.esp = A;
+        c.A(0x00620200, A, u32(S + 0x20));
+        c.esp = S;
+        r.edi = c.A(0x00620360, t, ...[0, 1, 2, 3, 4, 5].map(j => m.u32(u32(A + 4 * j))), rec);
+        c.A(0x00620200, u32(S + 0xb8), u32(S + 0x20));
+        w32(0xb8, 0x00ab534c);
+        if (r.edi === best && sideOf(0xbc) === D(0x14) && B(0x26) === 0xf) no(0x00625e95);
+        m.w8(u32(E - 4), 0);
+        w32(0x20, 0x00ab534c);
+      }
+      // the same twice more, the copies made in place
+      const copy = (to, from) => {
+        m.w32(to, 0x00bf5168);
+        for (const o of [4, 5, 6, 0xc]) m.w8(u32(to + o), m.u8(u32(from + o)));
+        for (const o of [8, 0x10, 0x14]) m.w32(u32(to + o), m.u32(u32(from + o)));
+      };
+      for (const [state, kind] of [[2, 6], [3, 1]]) {
+        w8(0x11, 0);
+        for (let i = 0; i < count(); w8(0x11, ++i)) {
+          const f = at(i);
+          r.ebx = lo(r.ebx, m.u8(u32(f + 0xc))); r.edi = m.u32(u32(f + 0x10)); r.ebp = m.u32(u32(f + 0x14));
+          copy(u32(S + 0x20), f);
+          m.w32(u32(S - 4), rec);
+          copy(A, f);
+          m.w8(u32(E - 4), state);
+          w32(0x78, A);
+          const man = c.A(0x00620360, t, ...[0, 1, 2, 3, 4, 5].map(j => m.u32(u32(A + 4 * j))), rec);
+          if (man === best && sideOf(0x24) === D(0x14) && B(0x26) === kind) {
+            if (kind === 6) no(0x00625fb5);
+            h('60d6');
+            w8(0x5c, r.ebx); w8(0x60, 1); w32(0x4c, r.edi); w32(0x64, r.ebp); w8(0x44, 1);
+          }
+          m.w8(u32(E - 4), 0);
+          w32(0x20, 0x00ab534c);
+        }
+      }
+    }
+    if (B(0x44) === 2) no(0x0062611b);
+    r.esi = D(0x14);
+    c.A(0x006218d0, u32(S + 0xd0));
+    r.ebx = u32(big);
+    w32(0x78, u32(S - 0x54));
+    m.w8(u32(E - 4), 5);
+    c.A(0x00565cb0, u32(S + 0xd0), ...[0x14, 0x38, 0x8c, 0x90, 0x70, 0x50, 0x68, 0x3c, 0x84].map(D), 0x00ae0f88, 0x00ae0f78, ...[0xa8, 0xac, 0xb0, 0xb4, 0x18].map(D), 0, 0,
+      ...[0x60, 0x5c, 0x4c, 0x64].map(D), 0, u32(big), ...[0x1c, 0x74, 0x54, 0x44].map(D), NONE, NONE);
+    c.A(0x0064fd50, part, u32(S + 0xd0), r.esi, 0);
+  }
   def(0x006256d0, 2, 'none', (R, t, rec, big) => {
     const m = R.m, E = R.sp, S = u32(E - 0x178), PART = 0x009824d0, LAND = 0x0074d2f0;
     t = u32(t); rec = u32(rec);
@@ -3532,7 +3723,11 @@
       const who = p !== 0 ? m.u32(u32(p + 8)) : 0;
       const known = who !== 0 && c.A(0x007ce5f0, who) !== 0;
       if (!known) h('57ab');                                                // untested
-      if ((big & 0xff) === 0) no(known ? 0x00625802 : 0x00625857);
+      if ((big & 0xff) === 0) {
+        if (!known) no(0x00625857);
+        otherNation(m, R, c, r, E, S, rec, x, part, t, big);
+        return;
+      }
       const counts = side => side !== 0 && c.A(LAND, side) !== 0
         && (m.u8(u32(c.A(LAND, side) + 0xbf)) !== 0 || c.a(0x0074ecf0, side, 1) !== 0);
       if (known && counts(m.u32(u32(x + 0x10)))) no(0x00625797);

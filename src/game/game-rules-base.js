@@ -14,8 +14,6 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const CRT = node ? require('../core/crt.js') : root.CMCrt;
-  // looked up at use: core/qsort.js pulls in the match engine's modules
-  const Q = () => (node ? require('../core/qsort.js') : root.CMQsort);
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -650,34 +648,90 @@
     },
   };
   // (inline: the tracer records no entry or exit of a DLL thunk)
-  // Up to 8 elements (one range) the DLL's frames are kept as it leaves
-  // them, for messages copy such dead bytes (006d53e0, then 008176b0):
-  // qsort (7c36695f) and its short sort (7c3668fb), the comparator entered
-  // at the original's esp. Above 8 only the order is the DLL's.
-  function smallSort(R, base, num, width, call) {
-    const m = R.m, E = R.sp, hi = u32(base + (num - 1) * width), w = (o, v) => m.w32(u32(E - o), v);
+  // The DLL's frames are kept as it leaves them, for messages copy such
+  // dead bytes (006d53e0, 00660d00, then 008176b0): qsort (7c36695f), Q its
+  // esp: the range at Q+0x10 / +0x14, the number of ranges put off at
+  // Q+0x18, a swap's counter at Q+0x1c, the ranges at Q+0x20 and Q+0x98;
+  // its short sort (7c3668fb); the comparator entered at the original's esp
+  // with the registers held there. The steps are src/core/qsort.js's.
+  function framedSort(R, base, num, width, call) {
+    const m = R.m, E = R.sp, Q0 = u32(E - 0x110), w = (o, v) => m.w32(u32(Q0 + o), v);
+    let lo = base, hi = u32(base + (num - 1) * width), n = 0;
     saveReg(R, u32(E - 0x104), 'ebp'); saveReg(R, u32(E - 0x108), 'ebx');
     saveReg(R, u32(E - 0x10c), 'esi'); saveReg(R, u32(E - 0x110), 'edi');
-    w(0xf8, 0); w(0x100, base); w(0xfc, hi);
-    w(0x114, m.u32(u32(E + 0x10))); w(0x118, width); w(0x11c, base); w(0x120, 0x7c3669c3);
-    w(0x124, width); saveReg(R, u32(E - 0x128), 'edi');
-    let first = true;
-    Q().qsort(m, base, num, width, (mm, a, b) => {
-      if (first) { w(0x12c, base); w(0x130, hi); first = false; }
-      w(0x134, b); w(0x138, a);
-      return call(u32(E - 0x13c), a, b);
-    });
-    w(0xf8, 0xffffffff);
+    w(0x18, 0); w(0x10, lo); w(0x14, hi);
+    let edi = null;                      // (the caller's until the first partition)
+    const swap = (a, b) => {
+      if (a === b) return;
+      for (let k = 0; k < width; k++) { const x = m.u8(a + k), y = m.u8(b + k); m.w8(b + k, x); m.w8(a + k, y); }
+    };
+    const run = (sp, ra, a, b, regs) => {
+      m.w32(u32(sp + 8), b); m.w32(u32(sp + 4), a); m.w32(sp, ra);
+      return withRegs(R, Object.assign({}, R.regs, { ebp: width }, regs), () => call(sp, a, b));
+    };
+    const short = () => {
+      w(-4, m.u32(u32(E + 0x10))); w(-8, width); w(-0xc, lo); w(-0x10, 0x7c3669c3); w(-0x14, width);
+      if (edi === null) saveReg(R, u32(Q0 - 0x18), 'edi'); else w(-0x18, edi);
+      if (hi <= lo) return;
+      w(-0x1c, lo); w(-0x20, hi);
+      for (let top = hi; top > lo; top -= width) {
+        let max = lo;
+        for (let p = lo + width; p <= top; p += width) {
+          if (run(u32(Q0 - 0x2c), 0x7c36691c, p, max, { ebx: max, esi: p, edi: top }) > 0) max = p;
+        }
+        swap(max, top);
+      }
+    };
+    for (;;) {
+      const size = Math.floor((hi - lo) / width) + 1;
+      let next = false;
+      if (size <= 8) short();
+      else {
+        let mid = lo + Math.floor(size / 2) * width, low = lo, high = hi;
+        const c = (ra, a, b) => run(u32(Q0 - 0xc), ra, a, b, { ebx: low, esi: high, edi: mid });
+        if (c(0x7c366a00, lo, mid) > 0) swap(lo, mid);
+        if (c(0x7c366a32, lo, hi) > 0) swap(lo, hi);
+        if (c(0x7c366a64, mid, hi) > 0) swap(mid, hi);
+        for (;;) {
+          let over = false;
+          if (mid > low) {
+            do low += width; while (low < mid && c(0x7c366aa2, low, mid) <= 0);
+            over = low < mid;
+          }
+          if (!over) do low += width; while (low <= hi && c(0x7c366ac2, low, mid) <= 0);
+          do high -= width; while (high > mid && c(0x7c366ada, high, mid) > 0);
+          if (high < low) break;
+          if (high !== low) { swap(low, high); w(0x1c, 0); }
+          if (mid === high) mid = low;
+        }
+        high += width;
+        let found = false;
+        if (mid < high) {
+          do high -= width; while (high > mid && c(0x7c366b3b, high, mid) === 0);
+          found = mid < high;
+        }
+        if (!found) do high -= width; while (high > lo && c(0x7c366b5c, high, mid) === 0);
+        edi = u32(high - lo);
+        const put = (a, b) => { w(0x20 + 4 * n, a); w(0x98 + 4 * n, b); w(0x18, ++n); };
+        if ((high - lo) >= (hi - low)) {
+          if (lo < high) put(lo, high);
+          if (low < hi) { w(0x10, lo = low); next = true; }
+        } else {
+          if (low < hi) put(low, hi);
+          if (lo < high) { w(0x14, hi = high); next = true; }
+        }
+      }
+      if (next) continue;
+      w(0x18, --n);
+      if (n < 0) return;
+      w(0x10, lo = m.u32(u32(Q0 + 0x20 + 4 * n)));
+      w(0x14, hi = m.u32(u32(Q0 + 0x98 + 4 * n)));
+    }
   }
   def(0x00a4010e, 4, null, false, (R, _, base, num, width, cmp) => {
-    if (u32(num) >= 2 && u32(num) <= 8 && u32(width) !== 0) {
-      const g = CMP[u32(cmp)];
-      return smallSort(R, u32(base), u32(num), u32(width), g ? (sp, a, b) => g(R, sp, a, b) : (sp, a, b) => at(R, sp, cmp, null, a, b) | 0);
-    }
-    const sp = u32(R.sp - 0x100);
-    const f = CMP[u32(cmp)];
-    Q().qsort(R.m, base, num, width, f ? (m, a, b) => f(R, sp, a, b)
-      : (m, a, b) => at(R, sp, cmp, null, a, b) | 0);
+    if (u32(num) < 2 || u32(width) === 0) return;
+    const g = CMP[u32(cmp)];
+    framedSort(R, u32(base), u32(num), u32(width), g ? (sp, a, b) => g(R, sp, a, b) : (sp, a, b) => at(R, sp, cmp, null, a, b) | 0);
   });
   SPEC[0x00a4010e].inline = true;
 

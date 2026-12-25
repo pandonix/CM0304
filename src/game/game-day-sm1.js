@@ -3530,7 +3530,9 @@
     if (a === 0) return b !== 0 ? 1 : 0;
     if (a === 0xa) { h('c894'); return b === 3 || b === 0 || b === 0xb ? 0xff : 1; }
     if (a === 4) { h('c8ad'); return b === 3 || b === 0 || b === 0xa || b === 0xb ? 0xff : 0; }
-    return no(a === 3 ? 0x0041c858 : a === 0xb ? 0x0041c874 : 0x0041c8b9);
+    if (a === 7) { h('c8bd'); return [3, 0, 4, 0xa, 0xb].includes(b) ? 0xff : 0; }
+    if (a === 5) { h('c8e9'); return [3, 0, 4, 7, 6, 0xa, 0xb].includes(b) ? 0xff : 0; }
+    return no(a === 3 ? 0x0041c858 : a === 0xb ? 0x0041c874 : 0x0041c8cd);
   });
   def(0x00420ef0, 0, 'none', (R, t) => {
     const m = R.m, E = R.sp, S = u32(E - 0x14);
@@ -3728,6 +3730,7 @@
   def(0x008b33a0, 2, 'u8', (R, t, s, club) => {
     const m = R.m, E = R.sp;
     s = u32(s);
+    m.w32(u32(E - 4), u32(t));                            // its counter is the top byte of the slot
     save(R, u32(E - 4), 'ebx', 'esi');
     m.w8(u32(E - 1), 0);
     const r = regs(R, { esi: s });
@@ -3738,7 +3741,22 @@
     c.esp = u32(E - 0x14);
     const own = r.ebp = c.A(0x0074f9c0, s);
     if (own === 0) return 0;                                                // untested
-    if ((m.u8(u32(own + 0x38)) & 0xc) !== 0) return no(0x008b33df);
+    // a ground two clubs share: is it, or the one it goes over to, that club's
+    let g = own;
+    for (let n = 0; g !== 0 && n < 4 && (m.u8(u32(g + 0x38)) & 0xc) !== 0; m.w8(u32(E - 1), ++n)) {
+      h('33df');
+      const at0 = r.edi = m.u32(0x00d54f24);
+      let e = 0;
+      for (let i = 0; i < m.i32(u32(m.u32(at0) + 8)); i++) {
+        r.esi = i;
+        const x = c.X(m.u32(at0), 0x24, i);
+        if (m.u32(u32(x + 0x10)) === g) { e = x; break; }
+      }
+      if (e === 0 || m.u32(u32(e + 0xc)) !== s) return 0;
+      g = r.ebp = m.u32(u32(e + 0x14));
+      if (g === u32(club) || m.u32(u32(e + 0x30)) === u32(club)) { h('344e'); return 1; }
+      if (g === 0) { h('3434'); g = r.ebp = m.u32(u32(e + 0x30)); }
+    }
     return 0;
   });
   def(0x0041c5b0, 0, 'none', (R, t) => { R.m.w32(u32(t + 0x1c), DATE_VT); });
@@ -4511,7 +4529,7 @@
     m.w32(u32(E + 8), now);
     if (need * f64(m, 0x00ab6d28) > now) return nay();                      // untested
     m.w32(u32(E + 8), home);
-    if (need * f64(m, 0x00ab5ec8) <= home) return nay();                    // untested
+    if (need * f64(m, 0x00ab5ec8) > home) return nay();
     const v = c.X(vb(m, s, 4), 0x1cc, 1);
     return lo(v, i32(v) >= 0x4e2 ? 1 : 0);
   });
@@ -4698,7 +4716,13 @@
         if (c.a(0x009741a0, f, u32(S + 0x12)) === 0 || c.a(0x009741a0, f, u32(S + 0x13)) === 0) return no(0x007384c5);
         if (m.u8(u32(S + 0x13)) === 0) return no(0x007387a8);
         const kind = m.i8(u32(S + 0x12));
-        if (kind > 0) return no(0x0073844d);
+        if (kind > 0) {
+          h('73844d');
+          if (c.a(0x00974210, f, own) === 0) return no(0x007384c5);
+          if (c.a(0x00419130, t, u32(E + 4), f, m.u32(u32(t + 0x2c))) === 0) return no(0x007384c5);
+          if (c.a(0x00457ec0, t, u32(E + 8), f, m.u32(u32(t + 0x1c))) === 0) return no(0x007384c5);
+          if (kind === 4) return no(0x0073848e);
+        }
         if (kind === -1 && c.a(0x00974210, f, own) === 0) return no(0x007384c5);
         const id = m.i16(num);
         if (id < m.i32(u32(m.u32(u32(t + 0x18)) + 0x14))) return no(0x00738506);
@@ -5864,10 +5888,10 @@
         if (m.u8(u32(in1() + 0xe2)) !== 0) return false;
         const y = m.u16(u32(in1() + 0xde)), now = m.u16(TODAY + 2);
         if (y > now) return false;                                          // untested
-        if (y === now) return no(0x0080c428);
+        if (y === now) { h('80c428'); if (m.i16(u32(in1() + 0xdc)) > m.i16(TODAY)) return false; }
       }
       if (i8(age) > m.i8(u32(S + 0x16))) return false;
-      if (i8(age) < 0x10) return no(0x0080c44d);
+      if (i8(age) < 0x10 && m.u32(u32(sq + 0x20)) === 0) return false;
       if (b !== 0 && c.x(e, 0x74, sq, u32(b + 0x24), b, u32(S + 0x17), 0) === 0) return false;
       if (c.A(0x00722050, q()) !== 0) {
         const s = c.under([sq], () => c.A(0x00722050, q()));

@@ -1851,14 +1851,31 @@
       saveReg(R, u32(E - 0x48), 'ebx');
       const r = regs(R, { ebp: u32(b), esi: x, edi: u32(a) });
       const c = caller(R, u32(E - 0x48), r);
-      const none = (f, at_, stop) => { if (m.u32(c.A(f, x, at_)) !== 0) no(stop); };
-      none(0x00423240, u32(E - 0x34), 0x0042339f);
-      r.ebx = 0;
-      none(0x00414590, u32(E - 0x20), 0x00423427);
-      r.edi = NONE;
-      none(0x00423290, u32(E - 0x20), 0x004234b1);
-      none(0x004232e0, u32(E - 0x20), 0x0042353c);
-      m.w32(u32(E - 4), 6);
+      // each list's first is told when its day is less than two weeks off
+      const B1 = u32(E - 0x34), B2 = u32(E - 0x20);
+      const near = (f, b1, b2, bits, st, put) => {
+        const low = bits & -bits;
+        const x1 = m.u32(c.A(f, x, b1));
+        r.ebx = low;
+        if (st === 7) m.w32(u32(E - 4), 6);
+        let days = 14;
+        if (x1 !== 0) {
+          h('near:' + st);                                                // st 3, 7: untested
+          const y = c.A(f, x, b2);
+          m.w32(u32(E - 4), st);
+          r.ebx = bits;
+          m.w32(u32(E - 0x38), bits);
+          days = i32(c.A(0x00975ee0, 0x00d54f98, u32(y + 0xc)));
+        }
+        if (st !== 7) { r.ebx = 0; if (st !== 1) r.edi = NONE; m.w32(u32(E - 4), NONE); }
+        if (days >= 14) return false;
+        m.w32(u32(put), m.u32(c.A(f, x, B2)));
+        return true;
+      };
+      if (near(0x00423240, B1, B2, 3, 1, a)) return;
+      if (near(0x00414590, B2, B1, 0xc, 3, b)) return;
+      if (near(0x00423290, B2, B1, 0x30, 5, d)) return;
+      near(0x004232e0, B2, B1, 0xc0, 7, e);
     } finally { done(); }
   });
   // 00423680 (thiscall on the item): after a move both figures changed by how
@@ -1908,8 +1925,7 @@
     w(0x38, his);
     wb(0x17, c.A(0x00421580, t, clubOf(), man));
     const own = m.u32(u32(clubOf() + 0xb4));
-    if (own === 0) no(0x00423800);
-    w(0x20, c.A(0x00722010, vb(m, own, 4)));
+    w(0x20, own === 0 ? 0 : c.A(0x00722010, vb(m, own, 4)));
     const board = m.u32(u32(clubOf() + 0xd0));
     w(0x40, board);
     if (board === 0) return al0();
@@ -1959,10 +1975,10 @@
     const hope = b(0x16), got = b(0x30);
     if (b(0x14) !== b(0x13)) {
       h('3b46');
-      if (got < hope) { if (x < NIL) no(0x00423b5f); } else if (got === hope) no(0x00423b6b);
+      if (got < hope) { if (x < NIL) no(0x00423b5f); } else if (got === hope) { if (x < NIL) { h('3b78'); x *= K(0x00adb5f0); wf32(m, u32(S + 0x1c), x); } }
       else if (x > NIL) no(0x00423b93);
     }
-    if (d(0x28) !== 0) no(0x00423ba9);
+    if (d(0x28) !== 0) { h('3ba9'); if (d(0x20) === 0) no(0x00423c41); if (x < NIL) no(0x00423bc2); }
     if (m.u8(u32(t + 0x34)) !== 0 && x < NIL) no(0x00423cdc);
     const BOARD = u32(t + 8), FANS = r.esi = u32(t + 0x18);
     c.A(0x00421710, FANS, ftolAt(R, S, 0x00423ce7, x));
@@ -2019,8 +2035,14 @@
           h('41f7');
           si = 0; r.esi = 0;
         }
-      } else if (si < 0) no(0x00424253);
-      if (m.u8(u32(t + 0x34)) !== 0 && si < 0) no(0x004242d9);
+      } else if (si < 0) {
+        const n = d(0x38);
+        if (n < 0x1e) no(0x0042425c);
+        if (n >= 0x5a && n < 0xb4) no(0x0042428e);
+        if (n >= 0xb4 && n < 0x223) no(0x004242a8);
+        if (n < 0x5a) { h('4274'); w(0x54, si); r.esi = ftolAt(R, S, 0x004242cb, si * K(0x00ab6eb0)) >>> 0; si = i16(r.esi); }
+      }
+      if (m.u8(u32(t + 0x34)) !== 0 && si < 0) { h('42d9'); w(0x54, si); r.esi = ftolAt(R, S, 0x004242ef, si * K(0x00ab5ec8)) >>> 0; si = i16(r.esi); }
       r.edi = FANS; r.ebp = u32(d(0x24));
       c.A(0x00421710, FANS, r.esi);
       const mid = m.i8(u32(t + 0x16));
@@ -2041,7 +2063,7 @@
       }
       if (si < 0) no(0x004248a1);
       c.A(0x00755b40, clubOf());
-      if (d(0x20) === 0) no(0x00424a0c);
+      if (d(0x20) === 0 && si < 0) no(0x00424a11);
       c.A(0x00421710, BOARD, r.esi);
     }
     r.esi = t;
@@ -2050,7 +2072,7 @@
       if (div30() !== 0 && m.i16(u32(div30() + 0x60)) > 0xa) {
         h('4a97');
         r.esi = BOARD;
-        if (m.i16(BOARD) < 0x1964) no(0x00424aa1);
+        if (m.i16(BOARD) < 0x1964) { h('4aa1'); m.w16(BOARD, 0x1964); }
       }
     } else no(0x00424ab1);
     r.esi = 0;
@@ -2067,7 +2089,7 @@
     }
     r.esi = u32(si);
     if (m.u8(u32(t + 0x34)) === 0 || si > 0) c.A(0x00421800, BOARD, u32(si));
-    if (m.i16(u32(S + 0x5c)) > m.i16(BOARD)) no(0x00424bea);
+    if (m.i16(u32(S + 0x5c)) > m.i16(BOARD)) { h('4bea'); return c.A(0x00422390, t, 0); }
     return al0();
   });
   // ---- the news of contracts that run out in the year -------------------------------------------
@@ -2508,13 +2530,14 @@
     return 0;
   });
   // 0062ff70 (thiscall, this not used; a flag, bits; ret 0xc)
-  def(0x0062ff70, 3, 'u16', (R, t, on, a) => {
+  def(0x0062ff70, 3, 'u16', (R, t, on, a, b) => {
     save(R, R.sp, 'ebx');
     if ((on & 0xff) === 0) no(0x0062ff79);
     saveReg(R, u32(R.sp - 8), 'esi');
-    if ((a & 0x40000077) !== 0) no(0x0062ffe3);
-    if ((a & 0x80) === 0) no(0x0062ffe3);
-    return 0;
+    // (64 bits: a the low half, b the high one)
+    if ((a & 0x40000000) === 0 && (b & 0xf7) === 0) return 0;
+    h('ffe3');
+    return (on & 0xff) === 1 ? 0xd : (on & 0xff) === 3 ? 0x70 : 0;
   });
   // 007a8870 (thiscall on a contract; a flag; ret 4): days to its date
   def(0x007a8870, 1, 'u32', (R, t, flag) => {

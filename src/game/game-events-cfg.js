@@ -335,7 +335,10 @@
     if (del & 0xff) {
       try {
         R.sp = u32(E - 0x14);
-        R.vcall(a, 0x28, u32(m.u32(u32(a + 4)) + 4 * k));
+        // esi, edi as the callee saves them (00458d19 sets di alone)
+        const g = R.regs, edi = g ? g.edi : undefined;
+        if (g) R.regs = Object.assign({}, g, { esi: a }, edi === undefined || edi === null ? {} : { edi: u32((edi & ~0xffff) | (i & 0xffff)) });
+        try { R.vcall(a, 0x28, u32(m.u32(u32(a + 4)) + 4 * k)); } finally { R.regs = g; }
       } finally { R.sp = E; }
     }
     if (!(keep & 0xff)) {

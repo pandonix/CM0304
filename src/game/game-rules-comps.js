@@ -1486,11 +1486,50 @@
   // 008c2750 (MATCH_TEAM_STATS destructor): vftable 00c425d8, the 23
   // player stats (+0xc8, 0x40 each, 0081afc0) destroyed (00a3ffce), then
   // the base vftable 00ab534c.
+  // Its frame and the library's (00a3ffce, entered at e: 00a40578 sets it
+  // up) keep the callers' registers: they are written, because 0069de10
+  // reads two of these slots four passes later (a list shorter than the 11
+  // it hands on).
+  const linked = R => R.m.segments.some(g => g.base === TEB);
+  function destroyAll(R, e, p, size, n, dtor) {
+    const m = R.m, w = (o, v) => m.w32(u32(e + o), v), fs = linked(R), slots = [p, size, n, dtor];
+    slots.forEach((v, i) => w(4 + 4 * i, v));
+    saveReg(R, u32(e - 4), 'ebp');
+    w(-8, 0xffffffff); w(-0xc, 0x00c5b168); w(-0x10, 0x00a405c4);
+    if (fs) { w(-0x14, m.u32(TEB)); m.w32(TEB, u32(e - 0x14)); }
+    w(-0x1c, u32(e - 0x2c));
+    saveReg(R, u32(e - 0x24), 'ebx'); saveReg(R, u32(e - 0x28), 'esi'); saveReg(R, u32(e - 0x2c), 'edi');
+    w(-0x30, 0x00a3ffda);
+    w(-0x20, 0); w(-8, 0);
+    withRegs(R, { esi: size, ebp: u32(e - 4) }, () => {
+      for (let i = n - 1; i >= 0; i--) {
+        w(0xc, i); w(4, u32(p + size * i)); w(-0x30, 0x00a3fffc);
+        at(R, u32(e - 0x30), dtor, u32(p + size * i));
+      }
+    });
+    w(0xc, 0xffffffff);
+    w(-0x20, 1); w(-8, 0xffffffff); w(-0x30, 0x00a40013); w(-4, 0x00a40013);
+    if (fs) m.w32(TEB, m.u32(u32(e - 0x14)));
+  }
+  // the frame of the two destructors: SEH, this, esi
+  function dtorFrame(R, t, handler, f) {
+    const m = R.m, E = R.sp, fs = linked(R);
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), handler);
+    if (fs) { m.w32(u32(E - 0xc), m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    m.w32(u32(E - 0x10), t);
+    saveReg(R, u32(E - 0x14), 'esi');
+    withRegs(R, { esi: t }, f);
+    if (fs) m.w32(TEB, m.u32(u32(E - 0xc)));
+  }
   def(0x008c2750, 0, null, (R, t) => {
     const E = R.sp;
     t = u32(t);
-    R.m.w32(t, 0x00c425d8);
-    at(R, u32(E - 0x28), 0x00a3ffce, null, u32(t + 0xc8), 0x40, 0x17, 0x0081afc0);
+    dtorFrame(R, t, 0x00a867e8, () => {
+      R.m.w32(t, 0x00c425d8);
+      R.m.w32(u32(E - 4), 0);
+      R.m.w32(u32(E - 0x28), 0x008c2790);
+      destroyAll(R, u32(E - 0x28), u32(t + 0xc8), 0x40, 0x17, 0x0081afc0);
+    });
     R.m.w32(t, VT_FILE_TYPE0);
   });
   // 008c3660 (MATCH_STATS destructor): vftable 00c42614, the two team
@@ -1498,11 +1537,17 @@
   // each, 0081afc0) destroyed (00a3ffce), then the base vftables: +4 =
   // 00ae4b00, +0x34 and +0x28 = 00ab53bc, +0 = 00ab534c.
   def(0x008c3660, 0, null, (R, t) => {
-    const m = R.m, E = R.sp, S = u32(E - 0x14);
+    const m = R.m, E = R.sp, e = u32(E - 0x28);
     t = u32(t);
-    m.w32(t, 0x00c42614);
-    at(R, u32(S - 0x14), 0x00a3ffce, null, u32(t + 0x5a0), 0x688, 2, 0x008c2750);
-    at(R, u32(S - 0x14), 0x00a3ffce, null, u32(t + 0xec), 0x18, 0x32, 0x0081afc0);
+    dtorFrame(R, t, 0x00a867cb, () => {
+      m.w32(t, 0x00c42614);
+      m.w32(u32(E - 4), 2);
+      m.w32(e, 0x008c36a3);
+      destroyAll(R, e, u32(t + 0x5a0), 0x688, 2, 0x008c2750);
+      m.w8(u32(E - 4), 1);
+      m.w32(e, 0x008c36bd);
+      destroyAll(R, e, u32(t + 0xec), 0x18, 0x32, 0x0081afc0);
+    });
     m.w32(u32(t + 4), 0x00ae4b00);
     m.w32(u32(t + 0x34), 0x00ab53bc);
     m.w32(u32(t + 0x28), 0x00ab53bc);

@@ -168,6 +168,10 @@
   function findById(R, ecx, id, d) {
     const m = R.m, E = R.sp, S = u32(E - d.f);
     const K = u32(S + d.k), O = u32(S + d.o), VB = u32(O + 4), SLOT = u32(S + d.slot);
+    // esi and edi as each saves them (copied later with a match's fields)
+    const g = R.regs || {};
+    if (g.esi !== undefined && g.esi !== null) m.w32(u32(S + 4), g.esi);
+    if (g.edi !== undefined && g.edi !== null) m.w32(S, g.edi);
     if (d.ctor) at(R, u32(S - 4), d.ctor, K); else d.keyNew(R, K);
     m.w32(u32(E - 4), 0);
     at(R, u32(S - 8), 0x00401680, O, 1);

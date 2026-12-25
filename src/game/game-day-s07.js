@@ -663,6 +663,9 @@
     m.w8(SEEDED, 0);
     m.w16(u32(t + 0x24), n);
     m.w32(u32(t + 0x20), c.A(NEW, null, u32(i16(n) * 8)));
+    // (dead bytes that 00804b60's fixtures copy: new's own call of malloc, and
+    // the return address below)
+    m.w32(u32(S - 0x18), 0x009740d3); m.w32(u32(S - 0x14), u32(i16(n) * 8));
     r.ebp = 0;
     const cnt = () => m.i16(u32(t + 0x24)), at0 = i => u32(m.u32(u32(t + 0x20)) + 8 * i);
     if (cnt() > 0) {
@@ -670,6 +673,7 @@
       for (let i = 0; i < cnt(); r.ebp = ++i) {
         r.edi = i;
         const x = c.X(teams, 0x24, i);
+        c.ra(0x0081005d, 1);
         m.w32(at0(i), x);
         const a = pairs !== 0 ? m.u8(u32(pairs + 2 * i)) : 0, b = pairs !== 0 ? m.u8(u32(pairs + 2 * i + 1)) : 0;
         m.w8(u32(at0(i) + 4), a);
@@ -2308,7 +2312,24 @@
       const have = m.u16(u32(m.u32(S84) + 0x20));
       r.edi = lo16(l, have);
       const need = c.A(0x007b5170, t) & 0xffff;
-      if (have !== need && (k1 & 0xffff) !== 0xffff && i16(have) < i16(need)) no(0x007b9a93);
+      if (have !== need && (k1 & 0xffff) !== 0xffff && i16(have) < i16(need)) {
+        // the empty places: rows without a club, rated from k2 over k1 to k3
+        h('9a93');
+        let left = i16(need) - i16(have), v = u32(k2), j = 0;
+        const half = div(left, 2), step = i16(half) || 1;
+        m.w32(u32(E - 0x20), half); m.w32(u32(E + 4), u32(i16(k1))); m.w32(u32(E + 8), 0);
+        r.esi = u32(left);
+        for (let n = left & 0xffff; n > 0; n--) {
+          r.ebx = v; r.edi = n;
+          m.w16(u32(c.A(0x007c3b50, m.u32(S84), 0) + 4), v);
+          v = u32(v + div(j < left ? i16(k1) - i16(k2) : i16(k3) - i16(k1), step));
+          left--;
+          r.esi = u32(left);
+          m.w32(u32(E + 8), ++j);
+        }
+        r.ebx = v;
+        r.esi = 0;
+      }
       r.edi = m.u32(0x00ab51dc);
       drop(c, m, L);
     } finally { done(); }
@@ -3106,6 +3127,101 @@
     h('7cce');
     return c.A(0x00a40114, null, s, 0, 0x00d10c74, 0x00d248bc, 0);
   });
+  // the rest of 0062c070 when a manager of the club gets it: how the club's
+  // level compares with the competition's, how often it won it before, how
+  // its players' marks were; a message of its own
+  function wonNews(R, c, E, club, comp) {
+    const m = R.m, r = c.r, at = o => u32(E - o), LIST = 0x00d51a28, AT = 0x00d51a24;
+    save(R, at(0x174), 'ebx');
+    c.esp = at(0x178);
+    const k = c.A(0x0074f5b0, club, 1);
+    m.w32(at(0x140), c.A(0x007ce5c0, u32(k + 4 + m.u32(u32(m.u32(u32(k + 4)) + 4)))));
+    if (m.u8(u32(club + 0x24)) === 1) no(0x0062c157);
+    // the club's level by its reputation, half way to its nation's
+    const q = Math.trunc(m.i16(u32(club + 0x48)) / 500), nat = m.u32(u32(club + 0x30));
+    let level = q;
+    if (nat !== 0) level = i8(level - Math.trunc(i8(level - m.u8(u32(nat + 0x60))) / 2));
+    r.ebx = lo(u32(q), level);
+    m.w8(at(0x166), level);
+    if (c.x(comp, 0x34) !== 0) no(0x0062c1a5);
+    if (c.x(comp, 0x30) !== 0) no(0x0062c1b7);
+    if (c.x(comp, 0x4c) !== 0) no(0x0062c1c9);
+    if (c.x(comp, 0x40) === 0) no(0x0062c62a);
+    m.w8(at(0x167), 1);
+    // the years it was won in, latest first: the club's in a row
+    let L = m.u32(LIST), n = 0;
+    if (L === 0) {
+      L = c.A(0x007d4590, comp);
+      m.w32(LIST, L);
+      if (L === 0) no(0x0062c23c);
+      m.w16(AT, m.u16(L));
+      m.w32(u32(L + 0xc), m.u32(u32(L + 8)));
+    }
+    for (;;) {
+      const x = m.u32(u32(L + 0xc));
+      if (x === 0) break;
+      const e = r.esi = m.u32(x);
+      m.w32(u32(L + 0xc), m.u32(u32(x + 8)));
+      if (e === 0) break;
+      if (m.u32(u32(e + 0x18)) !== club) {
+        if (m.u16(at(0x154)) !== 0) no(0x0062c247);
+        r.ebp = ++n;
+        continue;
+      }
+      if (i16(n) === 0) no(0x0062c257);
+      m.w8(at(0x165), 1);
+      m.w16(at(0x158), m.u16(u32(e + 0x14)));
+      break;
+    }
+    r.esi = L;
+    c.A(0x004ca380, L);
+    c.A(0x009740b0, null, L);
+    m.w32(LIST, 0);
+    m.w16(AT, 0);
+    if (i16(n) < 5 || m.u8(at(0x165)) === 0) no(0x0062c2b7);
+    m.w8(at(0x148), 3);
+    m.w32(at(0x14c), m.u32(at(0x158)));
+    r.ebp = NONE;
+    const age = r.esi = c.A(0x00402870, comp);
+    if (i16(age) > 0x1e) no(0x0062c41b);
+    const last = i8(c.A(0x007b5390, comp, club));
+    r.ebx = lo(r.ebx, last);
+    if (last === 0) no(0x0062c435);
+    m.w8(at(0x167), 0);
+    m.w8(at(0x165), 0);
+    c.X(comp, 0xcc, 0, 0, at(0x167));
+    if (last > m.i8(at(0x167))) no(0x0062c472);
+    m.w8(at(0x154), 0);
+    for (let i = 0; last >= 0 && i <= last;) {
+      c.X(comp, 0xcc, m.u32(at(0x154)), at(0x13c), at(0x167));
+      m.w8(at(0x165), m.u8(at(0x165)) + m.u8(at(0x13c)));
+      m.w8(at(0x154), ++i);
+    }
+    m.w32(at(0x158), i16(age));
+    const int = (ra, x) => i8(r.eax = u32(ftolAt(R, c.esp, ra, x)));
+    const lowest = int(0x0062c4cd, f64(m, 0x00ab6eb0) * i16(age)), most = int(0x0062c4da, i16(age) * f64(m, 0x00af0f60));
+    const sum = m.i8(at(0x165));
+    r.ebx = lo(r.ebx, level);
+    if (sum <= lowest) no(0x0062c4e6);
+    if (sum <= most) no(0x0062c3e8);
+    for (const o of [0x15c, 0x160, 0x164]) m.w8(at(o), 4);
+    const by = i8(level - m.u8(u32(comp + 0x60)));
+    r.ebx = lo(r.ebx, by);
+    if (by >= 2) no(0x0062c517);
+    if (by <= -2) no(0x0062c55f);
+    if (m.u8(u32(club + 0x24)) === 1) no(0x0062c5b9);
+    r.esi = club;
+    const MSG = at(0x130), d = o => m.u32(at(o));
+    c.A(0x0061e530, MSG);
+    m.w8(at(4), 1);
+    c.A(0x0057fcf0, MSG, club, comp, d(0x140), d(0x148), d(0x15c), d(0x160), d(0x164), d(0x14c));
+    c.A(0x0064fd50, d(0x144), MSG, club, 0);
+    m.w32(at(0x124), DATE_VT);
+    m.w32(at(0x12c), 0x00ab5e84);
+    m.w32(at(0x130), 0x00ab534c);
+    m.w32(at(4), NONE);
+    c.A(0x00420ef0, at(0xf4));
+  }
   // 0062c070 (on the managers' news; a club, a competition it won; ret 8)
   def(0x0062c070, 2, 'none', (R, t, club, comp) => {
     const m = R.m, E = R.sp, S = u32(E - 0x174), MSG = u32(S + 0x80);
@@ -3122,7 +3238,7 @@
       c.A(0x0041e050, MSG);
       m.w32(u32(E - 4), 0);
       m.w32(u32(S + 0x30), c.A(PART, null, m.u8(0x00d0d30e)));
-      if (c.x(comp, 0x1c, 1) !== 0 && c.A(0x0074f5b0, club, 1) !== 0) no(0x0062c12b);
+      if (c.x(comp, 0x1c, 1) !== 0 && c.A(0x0074f5b0, club, 1) !== 0) { h('c12b'); wonNews(R, c, E, club, comp); return; }
       h('c102');
       m.w32(u32(E - 4), NONE);
       c.A(0x00420ef0, MSG);
@@ -3509,13 +3625,21 @@
     return lo(r.eax, 1);
   });
   // 008b3330 (on the grounds' register; a club, the day; ret 8): its ground
-  def(0x008b3330, 2, 'u32', (R, t, club) => {
+  def(0x008b3330, 2, 'u32', (R, t, club, day) => {
     const m = R.m, E = R.sp;
     save(R, E, 'ebx', 'esi', 'edi');
     const r = regs(R, { ebx: u32(club), esi: u32(t) }), c = caller(R, E - 0xc, r), g = r.edi = c.A(0x0074f9c0, club);
-    if (g === 0) no(0x008b3346);
-    if ((m.u8(u32(g + 0x38)) & 0xc) !== 0) no(0x008b3352);
-    return g;
+    if (g === 0) { h('3346'); return 0; }                                   // no ground
+    if ((m.u8(u32(g + 0x38)) & 0xc) === 0) return g;
+    // a ground two clubs share: the other one while the note's days last
+    h('3352');
+    const e = r.esi = c.A(0x008b2e00, t, g);
+    if (e === 0 || m.u32(u32(e + 0xc)) !== u32(club)) return g;
+    r.ebx = u32(day);
+    if (c.a(0x00420d80, u32(e + 0x18), day) !== 0) { h('3395'); return g; }
+    if (c.a(0x00420d80, u32(e + 0x20), day) !== 0) { h('3383'); return m.u32(u32(e + 0x30)); }
+    h('338c');
+    return m.u32(u32(e + 0x14)) || g;
   });
   // 008b37b0 (the same; a match, where another kind goes, where a place
   // goes; ret 0xc): the home club's ground for it (+8)
@@ -3525,7 +3649,10 @@
     save(R, E, 'esi');
     const r = regs(R, { esi: x }), c = caller(R, E - 4, r);
     m.w32(u32(x + 8), c.A(0x008b3330, t, g(0x10), u32(x + 0x24)));
-    if (m.u16(u32(x + 0x38)) === 0x7d3 && g(4) !== 0 && c.X(g(4), 8) === 0x13db94 && c.X(g(0x10), 8) === 0xa9) no(0x008b37ef);
+    if (m.u16(u32(x + 0x38)) === 0x7d3 && g(4) !== 0 && c.X(g(4), 8) === 0x13db94 && c.X(g(0x10), 8) === 0xa9) {
+      h('37ef');                                                            // (a club that plays that one elsewhere)
+      m.w32(u32(x + 8), c.A(0x00547fb0, m.u32(0x00d54f20), 0x2f5));
+    }
     if (g(4) !== 0 && c.x(g(4), 0x58) !== 0 && m.u8(u32(g(0x10) + 0x24)) === 1 && c.X(g(0x10), 8) === 0x17b) no(0x008b3827);
     if (m.u8(u32(g(0x10) + 0x24)) === 1) no(0x008b3853);
     h('38c9');

@@ -1621,6 +1621,7 @@
       r.ebp = i;
       const e = c.X(l, 0x24, i);
       if (!sameClubs(D, e, x) || D(e, 4) !== D(x, 4)) continue;
+      r.edi = lo16(l, W(x, 0x28));                                 // 007d6fd8 (mov di)
       c.X(list(), 0x10, i, 1, 1);
       return 1;
     }
@@ -2879,8 +2880,12 @@
     // a friendly between two clubs: sometimes a line about it
     const one = D(rec, 0x14), two = D(rec, 0x1c);
     r.edi = u32(rec + 0x14);
-    if (D(one, 0x20) !== 0) no(0x0062ad01);
-    if (D(two, 0x20) !== 0) no(0x0062ad49);
+    for (const p of [one, two]) {
+      if (D(p, 0x20) === 0 || c.A(LIST, D(p, 0x1c), 0) === 0) continue;
+      h('ad01');
+      if (c.a(0x0074ecf0, c.under([1], () => c.A(LIST, D(p, 0x1c), 0)), 1) !== 0) { h('ad2a'); c.A(0x006256d0, D(G, 0x20), rec, 0); return; }
+    }
+    if (D(one, 0x20) !== 0 || D(two, 0x20) !== 0) return;
     if (c.A(LIST, D(one, 0x1c), 0) === 0 || c.A(LIST, D(two, 0x1c), 0) === 0) return;
     if (W(one, 0x48) <= 0x1388 && W(two, 0x48) <= 0x1388) return;
     if (c.A(0x00982790, 0x00eee510, 5) === 0) { h('adcc'); c.A(0x00626470, D(G, 0x20), rec); }
@@ -2974,8 +2979,7 @@
               if (!known) { m.w16(u32(G + 0x10), W(club, 0x48)); known = fame() > W(club, 0x48) - 0x2ee; }
               if (known) {
                 h('1152');
-                if (c.x(job, 0x20) !== 3) no(0x0064115f);
-                if (i8(c.X(who, 0x174)) < 6) no(0x0064118f);
+                if ((c.x(job, 0x20) === 3 || c.x(job, 0x20) === 1 || c.x(job, 0x20) === 2) && i8(c.X(who, 0x174)) < 6) no(0x0064118f);
               }
             } else {
               wd(0x30, D(job, 0x28));
@@ -2985,7 +2989,17 @@
           }
           if (c.A(PLAYER, who) !== 0 && i16(c.X(c.A(PLAYER, who), 0x16c)) >= 0x41a) no(0x006412bb);
           if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && Y(q, 0x682) > 0 && (Y(q, 0x694) & 0x10) !== 0) no(0x00641499);
-          if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && (Y(q, 0x694) & 8) !== 0) no(0x006415b4);
+          if (c.A(PLAYER, who) !== 0 && job !== 0 && c.A(CLUB_, club) !== 0 && Y(club, 0x24) !== 1 && (Y(q, 0x694) & 8) !== 0) {
+            const foe = D(rec, 0x14 + 8 * (1 - s)), row = foe !== 0 ? c.A(CLUB_, foe) : 0;
+            if (foe !== 0) wd(0x18, row);
+            if (row !== 0) {
+              h('15e3');
+              const pl = r.ebx = c.A(PLAYER, who), lim = i16(c.A(0x00754570, c.A(CLUB_, club)));
+              m.w16(u32(G + 0x10), lim);
+              if (i16(c.X(pl, 0x10)) >= lim) no(0x00641614);
+              r.ebx = D(G, 0x24);
+            }
+          }
           if (c.a(HAS, club, 0) !== 0) no(0x00641717);
           if (c.A(PLAYER, who) !== 0) c.X(c.A(PLAYER, who), 0x190, u32(i8(Y(q, 0x686))));
           r.ebx = rec;
@@ -2993,7 +3007,16 @@
           if (one === 0 || c.A(LAND, one) === 0 || two === 0 || c.A(LAND, two) === 0) continue;
           wd(0x18, one);
           const land = r.ebx = c.A(LAND, two);
-          if (c.A(LAND, one) === land && Y(q, 0x682) !== 0) no(0x006419d3);
+          if (c.A(LAND, one) === land && Y(q, 0x682) !== 0) {
+            h('19d3');
+            const st = c.A(0x007cb1f0, c.A(PLAYER, who));
+            if (st === 0) continue;
+            if (C(R, u32(c.esp - 0x14), r, 0x007c97a0, c.A(0x007cb1f0, c.A(PLAYER, who)), 0xc, 5, m.u32(0x00ab6e90), m.u32(0x00ab6e94)) === 0) continue;
+            if (c.X(who, 0x60) === 0 || c.A(LAND, club) === 0) continue;
+            const land2 = r.ebx = D(c.X(who, 0x60), 0x8c);
+            if (land2 === D(c.A(LAND, club), 0x8c) || c.A(0x007220f0, who) === 0) continue;
+            if (i16(c.X(c.A(0x007220f0, who), 0x10)) > 0x1676) no(0x00641a86);
+          }
         }
       }
     } finally { done(); }
@@ -3183,7 +3206,12 @@
             set(much + power(n + 1, K(0x00bfc7a8)));
             const v = stat(2, kind);
             if (ask(0x10)) best(v, 0x25c, 0x10, y => y > 3, 0x64);
-            if (c.x(D(x, 4), 0x30) !== 0) no(0x006aeb61);
+            if (c.x(D(x, 4), 0x30) !== 0) {
+              // of one competition: his goals there
+              h('eb61');
+              const w_ = stat(2, 1);
+              if (ask(0x11)) best(w_, 0x268, 0x11, () => no(0x006aebe6), 0x64);
+            }
             if (ask(0x12)) {
               const beats = p => Y(p, 0x274) === 0xff || n > I(p, 0x274);
               if (beats(A)) {
@@ -3227,7 +3255,22 @@
               }
             }
           }
-          if (c.x(D(rec, 8), 0x30) !== 0) no(0x006af14e);
+          if (c.x(D(rec, 8), 0x30) !== 0) {
+            // two totals of the season so far: the highest of the club, of
+            // the game
+            const total = (n, f, o, stop) => {
+              const v = c.A(f, st);
+              wd(0x40, v);
+              if (!ask(n)) return;
+              const beats = p => U(p, o) === 0xffff || i16(v) > W(p, o);
+              if (!beats(A)) return;
+              m.w16(u32(A + o), v); m.w32(u32(A + o + 4), pid());
+              if (beats(B)) no(stop);
+            };
+            h('f14e');
+            total(0x17, 0x007caa10, 0x2e8, 0x006af1bb);
+            if (Y(q, 0xe) !== 0) { h('f23d'); total(0x18, 0x007ca9c0, 0x2f0, 0x006af2a2); }
+          }
           // the youngest and the oldest one to play: days between his birth
           // and today against the noted ones
           const temp = (bit, k_, s, f) => {

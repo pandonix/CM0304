@@ -421,6 +421,7 @@
   // item's destructor 00461420 (not ported: untested) and free; slot = 0
   def(0x007d9b10, 1, null, (R, t, s) => {
     const m = R.m;
+    B.saveReg(R, u32(R.sp - 4), 'esi'); B.saveReg(R, u32(R.sp - 8), 'edi');
     const p = m.u32(s);
     if (p === 0) return;
     at(R, u32(R.sp - 0xc), 0x00461420, p);

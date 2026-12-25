@@ -245,6 +245,10 @@ const EAX = Object.fromEntries(Object.entries(SPEC).filter(([, x]) => x.ret in L
 // two earlier ports: no caller reads what the first gives; the second gives a byte
 EAX['00587cd0'] = 0;
 EAX['006ab6e0'] = 0xff;
+// 007b5cb0 sets al only (007b5d6b, 007b5d8c, 007b5dcb, 007b5dee); of its 337
+// calls four read the result, all with test al, al (00865a32, 00865c0a,
+// 00866196, 00881580)
+EAX['007b5cb0'] = 0xff;
 // frames aligned to 8: [locals, pushes] in the record
 const depthOf = (d, E) => (Array.isArray(d) ? E - ((((E - 4) & ~7) >>> 0) - d[0] - 4 * d[1]) : d);
 
