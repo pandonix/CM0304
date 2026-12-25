@@ -309,7 +309,10 @@ function runSave(save, opts = {}) {
         const seed = W1S.seedRegs(meta, opts);
         if (seed) R.regs = seed;
         if (opts.plant) opts.plant(R, row);
-        const eax = R.call(callee, meta.ecx, ...meta.args.slice(0, 6));
+        // W2C-REC: 009750a0's third argument is a 16-byte struct by value; the port takes its address
+        const a = callee === 0x009750a0 ? [meta.args[0], meta.args[1], esp + 0xc, R.m.u32(esp + 0x1c), R.m.u32(esp + 0x20),
+          R.m.u32(esp + 0x24)] : meta.args.slice(0, 6);
+        const eax = R.call(callee, meta.ecx, ...a);
         res = { R, eax };
       } catch (e) {
         const msg = String(e && e.message || e);
