@@ -3532,7 +3532,10 @@
     if (a === 4) { h('c8ad'); return b === 3 || b === 0 || b === 0xa || b === 0xb ? 0xff : 0; }
     if (a === 7) { h('c8bd'); return [3, 0, 4, 0xa, 0xb].includes(b) ? 0xff : 0; }
     if (a === 5) { h('c8e9'); return [3, 0, 4, 7, 6, 0xa, 0xb].includes(b) ? 0xff : 0; }
-    return no(a === 3 ? 0x0041c858 : a === 0xb ? 0x0041c874 : 0x0041c8cd);
+    if (a === 3) { h('c858'); return b === 3 ? 0 : b !== 0 ? 1 : 0xff; }
+    if (a === 0xb) { h('c874'); return b === 3 || b === 0 ? 0xff : b !== 0xb ? 1 : 0; }
+    if (a === 6) { h('c8d1'); return [3, 0, 4, 7, 0xa, 0xb].includes(b) ? 0xff : 0; }
+    return 0;
   });
   def(0x00420ef0, 0, 'none', (R, t) => {
     const m = R.m, E = R.sp, S = u32(E - 0x14);
@@ -4493,7 +4496,7 @@
         const k = is();
         h('08d7:' + Math.min(k, 3));
         if (k !== 1 && k !== 2) return nay();                               // untested
-        c.A(0x00621f90, m.u32(u32(E + 4)), s, club, 0x2b, 3 - k, 0);
+        c.A(0x00621f90, m.u32(u32(E + 4)), s, r.esi, 0x2b, 3 - k, 0);
         return said(0x54 - k);
       }
     }
@@ -5775,17 +5778,22 @@
       wd(0x2c, c.A(0x0074d2f0, sq));
       m.w16(u32(sq + 0xd6), m.u16(TODAY + 2)); m.w16(u32(sq + 0xd4), m.u16(TODAY));
       if (m.u8(u32(sq + 0xe3)) !== 0) return no(0x0080ddc4);
-      if (b === 0 || after(m, u32(sq + 0xdc), u32(b + 0x28))) return no(0x0080de15);
-      m.w16(u32(sq + 0xde), m.u16(u32(b + 0x2a))); m.w16(u32(sq + 0xdc), m.u16(u32(b + 0x28)));
+      if (b === 0 || after(m, u32(sq + 0xdc), u32(b + 0x28))) {
+        h('80de15');
+        if (u32(x) === 0) return no(0x0080de52);
+        const q = c.A(0x0074fcc0, sq, m.u16(u32(u32(x) + 0xd2)));
+        if (q === 0) return no(0x0080de3f);
+        m.w16(u32(sq + 0xde), m.u16(u32(q + 0xe))); m.w16(u32(sq + 0xdc), m.u16(u32(q + 0xc)));
+      } else { m.w16(u32(sq + 0xde), m.u16(u32(b + 0x2a))); m.w16(u32(sq + 0xdc), m.u16(u32(b + 0x28))); }
       m.w8(u32(sq + 0xe0), 0x1a);
-      if (u32(x) !== 0) return no(0x0080de84);
-      m.w8(u32(sq + 0xe0), c.X(comp(), 0x10c));
+      m.w8(u32(sq + 0xe0), c.X(u32(x) !== 0 ? u32(x) : comp(), 0x10c));
       const size = () => m.u8(u32(sq + 0xe0));
       m.w8(u32(sq + 0xe1), size() - 4);
       if (c.a(0x0074ecf0, sq, 0) !== 0) return no(0x0080decb);
       if ((mark & 0xff) !== 0) return no(0x0080df55);
       c.A(0x0080b700, t, sq, u32(S + 0x74), size());
       const how = r.edi = ((m.u32(u32(sq + 0x20)) !== 0 ? 0x1000e0 : 0) + 0x8b4) | (own ? 0x100 : 0);
+      if (u32(x) !== 0 && c.X(u32(x), 8) === 0x23865) return no(0x0080dfae);
       c.A(0x0080c220, t, u32(S + 0x18), 0x64, sq, b);
       const left = c.A(0x0074f5b0, sq, 1);
       c.A(0x00727600, null, d(0x1c), d(0x20), u32(S + 0x74), size(), 0, u32(S + 0xb0), how, sq, 0, left, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -5822,7 +5830,13 @@
   });
   // 0080b700 (thiscall; -, 26 words, how many; ret 0xc): the places wanted
   def(0x0080b700, 3, 'u32', (R, t, sq, out, n) => {
-    if ((n & 0xff) !== 0x1a) return no(0x0080b7a7);
+    if ((n & 0xff) === 0x16) {
+      h('80b7a7');
+      [1, 1, 1, 0x202, 0x204, 0x204, 0x204, 0x84, 0x804, 0x88, 0x808, 0x208, 0x210, 0x220, 0x90, 0x810, 0xa0, 0x820, 0x240, 0x240, 0x240, 0x240]
+        .forEach((v, i) => R.m.w16(u32(out + 2 * i), v));
+      return u32(out);
+    }
+    if ((n & 0xff) !== 0x1a) return no(0x0080b831);
     [1, 1, 1, 0x202, 0x202, 0x204, 0x204, 0x204, 0x84, 0x804, 0x88, 0x808, 0x208, 0x210, 0x210, 0x210, 0x220, 0x90, 0x810, 0xa0, 0x820,
       0x240, 0x240, 0x240, 0x240, 0x240].forEach((v, i) => R.m.w16(u32(out + 2 * i), v));
     return u32(out);

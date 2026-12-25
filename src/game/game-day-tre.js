@@ -2288,33 +2288,137 @@
         if (m.u32(u32(a + 0x30)) !== m.u32(u32(b + 0x30))) return;
         const k = m.i8(u32(S + 0x13f));
         const kind = k >= 0 && k <= 0xb ? [0, 2, 2, 0, 2, 1, 1, 2, 2, 2, 2, 0][k] : 2;
-        if (kind === 1) no(0x00628e26);
-        if (kind === 2) {
-          h('8e97');
-          m.w8(F, 0);
+        const asked = (who, k, o) => i8(c.A(0x0041c840, who, k, m.u32(u32(S + o))));
+        const on = () => {
           const comp = () => m.u32(u32(a + 0x30));
-          if (comp() === 0 || c.x(comp(), 0x1c, 1) === 0) return;
+          if (comp() === 0 || c.x(comp(), 0x1c, 1) === 0) return 0;
           const g = c.a(0x007b6e70, comp(), 0);
           r.ebx = lo(p, g);
           m.w8(u32(S + 0x13), g);
           m.w8(u32(S + 0x14), c.A(0x007b7030, comp()));
-          if (g !== 1) no(0x00628ed7);
-          return;                                                           // 0, as F
+          if (g !== 1) {
+            h('8ed7');
+            const j = m.u8(u32(S + 0x13e)), l = m.u8(u32(S + 0x56));
+            const how = [0, 3, 0xb].includes(j) ? ([0, 3, 0xb].includes(l) ? 1 : 0) : j === 5 || j === 6 ? (l === 5 || l === 6 ? 2 : 0) : 0;
+            r.ebx = lo(r.ebx, how);
+            if (g === 2 && how !== m.u8(F)) no(0x00628f5f);
+          }
+          return g === 1 || g === 2 ? m.u8(F) : 0;
+        };
+        if (kind === 2) { h('8e97'); m.w8(F, 0); return on(); }
+        if (kind === 1) {
+          h('8e26');
+          const x = m.u8(u32(S + 0x57));
+          m.w8(F, x === 5 || x === 6 ? 2 : 0);
+          return asked(p, 5, 0x13c) !== 0 && asked(p, 5, 0x13d) >= 0 && asked(q, 5, 0x54) !== 0 && asked(q, 5, 0x55) >= 0 ? on() : 0;
         }
         const l = m.u8(u32(S + 0x57));
         if (l === 0 || l === 0xb) m.w8(F, 1);
         else { h('8d7d'); m.w8(F, l === 3 ? 1 : 0); }                       // untested
-        if (i8(c.A(0x0041c840, p, 0, m.u32(u32(S + 0x13c)))) > 0) return;
-        if (c.a(0x0041c840, p, 0, m.u32(u32(S + 0x13d))) === 0) return;
-        no(0x00628db9);
+        return asked(p, 0, 0x13c) <= 0 && asked(p, 0, 0x13d) !== 0 && asked(q, 0, 0x54) <= 0 && asked(q, 0, 0x55) !== 0 ? on() : 0;
       };
-      talk();
+      const got = talk() || 0;
       stateB(0); c.A(0x00420ef0, B1); state(NONE); c.A(0x00420ef0, A1);
-      return 0;
+      return got;
     } finally { done(); }
   });
+  // the rest of 00636df0 (its frame S; the club, its team, what is thought of
+  // it): the first of its players who is much better or worse than before is
+  // spoken of, his spirits changed (00621f90)
+  const fig8 = (R, c, a, x) => C(R, u32(c.esp - 4), c.r, a, x);
+  function aboutPlayer(R, m, S, c, r, club, tm, view) {
+    const d = o => m.u32(u32(S + o)), w = (o, v) => m.w32(u32(S + o), v), b = o => m.i8(u32(S + o)), wb = (o, v) => m.w8(u32(S + o), v);
+    const F = o => f32(m, u32(S + o)), wF = (o, v) => wf32(m, u32(S + o), v);
+    const lately = fn => i8(ftolAt(R, S, fn[1], fig8(R, c, fn[0], r.edi)));
+    const a = c.a(0x00421850, view, 0, 0);
+    wb(0x48, a);
+    if (a === 1) return;
+    h('709c');
+    let pl = 0, P = null, kind = 0;
+    for (let i = 0; w(0x2c, i), i16(i) < m.i16(u32(club + 0x64)); i++) {
+      const e = c.X(u32(club + 0x5c), 0x24, i);
+      if (e === 0) continue;
+      const he = r.edi = c.A(0x007ce5c0, vb(m, e, 4));
+      w(0x4c, he);
+      if (he === 0 || c.A(0x00722050, he) === 0) continue;
+      pl = r.esi = c.A(0x00722050, he);
+      wb(0x13, 0);
+      if (i16(c.X(pl, 0xc)) < 0xcb2) continue;
+      const than = m.i16(u32(club + 0x48));
+      r.ebx = u32((r.ebx & ~0xffff) | (than & 0xffff));
+      if (i16(c.X(pl, 0xc)) + 0x6d6 < than) continue;
+      if (c.x(pl, 0x20) !== 0) continue;
+      P = () => vb(m, pl, 4);
+      if (c.X(P(), 0x90) !== 0) {
+        r.ebx = m.u32(u32(c.X(P(), 0x90) + 0x1c));
+        if (c.A(0x00722d10, P()) !== r.ebx) continue;
+      }
+      r.ebx = d(0x30);
+      if (c.X(he, 0x60) !== 0) c.X(he, 0x60);
+      if (c.X(P(), 0xe4, club) !== 0) { r.ebx = c.X(P(), 0xe4, club); w(0x30, r.ebx); }
+      const con = r.ebx;
+      if (con === 0) continue;
+      c.A(0x00419a40, u32(S + 0x50), he, 0, 0);
+      w(0x3c, d(0x90));
+      wb(0x23, c.X(con, 0x20));
+      const fig = r.edi = c.A(0x007cb1f0, pl);
+      if (fig !== 0) {
+        h('7207');
+        wb(0x12, lately([0x0062c790, 0x00637213]));
+        fig8(R, c, 0x0062c7f0, fig);
+        const by = (fn, t) => { const v = lately(fn); w(0x1c, b(0x12)); if (t(v / b(0x12))) wb(0x13, 1); };
+        if (c.a(0x00411dd0, pl) !== 0) { h('722b'); by([0x0062c7d0, 0x00637237], x => x < f32(m, 0x00bf958c)); }
+        if (c.a(0x00411e70, pl) !== 0) { h('726c'); by([0x0062c7b0, 0x00637278], x => x > f32(m, 0x00adb630)); }
+      }
+      if (b(0x12) < 5 || m.u8(u32(con + 0x33)) !== 0) continue;
+      if (c.a(0x007225c0, null, c.X(P(), 0x9c)) !== 0) continue;
+      const k = b(0x23) - 1;
+      if (k < 0 || k > 4) continue;
+      h('72ec:' + k);
+      const [top, low] = [[0x40f33333, 0x40d9999a], [0x40f00000, 0x40d66666], [0x40eccccd, 0x40d33333], [0x40e9999a, 0x40d00000]][Math.min(k, 3)];
+      w(0x18, top); w(0x14, low);
+      const known = d(0x40), boss = d(0x28), few = f32(m, 0x00adc664), more = f32(m, 0x00aea7f4);
+      const asked = f => { const y = tm(); r.ebx = known; return c.a(f, known, y); };
+      const hard = () => { h('hard'); wF(0x14, F(0x14) + (i8(c.X(boss, 0x170)) < 0xa ? more : few)); };
+      const soft = () => {
+        h('soft');
+        const o = c.A(0x00722010, boss);
+        wF(0x18, F(0x18) - (o !== 0 && i8(c.X(c.A(0x00722010, boss), 0x64)) > 0xa ? more : few));
+      };
+      if (asked(0x00613c20) !== 0) { r.edi = boss; hard(); } else { const y = asked(0x00613be0); r.edi = boss; if (y !== 0) soft(); }
+      if (asked(0x00613ba0) !== 0) hard(); else if (asked(0x00613b60) !== 0) soft();
+      const v = i8(c.X(boss, 0x174));
+      wF(0x1c, v * f32(m, 0x00bf9588));
+      const luck = r.edi = u32(i8(c.X(pl, 0x108)));
+      r.ebx = c.A(0x00982790, 0x00eee510, 0xc8);
+      if (i32(c.A(0x00982790, 0x00eee510, luck)) <= i32(r.ebx)) continue;
+      h('74a1');
+      if (!(F(0x14) - F(0x1c) < F(0x3c)) && b(0x13) === 0) { kind = 2; break; }
+      if (!(F(0x3c) < F(0x18))) { kind = 1; break; }
+    }
+    if (kind === 0) return;
+    h('74ef:' + kind);
+    wb(0x2c, kind);
+    const NEWS = u32(S + 0x100), said = r.ebx = d(0x2c), to = d(0x38);
+    wb(0x11e, m.u8(u32(S + 0x11e)) | 8);
+    wb(0x120, 1); wb(0x11c, 0xff); wb(0x11d, 2);
+    c.A(0x0056eaa0, NEWS, club, d(0x28), d(0x34), d(0x4c), said, d(0x24), d(0x48), 0);
+    if (c.X(P(), 0x90) !== 0) {
+      const y = c.under([0], () => c.X(P(), 0x90));
+      r.edi = to;
+      c.A(0x0064fd50, to, NEWS, y, 0);
+      c.A(0x0064fed0, to, NEWS, P(), 0xffffffff);
+    }
+    r.edi = to;
+    if (c.X(P(), 0x90) !== 0 && m.u32(u32(c.X(P(), 0x90) + 0x30)) !== 0) {
+      const y = c.under([club], () => c.A(0x007ce5c0, P()));
+      if (c.a(0x00679590, d(0x44), y, club) !== 0) { h('75f1'); c.A(0x006501d0, to, NEWS, m.u32(u32(c.X(P(), 0x90) + 0x30)), 0xffffffff); }
+    }
+    const part = c.A(PART, null, m.u8(0x00d0d315));
+    if (part !== 0) { r.esi = P(); c.A(0x00621f90, part, r.esi, club, 0x2a, said, 0); }
+  }
   // 00636df0 (on the news; a club; ret 4): what is said of its board or its
-  // manager (nothing on the recorded matches)
+  // manager
   def(0x00636df0, 1, 'none', (R, t, club) => {
     const m = R.m, E = R.sp, S = u32(E - 0x234);
     club = u32(club);
@@ -2360,13 +2464,12 @@
           // how he stands with the board: nothing to say between -7 and 3
           const mood = () => m.i8(u32(n() + 0x110));
           if (r.esi !== 0 && n() !== 0) {
-            if (mood() >= 7) no(0x00637007);
-            if (mood() >= 5) no(0x0063701e);
-            r.ebx = lo(r.ebx, 3);
-            if (mood() >= 3) no(0x00637038);
-            if (mood() <= -3) no(0x0063704f);
-            if (mood() <= -5) no(0x00637065);
-            if (mood() <= -7) no(0x0063707c);
+            let lvl = mood() >= 7 ? 6 : mood() >= 5 ? 5 : 0;
+            if (lvl === 0) {
+              r.ebx = lo(r.ebx, 3);
+              lvl = mood() >= 3 ? 4 : mood() <= -3 ? 3 : mood() <= -5 ? 2 : mood() <= -7 ? 1 : 0;
+            }
+            if (lvl !== 0) { h('7085:' + lvl); m.w8(u32(S + 0x24), lvl); aboutPlayer(R, m, S, c, r, club, n, r.esi); }
           }
         }
       }

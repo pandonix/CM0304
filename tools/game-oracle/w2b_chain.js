@@ -226,6 +226,11 @@ function run(save, opt = {}) {
         const g = st.regions[n];
         for (let k = 0; k < g.len; k++) if (b[k] !== g.buf[k]) { R.m.w8(g.lo + k, g.buf[k]); row.pressed++; }
       }
+      // the press may also have taken and given back memory
+      const { arena } = R.m;
+      arena.brk = st.brk; arena.live = st.live;
+      arena.sizes = new Map(st.sizes);
+      arena.free = new Map([...st.free].map(([k, v]) => [k, v.slice()]));
     }
     let err = null;
     const own = [];                       // our padding bytes, before the original's are set

@@ -446,7 +446,7 @@ const PLANTS = [
   ['m.u32(u32(x + 0x3c)) === t ? 1 : 0;', 'm.u32(u32(x + 0x3c)) === t ? 0 : 1;'],
   // 007990b0: who trains what; 00575cc0: the news' kind; 005604b0: a field
   ['m.w32(t, 1); m.w32(u32(t + 4), 2);', 'm.w32(t, 1); m.w32(u32(t + 4), 1);'],
-  ["m.w8(u32(t + 0x1c), 0xfd);\n  });\n  // 00627fa0", "m.w8(u32(t + 0x1c), 0xfe);\n  });\n  // 00627fa0"],
+  ['(mark & 0xff) === 0 ? 0xff : 0xfd);', '(mark & 0xff) === 0 ? 0xff : 0xfe);'],
   ['fields(1, 0x2c, 0x2d, 0x2e)', 'fields(1, 0x2c, 0x2e, 0x2d)'],
   // 0076c7c0: a player's figures taken over
   ['m.w8(u32(t - 0x38), m.u8(u32(p + 0x84)));', 'm.w8(u32(t - 0x38), 0);'],

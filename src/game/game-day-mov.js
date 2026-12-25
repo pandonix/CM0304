@@ -1755,7 +1755,20 @@
             h('7b59');
             F.w(0x7c, m.u32(u32(deal + 0x28)));
             const hi = m.u32(u32(deal + 0x2c));
-            if ((hi & 4) !== 0) no(0x00647b70);
+            if ((hi & 4) !== 0) {
+              h('7b70');
+              if (c.a(0x0076a7f0, q, p) !== 0) {
+                h('7b7c');
+                const part = c.A(PART, null, m.u8(0x00d0d315));
+                F.w(0x7c, m.u32(u32(deal + 0x28)));
+                if ((m.u32(u32(deal + 0x2c)) & 4) !== 0) {
+                  c.A(0x007630c0, deal, 0, 4);
+                  c.A(0x0052c560, deal, 5);
+                  c.A(0x00634aa0, part, q, F.r(0x14), 0, 4, 0);
+                  if (F.g(0x38) === 0 && F.g(0x2c) === 0) { h('7bdb'); c.A(0x0074ff40, u32(S + 0x4c), c.A(0x007ce5c0, vb(m, q, 4))); }
+                }
+              }
+            }
             if ((hi & 2) !== 0) {
               h('7c11');
               if (c.a(0x0076a7f0, q, p) !== 0 || i8(F.g(0x12)) < 2) no(0x00647c24);
@@ -1782,7 +1795,34 @@
             F.b(0x260, 6);
             F.w(0x7c, 0x00bf6760);
           }
-          for (const [k, a] of [[0x38, 0x00647fde], [0x2c, 0x00648185], [0x6c, 0x00648334], [0x60, 0x006484e4], [0x54, 0x00648642], [0x48, 0x00648797]]) if (F.g(k) !== 0) no(a);
+          for (const [k, a] of [[0x38, 0x00647fde], [0x2c, 0x00648185], [0x6c, 0x00648334], [0x60, 0x006484e4], [0x54, 0], [0x48, 0x00648797]]) {
+            if (F.g(k) === 0) continue;
+            if (a !== 0) no(a);
+            // the first of them, by name, speaks for all
+            h('8642');
+            const L = u32(S + 0x4c), at_ = F.r(0x50), n = i8(F.g(0x54)), MSG = u32(S + 0x1d8);
+            if (at_ !== 0 && n >= 2) c.A(0x00a4010e, null, at_, n, 4, 0x00722d90);
+            const g = r.esi = c.X(L, 0x24, 0);
+            if (g === 0) no(0x0064878b);
+            for (let i = 0; i < n - 1; i++) m.w32(u32(at_ + 4 * i), m.u32(u32(at_ + 4 * i + 4)));
+            r.ebx = lo(r.ebx, n - 1);
+            F.b(0x54, n - 1);
+            const k1 = m.u8(0x00d0d30e), news = r.edi = c.A(PART, null, k1);
+            const says = c.under([k1], () => c.A(PART, null, m.u8(0x00d0d310)));
+            F.w(0x1c, says);
+            c.A(0x00627c20, MSG);
+            F.b(0x260, 0xc);
+            const v = c.A(0x00753030, team), boss = r.ebx = v === 0 ? 0 : vb(m, v, 4);
+            const his = c.under([0, 0, 0, 0x15, 0, 4, L], () => c.A(0x007ce5c0, vb(m, p, 4)));
+            c.A(0x005737d0, MSG, team, boss, g, 0, his, 0, 0, 0, 0x15, 0, 4, L);
+            c.A(0x0064fed0, news, MSG, g, 0xffffffff);
+            if (m.u32(u32(cl + 0x30)) !== 0) {
+              r.ebx = cl;
+              if (c.a(0x00679590, says, g, cl) !== 0) { h('8762'); c.A(0x006501d0, news, MSG, m.u32(u32(cl + 0x30)), 0xffffffff); }
+            }
+            F.b(0x260, 6);
+            c.A(0x00627cb0, MSG);
+          }
         }
       }
       c.A(0x00636a80, u32(S + 0x70));
@@ -3899,7 +3939,8 @@
       const pb = k_ => i8(c.x(pl(q), k_)), qb = k_ => i8(c.x(q, k_)), ob = k_ => i8(c.x(own, k_)), op = k_ => i8(c.x(pl(own), k_));
       if (pb(0xd0) <= 3) { h('6813'); add(0x4b); } else if (pb(0xd0) <= 5) { h('682d'); add(0x32); }
       if (qb(0x174) <= 5) { h('683e'); add(0xfa); } else if (qb(0x174) >= 0x10) { h('6854'); add(-0x64); }
-      if (ob(0x168) >= 0xe && op(0x15c) >= 0xe && op(0xec) <= 8 && op(0xe4) <= 8 && qb(0x168) <= 8 && pb(0x15c) <= 8) no(0x006368f1);
+      if (ob(0x168) >= 0xe && op(0x15c) >= 0xe && op(0xec) <= 8 && op(0xe4) <= 8 && qb(0x168) <= 8 && pb(0x15c) <= 8
+        && pb(0xec) >= 0xe && pb(0xe4) >= 0xe) { h('691b'); add(0xbb8); seen = true; r.ebx = lo(r.ebx, 1); }
       const odds = n => { h('odds:' + n); add(n); seen = true; r.ebx = lo(r.ebx, 1); };
       if (ob(0x174) >= 0xf && ob(0x17c) <= 8 && qb(0x174) <= 8 && qb(0x17c) <= 8 && c.x(own, 0x1a4, q) === 0) odds(0xed8);
       if (ob(0x174) <= 8 && ob(0x17c) <= 8 && qb(0x174) >= 0xf && qb(0x17c) <= 8 && c.x(own, 0x1a4, q) === 0) odds(0xdac);

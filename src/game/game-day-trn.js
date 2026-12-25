@@ -867,7 +867,7 @@
           if (rules === 0) rules = r.ebp = c.A(0x006c02f0, t, m.u32(u32(o + 8)));
           if (c.a(0x00806460, rules, u32(win), m.u32(u32(o + 8)), who) === 0) continue;
           const k = m.u8(u32(o + 0x18));
-          if (k !== 0 ? c.a(0x00722520, null, k) !== 0 : c.x(who, 0x138) === 0) continue;
+          if (k !== 0 ? c.a(0x00722520, null, k) === 0 : c.x(who, 0x138) === 0) continue;
           if (m.u8(u32(o + 0x3e)) !== 1 || m.u8(u32(o + 0x24)) === 0x13) continue;
           if (c.X(who, 0xdc) === 0 || c.x(o, KIND) === 7) continue;
           c.A(0x00719d40, o, 0x10);
@@ -3070,8 +3070,11 @@
         const p1 = m.u32(u32(o + 4));
         const nation = c.under([p1, 0], () => c.A(0x0074d2e0, m.u32(u32(o + 8))));
         const e = r.ebp = c.A(0x0067b570, reg, nation, p1, 0);
-        if (e === 0) no(0x006d6b29);
-        if (m.u8(e) !== 1 || c.A(0x00722050, m.u32(u32(o + 4))) === 0) {
+        if (e === 0) {
+          h('6b29');
+          if (c.a(0x0074ecf0, m.u32(u32(o + 8)), 1) !== 0) no(0x006d6b37);
+          m.w32(u32(o + 0x50), 0);
+        } else if (m.u8(e) !== 1 || c.A(0x00722050, m.u32(u32(o + 4))) === 0) {
           h('6aea');
           const other = () => c.A(0x00722010, m.u32(u32(o + 4)));
           if (other() === 0) { h('6b9c'); m.w32(u32(o + 0x50), 0xffffd8f0); } else {   // 6b9c untested
@@ -3089,7 +3092,7 @@
           const p = c.under([n2, f, k, 0, 0], () => c.A(0x00722050, m.u32(u32(o + 4))));
           m.w32(u32(o + 0x50), c.A(0x0068b4b0, p, n2, f, k, 0, 0));
         }
-      } else no(0x006d6ba5);
+      } else { h('6ba5'); m.w32(u32(o + 0x50), 0); }                     // untested
       if (m.u8(u32(o + 0x3c)) !== 0) {
         h('6bb3');
         c.A(0x00719d40, o, 5);
@@ -3375,7 +3378,11 @@
       return r.eax;
     }
     if (s !== 5 && s !== 6 && s !== 7) {
-      if (s === 0x18 || c.a(0x00719d10, o) !== 0) { h('b997'); return c.A(0x006cee80, t, o); }
+      if (s === 0x18 || c.a(0x00719d10, o) !== 0) {
+        h('b997');
+        m.w32(u32(E - 0x10), 0x006db99f);                                 // the return address: a message made later there keeps a byte of it
+        return c.A(0x006cee80, t, o);
+      }
       h('b980');                                                        // untested
       return st() === 0x17 ? c.A(0x006d1a50, t, o) : r.eax;
     }

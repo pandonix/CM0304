@@ -2824,9 +2824,8 @@
               if (team() === 0) no(0x0062aa56);
               const rank = m.i8(u32(team() + 0x110));
               wd(0x48, rank);
-              const z = rank * K(0x00b054f0);
-              if (z > K(0x00ab6eb0)) no(0x0062aa67);
-              if (z < K(0x00bf3398)) no(0x0062aa7e);
+              let z = rank * K(0x00b054f0);
+              if (z > K(0x00ab6eb0)) { h('aa67'); z = f32(m, 0x00aea7f4); } else if (z < K(0x00bf3398)) { h('aa7e'); z = f32(m, 0x00bf66c8); }
               wf(0x10, F4(0x10) + z);
               if (n <= 1) return;
               h('aa99');
@@ -3015,7 +3014,12 @@
             if (c.X(who, 0x60) === 0 || c.A(LAND, club) === 0) continue;
             const land2 = r.ebx = D(c.X(who, 0x60), 0x8c);
             if (land2 === D(c.A(LAND, club), 0x8c) || c.A(0x007220f0, who) === 0) continue;
-            if (i16(c.X(c.A(0x007220f0, who), 0x10)) > 0x1676) no(0x00641a86);
+            if (i16(c.X(c.A(0x007220f0, who), 0x10)) > 0x1676) {
+              h('1a86');
+              if (i8(c.X(who, 0x164)) <= 0xa || i8(c.X(who, 0x16c)) >= 0xf) continue;
+              if (i8(c.X(who, 0x178)) >= 0xa && i8(c.X(who, 0x17c)) >= 0xa) continue;
+              if (c.X(c.X(who, 0x60), 8) === 0x301) no(0x00641ad7);
+            }
           }
         }
       }
@@ -3258,18 +3262,25 @@
           if (c.x(D(rec, 8), 0x30) !== 0) {
             // two totals of the season so far: the highest of the club, of
             // the game
-            const total = (n, f, o, stop) => {
+            const total = (n, f, o, least) => {
               const v = c.A(f, st);
               wd(0x40, v);
               if (!ask(n)) return;
               const beats = p => U(p, o) === 0xffff || i16(v) > W(p, o);
               if (!beats(A)) return;
               m.w16(u32(A + o), v); m.w32(u32(A + o + 4), pid());
-              if (beats(B)) no(stop);
+              if (!beats(B)) return;
+              h('f1bb:' + n);
+              if (W(T, 0x68) >= 3 && D(B, o + 4) !== pid() && !quiet() && W(B, o) > least) {
+                h('f1df');                                                  // untested
+                if (!told(n)) c.A(TELL, t, id(), n);
+                set(much + 0x64);
+              }
+              m.w16(u32(B + o), v); m.w32(u32(B + o + 4), pid());
             };
             h('f14e');
-            total(0x17, 0x007caa10, 0x2e8, 0x006af1bb);
-            if (Y(q, 0xe) !== 0) { h('f23d'); total(0x18, 0x007ca9c0, 0x2f0, 0x006af2a2); }
+            total(0x17, 0x007caa10, 0x2e8, 0x64);
+            if (Y(q, 0xe) !== 0) { h('f23d'); total(0x18, 0x007ca9c0, 0x2f0, 0x32); }
           }
           // the youngest and the oldest one to play: days between his birth
           // and today against the noted ones

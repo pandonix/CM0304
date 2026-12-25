@@ -701,13 +701,11 @@
         m.w32(u32(t + 0x70), c.A(0x007ce5c0, vb(m, c.A(T, who, 1), 4)));
       }
       w(0x58, 17); w(0x5c, 18); b(0x60, 19); b(0x61, 20); w(0x6c, 23); w(0x64, 21); w(0x68, 22); w(0x80, 1);
-      if (m.u8(u32(t + 0x2e)) !== 0) no(0x00565e39);
-      const x = m.i8(u32(t + 0x2c)), y = m.i8(u32(t + 0x2d));
-      m.w8(u32(t + 0x7c), x); m.w8(u32(t + 0x7d), y);
+      const x = m.i8(u32(t + 0x2c)), y = m.i8(u32(t + 0x2d)), away = m.u8(u32(t + 0x2e)) !== 0;
+      m.w8(u32(t + 0x7c), away ? y : x); m.w8(u32(t + 0x7d), away ? x : y);
       m.w16(u32(t + 0x8a), m.u16(DATE + 6)); m.w16(u32(t + 0x88), m.u16(DATE + 4));
       w(0x90, 25); b(0x8c, 24); b(0x94, 26); b(0x95, 27); b(0x96, 28);
-      if (x > y) no(0x00565e9f);
-      m.w8(u32(t + 0x97), x === y ? 3 : y - x > 2 ? 5 : 4);
+      m.w8(u32(t + 0x97), x > y ? (x - y <= 2 ? 2 : 1) : x === y ? 3 : y - x > 2 ? 5 : 4);
     } finally { done(); }
   });
   // 00565f10 (that message; a stream; ret 4): written
@@ -872,7 +870,7 @@
     const m = R.m, E = R.sp, a = m.u32(u32(m.u32(u32(pa)) + 0x10)), b = m.u32(u32(m.u32(u32(pb)) + 0x10));
     save(R, E, 'ebx', 'ebp', 'esi', 'edi');
     const real = x => m.u8(u32(x + 0x24)) === 0;
-    if (real(a) !== real(b)) no(0x00782607);
+    if (real(a) !== real(b)) { h('2607'); return real(a) ? -1 : 1; }
     const r = regs(R, { ebp: a, esi: b, edi: m.u32(u32(pb)) }), c = caller(R, u32(E - 0x10), r), of = x => m.u32(u32(x + 0x1c));
     r.ebx = lo(r.ebx, real(a) ? 1 : 0);
     if (of(a) === of(b)) {
@@ -1141,8 +1139,8 @@
       const y = m.u16(u32(at0 + 6));
       r.esi = lo16(r.esi, m.u16(DATE + 4));
       m.w16(u32(S + 0x1e), y);
-      if (m.u16(YEAR) >= y) no(0x007b710c);
-      return no8(lo16(at0, m.u16(u32(at0 + 4))));
+      const mid = m.u16(u32(at0 + 4)), past = m.u16(YEAR) - y || m.i16(DATE + 4) - i16(mid);
+      return lo(lo16(at0, mid), past > 0 ? 1 : 0);
     } finally { done(); }
   });
   // 006aff90 (thiscall on the records; a match, does the club's own table

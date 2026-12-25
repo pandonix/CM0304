@@ -772,7 +772,7 @@
     t = u32(t);
     save(R, E, 'esi');
     const c = caller(R, E - 4, regs(R, { esi: t }));
-    if (m.u8(u32(c.X(t, 0x34) + 0xd4)) === 1) { h('1524'); return; }
+    if (m.u8(u32(c.X(t, 0x34) + 0xd4)) !== 1) { h('1524'); return; }
     if (m.u8(u32(c.X(t, 0x34) + 0x8d)) === 5) return;
     if (c.x(c.X(t, 0x34), 0x58) !== 0) return;
     const s = m.u32(u32(t + 0x1c)), n = m.u8(u32(s + 0x14));

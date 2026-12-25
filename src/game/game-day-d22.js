@@ -1189,13 +1189,13 @@
                   const e = m.u32(p);
                   m.w32(at0, m.u32(u32(p + 4)));
                   if (e === 0) break;                                       // untested
-                  const foe = r.ebp = m.u32(u32(e + 0x10)) === d(0x4c) ? m.u32(u32(e + 0x18)) : m.u32(u32(e + 0x10));
+                  let foe = r.ebp = m.u32(u32(e + 0x10)) === d(0x4c) ? m.u32(u32(e + 0x18)) : m.u32(u32(e + 0x10));
                   const of = m.u32(u32(e + 4));
                   if (of !== 0 && c.x(of, 0x58) !== 0) { h('b8cd'); b(0x12, 1); b(0x6c, 1); }
                   b(0x68, 0);
                   r.ebx = lo(r.ebx, 0);
-                  for (let k = 0; k < i8(gb(0x1c)); b(0x68, ++k), r.ebx = lo(r.ebx, k)) if (c.X(u32(S + 0x14), 0x24, d(0x68)) === foe) no(0x0062b8f9);
-                  if (foe === 0) continue;                                  // untested
+                  for (let k = 0; k < i8(gb(0x1c)); b(0x68, ++k), r.ebx = lo(r.ebx, k)) if (c.X(u32(S + 0x14), 0x24, d(0x68)) === foe) { h('b8f9'); foe = r.ebp = 0; }
+                  if (foe === 0) continue;
                   const n = i8(gb(0x1c)), was = r.edi = d(0x18), size = r.esi = u32((n + 1) * 4);
                   const l = c.A(0x00a3ff4c, null, was, size);
                   if (l === 0) no(0x0062b927);
