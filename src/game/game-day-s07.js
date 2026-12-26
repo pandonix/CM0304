@@ -666,6 +666,8 @@
     // (dead bytes that 00804b60's fixtures copy: new's own call of malloc, and
     // the return address below)
     m.w32(u32(S - 0x18), 0x009740d3); m.w32(u32(S - 0x14), u32(i16(n) * 8));
+    saveReg(R, u32(S - 0x10), 'edi');
+    m.w32(u32(S - 0xc), t);
     r.ebp = 0;
     const cnt = () => m.i16(u32(t + 0x24)), at0 = i => u32(m.u32(u32(t + 0x20)) + 8 * i);
     if (cnt() > 0) {

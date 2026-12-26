@@ -1324,7 +1324,7 @@
                 }
               }
               if (!found) { vat(R, u32(E - 0x64), A, 4, it); it = 0; }
-              at(R, u32(E - 0x60), 0x0097acb0, TX);
+              at(R, u32(E - 0x60), 0x0097acb0, u32(TX + 4));
               if (it) vat(R, u32(E - 0x64), it, 0, 1);
             }
           }

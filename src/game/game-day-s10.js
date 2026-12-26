@@ -1941,9 +1941,16 @@
       is(0x54, 0x007bacea);
       save(R, S, 'ebx', 'edi');
       c.esp = u32(S - 8);
-      is(0x44, 0x007bacfe);
+      if (c.x(t, 0x44) !== 0) {
+        h('acfe');
+        const set = () => m.u32(u32(t + 0x84));
+        if (set() !== 0) {
+          r.edi = 0;
+          for (let i = 0; i < m.i16(u32(set() + 0x20)); r.edi = ++i) m.w32(u32(m.u32(c.X(u32(set() + 0x18), 0x24, i)) + 0x30), t);
+        }
+      }
       is(0x4c, 0x007bad36);
-      is(0x54, 0x007badbe);
+      if (c.x(t, 0x54) !== 0 && m.u8(u32(t + 0xd4)) !== 0) { h('adc8'); c.A(0x007bab30, t); }
       r.ebx = lo(r.ebx, 0);
       m.w8(I, 0);
       if (m.i8(u32(t + 0x78)) > 0) {
@@ -1961,7 +1968,25 @@
         c.esp = u32(S - 8);
       }
       c.A(0x007b5e00, t);
-      is(0x38, 0x007bae27);
+      // its rule's day (+0x80: +0x28, 007a71a0 with +0x69), not before today
+      // and four days, told to 007db930
+      const last = c.x(t, 0x38);
+      c.esp = S;
+      if (last === 0 || m.u32(u32(t + 0x80)) === 0) return;
+      const day = m.u32(u32(m.u32(u32(t + 0x80)) + 0x28)), k = m.u8(u32(t + 0x69));
+      m.w8(I, k);
+      if (i8(k) >= m.i8(u32(day + 0x48)) || i8(k) < 0) return;
+      const rec = c.A(0x007a71a0, day, m.u32(I));
+      if (rec === 0 || m.u8(u32(rec + 1)) === 0) return;
+      h('ae71');
+      const D = u32(S + 4), put = q => { m.w16(u32(D + 6), m.u16(u32(q + 6))); m.w16(u32(D + 4), m.u16(u32(q + 4))); };
+      m.w32(D, DATE_VT); m.w16(u32(D + 6), 0x76c); m.w16(u32(D + 4), 0);
+      m.w32(u32(E - 4), 2);
+      c.X(t, 0xe8, D, NONE);
+      put(c.A(0x009762d0, D, 0x15));
+      const q = c.A(0x00995c20, DATE, u32(S + 0xc), 4), y = m.u16(u32(D + 6)), qy = m.u16(u32(q + 6));
+      if (y < qy || (y === qy && m.i16(u32(D + 4)) < m.i16(u32(q + 4)))) { h('aeee'); put(c.A(0x00995c20, DATE, u32(S + 0xc), 4)); }
+      c.A(0x007db930, c.under([t, D], () => c.A(0x007db090, null)), t, D);
     } finally { done(); }
   });
   // 00802220 (on a competition): its clubs of two levels in one list, one more

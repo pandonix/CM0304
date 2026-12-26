@@ -214,7 +214,10 @@
   // 004017f0: its destructor (three STRING members, then the base vftables)
   def(0x004017f0, 0, null, true, (R, ecx) => {
     const m = R.m, E = R.sp;
+    m.w32(E - 0x10, ecx);
+    saveReg(R, E - 0x14, 'esi');
     m.w32(ecx, 0x00ab5e0c);
+    m.w32(E - 4, 0);                 // (2, 1, 0 as the three go)
     m.w32(ecx + 0xc, 0x00ab5df8);
     at(R, E - 0x18, 0x0097acb0, ecx + 0x38);
     at(R, E - 0x18, 0x0097acb0, ecx + 0x28);
@@ -483,6 +486,8 @@
   def(0x00404230, 1, 'u32', true, (R, ecx, id) => {
     const m = R.m, E = R.sp, arr = m.u32(ecx);
     const K = E - 0x74, O = E - 0xa4;
+    saveReg(R, E - 0xac, 'esi');
+    saveReg(R, E - 0xb0, 'edi');
     at(R, E - 0xb4, 0x00401760, K);
     m.w32(E - 4, 0);
     at(R, E - 0xb8, 0x00401680, O, 1);
@@ -513,7 +518,7 @@
     m.w32(E - 0x7c, 0x00ab544c);
     m.w32(E - 0x88, 0x00ab53dc);
     m.w32(E - 4, 0xffffffff);
-    at(R, E - 0xb4, 0x004017f0, K);
+    withRegs(R, { esi: found || cmp }, () => at(R, E - 0xb4, 0x004017f0, K));
     return found;
   });
   // The CRT pieces 00404230 calls: msvcr71's __RTDynamicCast (thunk

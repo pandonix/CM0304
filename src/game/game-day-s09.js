@@ -197,7 +197,7 @@
   });
   // 00819080 (cdecl; a group's place, how they are named): its name's number
   def(0x00819080, 2, 'u32', (R, _, i, how) => {
-    if (u8(how) === 1) no(0x00819088);
+    if (u8(how) === 1) return i8(i) >= 0 && i8(i) <= 0x13 ? u32(0x2b + i8(i)) : NONE;
     if (u8(how) !== 0) no(0x008191ae);
     const k = u32(i8(i));
     if (k > 0x13) no(0x00819215);
@@ -323,11 +323,29 @@
       done();
     });
   }
+  // each thing in such a list let go (vf 0x28 with its place), then the block;
+  // `other`: the register that holds the place's offset
+  // (the lists recorded had all been emptied before: the loop is untested)
+  function each(R, c, t, other) {
+    const m = R.m, r = c.r, S = c.esp, wide = other === 'ebx', arr = () => m.u32(u32(t + 4)), n = () => (wide ? m.i32(u32(t + 8)) : m.i8(u32(t + 8)));
+    const was = { edi: r.edi, [other]: r[other] };
+    save(R, S, 'edi');
+    if (n() > 0) save(R, u32(S - 4), other);
+    c.esp = u32(S - 8);
+    for (let i = 0; i < n(); i++) {
+      r.edi = i; r[other] = 4 * i;
+      c.X(t, 0x28, u32(arr() + 4 * i));
+      m.w32(u32(arr() + 4 * i), 0);
+    }
+    Object.assign(r, was);
+    c.esp = S;
+    if (arr() !== 0) { c.A(FREE, null, arr()); m.w32(u32(t + 4), 0); }
+  }
   // the same with a base of their own to give back after
-  for (const [a, hd, vt, zero, base, full] of [
-    [0x007ec770, 0x00a7c2e8, 0x00c26e9c, 'ebp', 0x007eb7c0, 0x007ec7a1],
-    [0x007ecef0, 0x00a7c3c8, 0x00c26f2c, 'ebp', 0x007ec770, 0x007ecf21],
-    [0x007ec810, 0x00a7c308, 0x00c26e3c, null, 0x007eb870, 0x007ec842]]) {
+  for (const [a, hd, vt, zero, base] of [
+    [0x007ec770, 0x00a7c2e8, 0x00c26e9c, 'ebp', 0x007eb7c0],
+    [0x007ecef0, 0x00a7c3c8, 0x00c26f2c, 'ebp', 0x007ec770],
+    [0x007ec810, 0x00a7c308, 0x00c26e3c, null, 0x007eb870]]) {
     def(a, 0, 'none', (R, t) => {
       const m = R.m, E = R.sp;
       t = u32(t);
@@ -338,7 +356,7 @@
       if (zero) r[zero] = 0;
       m.w32(t, vt);
       m.w32(u32(E - 4), 0);
-      if (m.u32(u32(t + 4)) !== 0) no(full);
+      if (m.u32(u32(t + 4)) !== 0) each(R, caller(R, u32(E - (zero ? 0x18 : 0x14)), r), t, zero ? 'ebx' : 'ebp');
       if (zero) { m.w32(u32(t + 8), 0); m.w32(u32(t + 0xc), 0); } else m.w8(u32(t + 8), 0);
       m.w32(u32(E - 4), NONE);
       caller(R, u32(E - (zero ? 0x18 : 0x14)), r).A(base, t);
@@ -1646,9 +1664,20 @@
               c.X(t, 0x70, 0, 0, 0, 0);
               m.w16(u32(D + 6), m.u16(u32(o + 0x2a))); m.w16(u32(D + 4), m.u16(u32(o + 0x28))); m.w8(u32(D + 8), m.u8(u32(o + 0x2c)));
             }
-            if (m.u32(u32(o + 0x18)) === 0) no(0x007ed546);
+            if (m.u32(u32(o + 0x18)) === 0) {
+              // no second side: only its day goes into the stage's list +0x30
+              h('d546');                                                    // untested
+              const q = c.A(NEW, null, 0x14);
+              if (q === 0) continue;
+              m.w32(u32(q + 4), 0x00add61c);
+              m.w32(q, m.u32(u32(o + 0x10)));
+              m.w16(u32(q + 0xa), m.u16(u32(o + 0x2a))); m.w16(u32(q + 8), m.u16(u32(o + 0x28))); m.w8(u32(q + 0xc), m.u8(u32(o + 0x2c)));
+              m.w8(u32(q + 0x10), m.u8(u32(o + 0x4a)));
+              c.X(u32(t + 0x30), 4, q);
+              continue;
+            }
             c.A(0x007da4a0, F.d(0x12cc), o, 3);
-            if (c.x(o, 0) !== 0) continue;
+            if (c.x(o, 0) === 0) continue;
             h('d52d');
             c.A(0x007b1af0, u32(S + 0x34), o);
             c.X(m.u32(u32(t + 0x18)), 0x18, REG);

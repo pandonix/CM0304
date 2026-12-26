@@ -322,15 +322,16 @@
           const q = u32(at(R, A - 0x30, 0x009761a0, pd, 0x23));
           if (before(m.u16(D2 + 6), m.u16(D2 + 4), m.u16(q + 6), m.u16(q + 4))) { step(); continue; }
         }
-        const mo = i8(u32(at(R, A - 0x2c, 0x00976160, D1)));
+        const moon = u32(at(R, A - 0x2c, 0x00976160, D1)), mo = i8(moon);
         const dx = m.u16(DAY), cx = m.u16(YEAR);
-        if (mo >= 6 && m.u8(s + 0x89) === 1 && cx === 0x7d3 && dx === 0) break;
+        if (mo >= 6 && m.u8(s + 0x89) === 1 && cx === 0x7d3 && dx === 0) { eax = moon; break; }
         if (before(m.u16(D1 + 6), m.u16(D1 + 4), cx, dx)) {
           eax = u32(vat(R, A - 0x2c, s, 8));
           if (eax !== 0x18709 && eax !== 0x1870d) { step(); continue; }
         }
         const y3 = (i8(m.u8(s + 0x6e)) + m.u16(s + 0x7c)) & 0xffff;
         eax = u32(at(R, A - 0x3c, 0x009773e0, D2, 0x1c, m.u8(s + 0x6d), y3, 0));
+        eax = u32((eax & 0xffff0000) | (m.u16(pd + 6) === m.u16(D2 + 6) ? m.u16(pd + 6) & 0xff00 : m.u16(pd + 6)));
         if (before(m.u16(D2 + 6), m.u16(D2 + 4), m.u16(pd + 6), m.u16(pd + 4))) { step(); continue; }
         break;
       }
