@@ -71,7 +71,7 @@
       m.w32(slot, 0);
       return 1;
     }
-    if (md !== 3) return md;
+    if (md !== 3) return 0;                 // (007317ec: al = 0 in the other mode)
     const p = m.u32(slot);
     if (!p) return 0;
     const q = m.u32(p);

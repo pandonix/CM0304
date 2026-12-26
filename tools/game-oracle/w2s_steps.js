@@ -227,6 +227,29 @@ function installSplice(R, handlers, nested, la, quick, opts, top) {
   return sp;
 }
 
+// W2C-BR: calls (callee@call) after which al is not compared: the function
+// gives nothing back. Its ways out leave whatever their last instructions
+// used, which a port does not know, and the code behind the call overwrites al
+// before it reads it, over both ways of every branch (w2cbr_eaxuse.py;
+// docs/game-w2c.md, section 10). Called directly: checked behind every call in
+// the exe; where the caller ends with it, that caller's calls were checked too
+// (00437c90 in 00616860, 007d0b80 in 007d1f00 and 007d1fa0, 007e06b0; the one
+// of 007b9b70 in 007ff060 has no direct call; of 14 such callers of 009773e0
+// not all were followed up). Called through a slot other classes use too
+// (0073a6d0, 0073d8b0, 0079e770, 007b51e0, 007b64d0, 007b6a90, 007bb360, 007e7a90,
+// 007ed960, 00815e00): checked behind the calls listed only. Any other call
+// of these functions is still compared; --eax-full compares all.
+const NO_EAX = new Set(`
+  00436750@0043ec18 00437c90@0043f986 0067d5e0@006a3e8e 00690190@006a0bcc 00690190@006a0d48 00699fe0@006a13cf
+  0073a6d0@00730df1 0073a6d0@0073dea9 0073a6d0@0073df89 0073d8b0@0079e790 00760c50@0072ea55 0079e770@0073a6ea
+  007a8f30@007afe93 007b51e0@007aa36c 00811f10@008b19b3 007b64d0@007a8fd9 007b6a90@007aa362 007b9b70@007bacda 007bb360@007ed449 007d0b80@007d2021
+  007da030@007d53ef 007e06b0@0081ecce 007e2900@007ed78e 007e6550@007ed9cd 007e7a90@007ed4f6 007e82d0@0088f9e3 007e7a90@007eda60
+  007e8e20@007ed695 007ed960@007e06b9 007f7a90@007d1f79 007fff90@007aa44a 008131a0@00815e68 00815e00@007b5d66 008b3760@007d1f4d
+  008b9cb0@008210ab 009754e0@008b5be0 009773e0@005da1e7 009773e0@005da34a 009773e0@005da482
+  008b2e40@007d5427 00811f10@008b17b1 00811f10@008b190d 007f7810@007f7c46
+`.trim().split(/\s+/));
+const rec0 = row => `${row.callee}@${row.call}`;
+
 function runSave(save, opts = {}) {
   const SRC = opts.src || path.join(ROOT, 'src');
   const T = require(path.join(SRC, 'test', 'game-trace.js'));
@@ -311,7 +334,7 @@ function runSave(save, opts = {}) {
         if (opts.plant) opts.plant(R, row);
         // W2C-REC: 009750a0's third argument is a 16-byte struct by value; the port takes its address
         const a = callee === 0x009750a0 ? [meta.args[0], meta.args[1], esp + 0xc, R.m.u32(esp + 0x1c), R.m.u32(esp + 0x20),
-          R.m.u32(esp + 0x24)] : meta.args.slice(0, 6);
+          R.m.u32(esp + 0x24)] : Array.from({ length: Math.max(6, R.ports.get(callee).length - 2) }, (_, i) => (i < meta.args.length ? meta.args[i] : R.m.u32(esp + 4 + 4 * i)));
         const eax = R.call(callee, meta.ecx, ...a);
         res = { R, eax };
       } catch (e) {
@@ -336,7 +359,7 @@ function runSave(save, opts = {}) {
       // eax: the low byte by default (slot handlers return a status in al);
       // --eax-full (opts.eaxFull) compares all 32 bits (W2-EAX measurement)
       const eaxMask = opts.eaxFull ? 0xffffffff : 0xff;
-      const eaxBad = (((eax ?? 0) & eaxMask) >>> 0) !== ((st.meta.eax & eaxMask) >>> 0);
+      const eaxBad = (opts.eaxFull || !NO_EAX.has(rec0(row))) && (((eax ?? 0) & eaxMask) >>> 0) !== ((st.meta.eax & eaxMask) >>> 0);
       row.diffs = diffCount(r, same, eaxBad);
       if (row.splice) {
         const sp = row.splice;

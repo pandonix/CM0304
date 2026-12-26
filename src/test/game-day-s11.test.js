@@ -414,7 +414,7 @@ const PLANTS = [
   ['w(6, NONE);', 'w(6, 0);', 'game-day-s10.js'],
   ['for (let o = 0x10; o < 0x1f; o++)', 'for (let o = 0x10; o < 0x1e; o++)', 'game-day-s10.js'],
   ['c.A(0x007b98b0, t, L, 0x1b58, 0xfa0, 0x2710);', 'c.A(0x007b98b0, t, L, 0x1b58, 0xfa1, 0x2710);', 'game-day-s10.js'],
-  ['k === 1 ? 0x15 : 0x49', 'k === 1 ? 0x14 : 0x49', 'game-day-s10.js'],
+  ['k === 1 || k === 2 ? 0x15 : 0x49', 'k === 1 || k === 2 ? 0x14 : 0x49', 'game-day-s10.js'],
   ['m.u8(u32(e + 2)) === (mark & 0xff)', 'm.u8(u32(e + 2)) !== (mark & 0xff)', 'game-day-s10.js'],
   ['lo(side(0x10), u32(a5) !== 0 ? 1 : 0)', 'lo(side(0x10), u32(a5) !== 0 ? 0 : 1)', 'game-day-s10.js'],
   ['return c.a(0x00974400, s, m.u8(u32(t + 0x38))) !== 0 ? 1 : 0;', 'return c.a(0x00974400, s, m.u8(u32(t + 0x39))) !== 0 ? 1 : 0;', 'game-day-s10.js'],

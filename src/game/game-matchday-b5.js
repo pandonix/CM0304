@@ -169,6 +169,7 @@
     const m = R.m;
     const E = R.sp;
     const done = seh(R, E, 0x00a6e072);
+    ['ebx', 'esi', 'edi'].forEach((r, j) => B.saveReg(R, u32(E - 0x10 - 4 * j), r));
     const ret = () => { done(); return m.u32(u32(p + 0x10)); };
     const S = u32(E - 0x1c);
     const o = m.u32(u32(p + 0x10));
@@ -192,7 +193,7 @@
     }
     m.w16(u32(t + 0x18), (m.u16(u32(t + 0x18)) + 1) & 0xffff);
     if (i16(m.u16(u32(t + 0x18))) >= 0xc8) m.w16(u32(t + 0x18), 0);
-    at(R, u32(E - 0x20), 0x006dd820, t, m.u32(u32(p + 0x10)), p);
+    at(R, u32(E - 0x24), 0x006dd820, t, m.u32(u32(p + 0x10)), p);
     return ret();
   });
 

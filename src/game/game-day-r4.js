@@ -193,15 +193,18 @@
       put(l0, 0, t0);
       if (k === NONE) no(0x00812094);
       m.w32(u32(S + 0x18), u32(E + 0x10));
-      if (c.a(0x007cefd0, cal, comp, key, k, Q, u32(S + 0x13)) === 0) no(0x00812094);
-      if (m.u8(u32(S + 0x28)) === 0) no(0x00812029);
-      const time = clock(m.u8(u32(S + 0x28)));
-      r.esi = u32(time);
-      r.ebx = lo(D, m.u8(u32(S + 0x13)));
-      put(m.u8(u32(S + 0x13)), c.A(0x00975ee0, Q, day), time);
-      k = m.u32(u32(E + 0x14));
-      m.w32(u32(S + 0x18), u32(E + 0x14));
-      if (k !== NONE) no(0x00811ff6);
+      for (let p = u32(E + 0x10); k !== NONE;) {
+        r.esi = k; r.ebx = D;
+        if (c.a(0x007cefd0, cal, comp, key, k, Q, u32(S + 0x13)) === 0) no(0x00812094);
+        if (m.u8(u32(S + 0x28)) === 0) no(0x00812029);
+        const time = clock(m.u8(u32(S + 0x28)));
+        r.esi = u32(time);
+        r.ebx = lo(D, m.u8(u32(S + 0x13)));
+        put(m.u8(u32(S + 0x13)), c.A(0x00975ee0, Q, day), time);
+        p = u32(p + 4);
+        k = m.u32(p);
+        m.w32(u32(S + 0x18), p);
+      }
     } finally { done(); }
   });
   // 008a32a0 (thiscall on the competition; a stage over; ret 4): after the
@@ -347,7 +350,7 @@
       while (i >= 0) {
         r.edi = m.u32(I);
         const v = m.u16(u32(c.X(list, 0x24, r.edi) + 4));
-        if (v !== 0 && v < year) no(0x007ee8a3);
+        if (v !== 0 && v < year) { h('e8a3'); c.X(list, 0x10, r.edi, 1, 1); }
         r.ebx = lo(r.ebx, --i);
         m.w8(I, i);
       }
@@ -374,9 +377,10 @@
       if (part !== 0) {
         const o = m.u32(u32(x + 0xc));
         if (o !== 0 && m.u32(u32(o + 0x88)) !== part) { h('e481:part'); continue; }
-        if (m.u32(u32(x + 0x10)) !== 0) no(0x007ee43e);
+        const w = m.u32(u32(x + 0x10));
+        if (w !== 0 && m.u32(u32(w + 0x88)) !== part) { h('e43e'); continue; }
       }
-      if (c.x(comp, 0x4c) === 0) no(0x007ee452);
+      if (c.x(comp, 0x4c) === 0 && m.u32(u32(x + 0x10)) !== 0) { h('e452'); continue; }
       const got = i32(c.A(RAND, RNG, 0x64) + (y - m.u16(last(x))) * 0x64);
       if (got > i32(r.ebp)) { h('e47d'); r.ebp = u32(got); r.edi = x; }
     }

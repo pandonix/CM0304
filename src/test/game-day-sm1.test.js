@@ -441,7 +441,7 @@ const PLANTS = [
   ['0x00afbe08 : 0x00adc648;', '0x00adc648 : 0x00afbe08;'],
   ['r.edi = u32(div(i16(r.edi), 2));', 'r.edi = u32(div(i16(r.edi), 3));'],
   ['if (m.i8(x) >= worst) {', 'if (m.i8(x) < worst) {'],
-  ['const cond = i8(b(0xd));\n        if (cond > 0x5a)', 'const cond = i8(b(0xd));\n        if (cond > 0x50)'],
+  ['if (cond > 0x5a) r.esi = lo16(rec,', 'if (cond > 0x50) r.esi = lo16(rec,'],
   // 0080c220: a place left out; one too old let in
   ['while (m.i8(u32(S + 0x13)) < 4);', 'while (m.i8(u32(S + 0x13)) < 3);'],
   ['if (i8(age) > m.i8(u32(S + 0x16))) return false;', 'if (i8(age) > m.i8(u32(S + 0x16)) - 8) return false;'],

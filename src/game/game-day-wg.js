@@ -469,16 +469,21 @@
     at(R, u32(E - 0x108), 0x009957d0, D, from);
     saveReg(R, u32(E - 0x104), 'ebp');
     saveReg(R, u32(E - 0x108), 'edi');
+    let di = R.regs ? R.regs.edi : undefined;
     for (;;) {
       const y = m.u16(u32(D + 6)), d = i16(m.u16(u32(D + 4)));
       const ty = m.u16(u32(to + 6));
       if (y > ty || (y === ty && d > i16(m.u16(u32(to + 4))))) return fin(0);
       m.w8(u32(E - 0xf6), 0);
+      let si = to;
       for (;;) {
-        const l = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
+        // what the calls push: a round's entry has the bytes later
+        m.w32(u32(E - 0x118), si); if (di !== undefined) m.w32(u32(E - 0x11c), di);
+        const l = di = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
         if (l !== 0) {
           for (let k = 0; i16(k) < i16(m.u16(u32(l + 8))); k = (k + 1) & 0xffff) {
-            const f = u32(vat(R, u32(E - 0x110), l, 0x24, k));
+            m.w32(u32(E - 0x110), 0x007d7319);
+            const f = si = u32(vat(R, u32(E - 0x110), l, 0x24, k));
             if ((flag & 0xff) !== 0 && (vat(R, u32(E - 0x10c), f, 0) & 0xff) !== 0) continue;  // untested
             if (u32(comp) !== 0 && m.u32(u32(f + 4)) !== u32(comp)) continue;
             const home = m.u32(u32(f + 0x10)), away = m.u32(u32(f + 0x18));
@@ -492,6 +497,7 @@
         m.w8(u32(E - 0xf4), m.u8(u32(E - 0x70 + i)));
         m.w8(u32(E - 0xf6), i + 1);
       }
+      m.w32(u32(E - 0x118), 0xffffffff); m.w32(u32(E - 0x11c), 0x00a8ba00);   // 00995c20's way in: a round's entry has the bytes later
       const r = u32(at(R, u32(E - 0x114), 0x00995c20, D, u32(E - 0xe0), 1));
       m.w16(u32(D + 6), m.u16(u32(r + 6)));
       m.w16(u32(D + 4), m.u16(u32(r + 4)));

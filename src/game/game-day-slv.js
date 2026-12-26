@@ -241,9 +241,12 @@
     saveReg(R, u32(E - 8), 'esi');
     const ix = dl < 2 ? (n - 1) & 0xff : (n - dl) & 0xff;
     h(dl < 2 ? '0750:last' : '0750:from-end');
+    // (the calls' return addresses stay on the dead stack: 00806a10's record
+    // in 00808c50 has a byte of the first)
+    m.w32(u32(E - 0x10), dl < 2 ? 0x0081079a : 0x008107a4);
     const it = u32(V(R, E - 0x10, { edi: rec }, lst, 0x24, ix));
     const o = m.u32(u32(it + 0x1c));
-    if (o !== 0) eax = u32(V(R, E - 0xc, { edi: rec, esi: it }, o, 8));
+    if (o !== 0) { m.w32(u32(E - 0xc), 0x008107b2); eax = u32(V(R, E - 0xc, { edi: rec, esi: it }, o, 8)); }
     else { h('0750:no-1c'); eax = 0xffffffff; }                             // untested
     m.w32(u32(rec + 4), eax);
     m.w16(rec, m.u16(u32(it + 0x28)));

@@ -425,7 +425,7 @@ const plantAll = mod => {
 const PLANTS = [
   // this file's
   ["b(0x25, 9);", "b(0x25, 8);"],
-  ["k = m.u32(u32(E + 0x14));", "k = m.u32(u32(E + 0x10));"],
+  ["p = u32(p + 4);\n        k = m.u32(p);", "p = u32(p + 8);\n        k = m.u32(p);"],
   ["m.w32(u32(q + 4), m.u32(u32(q + 0xc)));", ""],
   ["m.w8(u32(b), 2);", "m.w8(u32(b), 1);"],
   ["m.w16(t, k);", "m.w16(t, k + 1);"],
@@ -442,7 +442,7 @@ const PLANTS = [
   ["const k = div(i16(c.X(a, 0xc)), 20);", "const k = div(i16(c.X(a, 0xc)), 21);"],
   // blocks in earlier ports
   ["c.A(0x00621f90, m.u32(u32(E + 4)), s, r.esi, 0x2b, 3 - k, 0);", "c.A(0x00621f90, m.u32(u32(E + 4)), s, club, 0x2b, 3 - k, 0);", 'game-day-sm1.js'],
-  ["m.w16(u32(sq + 0xde), m.u16(u32(q + 0xe)));", "m.w16(u32(sq + 0xde), m.u16(u32(q + 0xc)));", 'game-day-sm1.js'],
+  ["m.w16(u32(sq + 0xde), m.u16(u32(day + 6)));", "m.w16(u32(sq + 0xde), m.u16(u32(day + 4)));", 'game-day-sm1.js'],
   ["h('b76ed'); m.w32(u32(m.u32(u32(t + 4)) + 4 * i8(i)), x);", "h('b76ed');", 'game-day-s08.js'],
   ["(x - y <= 2 ? 2 : 1)", "(x - y <= 2 ? 1 : 2)", 'game-day-s10.js'],
   ["else if (d(0x44) > 1) { h('38ff'); n1 = d(0x44); by1 = -0x1e; }", "else if (d(0x44) > 1) { h('38ff'); n1 = d(0x44); by1 = 0x1e; }", 'game-day-m22.js'],
@@ -453,7 +453,7 @@ const PLANTS = [
   ["r.ebp = got |= 1;", "r.ebp = got |= 8;", 'game-day-fin.js'],
   ["past > 0 ? 1 : 0", "past > 0 ? 0 : 1", 'game-day-s10.js'],
   ["c.ftol(0x00779db3, v * k(0x00ab5ec8))", "c.ftol(0x00779db3, v * k(0x00bee848))", 'game-day-s08.js'],
-  ["c.A(0x00425230, L);\n          return 1;", "c.A(0x00425230, L);\n          return 2;", 'game-day-s08.js'],
+  ["return says(1);", "return says(2);", 'game-day-s08.js'],
   ["c.X(club, 0x30, m.u32(u32(S + 0x1c)), 1, now, 0, 1);", "c.X(club, 0x30, m.u32(u32(S + 0x1c)), 0, now, 0, 1);"],
   ["c.a(0x00722520, null, k) === 0 : c.x(who, 0x138)", "c.a(0x00722520, null, k) !== 0 : c.x(who, 0x138)", 'game-day-trn.js'],
   ["m.u32(m.u32(u32(part + 0x14))) + 8)) || all === 0", "m.u32(u32(part + 0x14)) + 8)) || all === 0", 'game-day-mdx.js'],

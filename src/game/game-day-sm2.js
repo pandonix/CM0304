@@ -1090,7 +1090,7 @@
   // 0088f710 (thiscall on a competition; which stage, the place for its
   // season; ret 8): stage 1, one round (0x74 bytes) of two teams with its
   // dates, draws and the places that go on; the holder of its rounds is
-  // returned. Stage 0 (0088f73f) is not ported.
+  // returned. Stage 0: a small league (0x84 bytes) of the first season.
   def(0x0088f710, 2, 'u32', (R, t, stage, season) => {
     const m = R.m, E = R.sp;
     t = u32(t); season = u32(season);
@@ -1100,7 +1100,7 @@
       const S = u32(E - 0x124), F = frame(m, S), K = u32(S + 0x5c), k = frame(m, K);
       const r = regs(R, { ebx: 0, edi: t }), c = caller(R, S, r);
       stage &= 0xff;
-      if (stage === 0) no(0x0088f73f);
+      if (stage === 0) return league();
       if (stage !== 1) { h('fc40'); return 0; }                         // untested
       r.ebp = 2;
       if (m.u16(season) === 0xffff) m.w16(season, 2);
@@ -1133,6 +1133,62 @@
       k.w(0x84, DATE_VT); k.w(0x7c, DATE_VT);
       c.A(0x00804210, K);
       return o;
+
+      function league() {
+        h('f73f');
+        for (const a of [0x18, 0x24]) { F.h(a + 6, 0x76c); F.h(a + 4, 0); F.w(a, DAY_VT); F.b(a + 8, 0); }
+        F.w(0x38, 0); F.b(0x3c, 0); F.w(0x34, 0x00c29834); F.w(0x44, 0); F.b(0x48, 0); F.w(0x40, 0x00c29864); F.b(0x4c, 1);
+        r.ebp = season;
+        F.w(0x120, 0);
+        if (m.u16(season) === 0xffff) no(0x0088f7a7);
+        const x = c.A(NEW, null, 0x84);
+        F.w(0x10, x);
+        F.b(0x120, 1);
+        const o = r.esi = x !== 0 ? c.A(0x007ed870, x) : 0, q = frame(m, o), P = u32(S + 0x14), K2 = u32(S + 0xec);
+        F.b(0x120, 0);
+        c.A(0x007ecb70, K2, 0x7d0, t, o);
+        q.w(4, 0); q.h(8, 0); q.b(0xa, 2);
+        const list = r.ebp = u32(o + 0x1c);
+        F.b(0x120, 2);
+        q.b(0xb, m.u8(season));
+        for (const k of [0, 1, 3]) c.X(list, 4, k);
+        q.h(0xc, 1); q.b(0x11, 0); q.b(0x12, 0);
+        if (m.u16(u32(t + 0x7c)) !== 0x7d3) no(0x0088f853);
+        q.b(0x13, 1); q.b(0x14, 3); q.b(0x29, 2); q.b(0x2a, 0); q.b(0x2b, 0); q.b(0x15, 3); q.b(0x18, 1);
+        c.A(0x007e4c10, o, 0x21, 3, (m.u8(u32(o + 0x13)) + 3) & 0xff);
+        r.ebp = 0xffffffff;
+        F.w(0x50, 0x00c267d8); F.w(0x54, 0x6f); F.w(0x58, 0xffffffff);
+        F.b(0x120, 3);
+        c.A(0x007e4c60, o, 3, u32(S + 0x50));
+        F.w(0x14, K2);
+        F.b(0x120, 2);
+        c.A(0x007e46a0, P, 1, 3, 8, 0x7d0);
+        c.A(0x007e4780, P, 1, 3, 5, 0x7d1);
+        c.A(0x007e1920, P, m.u8(u32(o + 0xa)));
+        F.b(0x32, 1);
+        c.A(0x007e19c0, P, 1, 0x5dc);
+        c.A(0x007e19c0, P, 4, 0xffffffff);
+        c.A(0x007e8150, P, 0, 0x16, 0xb, 0x7d0, 0, 5, 0, 0x7d1);
+        c.A(0x007e8aa0, K2, 0x10, 8, 0x7d0, 0x708, 7, 1);
+        c.A(0x007e1fc0, o, 1, 1, 0x7ee, 1, 2, 0);
+        c.A(0x007e1fc0, o, 1, 1, 0x708, 7, 2, 0);
+        c.A(0x007e1fc0, o, 1, 1, 0x7ee, 7, 2, 0);
+        q.b(0x45, 4);
+        c.A(0x007e82d0, K2, P);
+        const y = c.A(NEW, null, 0x10);
+        F.w(0x10, y);
+        F.b(0x120, 4);
+        const z = y !== 0 ? c.A(0x007e16f0, y) : 0, e = frame(m, z);
+        F.b(0x120, 2);
+        e.b(0, 1); e.b(1, 0); e.b(2, 1); e.b(4, 0); e.h(0xa, 0x400);
+        c.A(0x007e8fe0, o, z);
+        F.b(0x120, 0);
+        F.w(0x10c, DATE_VT); F.w(0x104, DATE_VT);
+        c.A(0x007ec810, u32(S + 0xf4));
+        F.w(0x120, 0xffffffff);
+        c.A(0x00822830, P);
+        return o;
+      }
     } finally { done(); }
   });
   const DAY_VT = 0x00add61c;

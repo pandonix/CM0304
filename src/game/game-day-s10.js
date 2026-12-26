@@ -894,13 +894,18 @@
     const c = caller(R, u32(E - 8), regs(R, { ebx: 0, esi: out }));
     const k = i8(which);
     if (k < 0 || k > 6) no(0x0089e47c);
-    if (k === 2 || k === 6) no(k === 2 ? 0x0089e406 : 0x0089e45b);
     h('rule:' + k);
-    const n = i8(k === 1 ? c.A(0x0089e370, t) : c.A(0x0089e320, t));
-    m.w16(out, k === 1 ? Math.trunc(n / 2) : n);
+    if (k === 2) {
+      // what is left of the whole beside the half of case 1
+      const half = Math.trunc(i8(c.A(0x0089e370, t)) / 2);
+      m.w16(out, i8(c.A(0x0089e320, t)) - half);
+    } else {
+      const n = i8(c.A(k === 1 ? 0x0089e370 : k === 6 ? 0x0089e340 : 0x0089e320, t));
+      m.w16(out, k === 1 ? Math.trunc(n / 2) : n);
+    }
     m.w8(u32(out + 9), 0);
-    m.w8(u32(out + 8), k < 2 ? 8 : 9);
-    m.w32(u32(out + 4), k === 1 ? 0x15 : 0x49);
+    m.w8(u32(out + 8), k === 2 ? 1 : k < 2 ? 8 : 9);
+    m.w32(u32(out + 4), k === 1 || k === 2 ? 0x15 : 0x49);
     return 1;
   });
   // 00722070 (thiscall on one of the staff): he as a player's row, or 0
@@ -992,9 +997,9 @@
     t = u32(t); fx = u32(fx);
     m.w8(u32(t + 0x38), k);
     for (const [o, v] of [[0x30, a], [0x20, b], [0x24, d], [0x34, e]]) m.w32(u32(t + o), v);
-    if (fx === 0) no(0x0055984c);
-    m.w32(u32(t + 0x28), m.u32(u32(fx + 0x10)));
-    m.w32(u32(t + 0x2c), m.u32(u32(fx + 0x18)));
+    if (fx === 0) h('984c');                                                // no match: no clubs
+    m.w32(u32(t + 0x28), fx === 0 ? 0 : m.u32(u32(fx + 0x10)));
+    m.w32(u32(t + 0x2c), fx === 0 ? 0 : m.u32(u32(fx + 0x18)));
   });
   // 0055a200 (thiscall on that news; the stream; ret 4): written
   def(0x0055a200, 1, 'u8', (R, t, s) => {
@@ -1819,7 +1824,9 @@
     const m = R.m, n = m.i16(u32(t + 8));
     save(R, R.sp, 'esi', 'edi');
     if ((keep & 0xff) === 0) no(0x007a80b0);
-    if (i16(i) < n - 1) no(0x007a80f0);
+    // the rows after it (of 12 bytes) move up
+    if (i16(i) < n - 1) h('80f0');
+    for (let k = i16(i); k < n - 1; k++) for (const o of [0, 4, 8]) { const p = u32(m.u32(u32(t + 4)) + 12 * k + o); m.w32(p, m.u32(u32(p + 12))); }
     m.w16(u32(t + 8), n - 1);
   });
   // 007b49f0 (ret 4)

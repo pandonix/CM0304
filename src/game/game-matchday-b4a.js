@@ -312,7 +312,7 @@
             if ((at(R, C1, 0x00461390, 0x00d51748, 0x00d51750) & 0xff) !== 0) {
               const g = u32(at(R, C1, 0x009824d0, null, m.u8(0x00d0d30c)));
               const fx = u32(at(R, C0, 0x007ce5c0, m.u32(u32(g + 8))));
-              const f = u32(at(R, u32(Bq - 0x1c), 0x007d71c0, fx, 0x00d51748, 0x00d51750, c, 0, c88(), 0));
+              const f = u32(withRegs(R, { ebx: u32(days), ebp: u32(t), esi: c, edi: owner }, () => at(R, u32(Bq - 0x1c), 0x007d71c0, fx, 0x00d51748, 0x00d51750, c, 0, c88(), 0)));
               let si, di;
               if (f !== 0) { si = m.u16(u32(f + 0x2a)); di = m.u16(u32(f + 0x28)); } else {
                 const q = u32(at(R, C1, 0x009761a0, 0x00d51748, 0x1c));

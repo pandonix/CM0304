@@ -3438,8 +3438,22 @@
     points(one, 0x5a9, p1, D(x, 0x18), M1);
     points(two, 0xc31, p2, D(x, 0x10), M2);
   });
-  // 005ed6a0 (thiscall; record): the diaries kept (byte +8): none
-  def(0x005ed6a0, 1, 'void', (R, t, rec) => { if (rec !== 0 && R.m.u8(u32(t + 8)) !== 0) no(0x005ed6ba); });
+  // 005ed6a0 (thiscall; record): the diaries kept (byte +8) of the two
+  // sides' managers: no recording has a side with one
+  def(0x005ed6a0, 1, 'void', (R, t, rec) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); rec = u32(rec);
+    saveReg(R, u32(E - 4), 'ebp');
+    if (rec === 0 || m.u8(u32(t + 8)) === 0) return;
+    h('5ed6ba');
+    saveReg(R, u32(E - 8), 'ebx');
+    m.w32(u32(E + 4), u32(rec + 0xc28));
+    save(R, u32(E - 8), 'esi', 'edi');
+    const one = m.u32(u32(rec + 0x14)), two = m.u32(u32(rec + 0x1c));
+    const c = caller(R, u32(E - 0x10), regs(R, { ebp: t, ebx: rec + 0x5a0, esi: one, edi: two }));
+    if (one !== 0 && c.a(0x0074ecf0, one, 1) !== 0) no(0x005ed6fd);
+    if (two !== 0 && c.a(0x0074ecf0, two, 1) !== 0) no(0x005ed739);
+  });
 
   // ---- the board's and the fans' opinion of a result (00615cf0)
 

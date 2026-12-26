@@ -19,7 +19,7 @@
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
   const Rt = node ? require('./game-rt.js') : root.CMGameRt;
   const CRT = node ? require('../core/crt.js') : root.CMCrt;
-  const { at, vat } = B;
+  const { at, vat, saveReg, withRegs } = B;
 
   const u32 = v => v >>> 0;
   const i8 = v => (v << 24) >> 24;
@@ -217,6 +217,10 @@
     if ((exact & 0xff) === 0) throw new Rt.Unported('0097c380: the inexact search');
     const k = m.u16(u32(m.u32(u32(tag + 4)) + 4));
     const last = n - k;
+    // its frame: dead bytes of it get into a round's entry later
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), 0x00a88470);
+    if (m.segments.some(g => g.base === 0x0efe0000)) m.w32(u32(E - 0xc), m.u32(0x0efe0000));
+    ['ebp', 'esi', 'edi', 'ebx'].forEach((r, j) => saveReg(R, u32(E - 0x30 - 4 * j), r));
     m.w32(u32(E + 0xc), i);
     for (; i <= last; i++) {
       const b = m.u32(u32(m.u32(u32(tag + 4)) + 8));
@@ -225,6 +229,7 @@
       m.w16(u32(a + 2 * k), 0);
       m.w16(u32(E + 8), sb);
       m.w16(u32(b + 2 * k), 0);
+      m.w32(u32(E - 0x40), b); m.w32(u32(E - 0x44), a); m.w32(u32(E - 0x48), 0x0097c6b8);
       const r = CRT.wcscoll(m, a, b);
       m.w16(u32(a + 2 * k), sa);
       m.w16(u32(b + 2 * k), sb);
@@ -244,6 +249,9 @@
       at(R, u32(E - 0x18), 0x0097cd70, 0x00d551a0, 0x00aefd40);
       m.u32(0x00f94ea8);                    // 00a40140 atexit: the stand-in of game-util.js
     }
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), 0x00a77a3e);
+    if (m.segments.some(g => g.base === 0x0efe0000)) m.w32(u32(E - 0xc), m.u32(0x0efe0000));
+    saveReg(R, u32(E - 0x10), 'esi');
     if (m.u16(u32(m.u32(u32(t + 0x10)) + 4)) < 2) return 1;
     return u32(at(R, u32(E - 0x20), 0x0097c380, u32(t + 0xc), 0x00d551a0, 0, 1)) !== 0xffffffff ? 1 : 0;
   });
@@ -273,6 +281,7 @@
     const L_LIST = u32(E - 0x18), L_BEST = u32(E - 0x10), L_BASE = u32(E - 0xc), L_I = u32(E - 8);
     const L_LEVEL = u32(E - 0x14);
     const A_PERSON = u32(E + 4), A_FLAG = u32(E + 0xc), A_SRC = u32(E + 0x10);
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((r, j) => saveReg(R, u32(E - 0x1c - 4 * j), r));
     m.w32(u32(E - 4), t);
     m.w32(L_BEST, 0); m.w32(L_BASE, 0xffffffff); m.w32(L_LEVEL, 0);
     if (u32(src) === 0) m.w32(A_SRC, RNG);
@@ -324,7 +333,7 @@
         if (i >= m.i32(u32(o + 8))) continue;
         const e = item(o, i);
         if (e === 0 || m.i16(u32(e + 0x1c)) <= bx) continue;
-        if (k === 0xf && (at(R, S0, 0x00796d00, e) & 0xff) !== 0) continue;
+        if (k === 0xf && (withRegs(R, { ebx: 0xffff0000 | (bx & 0xffff) }, () => at(R, S0, 0x00796d00, e)) & 0xff) !== 0) continue;
         bx = m.i16(u32(e + 0x1c));
         m.w32(L_BEST, i);
       }

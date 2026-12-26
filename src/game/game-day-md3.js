@@ -101,6 +101,7 @@
     if (u32(vat(R, C1, c(), 0x20, 1)) !== 0) {
       // the data always has bit 0 of the flag set (0x007af1bb untested)
       if ((bl & 1) !== 0 || m.u8(u32(u32(vat(R, C1, c(), 0x20, 1)) + 0x14)) !== 0) {
+        m.w32(C1, 0x007af1dc);                                              // the return address: a round's entry has the bytes later
         return u32(vat(R, C1, c(), 0x20, 1));
       }
     }

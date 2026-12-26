@@ -422,7 +422,7 @@ const PLANTS = [
   // 007e93d0: who is at home; the last round of a leg; 007e8e20: the limits
   ['if (odd !== flag) {', 'if (odd === flag) {'],
   ['const col = i8((i + 1) % last) || last;', 'const col = i8((i + 1) % last);'],
-  ['m.w8(u32(b + 0x13), 5);\n          r.edi = t;', 'm.w8(u32(b + 0x13), 4);\n          r.edi = t;'],
+  ['m.w8(u32(b + 0x13), most);', 'm.w8(u32(b + 0x13), most - 1);'],
   // 007e2900: the latest day of the rounds; 007e6550: matches a side plays
   ['if (on) cent(m, u32(t + 0x40), y, d);', 'if (!on) cent(m, u32(t + 0x40), y, d);'],
   ['(n() - 1) * m.i8(u32(rule() + 0xa)))', 'n() * m.i8(u32(rule() + 0xa)))'],

@@ -247,16 +247,21 @@
     at(R, u32(E - 0x108), 0x009957d0, D, from);
     B.saveReg(R, u32(E - 0x104), 'ebp');
     B.saveReg(R, u32(E - 0x108), 'edi');
+    let di = R.regs ? R.regs.edi : undefined;
     for (;;) {
       const y = m.u16(u32(D + 6)), d = i16(m.u16(u32(D + 4)));
       const ty = m.u16(u32(to + 6));
       if (y > ty || (y === ty && d > i16(m.u16(u32(to + 4))))) return fin(0);
       m.w8(u32(E - 0xf6), 0);
+      let si = to;
       for (;;) {
-        const l = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
+        // what the calls push: a round's entry has the bytes later
+        m.w32(u32(E - 0x118), si); if (di !== undefined) m.w32(u32(E - 0x11c), di);
+        const l = di = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
         if (l !== 0) {
           for (let k = 0; i16(k) < i16(m.u16(u32(l + 8))); k = (k + 1) & 0xffff) {
-            const f = u32(vat(R, u32(E - 0x110), l, 0x24, k));
+            m.w32(u32(E - 0x110), 0x007d7319);
+            const f = si = u32(vat(R, u32(E - 0x110), l, 0x24, k));
             if ((flag & 0xff) !== 0 && (vat(R, u32(E - 0x10c), f, 0) & 0xff) !== 0) continue;  // untested
             if (u32(comp) !== 0 && m.u32(u32(f + 4)) !== u32(comp)) continue;
             const home = m.u32(u32(f + 0x10)), away = m.u32(u32(f + 0x18));
@@ -270,6 +275,7 @@
         m.w8(u32(E - 0xf4), m.u8(u32(E - 0x70 + i)));
         m.w8(u32(E - 0xf6), i + 1);
       }
+      m.w32(u32(E - 0x118), 0xffffffff); m.w32(u32(E - 0x11c), 0x00a8ba00);   // 00995c20's way in: a round's entry has the bytes later
       const r = u32(at(R, u32(E - 0x114), 0x00995c20, D, u32(E - 0xe0), 1));
       m.w16(u32(D + 6), m.u16(u32(r + 6)));
       m.w16(u32(D + 4), m.u16(u32(r + 4)));
@@ -308,8 +314,8 @@
     m.w32(u32(A - 4), 0);
     m.w8(u32(A - 4), 4);
     // esi is the player from here, ebx 0
-    const held = R.regs;
-    if (held) R.regs = Object.assign({}, held, { esi: u32(t), ebx: 0 });
+    const held = R.regs, rg = Object.assign({}, held, { esi: u32(t), ebx: 0, ebp: u32(E - 4) });
+    if (held) R.regs = rg;
     const fin = al => { R.regs = held; done(); return al; };
     if (u32(VB(R, C0, t, 0x84)) !== 0 && (at(R, C0, 0x0078c690, u32(VB(R, C0, t, 0x84))) & 0xff) !== 0 &&
       (at(R, C1, 0x00435020, GAME_DATE, 0x00d54fa4) & 0xff) !== 0) m.w8(L(0x17), 1);
@@ -339,6 +345,7 @@
     const y3 = u32(VB(R, C0, t, 0x98));
     const club = ((m.u8(u32(y3 + 0x60)) << 24) >> 24) > 0 ? u32(vat(R, C1, u32(y3 + 0x58), 0x24, 0)) : 0;
     const c88 = m.u32(u32(club + 0x88));
+    rg.ebp = club; rg.edi = c88;
     if ((at(R, C1, 0x00607e40, GAME_DATE, D1) & 0xff) !== 0 && c88 !== 0 &&
       (vat(R, C1, c88, 0x1c, 1) & 0xff) !== 0) {
       vat(R, u32(Bs - 0xc), c88, 0xe8, D2, 0xffffffff);
@@ -358,6 +365,7 @@
           const q = u32(at(R, C1, 0x009761a0, D2, 0x1c));
           di = m.u16(u32(q + 6)); m.w16(u32(D2 + 6), di); bp = m.u16(u32(q + 4));
         }
+        rg.edi = u32((rg.edi & 0xffff0000) | di); rg.ebp = u32((club & 0xffff0000) | bp);
         m.w16(u32(D2 + 4), bp);
         if ((at(R, C1, 0x00461390, D2, D1) & 0xff) !== 0) {
           m.w16(u32(D1 + 6), di);
@@ -377,8 +385,9 @@
     m.w8(u32(A - 4), 5);
     let k = u32(at(R, C1, 0x00975770, D1, T)) | 0;
     m.w8(u32(A - 4), 4);
+    rg.esi = u32(k);
     if (k < 0) {                                                                              // untested
-      k += 0x16d;
+      rg.esi = k += 0x16d;
       if ((at(R, C1, 0x00461390, D3, D1) & 0xff) !== 0) m.w16(u32(D3 + 6), m.u16(u32(D3 + 6)) + 1);
       m.w16(u32(D1 + 6), m.u16(u32(D1 + 6)) + 1);
     }
@@ -388,6 +397,8 @@
     const q = u32(at(R, C1, 0x009761a0, D3, u32(half)));
     m.w16(u32(D4 + 6), m.u16(u32(q + 6)));
     m.w16(u32(D4 + 4), m.u16(u32(q + 4)));
+    // (00975770 saves the two there: a round's entry has the bytes later)
+    m.w32(u32(C1 - 4), rg.esi); if (rg.edi !== undefined) m.w32(u32(C1 - 8), rg.edi);
     return fin((u32(at(R, C1, 0x00975770, GAME_DATE, D4)) | 0) >= 0 ? 1 : 0);
   });
 
