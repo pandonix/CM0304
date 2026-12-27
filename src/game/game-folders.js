@@ -80,17 +80,21 @@
     const sp = R.sp;
     R.sp = u32(fd - 0x10);
     const h = R.findfirst(p, fd);
+    // what its calls leave below the local
+    [0x009740d3, u32(R.wcslen(w) + 1), 0x0098691c, p, p, fd].forEach((x, i) => R.m.w32(u32(fd - 0x28 + 4 * i), x));
     R.free(p);
     widenFind(R, fd, out);
     R.sp = sp;
     return h;
   }
   // 00986980: _findnext, the same way
-  function findNextW(R, h, out) {
+  function findNextW(R, h, out, esi) {
     const fd = u32(R.sp - 0x118);
     const sp = R.sp;
     R.sp = u32(fd - 0x10);
     const r = R.findnext(h, fd);
+    [0x00986995, h].forEach((x, i) => R.m.w32(u32(fd - 0xc + 4 * i), x));
+    if (esi !== undefined) R.m.w32(u32(fd - 4), esi);
     widenFind(R, fd, out);
     R.sp = sp;
     return r;
@@ -174,9 +178,12 @@
   // 00981eb0: is this FOLDER (ecx) inside the exe's folder (00981d60)
   function underExe(R, f) {
     const sp = R.sp;
-    const e = R.alloca(0x10);
+    // the frame as the stack held it (later frames copy what is left there): no 0xcd fill
+    const S = u32(sp - 0x20), e = u32(S + 8);
+    R.sp = u32(S - 4);
     folderExe(R, e);
     folderSet(R, e, f);
+    R.sp = u32(S - 8);
     const r = R.call(0x00981d60, f, e) & 0xff;
     R.call(0x0097f700, e);
     R.sp = sp;
@@ -417,11 +424,16 @@
   function list(R, f, want, lst, keep, hidden) {
     const m = R.m;
     const sp = R.sp;
-    const t1 = R.alloca(0x10), s1 = R.alloca(0x10), s2 = R.alloca(0x10);
-    const fd = R.alloca(0x220), pat = R.alloca(0x3f0);
+    // the original's frame, as the stack held it (no 0xcd fill: what a search
+    // leaves in it, later frames copy into a file)
+    const S = u32(sp - 0x654), s1 = u32(S + 0x10), t1 = u32(S + 0x1c), s2 = u32(S + 0x34), fd = u32(S + 0x44), pat = u32(S + 0x260);
+    const type = v => { R.sp = u32(S - 8); R.call(0x00401090, t1, v); R.sp = u32(S - 4); };
+    // what its calls leave below the frame
+    const left = (o, ...v) => v.forEach((x, i) => m.w32(u32(S + o + 4 * i), x));
+    R.sp = u32(S - 4);
     try {
       m.w32(t1, VT_FILE_TYPE);
-      R.call(0x00401090, t1, TYPE_ANY);
+      type(TYPE_ANY);
       R.call(0x0097ac30, s1);
       const path = m.u32(f + 4);
       if (path === 0) { R.call(0x0097acb0, s1); return 0; }
@@ -441,26 +453,32 @@
       } else {
         R.swprintf(pat, 0x00c463ec, path, sep, u32(want + 4));
       }
+      R.sp = u32(S - 0xc);
       const h = findFirstW(R, pat, fd);
+      R.sp = u32(S - 4);
       if (h === 0xffffffff) { R.call(0x0097acb0, s1); return 0; }
+      let esi = path;
       for (;;) {
-        R.call(0x00401090, t1, TYPE_ANY);
+        type(TYPE_ANY);
+        left(-0x20, 0x004010d2, 0x2a, esi, h, want);
         const attr = m.u8(fd);
         const name = u32(fd + 0x14);
         let skip = (hidden & 0xff) === 0 && (attr & 2) !== 0;
         if (!skip) {
           if (attr & 0x10) {
+            esi = m.u32(0x00ab5130);
+            left(-0x10, esi);                         // the import's own frame
             if (R.wcscmp(name, 0x00c463d8) === 0 || R.wcscmp(name, 0x00c463d0) === 0) skip = 'next';
             else if ((R.call(0x00981670, want, TYPE_ANY) & 0xff) !== 0 || (R.call(0x00981670, want, TYPE_DIR) & 0xff) !== 0) {
-              R.call(0x00401090, t1, TYPE_DIR);
+              type(TYPE_DIR);
               R.call(0x0097cf10, s1, name);
             }
           } else {
             R.call(0x0097cdd0, s2, name);
             splitName(R, s2, s1, t1);
-            if ((R.call(0x00981670, want, TYPE_DIR) & 0xff) !== 0) R.call(0x00401090, t1, TYPE_ANY);
+            if ((R.call(0x00981670, want, TYPE_DIR) & 0xff) !== 0) type(TYPE_ANY);
             else if ((R.call(0x00981670, want, TYPE_ANY) & 0xff) === 0 && (R.call(0x00981670, want, TYPE_ALL) & 0xff) === 0 &&
-                     typeDiffers(R, want, t1)) R.call(0x00401090, t1, TYPE_ANY);
+                     typeDiffers(R, want, t1)) type(TYPE_ANY);
             R.call(0x0097acb0, s2);
           }
         }
@@ -475,9 +493,14 @@
           dateFromTime(R, u32(d + 0x58), u32(fd + 0xc));
           R.vcall(lst, 4, d);
         }
-        if (findNextW(R, h, fd) !== 0) break;
+        R.sp = u32(S - 0xc);
+        const more = findNextW(R, h, fd, esi);
+        left(-0xc, 0x009805b2, h, fd);
+        R.sp = u32(S - 4);
+        if (more !== 0) break;
       }
       R.findclose(h);
+      left(-8, esi, 0x009805e7);
       return end();
     } finally { R.sp = sp; }
     function end() {
@@ -494,13 +517,16 @@
   function emptyFolder(R, self, f) {
     const m = R.m;
     const E = R.sp;
-    R.alloca(0x3c);
+    const S = u32(E - 0x3c);   // the frame as the stack held it: no 0xcd fill
+    R.sp = u32(S - 8);
     m.w32(E - 0x30, self);
     const lst = u32(E - 0x2c), type = u32(E - 0x1c);
     m.w32(lst + 4, 0); m.w32(lst + 8, 0); m.w32(lst + 0xc, 0); m.w32(lst, 0x00adda04);
     m.w32(type, 0x00ab60ac);
     R.call(0x00401090, type, 0x00c463b4);
+    R.sp = u32(S - 0x14);
     R.vcall(f, 0x14, type, lst, 0, 0);
+    R.sp = u32(S - 8);
     for (let i = 0; i < m.i32(lst + 8); i++) {
       const d = R.vcall(lst, 0x24, i);
       if ((R.vcall(f, 0x10, u32(d + 0x10)) & 0xff) !== 0) {
@@ -511,7 +537,9 @@
     }
     m.w32(type, 0x00ab60ac);
     R.call(0x00401090, type, 0x00c463ac);
+    R.sp = u32(S - 0x14);
     R.vcall(f, 0x14, type, lst, 0, 0);
+    R.sp = u32(S - 8);
     m.w32(type, 0x00ab534c);
     for (let i = 0; i < m.i32(lst + 8); i++) {
       const d = R.vcall(lst, 0x24, i);

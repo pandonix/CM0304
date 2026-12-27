@@ -458,20 +458,35 @@
     R.sp = u32(E - 0xb0);      // no 0xcd fill: a later news record (+0x1d) copies what the stack held
     const cur = u32(E - 0x90), buf = u32(E - 0x70), out = u32(E - 0x7c);
     let list = 0;
+    // the frame's own words (a new round's +0x18 and +0x3c copy the saved
+    // esi and what 009824d0 left): the exception record, this, the four
+    // registers as far as they are known
+    const g = R.regs || {}, fr = (o, v) => m.w32(u32(E - o), v), TEB = 0x0efe0000;
+    fr(4, 0xffffffff); fr(8, 0x00a7b6eb);
+    if (m.segments.some(q => q.base === TEB)) fr(0xc, m.u32(TEB));
+    [['ebx', 0xa4], ['ebp', 0xa8], ['esi', 0xac], ['edi', 0xb0]].forEach(([k, o]) => { if (g[k] !== undefined && g[k] !== null) fr(o, g[k]); });
+    fr(0x80, t); fr(0x9c, 0);
     // esi, edi as the original holds them (ebp is from, ebx 0), for the frames below
     const known = R.regs !== undefined && R.regs !== null && R.regs.esi !== undefined && R.regs.esi !== null;
     let esi = known ? u32(R.regs.esi) : 0, whole = known, edi = u32(to);
     m.w16(cur + 6, 0x76c); m.w16(cur + 4, 0); m.w32(cur, 0x00add61c); m.w8(cur + 8, 0);
+    fr(4, 0);
+    [0x007d9ba3, buf, club, 0, comp].forEach((v, i) => fr(0xc4 - 4 * i, v));
+    R.sp = u32(E - 0xc4);
     const n = R.call(0x007d6480, t, buf, club, 0, comp) & 0xff;
+    R.sp = u32(E - 0xb0);
+    m.w8(u32(E - 0x9d), n);
     m.w16(cur + 6, m.u16(from + 6)); m.w16(cur + 4, m.u16(from + 4)); m.w8(cur + 8, m.u8(from + 8));
     while (!dateBefore(m, to, cur)) {
       esi = u32((esi & 0xffff0000) | m.u16(to + 6)); edi = u32(to);
       if (s8(n) > 0) {
         for (let j = 0; j < n; j++) {
+          fr(0x94, u32(buf + j)); fr(0x84, n - j);
           const day = R.call(0x007d7150, t, cur, m.u8(u32(buf + j)));
           edi = u32(day);
           if (day === 0 || m.i16(day + 8) <= 0) continue;
-          for (let i = 0; s16(i) < m.i16(day + 8); i = u32(i + 1)) {
+          fr(0x98, 0);
+          for (let i = 0; s16(i) < m.i16(day + 8); i = u32(i + 1), fr(0x98, i)) {
             const e = R.vcall(day, 0x24, i);
             esi = u32(e); whole = true;
             if ((inRange & 0xff) !== 0 && (dateBefore(m, e + 0x24, from) || dateBefore(m, to, e + 0x24))) continue;
@@ -483,13 +498,14 @@
             if (list === 0) {
               const p = R.newMem(0x10);
               if (p !== 0) { m.w32(p + 4, 0); m.w16(p + 8, 0); m.w16(p + 0xc, 0); m.w32(p, 0x00c26518); }
-              list = p;
+              list = p; fr(0x9c, p);
             }
             const x = R.vcall(e, 0xc);
             R.vcall(list, 4, x);
           }
         }
       }
+      if (s8(n) > 0) { fr(0x94, u32(buf + n)); fr(0x84, 0); }
       const X = u32(E - 0xbc);                                  // 00995c20's entry (from 007d9da2)
       const w = (o, v) => m.w32(u32(X + o), v);
       w(8, 1); w(4, out); w(0, 0x007d9da7);
@@ -660,6 +676,8 @@
   Object.assign(PORTS, (node ? require('./game-new-n1.js') : root.CMGameNewN1).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n12.js') : root.CMGameNewN12).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n4.js') : root.CMGameNewN4).PORTS);
+  Object.assign(PORTS, (node ? require('./game-new-n7.js') : root.CMGameNewN7).PORTS);
+  Object.assign(PORTS, (node ? require('./game-new-n6.js') : root.CMGameNewN6).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from

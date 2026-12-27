@@ -158,11 +158,13 @@
   def(0x007d6480, 4, 'u32', (R, t, buf, club, match, comp) => {
     const m = R.m;
     const E = R.sp;
-    save(R, E, 'ebx', 'ebp', 'esi', 'edi');
+    save(R, u32(E - 0x18), 'ebx', 'ebp', 'esi', 'edi');
     const T1 = u32(E - 0x10), T2 = u32(E - 0x14), CC = u32(E - 0xc), K = u32(E - 8), N = u32(E - 0x15);
     m.w8(N, 0); m.w32(T1, 0); m.w32(T2, 0); m.w32(CC, 0);
-    const reg = u32(at(R, u32(E - 0x30), REGISTRY, null, m.u8(0x00d0d30c)));
+    const id = m.u8(0x00d0d30c), reg = u32(at(R, u32(E - 0x30), REGISTRY, null, id));
     m.w32(u32(E - 4), reg);
+    // the call's words and its own call's (009824d0): later frames copy them
+    [0x009824e5, id, 0x007d64aa, id].forEach((v, i) => m.w32(u32(E - 0x38 + 4 * i), v));
     const S = u32(E - 0x2c);
     let edi = 0;
     if (match !== 0) {

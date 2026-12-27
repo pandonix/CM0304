@@ -28,8 +28,25 @@ const STACK_BELOW = 0x40000;            // stack mapped below the call's esp for
 
 let rdataCache = null;
 function rdata() {
-  if (!rdataCache) rdataCache = GM.peSections(GM.readExe()).find(s => s.va === GM.RDATA_LO).bytes;
+  if (!rdataCache) {
+    rdataCache = GM.peSections(GM.readExe()).find(s => s.va === GM.RDATA_LO).bytes.slice();
+    standInImports(rdataCache);
+  }
   return rdataCache;
+}
+// The import table as the recorder had it (tools/match-oracle/machine.py: one
+// 16-byte slot from 0f000000 for each import, in the file's order): registers
+// that hold an import's address are saved on the stack, and what is left there
+// can end up in live memory and in files.
+function standInImports(b) {
+  const exe = GM.readExe(), d = new DataView(exe.buffer, exe.byteOffset, exe.byteLength);
+  const opt = d.getUint32(0x3c, true) + 24, base = d.getUint32(opt + 28, true);
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), at = rva => rva + base - GM.RDATA_LO;
+  let slot = 0x0f000000;
+  for (let q = at(d.getUint32(opt + 104, true)); v.getUint32(q + 12, true) !== 0; q += 20) {
+    const names = v.getUint32(q, true) || v.getUint32(q + 16, true), iat = v.getUint32(q + 16, true);
+    for (let i = 0; v.getUint32(at(names) + 4 * i, true) !== 0; i++, slot += 16) v.setUint32(at(iat) + 4 * i, slot, true);
+  }
 }
 
 function* records(path) {

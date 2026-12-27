@@ -4807,6 +4807,10 @@
             const x = g.esi = u32(m.u32(u32(q + 0xc)) + 4 * i);
             m.w8(u32(E - 0x28), part); m.w16(u32(E - 0x2a), year); m.w16(u32(E - 0x2c), day);
             const d = F.c(0x54, 0x00995c20, u32(E - 0x30), u32(E - 0x18), m.i8(u32(x + 1)));
+            // (what 00995c20 and 009761a0 leave: esi, the days, ebp: see 008183b0)
+            m.w32(u32(E - 0x7c), x); m.w32(u32(E - 0x88), u32(E - 0x30));
+            m.w32(u32(E - 0x80), m.i8(u32(x + 1)) & 0xffff);
+            if (g.ebp !== undefined && g.ebp !== null) m.w32(u32(E - 0x8c), u32((g.ebp & ~0xffff) | (year & 0xffff)));
             const y1 = m.u16(u32(d + 6)), d1 = m.i16(u32(d + 4));
             m.w16(u32(E - 0x2a), y1); m.w16(u32(E - 0x2c), d1); m.w8(u32(E - 0x28), m.u8(u32(d + 8)));
             const hm = m.i16(u32(x + 2));

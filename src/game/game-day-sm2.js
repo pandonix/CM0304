@@ -1326,7 +1326,9 @@
       c.A(0x00995770, D, time, day, wday, year, nth);
       F.w(0x34, c.A(0x00975ee0, D, u32(t + 0x7c)));
       F.h(0x34, F.rh(0x34) + m.u16(u32(t + 0x8c)));
-      c.A(0x009957d0, u32(t + 4), c.A(0x009761a0, u32(t + 0x84), F.r(0x34)));
+      const date = c.A(0x009761a0, u32(t + 0x84), F.r(0x34));
+      m.w32(u32(S - 8), 0x00811ae7);                                          // (008120b0 copies its upper half)
+      c.A(0x009957d0, u32(t + 4), date);
       const q = i16(time) < 0x258 ? 0 : quarter(time);
       m.w8(u32(t + 0xc), q);
       return q;

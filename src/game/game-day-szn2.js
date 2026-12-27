@@ -25,7 +25,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
-  const { at, vat, withRegs } = B;
+  const { at, vat, withRegs, saveReg } = B;
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -840,7 +840,7 @@
     if (m.u32(s + 4) === 0) return eax;
     const cnt = () => (w === 8 ? i8(m.u8(s + 8)) : i16(m.u16(s + 8)));
     for (let i = 0; i < cnt(); i++) {
-      eax = u32(vat(R, sp, s, 0x28, u32(m.u32(s + 4) + 4 * i)));
+      eax = u32(withRegs(R, { esi: s, edi: i, ebp: 4 * i }, () => vat(R, sp, s, 0x28, u32(m.u32(s + 4) + 4 * i))));
       m.w32(u32(m.u32(s + 4) + 4 * i), 0);
     }
     const b = m.u32(s + 4);
@@ -848,27 +848,33 @@
     return eax;
   }
   const setCnt = (m, s, w, o) => (w === 8 ? m.w8(u32(s + o), 0) : m.w16(u32(s + o), 0));
-  function derived(handler, vt, base, w, zc) {
+  // (ra: where its last call returns to, for those whose dead frame is read
+  // later: written whole then)
+  const kept = (R, E, s) => { R.m.w32(u32(E - 0x10), s); saveReg(R, u32(E - 0x14), 'ebx'); saveReg(R, u32(E - 0x18), 'esi'); };
+  function derived(handler, vt, base, w, zc, ra) {
     return (R, s) => {
       const m = R.m, E = R.sp;
       s = u32(s);
       const un = seh(R, E - 4, handler);
+      if (ra) kept(R, E, s);
       m.w32(s, vt);
       m.w32(E - 4, 0);
       arrSlots(R, s, w, u32(E - 0x28));
       setCnt(m, s, w, 8);
       if (zc) setCnt(m, s, w, 0xc);
       m.w32(E - 4, 0xffffffff);
-      const eax = u32(at(R, E - 0x1c, base, s));
+      if (ra) m.w32(u32(E - 0x1c), ra);
+      const eax = u32(ra ? withRegs(R, { ebx: 0, esi: s }, () => at(R, E - 0x1c, base, s)) : at(R, E - 0x1c, base, s));
       un();
       return eax;
     };
   }
-  function base(handler, vt, vt2, w, free) {
+  function base(handler, vt, vt2, w, free, whole) {
     return (R, s) => {
       const m = R.m, E = R.sp;
       s = u32(s);
       const un = seh(R, E - 4, handler);
+      if (whole) kept(R, E, s);
       m.w32(s, vt);
       m.w32(E - 4, 0);
       let eax = arrSlots(R, s, w, u32(E - 0x28));          // untested: the derived one emptied it
@@ -891,8 +897,8 @@
   def(0x007ec960, 0, 'u32', derived(0x00a7c348, 0x00c26e6c, 0x007ba250, 8, false));
   def(0x0081da80, 0, 'u32', derived(0x00a7e7a8, 0x00c2904c, 0x0081d320, 8, false));
   // derived, byte count, +0xc cleared too
-  def(0x007ecf90, 0, 'u32', derived(0x00a7c3e8, 0x00c26efc, 0x007ec8c0, 8, true));
-  def(0x007ec8c0, 0, 'u32', derived(0x00a7c328, 0x00c26ecc, 0x007eb920, 8, true));
+  def(0x007ecf90, 0, 'u32', derived(0x00a7c3e8, 0x00c26efc, 0x007ec8c0, 8, true, 0x007ed01e));
+  def(0x007ec8c0, 0, 'u32', derived(0x00a7c328, 0x00c26ecc, 0x007eb920, 8, true, 0x007ec94e));
   // derived, short count, +0xc cleared too
   def(0x0046d740, 0, 'u32', derived(0x00a47fc8, 0x00ae5c8c, 0x0046cb50, 16, true));
   def(0x0046cb50, 0, 'u32', derived(0x00a47e48, 0x00ae5aac, 0x0046b430, 16, true));
@@ -902,7 +908,7 @@
   def(0x008166b0, 0, 'u32', base(0x00a7e318, 0x00c28c2c, 0x00c28a88, 8, FREE_I));
   def(0x00816760, 0, 'u32', base(0x00a7e338, 0x00c28c5c, 0x00c28ab4, 8, FREE_I));
   def(0x007ba250, 0, 'u32', base(0x00a79db8, 0x00c21694, 0x00c214b0, 8, FREE_I));
-  def(0x007eb920, 0, 'u32', base(0x00a7c278, 0x00c26c7c, 0x00c26aac, 8, FREE_I));
+  def(0x007eb920, 0, 'u32', base(0x00a7c278, 0x00c26c7c, 0x00c26aac, 8, FREE_I, true));
   def(0x0081d320, 0, 'u32', base(0x00a7e708, 0x00c28f04, 0x00c28e28, 8, FREE_I));
   def(0x0046b850, 0, 'u32', base(0x00a47cf8, 0x00ae55cc, 0x00adb8c4, 8, FREE_I));
   // base, short count
@@ -1078,23 +1084,26 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7c4b4);
+    kept(R, E, s);
+    saveReg(R, u32(E - 0x1c), 'edi');
+    const call = (sp, f, x) => withRegs(R, { ebx: 0, esi: s }, () => at(R, sp, f, x));
     m.w32(s, 0x00c26f8c);
     m.w32(E - 4, 4);
     for (const o of [0x64, 0x68, 0x6c, 0x70, 0x74, 0x78, 0x80]) {
       const b = m.u32(s + o);
-      if (b !== 0) at(R, E - 0x20, DEL, null, b);
+      if (b !== 0) at(R, E - 0x24, DEL, null, b);
     }
     m.w8(E - 4, 3);
-    at(R, E - 0x1c, 0x007ec960, u32(s + 0x58));
+    call(E - 0x20, 0x007ec960, u32(s + 0x58));
     m.w8(E - 4, 2);
-    at(R, E - 0x1c, 0x007ecf90, u32(s + 0x48));
+    call(E - 0x20, 0x007ecf90, u32(s + 0x48));
     let b = m.u32(s + 0x3c);
     m.w32(s + 0x38, 0x00c26a08);
-    if (b !== 0) { ifree(R, E - 0x20, b); m.w32(s + 0x3c, 0); }   // untested
+    if (b !== 0) { ifree(R, E - 0x24, b); m.w32(s + 0x3c, 0); }   // untested
     m.w8(s + 0x40, 0);
     b = m.u32(s + 0x20);
     m.w32(s + 0x1c, 0x00adb898);
-    if (b !== 0) { ifree(R, E - 0x20, b); m.w32(s + 0x20, 0); }
+    if (b !== 0) { ifree(R, E - 0x24, b); m.w32(s + 0x20, 0); }
     m.w8(s + 0x24, 0);
     m.w32(s, 0x00c267a8);
     un();
