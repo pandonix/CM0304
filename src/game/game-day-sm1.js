@@ -5355,7 +5355,8 @@
 
   // 009957f0 (thiscall on a date; a text, a format; ret 8), 00976400 (the
   // same): the date as the format says; ported: the one of 00d442ec, the
-  // weekday, the day, the month and the year
+  // weekday, the day, the month and the year, and those of 00d442b8 and
+  // 00d442d0 (untested), the month and the year
   const same = (m, a, b) => { for (let i = 0; ; i++) { const x = m.u8(u32(a + i)); if (x !== m.u8(u32(b + i))) return false; if (x === 0) return true; } };
   const holds = (m, a, b) => {
     for (let i = 0; ; i++) {
@@ -5390,6 +5391,7 @@
   });
   const WEEKDAYS = [0x00afd064, 0x00afd048, 0x00afd02c, 0x00afd008, 0x00afcfe8, 0x00afcfcc, 0x00afcfac];
   const MONTHS = [0x00c4572c, 0x00c45708, 0x00c456e8, 0x00c456c8, 0x00c456ac, 0x00c45690, 0x00c45674, 0x00c45654, 0x00c4562c, 0x00c4560c, 0x00c455e8, 0x00c455c4];
+  const MONTHS2 = [0x00c45734, 0x00c45714, 0x00c456f0, 0x00c456d0, 0x00c456b0, 0x00c45698, 0x00c4567c, 0x00c4565c, 0x00c45638, 0x00c45614, 0x00c455f4, 0x00c455d0];
   def(0x00976400, 2, 'u8', (R, t, out, fmt) => {
     const m = R.m, E = R.sp, S = u32(E - 0x3c), A = u32(S + 0x24), B = u32(S + 0x18), state = u32(E - 4);
     t = u32(t); out = u32(out); fmt = u32(fmt);
@@ -5415,8 +5417,25 @@
       if (fmt !== 0) while (m.u8(u32(fmt + n)) !== 0) n++;
       m.w32(u32(E + 8), n);
       if (n === 0) return no(0x00976e75);
-      for (const [other, part] of [[0x00d442a0, 0x00976501], [0x00d442a8, 0x0097653d], [0x00d442b4, 0x009765fd], [0x00d442b8, 0x009766de],
-        [0x00d442d0, 0x0097687d], [0x00d442e0, 0x00976972]]) if (same(m, fmt, other)) return no(part);
+      const end = () => {
+        r.esi = RAW_STRING;
+        m.w32(B, RAW_STRING); m.w8(state, 2); c.A(0x009c58d0, B);
+        m.w8(state, 0); c.A(0x0097acb0, B);
+        m.w32(A, RAW_STRING); m.w32(state, 3); c.A(0x009c58d0, A);
+        m.w32(state, NONE);
+        return lo(c.A(0x0097acb0, A), 0);
+      };
+      for (const [other, part] of [[0x00d442a0, 0x00976501], [0x00d442a8, 0x0097653d], [0x00d442b4, 0x009765fd],
+        [0x00d442e0, 0x00976972]]) if (same(m, fmt, other)) return no(part);
+      const short = same(m, fmt, 0x00d442b8) ? 1 : same(m, fmt, 0x00d442d0) ? 2 : 0;
+      if (short !== 0) {
+        c.A(0x00977690, B, (short === 1 ? MONTHS2 : MONTHS)[month], 0);
+        r.esi = out;
+        c.A(0x00977690, out, short === 1 ? 0x00c45930 : 0x00c458f8, 0);
+        c.A(0x00979600, out, 1, B, NUMBERS);
+        c.A(0x00979560, out, 1, m.i16(u32(t + 6)), NUMBERS);
+        return end();
+      }
       if (!same(m, fmt, 0x00d442ec)) return no(0x00976c13);
       const w = u32(i16(week) - 1);
       if (w <= 6) c.A(0x00977690, A, WEEKDAYS[w], 0);
@@ -5427,12 +5446,7 @@
       c.A(0x00979560, out, 1, i16(m.u16(u32(S + 0x10))), NUMBERS);
       c.A(0x00979600, out, 2, B, NUMBERS);
       c.A(0x00979560, out, 2, m.i16(u32(t + 6)), NUMBERS);
-      r.esi = RAW_STRING;
-      m.w32(B, RAW_STRING); m.w8(state, 2); c.A(0x009c58d0, B);
-      m.w8(state, 0); c.A(0x0097acb0, B);
-      m.w32(A, RAW_STRING); m.w32(state, 3); c.A(0x009c58d0, A);
-      m.w32(state, NONE);
-      return lo(c.A(0x0097acb0, A), 0);
+      return end();
     } finally { done(); }
   });
   def(0x00983b90, 1, 'none', (R, _, v) => { v = u32(v); R.m.w32(v, 0xdeaddead); R.m.w32(u32(v + 4), 0xdeaddead); R.m.w32(u32(v + 8), 0); });

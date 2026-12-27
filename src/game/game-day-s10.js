@@ -1938,7 +1938,7 @@
       c.X(t, 0x78, a);
       if (c.x(t, 0x20) === 0 && m.u8(u32(t + 0xd4)) === 0) no(0x007bacc1);
       c.A(0x007b9b70, t);
-      is(0x54, 0x007bacea);
+      if (c.x(t, 0x54) !== 0) { h('acea'); c.A(0x007b6a10, t); }
       save(R, S, 'ebx', 'edi');
       c.esp = u32(S - 8);
       if (c.x(t, 0x44) !== 0) {
@@ -1949,7 +1949,22 @@
           for (let i = 0; i < m.i16(u32(set() + 0x20)); r.edi = ++i) m.w32(u32(m.u32(c.X(u32(set() + 0x18), 0x24, i)) + 0x30), t);
         }
       }
-      is(0x4c, 0x007bad36);
+      if (c.x(t, 0x4c) !== 0 && m.u8(u32(t + 0x78)) !== 0) {
+        // the day of its first stage (vf 0x2c) told to the calendar of the
+        // draws (007ce620, 0080c690)
+        h('ad3d');
+        const Q = u32(S - 8), D = u32(Q + 0x14);
+        r.ebx = 0;
+        m.w16(u32(D + 6), 0x76c); m.w16(u32(D + 4), 0); m.w32(D, 0x00add61c); m.w8(u32(D + 8), 0);
+        m.w32(u32(E - 4), 0);
+        const now = r.edi = c.A(0x009824d0, null, m.u8(0x00d0d30c));
+        const day = c.X(c.X(u32(t + 0x70), 0x24, 0), 0x2c, u32(Q + 0xc));
+        m.w8(u32(E - 4), 1);
+        c.A(0x009957d0, D, day);
+        m.w8(u32(E - 4), 0);
+        c.A(0x0080c690, c.under([t, D], () => c.A(0x007ce620, m.u32(u32(now + 8)))), t, D);
+        m.w32(u32(E - 4), 0xffffffff);
+      }
       if (c.x(t, 0x54) !== 0 && m.u8(u32(t + 0xd4)) !== 0) { h('adc8'); c.A(0x007bab30, t); }
       r.ebx = lo(r.ebx, 0);
       m.w8(I, 0);

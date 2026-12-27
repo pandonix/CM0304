@@ -657,6 +657,9 @@
   Object.assign(PORTS, (node ? require('./game-new-n2.js') : root.CMGameNewN2).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n5.js') : root.CMGameNewN5).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n10.js') : root.CMGameNewN10).PORTS);
+  Object.assign(PORTS, (node ? require('./game-new-n1.js') : root.CMGameNewN1).PORTS);
+  Object.assign(PORTS, (node ? require('./game-new-n12.js') : root.CMGameNewN12).PORTS);
+  Object.assign(PORTS, (node ? require('./game-new-n4.js') : root.CMGameNewN4).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
   // new (009740c0), built by 007b24f0, then all 25 dwords copied over from

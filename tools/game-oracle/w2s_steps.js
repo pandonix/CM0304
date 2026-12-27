@@ -250,6 +250,9 @@ const NO_EAX = new Set(`
   0081eba0@007b5d66 007ed960@007b5d66
   006c8080@006dba53 006c85b0@006dba61 006dba50@0043e881
   006bf370@006bf85b
+  00436ae0@0043e6ae
+  00803290@007baca9 00804280@007baca9 0081fc80@008210fb 007bab30@007badca 008050c0@007a976c
+  006a8590@0043e8e2 00406560@0043e843
 `.trim().split(/\s+/));
 const rec0 = row => `${row.callee}@${row.call}`;
 

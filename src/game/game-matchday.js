@@ -202,10 +202,59 @@
     if (id === undefined) return 0;
     return u32(at(R, u32(E - 0xc), 0x00418180, m.u32(0x00d54ef4), id));
   });
+  // the search of 0097c380 with exact = 0 (0097c3d8): both texts copied, the
+  // copies put into capital letters (0097c030, game-new-n4.js) and searched
+  // as below; S is its esp, A and B the copies of the text and of the tag
+  function inexact(R, t, tag, from, n) {
+    const m = R.m, E = R.sp, S = u32(E - 0x3c), A = u32(S + 0x24), B2 = u32(S + 0x18), STATE = u32(S + 0x38);
+    const TEB = 0x0efe0000, teb = m.segments.some(g => g.base === TEB);
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), 0x00a88470);
+    if (teb) { m.w32(u32(E - 0xc), m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    ['ebp', 'esi', 'edi', 'ebx'].forEach((r, j) => saveReg(R, u32(E - 0x30 - 4 * j), r));
+    m.w32(u32(S + 0x10), t);
+    const k = m.u16(u32(m.u32(u32(tag + 4)) + 4)), last = n - k;
+    const call = (regs, f, ecx, ...a) => withRegs(R, regs, () => at(R, u32(S - 4 - 4 * a.length), f, ecx, ...a));
+    call({ ebp: 0, esi: n, edi: from }, 0x0097ac50, A, t);
+    m.w32(STATE, 0);
+    call({ ebx: tag, ebp: 0, esi: n, edi: from }, 0x0097ac50, B2, tag);
+    m.w8(STATE, 1);
+    m.w32(u32(E + 8), last);
+    const regs = { ebx: k, ebp: 0, esi: last, edi: from };
+    call(regs, 0x0097c030, A, 0xffffffff);
+    call(regs, 0x0097c030, B2, 0xffffffff);
+    let i = from, found = false;
+    m.w32(u32(E + 0xc), i);
+    while (i <= last) {
+      const b = m.u32(u32(m.u32(u32(B2 + 4)) + 8));
+      const a = u32(m.u32(u32(m.u32(u32(A + 4)) + 8)) + 2 * i);
+      const sb = m.u16(u32(b + 2 * k)), sa = m.u16(u32(a + 2 * k));
+      m.w16(u32(a + 2 * k), 0);
+      m.w16(u32(E + 4), sb);
+      m.w16(u32(b + 2 * k), 0);
+      m.w32(u32(S - 4), b); m.w32(u32(S - 8), a); m.w32(u32(S - 0xc), 0x0097c467);
+      found = CRT.wcscoll(m, a, b) === 0;
+      m.w16(u32(a + 2 * k), sa);
+      m.w16(u32(b + 2 * k), sb);
+      if (found) break;
+      m.w32(u32(E + 0xc), ++i);
+    }
+    // both destructors, written out (0097acb0): the copies have no buffer
+    for (const [x, state] of [[B2, 0], [A, 0xffffffff]]) {
+      if (state === 0) m.w8(STATE, 0); else m.w32(STATE, state);
+      const node = m.u32(u32(x + 4)), c = m.u16(node);
+      m.w32(x, 0x00ab534c);
+      if (c >= 0xffff) continue;
+      m.w16(node, c - 1);
+      if (c === 1) call({ ebx: regs.ebx }, 0x0047f480, node, 1);
+    }
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
+    return found ? u32(i) : 0xffffffff;
+  }
+
   // 0097c380 (STRING; tag STRING, from, exact): the first position from
   // `from` where the tag's text is (wcscoll of the tag's length, the two
-  // texts cut there by a 0 put in and taken out again); -1 when none. Only
-  // exact = 1 is ported (0 compares upper-cased copies, not reached). The
+  // texts cut there by a 0 put in and taken out again); -1 when none. With
+  // exact = 0 it compares copies in capital letters (inexact, above). The
   // loop keeps its index in the `exact` slot and the tag's saved unit in
   // the low half of the `from` slot, as the original does.
   def(0x0097c380, 3, 'u32', (R, t, tag, from, exact) => {
@@ -214,7 +263,7 @@
     const n = m.u16(u32(m.u32(u32(t + 4)) + 4));
     let i = from | 0;
     if (i < 0 && i >= n) return 0xffffffff;
-    if ((exact & 0xff) === 0) throw new Rt.Unported('0097c380: the inexact search');
+    if ((exact & 0xff) === 0) return inexact(R, t, tag, i, n);
     const k = m.u16(u32(m.u32(u32(tag + 4)) + 4));
     const last = n - k;
     // its frame: dead bytes of it get into a round's entry later

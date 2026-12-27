@@ -819,7 +819,7 @@
       m.w32(u32(E - 4), 0xffffffff);
     }
     m.w8(u32(E - 0x4d), 0);
-    const fx = u32(at(R, u32(S - 0x24), 0x007d9b40, mgr, from, to, 1, 0, 0, 1, 0xffffffff, 0xffffffff));
+    const fx = u32(B.withRegs(R, { ebx: t, ebp: to, esi: mgr }, () => at(R, u32(S - 0x24), 0x007d9b40, mgr, from, to, 1, 0, 0, 1, 0xffffffff, 0xffffffff)));
     if (intoV === 0) { intoV = fx; m.w32(u32(E + 0xc), fx); }
     m.w32(u32(E - 0x38), fx);
     if (fx === 0) { done(); return INTO(); }
