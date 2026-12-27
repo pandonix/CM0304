@@ -1910,7 +1910,7 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 008beab0	TACTICS::TACTICS	240	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	w1-verified	w1-ledger step-verified	
 008bef10	FUN_008bef10	17	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	B	w1-verified	w1-ledger step-verified	
 008c06e0	FUN_008c06e0	96	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	w1-verified	w1-ledger step-verified	
-008c0990	FUN_008c0990	2217	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger subsystem-verified; no game port	
+008c0990	FUN_008c0990	2217	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger subsystem-verified; game port	
 008c1240	FUN_008c1240	159	match	MATCHDAY_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; no game port	
 008c1bc0	FUN_008c1bc0	39	matchday	MATCHDAY_MANAGER	matchday	day1,days1-3	B	ported	game runtime port	
 008c20e0	MATCH_STATS::vf1_008c20e0	549	match	MATCHDAY_MANAGER	match	day1,days1-3	A	w1-verified	w1-ledger step-verified	
