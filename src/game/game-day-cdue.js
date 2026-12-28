@@ -108,7 +108,7 @@
     let a = m.u32(u32(s + 0x5c));
     m.w32(u32(s + 0x58), 0x00afbc8c);
     if (a !== 0) {
-      C(R, E - 0xc, rg, FREE, null, a);
+      C(R, E - 0x10, rg, FREE, null, a);
       m.w32(u32(s + 0x5c), 0);
     }
     a = m.u32(u32(s + 0x5c));
@@ -116,7 +116,7 @@
     m.w8(u32(s + 0x64), 0);
     m.w32(u32(s + 0x58), 0x00ae78f8);
     if (a !== 0) {                                        // untested (cleared just above)
-      C(R, E - 0xc, rg, FREE, null, a);
+      C(R, E - 0x10, rg, FREE, null, a);
       m.w32(u32(s + 0x5c), 0);
     }
     m.w8(u32(s + 0x60), 0);

@@ -14,7 +14,7 @@
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
   const Rt = node ? require('./game-rt.js') : root.CMGameRt;
-  const { at, vat, withRegs, saveReg } = B;
+  const { at, vat, withRegs, keepRegs, saveReg } = B;
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -58,12 +58,15 @@
   // 00796f10 (thiscall): [this], made on first use (new 0x2c, 00785460;
   // untested: the traced calls find it made)
   def(0x00796f10, 0, 'u32', (R, t) => {
-    const m = R.m;
-    if (m.u32(t) !== 0) return m.u32(t);
-    const E = R.sp;
+    const m = R.m, E = R.sp;
+    const done = dateFrame(R, 0x00a77a8b);
+    m.w32(u32(E - 0x10), t);
+    saveReg(R, u32(E - 0x14), 'esi');
+    if (m.u32(t) !== 0) { done(); return m.u32(t); }
     const p = u32(at(R, u32(E - 0x1c), NEW, null, 0x2c));
     const o = p !== 0 ? u32(at(R, u32(E - 0x18), 0x00785460, p)) : 0;
     m.w32(t, o);
+    done();
     return o;
   });
   // 00769100 (thiscall): the object at +0x2c (made on first use: new 0x1c,
@@ -71,13 +74,17 @@
   def(0x00769100, 0, 'u32', (R, t) => {
     const m = R.m;
     const E = R.sp;
+    const done = dateFrame(R, 0x00a76a5b);
+    m.w32(u32(E - 0x10), t);
+    saveReg(R, u32(E - 0x14), 'esi');
     if (m.u32(u32(t + 0x2c)) === 0) {
       const p = u32(at(R, u32(E - 0x1c), NEW, null, 0x1c));
       m.w32(u32(t + 0x2c), p !== 0 ? u32(at(R, u32(E - 0x18), 0x00797860, p)) : 0);
     }
     const o = m.u32(u32(t + 0x2c));
-    if (o === 0) return 0;
-    return at(R, u32(E - 0x14), 0x00796f10, o);
+    const r = o === 0 ? 0 : at(R, u32(E - 0x14), 0x00796f10, o);
+    done();
+    return r;
   });
   // 007723d0 / 007724a0 (thiscall; date): with date 0 the u16 at +0x4e /
   // +0x4c (only ax is set; the callers read ax). Otherwise the days between
@@ -132,10 +139,12 @@
   // of the function (W2-MD1, `rest` below) is reached on save 222's day.
   const STATICS = [[1, 0x00d51758], [2, 0x00d51750], [4, 0x00d51748], [8, 0x00d51740],
     [0x10, 0x00d51738], [0x20, 0x00d51730]];
-  def(0x00609ae0, 1, 'u32', (R, t, flags) => {
+  def(0x00609ae0, 1, 'u32', keepRegs((R, t, flags) => {
     const m = R.m;
     const E = R.sp;
     const sp = u32(E - 0x5c);
+    const done = dateFrame(R, 0x00a671a6);
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((r, j) => saveReg(R, u32(E - 0x4c - 4 * j), r));
     for (const [bit, obj] of STATICS) {
       if ((m.u8(0x00d51760) & bit) !== 0) continue;
       m.w32(0x00d51760, m.u32(0x00d51760) | bit);
@@ -144,15 +153,20 @@
       m.w16(u32(obj + 4), 0);
       m.u32(0x00f94ea8);                    // 00a40140 atexit: the stand-in of game-util.js
     }
+    for (const k of [0x2c, 0x34, 0x38]) m.w32(u32(E - 0x58 + k), 0);
+    m.w8(u32(E - 0x47), 0); m.w8(u32(E - 0x45), 0); m.w32(u32(E - 0x30), 0x2710);
+    const g = R.regs = Object.assign({}, R.regs, { ebx: 0x76c, ebp: u32(t), esi: 0, edi: 0 });
     const o = u32(at(R, sp, 0x00769100, t));
     let days = 0x12c;
     if (o !== 0) {
       const d = u32(at(R, sp, 0x007ce5c0, o));
       days = u32(at(R, u32(E - 0x60), 0x00975770, GAME_DATE, d));
     }
-    if ((flags & 1) !== 0 && days === 0) return 0;
-    return rest(R, t, flags, E, o, days | 0);
-  });
+    g.ebx = u32(days);
+    const r = (flags & 1) !== 0 && days === 0 ? 0 : rest(R, t, flags, E, o, days | 0, g);
+    done();
+    return r;
+  }));
 
   // ---------------------------------------------------------------------
   // W2-MD1 (docs/game-day.md 3): 00609ae0 past its first test (0x00609cd1),
@@ -183,7 +197,8 @@
     return d < 6 ? 0 : d === 6 ? 1 : d < 9 ? 2 : d === 9 ? 3 : d === 10 ? 4 : 5;
   };
   const FLOORS = [0, -0xfa, -0x1f4, -0x2ee, -0x384, -0x41a];
-  function rest(R, t, flags, E, o, days) {
+  // g: the registers (R.regs), set where the original changes them before a call
+  function rest(R, t, flags, E, o, days, g) {
     const m = R.m;
     const Bq = u32(E - 0x58);
     const L = k => u32(Bq + k);
@@ -206,18 +221,19 @@
         const e = u32(at(R, C1, 0x007690e0, t, m.u32(L(0x1c))));
         if (e !== 0) {
           const c = m.u32(u32(e + 4));
-          if (i8(m.u8(u32(c + 0x36))) > i8(m.u8(L(0x13)))) { best = e; m.w8(L(0x13), m.u8(u32(c + 0x36))); }
+          if (i8(m.u8(u32(c + 0x36))) > i8(m.u8(L(0x13)))) { best = g.edi = e; m.w8(L(0x13), m.u8(u32(c + 0x36))); }
         }
         m.w8(L(0x1c), m.u8(L(0x1c)) + 1);
       } while (i8(m.u8(L(0x1c))) < i8(at(R, C0, 0x00769020, t)));
       m.w32(L(0x38), best);
     }
-    let c = u32(VB(C0, 0x90));
+    let c = g.esi = u32(VB(C0, 0x90));
     if (c !== 0) {
       m.w32(L(0x30), u32(at(R, C0, 0x0074d2e0, c)));
       const q = m.u32(u32(c + 0x1c));
       if (q !== 0) c = i8(m.u8(u32(q + 0x60))) > 0 ? u32(vat(R, C1, u32(q + 0x58), 0x24, 0)) : 0;
     } else m.w32(L(0x30), 0);                                                                // untested
+    g.esi = c;
     const stamp = () => {
       const oo = m.u32(L(0x24));
       if (oo === 0) throw new Error('00609ae0: no date object (the original writes to address 4)');
@@ -287,6 +303,7 @@
       if (days > 0xd2) days = 0xd2;
       m.w32(L(0x1c), 0);
       if (days < 0) days = 0x12c;                                                             // untested
+      g.ebx = u32(days);
       m.w32(L(0x14), days);
       m.w8(u32(E + 4), 0);
       let fl = 0;
@@ -296,6 +313,7 @@
       if (c === 0 || fl !== 0 || owner === 0) {
         if (days !== 0) entry(2, days);
       } else {
+        g.edi = owner;
         if (owner !== m.u32(0x00d516dc) || (at(R, C1, 0x004726f0, GAME_DATE, 0x00d51758) & 0xff) !== 0) {
           let r = u32(at(R, C1, 0x007a7360, owner, L(0x44)));
           m.w16(0x00d51756, m.u16(u32(r + 6)));
@@ -337,6 +355,7 @@
           // the run-in: the days since the contract's last date, half the
           // run-in, a week and a further date
           const s0 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51740) | 0;
+          g.esi = u32(s0);
           if (days > s0) m.w32(L(0x2c), days - s0);
           const T = L(0x44);
           m.w32(T, SI_SHORT_DATE);
@@ -352,6 +371,7 @@
           m.w16(0x00d5173c, m.u16(u32(r + 4)));
           let e7 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51738) | 0;
           if (e7 >= days) e7 = days;
+          g.edi = u32(e7);
           r = u32(at(R, C1, 0x009761a0, 0x00d51738, 7));
           m.w16(0x00d51736, m.u16(u32(r + 6)));
           m.w16(0x00d51734, m.u16(u32(r + 4)));
@@ -383,9 +403,11 @@
     } else {
       // 00609faf: injured (the worst injury `best`)
       if (days > 0xd2) { days = 0xd2; m.w32(L(0x14), days); }
+      g.ebx = u32(days);
       const d = u32(at(R, C1, 0x004c48c0, best, L(0x44)));
       m.w32(u32(E - 4), 0);
       const diff = at(R, C1, 0x00975770, GAME_DATE, d) | 0;
+      g.esi = u32(diff);
       m.w32(u32(E - 4), 0xffffffff);
       const past = diff > i16(at(R, C1, 0x007724a0, best, 0));
       if (past) {
@@ -427,6 +449,7 @@
     if (before) {
       const s = at(R, C1, 0x00975770, GAME_DATE, 0x00d54fa4) | 0;
       const ms = s < days ? s : days;
+      g.esi = u32(s);
       const ax = i16(m.u16(u32(t + 0xc)));
       const b = i8(m.u8(L(0x12)));
       let v;
@@ -448,8 +471,10 @@
     // 0060a9b3: fitness from the rest entries
     days = m.i32(L(0x14));
     const oo = m.u32(L(0x24));
+    g.ebx = u32(days); g.edi = oo;
     at(R, C1, 0x00785300, oo, u32(days));
     let esi = i16(m.u16(u32(t + 0xa)));
+    g.esi = u32(esi);
     m.w32(L(0x34), esi);
     let e5c = esi;
     const dd = at(R, C1, 0x00975770, GAME_DATE, u32(at(R, C0, 0x00785270, oo))) | 0;
@@ -525,6 +550,7 @@
     else if (esi > i16(m.u16(L(0x28)))) esi = i16(m.u16(L(0x28)));
     if (edi < 0x7d0) edi = 0x7d0;
     else if (edi > 0x2710) edi = 0x2710;
+    g.esi = u32(esi); g.edi = u32(edi);
     at(R, C1, 0x0076aa30, t, u32(esi));
     at(R, C1, 0x0076aa60, t, u32(edi));
     stamp();

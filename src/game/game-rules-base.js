@@ -48,6 +48,9 @@
     R.regs = Object.assign({}, old, v);
     try { return f(); } finally { R.regs = old; }
   }
+  // fn may assign R.regs on its way (the registers as the original has them at
+  // each call); the caller's are put back at the end
+  const keepRegs = fn => (R, ...a) => { const old = R.regs; try { return fn(R, ...a); } finally { R.regs = old; } };
   function saveReg(R, a, r) {
     const v = R.regs ? R.regs[r] : undefined;
     if (v !== undefined && v !== null) R.m.w32(u32(a), v);
@@ -507,7 +510,7 @@
     let found = 0;
     const base = m.u32(arr + 4);
     if (base) {
-      const hit = at(R, E - 0xc8, 0x00a400a6, null, u32(E - 0xa8), base, m.u32(arr + 8), 4, cmp);
+      const hit = withRegs(R, { esi: cmp, edi: u32(ecx) }, () => at(R, E - 0xc8, 0x00a400a6, null, u32(E - 0xa8), base, m.u32(arr + 8), 4, cmp));
       if (hit) found = m.u32(hit);
     }
     m.w32(O, 0x00ab586c);
@@ -623,8 +626,33 @@
   function D_cast(R, p, vfDelta, src, target, isRef) {
     return DC().PORTS[0x00a40114](R, 0, p, vfDelta, src, target, isRef);
   }
-  def(0x00a400a6, 5, 'u32', false, (R, _, key, base, num, width, cmp) =>
-    DC().bsearch(R, key, base, num, width, cmp));
+  // bsearch with the frame msvcr71 leaves (7c36679d): the four registers saved,
+  // the low end and num & 1 kept in its own argument slots, the comparator
+  // entered at E - 0x1c. Messages copy such dead bytes (008176b0). Only when
+  // the caller put the arguments where the original has them: otherwise the
+  // frame would lie on the caller's own
+  function framedSearch(R, key, base, num, width, cmp) {
+    const m = R.m, E = R.sp, w = (o, v) => m.w32(u32(E + o), v);
+    if (!E || [key, base, num, width, cmp].some((v, i) => m.u32(u32(E + 4 + 4 * i)) !== u32(v))) return DC().bsearch(R, key, base, num, width, cmp);
+    ['ebp', 'ebx', 'esi', 'edi'].forEach((r, i) => saveReg(R, u32(E - 4 - 4 * i), r));
+    num = u32(num); width = u32(width);
+    let lo = u32(base), hi = u32(Math.imul(u32(num - 1), width) + lo);
+    const ask = (ra, p, half) => {
+      w(-0x1c, ra);
+      return withRegs(R, { ebp: u32(E - 4), ebx: half, esi: p, edi: hi }, () => at(R, u32(E - 0x1c), cmp, 0, key, p)) | 0;
+    };
+    for (w(8, lo); lo <= hi; w(8, lo)) {
+      const half = num >>> 1;
+      if (half === 0) return num !== 0 && ask(0x7c36681c, lo, 0) === 0 ? lo : 0;
+      const odd = num & 1, mid = u32(Math.imul(odd ? half : half - 1, width) + lo);
+      w(0xc, odd);
+      const r = ask(0x7c3667dd, mid, half);
+      if (r === 0) return mid;
+      if (r < 0) { hi = u32(mid - width); num = odd ? half : half - 1; } else { lo = u32(mid + width); num = half; }
+    }
+    return 0;
+  }
+  def(0x00a400a6, 5, 'u32', false, (R, _, key, base, num, width, cmp) => framedSearch(R, key, base, num, width, cmp));
   // 0071d170: key id - element id (both pointers to record pointers, id
   // at +4)
   def(0x0071d170, 2, 'u32', false, (R, _, a, b) => u32(DC().byId(R, a, b)));
@@ -1036,7 +1064,32 @@
   }
   withSeh(P, SPEC);
 
-  const api = { PORTS: P, SPEC, at, vat, pat, def, withRegs, saveReg, u32, i16, i8, loadLibraryA, getProcAddress, EXE_BASE, withSeh };
+  // _ftol (00a40030) called at esp, returning to ra: toward zero, the low
+  // dword of the 64-bit integer; and what it leaves below esp, which later
+  // code copies out of locals it never set: the return address, its saved
+  // ebp, and in its frame (aligned to 16) the number as a float (+0x18), the
+  // nearest whole number (+0x10, 8 bytes) and, when that is not 0, the
+  // difference as a float (+0)
+  const fv = new DataView(new ArrayBuffer(4));
+  function ftolAt(R, esp, ra, x) {
+    const m = R.m, F = ((esp - 0x28) & ~0xf) >>> 0;
+    const flt = (a, v) => { fv.setFloat32(0, v, true); m.w32(a >>> 0, fv.getUint32(0, true)); };
+    m.w32((esp - 4) >>> 0, ra);
+    saveReg(R, (esp - 8) >>> 0, 'ebp');
+    if (!Number.isFinite(x) || Math.abs(x) >= 9223372036854775808) return 0;
+    if (Math.abs(x) < 4503599627370496) {
+      const f = Math.floor(x), d = x - f, n = d > 0.5 || (d === 0.5 && f % 2 !== 0) ? f + 1 : f;
+      const big = BigInt(n);
+      flt(F + 0x18, x);
+      m.w32((F + 0x10) >>> 0, Number(BigInt.asUintN(32, big)));
+      m.w32((F + 0x14) >>> 0, Number(BigInt.asUintN(32, big >> 32n)));
+      if (n !== 0) flt(F, x - n);
+    }
+    const t = Math.trunc(x);
+    return Math.abs(t) < 2147483648 ? t | 0 : Number(BigInt.asIntN(32, BigInt(t)));
+  }
+
+  const api = { PORTS: P, SPEC, ftolAt, at, vat, pat, def, withRegs, keepRegs, saveReg, u32, i16, i8, loadLibraryA, getProcAddress, EXE_BASE, withSeh };
   if (node && module.exports) module.exports = api;
   else root.CMGameRulesBase = api;
 })(this);

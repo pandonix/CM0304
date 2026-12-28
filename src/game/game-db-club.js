@@ -17,6 +17,8 @@
 (function (root) {
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
+  // looked up when called: in a browser game-db-names.js loads later
+  const stringsNew = (...a) => (node ? require('./game-db-names.js') : root.CMGameDbNames).stringsNew(...a);
   const SA = node ? require('../core/string-alloc.js') : root.CMStringAlloc;
   const u32 = v => v >>> 0;
   const s8 = v => (v << 24) >> 24;
@@ -121,9 +123,14 @@
       if (k - c !== 0) zero(R, u32(p + c * size), (k - c) * size);
     }
   }
-  function appendBy(R, a, resize, size, signed, vals) {
-    const m = R.m;
-    R.call(resize, a, (m.u8(a + 8) + 1) & 0xff, 0);
+  function appendBy(R, a, resize, size, signed, vals, ret) {
+    const m = R.m, E = R.sp, regs = R.regs, k = (m.u8(a + 8) + 1) & 0xff;
+    // esi saved, 0 and the new count pushed; every caller of this shape
+    // enters the resize at E-0x10
+    if (regs && regs.esi !== undefined && regs.esi !== null) m.w32(u32(E - 4), regs.esi);
+    m.w32(u32(E - 8), 0); m.w32(u32(E - 0xc), k); m.w32(u32(E - 0x10), ret);
+    R.sp = u32(E - 0x10); if (regs) R.regs = Object.assign({}, regs, { esi: u32(a) });
+    try { R.call(resize, a, k, 0); } finally { R.sp = E; R.regs = regs; }
     const c = signed ? s8(m.u8(a + 8)) : m.u8(a + 8);
     const at = u32(m.u32(a + 4) + c * size);
     vals.forEach((v, j) => m.w32(at + 4 * j, v));
@@ -232,23 +239,34 @@
       return b;
     } finally { R.sp = u32(t + 4); }
   }
-  // the dead stack 007ced80 and 006c5840 leave, entered at E: a later frame
-  // copies some of it into the heap (a round of 0088f710). Only for callers
-  // that keep the registers and the stack pointer (R.regs).
+  // the dead stack 007ced80 leaves, entered at E: a later frame copies some
+  // of it into the heap (a round of 0088f710). Only for callers that keep
+  // the registers and the stack pointer (R.regs).
   function nodeLeft(m, E, regs, own) {
     const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
     if (regs.esi !== undefined && regs.esi !== null) w(4, regs.esi);
     if (own & 0xff) { w(8, 4); w(0xc, 0x007ceda0); }
   }
-  function addLeft(m, E, regs, l, p, own, first, node) {
+  // the node 006c5840 (entered at R.sp) makes, with its frame (an exception
+  // record, the node, esi) for the same callers
+  function newNode(R, l, p, own) {
+    const m = R.m, E = R.sp, regs = R.regs, first = m.u16(l) === 0;
     const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
-    w(4, first ? 0 : 1); w(8, 0x00a6cca6);
-    if (m.segments.some(g => g.base === 0x0efe0000)) w(0xc, m.u32(0x0efe0000));
-    w(0x10, node);
-    if (regs.esi !== undefined && regs.esi !== null) w(0x14, regs.esi);
-    if (node === 0) return;
+    if (regs) {
+      w(4, 0xffffffff); w(8, 0x00a6cca6);
+      if (m.segments.some(g => g.base === 0x0efe0000)) w(0xc, m.u32(0x0efe0000));
+      if (regs.esi !== undefined && regs.esi !== null) w(0x14, regs.esi);
+      w(0x18, 0xc); w(0x1c, first ? 0x006c5866 : 0x006c58ae);
+    }
+    R.sp = u32(E - 0x1c);
+    const q = newMem(R, 0xc);
+    R.sp = E;
+    if (!regs) return q === 0 ? 0 : u32(R.call(0x007ced80, q, p, own));
+    w(0x10, q); w(4, first ? 0 : 1);
+    if (q === 0) return 0;
     w(0x18, own); w(0x1c, p); w(0x20, first ? 0x006c588a : 0x006c58d2);
-    nodeLeft(m, (E - 0x20) >>> 0, { esi: l }, own);
+    R.sp = u32(E - 0x20); R.regs = Object.assign({}, regs, { esi: l });
+    try { return u32(R.call(0x007ced80, q, p, own)); } finally { R.sp = E; R.regs = regs; }
   }
   // 007ced80 (this, p, own): a list node: +8 / +4 links 0; +0 the value:
   // with `own` a new 4-byte copy of *p, else p itself
@@ -256,7 +274,10 @@
     const m = R.m;
     m.w32(o + 8, 0); m.w32(o + 4, 0);
     if (own & 0xff) {
+      const E = R.sp;
+      R.sp = u32(E - 0xc);                 // esi and the size pushed
       const q = newMem(R, 4);
+      R.sp = E;
       m.w32(o, q);
       if (q !== 0) m.w32(q, m.u32(p));
       return o;
@@ -270,13 +291,11 @@
     const m = R.m;
     let node;
     if (m.u16(l) === 0) {
-      const q = newMem(R, 0xc);
-      node = q === 0 ? 0 : u32(R.call(0x007ced80, q, p, own));
+      node = newNode(R, l, p, own);
       m.w32(l + 4, node);
       if (node === 0) return 0;
     } else {
-      const q = newMem(R, 0xc);
-      const nn = q === 0 ? 0 : u32(R.call(0x007ced80, q, p, own));
+      const nn = newNode(R, l, p, own);
       m.w32(m.u32(l + 8) + 4, nn);
       const tail = m.u32(l + 8);
       const nx = m.u32(tail + 4);
@@ -465,7 +484,7 @@
     const m = R.m;
     m.w32(p + 0xc, VT_STRING_CLIENT);
     m.w32(p, 0x00c127bc); m.w32(p + 0xc, 0x00c127ac);
-    rawNew(R, p + 0x14); rawNew(R, p + 0x24); rawNew(R, p + 0x34);
+    stringsNew(R, p, 0x00a763ce, true, [0x14, 0x24, 0x34], [0x00759a80, 0x00759a8d, 0x00759a9a]);
     m.w32(p + 0x44, 0); m.w8(p + 0x48, 0); m.w32(p + 0x40, 0x00c124b8);
     m.w32(p + 0x5c, 0); m.w8(p + 0x60, 0); m.w32(p + 0x58, 0x00aca3cc);
     m.w32(p + 0x68, 0); m.w8(p + 0x6c, 0); m.w32(p + 0x64, 0x00c124e4);
@@ -808,16 +827,16 @@
     0x009742f0: (R, s, p) => readF64(R, s, p),
     // arrays
     0x006f83f0: (R, a, n, c) => { resizeBy(R, a, n, c, 4, true); },
-    0x004b7620: (R, a, v) => appendBy(R, a, 0x006f83f0, 4, true, [v]),
+    0x004b7620: (R, a, v) => appendBy(R, a, 0x006f83f0, 4, true, [v], 0x004b7632),
     0x00757a60: (R, a, n, c) => { resizeBy(R, a, n, c, 12, true); },
-    0x00757a10: (R, a, x, y, z) => appendBy(R, a, 0x00757a60, 12, true, [x, y, z]),
+    0x00757a10: (R, a, x, y, z) => appendBy(R, a, 0x00757a60, 12, true, [x, y, z], 0x00757a22),
     0x00757ea0: (R, a, n, c) => { resizeBy(R, a, n, c, 8, true); },
-    0x00757e60: (R, a, x, y) => appendBy(R, a, 0x00757ea0, 8, true, [x, y]),
+    0x00757e60: (R, a, x, y) => appendBy(R, a, 0x00757ea0, 8, true, [x, y], 0x00757e72),
     0x0075d660: (R, a, n, c) => { resizeBy(R, a, n, c, 4, false); },
-    0x0075d620: (R, a, v) => appendBy(R, a, 0x0075d660, 4, false, [v]),
-    0x0075d930: (R, a, v) => appendBy(R, a, 0x0075d660, 4, false, [f32copy(v)]),
+    0x0075d620: (R, a, v) => appendBy(R, a, 0x0075d660, 4, false, [v], 0x0075d632),
+    0x0075d930: (R, a, v) => appendBy(R, a, 0x0075d660, 4, false, [f32copy(v)], 0x0075d942),
     0x007a78a0: (R, a, n, c) => { resizeBy(R, a, n, c, 4, true); },
-    0x0075d860: (R, a, v) => appendBy(R, a, 0x007a78a0, 4, true, [v]),
+    0x0075d860: (R, a, v) => appendBy(R, a, 0x007a78a0, 4, true, [v], 0x0075d872),
     0x0075e0e0: (R, a, v) => appendCap10(R, a, v),
     0x0075b020: (R, a, v) => appendCap10(R, a, v, 5),
     0x00402380: (R, a, n, c) => { resizeU16(R, a, n, c); },
@@ -834,11 +853,7 @@
       if (R.regs) nodeLeft(R.m, R.sp, R.regs, own);
       return v;
     },
-    0x006c5840: (R, l, p, own) => {
-      const first = R.m.u16(l) === 0, v = listAdd(R, l, p, own);
-      if (R.regs) addLeft(R.m, R.sp, R.regs, l, p, own, first, R.m.u32(l + 8));
-      return v;
-    },
+    0x006c5840: (R, l, p, own) => listAdd(R, l, p, own),
     0x007a5500: (R, o, s) => datedRecord(R, o, s),
     0x00787900: (R, o, s) => fiveFields(R, o, s),
     0x0075b780: (R, o, s) => smallTriple(R, o, s),

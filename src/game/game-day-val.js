@@ -465,7 +465,7 @@
     const s = (a + X(pb, 8)) | 0;
     const x2 = X(pb, 8) >> 2;
     const s2 = Math.imul(x2, X(t, 8) >> 3);
-    let bl = i8(C(R, S - 8, { esi: p, edi: t }, 0x00722b50, t, pot ? 1 : 0));
+    let bl = i8(C(R, S - 8, { ebx: u32(s2), ebp: 0, esi: p, edi: t }, 0x00722b50, t, pot ? 1 : 0));
     const v = i16(val) > -1 ? val : (h('3970:own'), X(p, 0x10));  // untested
     let q = div(i16(v), 50);
     edi = u32(q);
@@ -485,7 +485,7 @@
       off = i8(X(pb, 0x28, 0) - (g ? 0x17 : 0x1a));
       h('3970:' + (g ? 'field' : 'goal'));
     }
-    bl = i8(ftol(rem(s, 0x65) * K(0x00be8af8) * bl + K(0x00ab5ec8)));
+    bl = i8(B.withRegs(R, { ebp: 0 }, () => B.ftolAt(R, S, 0x00723ad0, rem(s, 0x65) * K(0x00be8af8) * bl + K(0x00ab5ec8))));
     if (bl > 0x14) { h('3970:20'); bl = 0x14; }                 // untested
     const err = i16(rem(s, (0x15 - bl) << 1) + bl - 0x15);
     const k = i8(div(bl, 2) + 0xa);
@@ -496,14 +496,16 @@
         const x = i16(Math.imul((rem(s2, 0x28) + bl * 3) | 0, i8(m.u8(u32(c + 0x85)))));
         bp = div(x, 100);
       } else h('3970:no-cast');                                 // untested
+      ebx = k;
       const x = (i16(X(p, 4)) + err + i16(bp)) | 0;
       q = div((Math.imul(x, k) + Math.imul(0x14 - k, i16(q))) | 0, 20);
     } else {
       if (off > 0) { h('3970:old'); q = (q - Math.imul(off, off)) | 0; }
+      ebx = k;
       const x = (i16(X(p, 8)) + err) | 0;
       q = div((Math.imul(x, k) + Math.imul(0x14 - k, i16(q))) | 0, 20);
       m.w32(u32(S - 0x10), 0x00723c4c);     // (0060a704 copies its upper bytes)
-      const r = u32(C(R, S - 0x10, { esi: p, edi: u32(q) }, 0x00723970, t, p, 2, val));
+      const r = u32(C(R, S - 0x10, { ebx, ebp: undefined, esi: p, edi: u32(q) }, 0x00723970, t, p, 2, val));
       if (i16(q) > i16(r)) h('3970:above');
       else { h('3970:capped'); q = r | 0; }
     }
@@ -819,8 +821,9 @@
     saveReg(R, u32(E - 0x6c), 'ebp');
     saveReg(R, u32(E - 0x70), 'esi');
     saveReg(R, S, 'edi');
-    let ebp = 0, edi = 0, ebx = 0, bl = 0;
-    const rg = () => ({ ebp: u32(ebp), edi: u32(edi), ebx: u32(ebx), esi: c });
+    // the registers the original holds; from `lowB` on ebx's low byte is bl
+    let ebp = 0, edi = 0, ebx = 0, bl = 0, lowB = false;
+    const rg = () => ({ ebp: u32(ebp), edi: u32(edi), ebx: lowB ? u32((ebx & ~0xff) | (bl & 0xff)) : u32(ebx), esi: c });
     const A = (addr, ecx, ...a) => u32(C(R, S - 4 - 4 * a.length, rg(), addr, ecx, ...a));
     const X = (obj, slot, ...a) => u32(V(R, S - 4 - 4 * a.length, rg(), obj, slot, ...a));
     const cb = vb(m, c, 4);                      // the person's base
@@ -847,7 +850,8 @@
     for (const n of [0x30, 0x54]) wd(n, 0x2710);
     wd(0x14, 0); wd(0x18, 0); wd(0x48, 0); wb(0x13, 0); wd(0x58, 0);
     wd(0x50, 0xffffffff); wd(0x28, 0); wb(0x12, 0); wd(0x40, 0x64);
-    wd(0x68, A(0x00723c90, cb));
+    wd(0x68, u32(C(R, S - 4, Object.assign({}, R.regs, { esi: c, ebx: 0 }), 0x00723c90, cb)));
+    ebp = fl(); edi = ebp & 0x4000;
     wd(0x4c, 0);
     wd(0x1c, (fl() & 0x4000) !== 0 ? 0x00d1cdc4 : 0x00d1cd98);
     wd(0x3c, cv(0x80));
@@ -855,7 +859,7 @@
 
     // 0068625f: the season's mark
     {
-      const o = reg(0x00d0d30c);
+      const o = ebx = reg(0x00d0d30c);
       const s = o !== 0 ? m.u32(u32(o + 8)) : 0;
       let x;
       if (s !== 0 && A(0x007ce5f0, s) !== 0) {
@@ -869,7 +873,7 @@
       if (s === 0) h('62c2');                                   // untested
       wd(0x2c, s !== 0 ? A(0x007cb1f0, s) : 0);
     }
-    const club = p(0x80);
+    const club = ebx = p(0x80);
     {
       const o = club !== 0 ? m.u32(u32(club + 0x1c)) : 0;
       const on = o !== 0 && (X(o, 0x18) & 0xff) !== 0;
@@ -886,6 +890,7 @@
     const age = i8(bv(0x28, 0x00d54f98));
     wb(0x11, age);
     bl = age;
+    ebx = (club & 0xffffff00) | (age & 0xff);
     const team = bv(0x90);
     wd(0x24, team);
     if (team === 0) h('6385');
@@ -897,6 +902,7 @@
     if ((fl() & 0x4000) !== 0) {
       const NOT = 0xfff0bdc0;
       if (age > 0x2a) { h('6448'); return NOT; }                // untested
+      edi = club;
       const nat = () => A(0x00722090, vb(m, A(0x0074f5b0, club, 1), 4));
       if (A(0x0074f5b0, club, 1) !== 0 && nat() !== 0 && (m.u8(u32(nat() + 0xb4)) & 0x10) !== 0 && cur !== home) {
         const o = reg(0x00d0d31e);
@@ -912,11 +918,11 @@
       if (age > 0x17) { h('6471'); return NONE; }
     }
     if ((fl() & 0x40000000) !== 0 && age < 0x18) { h('6481'); wd(0x14, 0x32); }
-    const slot = p(0x78);
+    const slot = ebx = p(0x78);
     if ((slot & 0xffff) === 0) { h('6492'); wd(0x7c, fl() | 0x400); }
-    const flags = fl();
+    const flags = ebp = fl();
     if ((flags & 0x200800) === 0) {
-      wd(0x30, cv(0x160, 0));
+      wd(0x30, edi = cv(0x160, 0));
       wd(0x54, cv(0x164, 0));
       wd(0x40, div(i16(p(0x30)), 100));
     } else h('649c:no');
@@ -934,6 +940,7 @@
     wd(0x34, bv(0x1cc, 1));
     const noSlot = (flags & 0x400) !== 0;
     wd(0x60, flags & 0x400);
+    ebp = flags & 0x400;
 
     // 006865b1 / 00686c43: the points of the rating(s) for the position of a
     // slot (the first adds them to the fit; the second gives them)
@@ -941,7 +948,9 @@
     const less5 = v => i8(v - 5);
     // the larger of two ratings, as the original asks for them (again when
     // it is above the best so far)
-    const more = (best, slot2) => (r(slot2) > best ? r(slot2) : best);
+    // the original keeps the best so far in bl
+    const low = v => { ebx = (ebx & ~0xff) | (v & 0xff); return v; };
+    const more = (best, slot2) => { low(best); return r(slot2) > best ? low(r(slot2)) : best; };
     // the smaller of two ratings (x asked for first, then y; the smaller
     // one again)
     const least = (x, y) => { const v = r(x); return r(y) < v ? r(y) : r(x); };
@@ -954,30 +963,31 @@
       if ((sl & 4) !== 0) { hh('4'); return pts(r(0x8c)); }
       if ((sl & 0xffff) === 8) {
         hh('8');
-        let v = r(0xa0);
+        let v = low(r(0xa0));
         v = more(v, 0x8c); v = more(v, 0x90); v = more(v, 0x94);
         return pts(i8(ftol(st(0xa8, r(0x90) + v) * K(0x00ab5ec8))));
       }
       const side = (sl & 0x80) !== 0, both = (sl & 0x800) !== 0;
+      if ((sl & 0x70) !== 0) edi = sl & 0x800;
       if ((sl & 8) !== 0) { hh(!both && !side ? '8w' : '8s'); return pts(r(!both && !side ? 0x90 : 0xa0)); }
       if ((sl & 0x10) !== 0) {
         if (!both && !side) {
           let v;
           if ((sl & 0xffff) === 0x10) {
             hh('10');
-            v = r(0x98); v = more(v, 0x94); v = more(v, 0x90);
+            v = low(r(0x98)); v = more(v, 0x94); v = more(v, 0x90);
           } else {
             hh('10w');
-            v = r(0x94);
+            v = low(r(0x94));
             if (r(0x98) > v + 5) { hh('10w-98'); v = less5(r(0x94)); }
             if (r(0x90) > v + 5) { hh('10w-90'); v = less5(r(0x90)); }
           }
           return pts(v);
         }
         hh('10s');
-        let v = r(0x94);
+        let v = low(r(0x94));
         wb(0xa8, v);
-        if (r(0x98) > v) { v = r(0x98); wb(0xa8, v); }
+        if (r(0x98) > v) { v = low(r(0x98)); wb(0xa8, v); }
         if (both && least(0xa4, 0x9c) - 5 > v) { hh('10s-a4'); return pts(less5(least(0xa4, 0x9c))); }
         if (side && least(0xa8, 0x9c) - 5 > v) { hh('10s-a8'); return pts(less5(least(0xa8, 0x9c))); }
         return pts(v);
@@ -991,9 +1001,9 @@
           return pts(v);
         }
         hh('20s');
-        let v = r(0x98);
+        let v = low(r(0x98));
         wb(0xa8, v);
-        if (second && r(0x94) > v) { v = r(0x94); wb(0xa8, v); }
+        if (second && r(0x94) > v) { v = low(r(0x94)); wb(0xa8, v); }
         if (both && least(0xa4, 0x9c) > v) { hh('20s-a4'); v = least(0xa4, 0x9c); if (second) return pts(v); }
         else if (side && least(0xa8, 0x9c) > v) { hh('20s-a8'); v = least(0xa8, 0x9c); if (second) return pts(v); }
         if (!second) v = more(v, 0x94);
@@ -1002,9 +1012,9 @@
       if ((sl & 0x40) !== 0) {
         if (!both && !side) { hh('40'); return pts(r(0x9c)); }
         hh('40s');
-        let v = r(0x9c);
+        let v = low(r(0x9c));
         wb(0xa8, v);
-        if (second && r(0x98) > v) { v = r(0x98); wb(0xa8, v); }
+        if (second && r(0x98) > v) { v = low(r(0x98)); wb(0xa8, v); }
         // (the original takes nothing off here, as it does everywhere else)
         if (both && least(0xa4, 0x94) - 5 > v) { hh('40s-a4'); v = least(0xa4, 0x94); if (second) return pts(v); }
         else if (side && least(0xa8, 0x94) - 5 > v) { hh('40s-a8'); v = less5(least(0xa8, 0x94)); if (second) return pts(v); }
@@ -1017,7 +1027,7 @@
     // 00687383 / 00687541: 5 times the rating for the side of a slot (or
     // two ratings mixed), 100 for none
     const mixed = (x, y) => {
-      const v = more(i8(div(r(x), 2)), 0xac);
+      const v = more(i8(ebx = div(r(x), 2)), 0xac);
       const q = div(r(y), 4);
       return (v * 5 + q - 5) | 0;
     };
@@ -1042,10 +1052,11 @@
       else { h('7533'); edi = (edi + 0x64) | 0; }
       wd(0x18, edi);
       if (pace && (slot & 4) !== 0) {
-        const x = r(0x124);
-        if (x + r(0x104) < 0xf) {
+        ebx = r(0x124);
+        ebx = (ebx + r(0x104)) | 0;
+        if (ebx < 0xf) {
           h('74e0');
-          let y = 0xf - r(0x104);
+          let y = edi = 0xf - r(0x104);
           y = (y - r(0x124)) | 0;
           edi = (d(0x18) - 2 * Math.imul(y, y)) | 0;
           wd(0x18, edi);
@@ -1067,6 +1078,7 @@
     } else { h('768c'); wd(0x18, d(0x18) + 0x32); }
 
     // 00687691: the mean (ebp over bl) of the abilities the flags ask for
+    lowB = true;
     if ((flags & 0x40) !== 0) {
       h('7698');
       bl = 1;
@@ -1092,12 +1104,14 @@
     // a figure of the season's record (007c97a0) with its default
     const figure = (kind, which, x) => C(R, S - 0x14, rg(), 0x007c97a0, season, kind, which, ...words(x));
     wd(0xa8, flags & 4);
+    if ((flags & 4) !== 0) edi = season;
     if ((flags & 4) !== 0 && season !== 0 && (bv(0x144) & 0xff) === 0) {
       const v = ftol(figure(0x1f, 4, K(0x00ab6e90)) * K(0x00beda48));
       h('7805');
       if (v !== 0) { h('782b'); bl = i8(bl + 1); ebp = (ebp + v) | 0; }  // untested
     }
     if (man !== 0) {
+      edi = man;
       const guess = kind => A(0x00723970, vb(m, man, 4), c, kind, p(0x28));
       if ((flags & 0x80) !== 0) {
         h('7846');
@@ -1113,6 +1127,7 @@
           if (cur === home) {
             h('78b9');
             const x = cv(8) & 0xffff;
+            edi = bl;
             wd(0x28, x * 0x19 + div(Math.imul(ebp, 0x19), bl));
           } else { h('78db'); wd(0x28, div(Math.imul(ebp, 0x32), bl)); }
         } else h('78ea');
@@ -1190,6 +1205,7 @@
         ebp = (ebp + i8(ftol((y - K(0x00bfddf0)) * n))) | 0;
       } else h('7ce9');                                         // untested
       if (team === club) {
+        edi = season;
         x = figure(0x20, 0, mark());
         if (x === 0) { h('7d26'); x = mark(); }
         if (x > 0) {
@@ -1228,7 +1244,7 @@
     // 00687ea2: the attributes
     const contract = p(0x38);
     // |x - n| (x - n), the value asked for twice
-    const signedSquare = (slot3, n) => { const x = Math.abs(r(slot3) - n); return Math.imul(x, r(slot3) - n); };
+    const signedSquare = (slot3, n) => { const x = edi = Math.abs(r(slot3) - n); return (edi = Math.imul(x, r(slot3) - n)); };
     if ((flags | 0) < 0) {
       h('7eae');
       if (contract !== 0 && (X(contract, 0x1c) & 0xff) === 2) {
@@ -1255,7 +1271,8 @@
     }
     ebp = (ebp + edi) | 0;
     wd(0x14, ebp);
-    const roles = p(0x90), roles2 = p(0x94), more3 = p(0xa0);
+    lowB = false;
+    const roles = ebx = p(0x90), roles2 = p(0x94), more3 = p(0xa0);
     // an attribute less n times a factor, toward zero
     const part = (slot3, n, k) => { ebp = (ebp + ftol(st(0x8c, r(slot3) - n) * K(k))) | 0; };
     const over = (slot3, n, by) => { ebp = (ebp + div((r(slot3) - n) | 0, by)) | 0; };
@@ -1380,7 +1397,9 @@
         }
       }
     }
+    ebx = fl();
     if ((flags & 0x200000) !== 0) {
+      edi = d(0x40);
       const x = i16(d(0x40));
       if (x >= 0x63 && r(0x13c) > 0xe && r(0x100, 0) < 8 && w(0x16c) < 0x1f4) { h('8a17'); ebp = (ebp - 0xc8) | 0; }
       else if (spare) { h('8a2a'); ebp = (ebp + div(squareLeft(), -10)) | 0; }
@@ -1390,10 +1409,12 @@
     // 00688a81: the person's and the managers' opinions
     const nation = (flags & 0x4000) !== 0;
     wd(0x50, flags & 0x4000);
+    ebx = home;
     ebp = (ebp + div(i8(bv(0x1ac, home)), nation ? -10 : -20)) | 0;
     ebp = (ebp + div(i8(bv(0x1b0, home)), nation ? 10 : 20)) | 0;
     wd(0x14, ebp);
     if (nation) {
+      edi = club;
       const rep = () => i16(m.u16(u32(bv(0x60) + 0xbc)));
       if (club !== 0 && (bv(0x68) & 0xff) !== 0 && bv(0x60) !== 0) {
         h('8b2f');
@@ -1423,6 +1444,7 @@
     }
     if (man !== 0) {
       const mb = vb(m, man, 4);
+      edi = man;
       ebp = (ebp - div(i8(X(mb, 0x1a4, cb)), 2)) | 0;
       ebp = (ebp + div(i8(X(mb, 0x1a8, cb)), 2)) | 0;
       wd(0x14, ebp);
@@ -1479,6 +1501,7 @@
       h('share:' + (v < 0x46 ? 'low' : 'high'));
       return v < 0x46 ? v : -1;
     };
+    ebp = contract;
     if (contract !== 0) {
       const k = contract;
       if ((flags & 0x10000) !== 0) {
@@ -1570,14 +1593,15 @@
     }
 
     // 00689949: at the club for a short time
-    let val = d(0x14);
+    let val = ebx = d(0x14);
     const atLeast = (n, k) => {
       const x = st(0x8c, (val + n) | 0);
       wD(0x90, d(0x14) * K(k));
-      val = ftol(x > D(0x90) ? x : D(0x90)) | 0;
+      val = ebx = ftol(x > D(0x90) ? x : D(0x90)) | 0;
     };
     if (cur !== 0 && club !== 0 && cur === home) {
-      const y = man !== 0 ? (i8(X(man, 0x44)) - 0xa) * 10 : 0;
+      ebp = club; edi = 0;
+      const y = edi = man !== 0 ? (i8(X(man, 0x44)) - 0xa) * 10 : 0;
       const status = () => i8(bv(0x158, club));
       if (d(0x34) < y + 0x5a && (status() === 3 || status() === 2 || status() === 1)) { h('99e5'); atLeast(0xa, 0x00adc648); }
       else if (d(0x34) < y * 5 + 0x21c && age < 0x18) {

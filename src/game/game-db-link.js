@@ -289,6 +289,36 @@
     w(0x18, src); w(0x1c, 0x0097ac8f);
     sv(0x20, regs.ebx); w(0x24, s); sv(0x28, regs.edi);
   }
+  // 0097a030's frame at its entry esp E: ebx, ebp, edi (and, for the units,
+  // esi) saved; the length written (00974440) at E-0x14, each unit
+  // (00974410) at E-0x18, with ebx = the string, ebp = the stream, edi =
+  // the length, esi = the unit's index. A unit's push has the upper half of
+  // the node's address (0 past the text).
+  function textWrite(R, f, ecx, args) {
+    const m = R.m, E = R.sp, regs = R.regs, r = regs || {}, s = ecx >>> 0;
+    const put = (o, v) => { if (v !== undefined && v !== null) m.w32((E - o) >>> 0, v); };
+    const go = (o, ret, k, st, v, esi) => {
+      put(o - 4, v); put(o, ret);
+      R.sp = (E - o) >>> 0; R.regs = Object.assign({}, r, { ebx: s, ebp: st, edi: len, esi });
+      try { return R.call(k, st, v); } finally { R.sp = E; R.regs = regs; }
+    };
+    let len = 0, i = 0;
+    const io = {};
+    io[0x00974440] = (mm, st, n) => {
+      len = n;
+      put(4, r.ebx); put(8, r.ebp); put(0xc, r.edi);
+      const v = go(0x14, 0x0097a048, 0x00974440, st, n, r.esi);
+      if (v & 0xff) put(0x10, r.esi);
+      return v & 0xff;
+    };
+    io[0x00974410] = (mm, st, c) => {
+      const n = pk32(m, (s + 4) >>> 0), hi = i > m.u16(n + 4) ? 0 : n & 0xffff0000;
+      const v = go(0x18, 0x0097a07e, 0x00974410, st, (hi | c) >>> 0, i);
+      i++;
+      return v & 0xff;
+    };
+    return f(m, ecx, args, { io });
+  }
   function oldFrame(m) { try { return pk32(m, TEB); } catch (e) { return null; } }
 
   function textPorts() {
@@ -297,6 +327,7 @@
       const addr = Number(a);
       out[addr] = (R, ecx, ...args) => {
         if (addr === 0x0097f010) return textRead(R, f, ecx, args);
+        if (addr === 0x0097a030) return textWrite(R, f, ecx, args);
         const io = {};
         for (const k of IO) io[k] = (m, s, x) => R.call(k, s, x);
         if (addr === 0x0097b4b0 || addr === 0x0097b290) {

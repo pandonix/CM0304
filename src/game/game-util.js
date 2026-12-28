@@ -57,10 +57,19 @@
     const [cnt, zero] = COUNT[w];
     if (m.u32(a + 4) !== 0) {
       if ((destroy & 0xff) !== 0) {
-        for (let i = 0; i < cnt(m, a); i++) {
-          R.vcall(a, 0x28, u32(m.u32(a + 4) + 4 * i));
-          m.w32(u32(m.u32(a + 4) + 4 * i), 0);
-        }
+        const E = R.sp, old = R.regs, g = Object.assign({}, old, { ebx: 0, esi: u32(a) });
+        save(R, E - 4, 'ebx'); save(R, E - 8, 'esi'); save(R, E - 0xc, 'edi');
+        if (cnt(m, a) > 0) save(R, E - 0x10, 'ebp');
+        R.sp = u32(E - 0x18);
+        try {
+          for (let i = 0; i < cnt(m, a); i++) {
+            const slot = u32(m.u32(a + 4) + 4 * i);
+            m.w32(u32(E - 0x14), slot);
+            R.regs = Object.assign({}, g, { edi: i, ebp: 4 * i });
+            R.vcall(a, 0x28, slot);
+            m.w32(u32(m.u32(a + 4) + 4 * i), 0);
+          }
+        } finally { R.sp = E; R.regs = old; }
       }
       if ((freeBuf & 0xff) !== 0) {
         const b = m.u32(a + 4);
@@ -71,7 +80,13 @@
   }
   // the same plus the capacity at +0xc: 005989e0 (16-bit), 005e43a0 (32-bit)
   function clearAll(R, a, destroy, freeBuf, w) {
-    clear(R, a, destroy, freeBuf, w);
+    // ebx, esi and the two flags pushed for the call of clear
+    const E = R.sp, old = R.regs;
+    save(R, E - 4, 'ebx'); save(R, E - 8, 'esi');
+    R.m.w32(u32(E - 0xc), freeBuf); R.m.w32(u32(E - 0x10), destroy);
+    R.m.w32(u32(E - 0x14), w === 16 ? 0x005989f3 : 0x005e43b3);
+    R.sp = u32(E - 0x14); R.regs = Object.assign({}, old, { ebx: u32(freeBuf), esi: u32(a) });
+    try { clear(R, a, destroy, freeBuf, w); } finally { R.sp = E; R.regs = old; }
     if ((freeBuf & 0xff) !== 0) { if (w === 16) R.m.w16(a + 0xc, 0); else R.m.w32(a + 0xc, 0); }
   }
   // arrays of plain values, same arguments as clear (nothing to destroy,
@@ -80,6 +95,8 @@
   // 004045d0 (16, 16), 0047b200 (32, 32)
   function reset(R, a, freeBuf, w, cap) {
     const m = R.m;
+    // the registers saved: messages copy such dead bytes
+    if (cap) save(R, R.sp - 4, 'esi'); else { save(R, R.sp - 4, 'ebx'); save(R, R.sp - 8, 'esi'); }
     if ((freeBuf & 0xff) !== 0) {
       const b = m.u32(a + 4);
       if (b !== 0) { R.free(b); m.w32(a + 4, 0); }
@@ -109,6 +126,7 @@
 
   // -- dates -----------------------------------------------------------------------
   const MONTH_START = 0x00d44270, MONTH_START_LEAP = 0x00d44288;      // u16 [12]: first day of each month
+  const TEB = 0x0efe0000;                  // fs:[0], mapped by some runs only
   const SCRATCH = 0x00eecc88;              // 009761a0's static result date, guard bit at +8
   // Leaf frames (W1-DS, as game-stream.js): the date ports write the
   // pushes the original leaves in the dead stack (arguments, return
@@ -243,8 +261,10 @@
   function atexit(R) { R.m.u32(0x00f94ea8); return 0; }
   // 009761a0: this date plus n days, into the static result date
   function addDays(R, d, n) {
-    const m = R.m;
+    const m = R.m, X = R.sp;
+    save(R, X - 4, 'esi');
     if ((m.u8(SCRATCH + 8) & 1) === 0) {
+      m.w32(u32(X - 8), 0x00ab28b0); m.w32(u32(X - 0xc), 0x009761e1);
       m.w32(SCRATCH + 8, m.u32(SCRATCH + 8) | 1);
       m.w32(SCRATCH, 0x00ab53bc);
       m.w16(SCRATCH + 6, 0x76c);
@@ -255,11 +275,13 @@
     if (k < 0) {
       m.w16(SCRATCH + 6, m.u16(d + 6));
       m.w16(SCRATCH + 4, m.u16(d + 4));
-      const p = R.call(0x009762d0, SCRATCH, u32(-n));
+      m.w32(u32(X - 8), u32(-n));
+      const p = callAt(R, X - 0xc, 0x00976210, () => withRegs(R, { esi: d }, () => R.call(0x009762d0, SCRATCH, u32(-n))));
       m.w16(SCRATCH + 6, m.u16(p + 6));
       m.w16(SCRATCH + 4, m.u16(p + 4));
       return SCRATCH;
     }
+    save(R, X - 8, 'ebp'); save(R, X - 0xc, 'edi');
     let y = m.u16(d + 6);
     let day = (m.u16(d + 4) + n) & 0xffff;
     for (;;) {
@@ -276,10 +298,18 @@
     m.w16(SCRATCH + 4, day);
     return SCRATCH;
   }
-  // 00995c20: SI_DATE plus n days, into *out (keeps +8)
+  // 00995c20: SI_DATE plus n days, into *out (keeps +8). Its frame: an
+  // exception record, two dates it does not use (this date's day and year at
+  // X-0x20, an empty one at X-0x18), ebx and esi saved
   function addDaysTo(R, d, out, n) {
-    const m = R.m;
-    const p = addDays(R, d, n);
+    const m = R.m, X = R.sp, w = (o, v) => m.w32(u32(X - o), v);
+    w(4, 1); w(8, 0x00a8ba00);
+    if (m.segments && m.segments.some(g => g.base === TEB)) w(0xc, m.u32(TEB));
+    w(0x20, 0x00ab53bc); m.w16(u32(X - 0x1c), m.u16(d + 4)); m.w16(u32(X - 0x1a), m.u16(d + 6));
+    w(0x18, 0x00add61c); m.w16(u32(X - 0x14), 0); m.w16(u32(X - 0x12), 0x76c); m.w8(u32(X - 0x10), 0);
+    save(R, X - 0x24, 'ebx'); save(R, X - 0x28, 'esi');
+    w(0x2c, n);
+    const p = callAt(R, X - 0x30, 0x00995c89, () => withRegs(R, { esi: d }, () => addDays(R, d, n)));
     m.w16(out + 6, m.u16(p + 6));
     m.w8(out + 8, m.u8(d + 8));
     m.w16(out + 4, m.u16(p + 4));
@@ -400,29 +430,47 @@
 
   // -- property tables ------------------------------------------------------------
   // 009824d0: the registry's value for a key byte (vf +0x24 of the object
-  // at 00eee4fc), 0 without one
+  // at 00eee4fc: entered 8 below, with the key pushed), 0 without one
   function regValue(R, key) {
-    const o = R.m.u32(0x00eee4fc);
+    const m = R.m, o = m.u32(0x00eee4fc), X = R.sp;
     if (o === 0) return 0;
-    return R.vcall(o, 0x24, key & 0xff);
+    key &= 0xff;
+    m.w32(u32(X - 4), key); m.w32(u32(X - 8), 0x009824e5);
+    R.sp = u32(X - 8);
+    try { return R.vcall(o, 0x24, key); } finally { R.sp = X; }
   }
   // 00983190: this+8's vf +0x34 (this, 0)
-  function ownerCall(R, a) { return R.vcall(R.m.u32(a + 8), 0x34, a, 0); }
+  function ownerCall(R, a) {
+    const m = R.m, X = R.sp;
+    m.w32(u32(X - 4), 0); m.w32(u32(X - 8), a);
+    return callAt(R, X - 0xc, 0x0098319d, () => R.vcall(m.u32(a + 8), 0x34, a, 0));
+  }
   // 009857f0: the value (+4) of the entry whose key is k, or 0; the entries
-  // are reached through the array at +4 (vf +0x20 by index), count at +0xc
+  // are reached through the array at +4 (vf +0x20 by index), count at +0xc.
+  // ebx (the count), ebp (k), esi (i) and edi (the array) saved
   function findValue(R, t, k) {
-    const m = R.m;
+    const m = R.m, X = R.sp;
     const n = m.i16(t + 0xc);
     const arr = u32(t + 4);
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((r, i) => save(R, X - 4 - 4 * i, r));
+    const item = (i, ret) => {
+      m.w32(u32(X - 0x14), i);
+      return callAt(R, X - 0x18, ret, () => withRegs(R, { ebx: n, ebp: k, esi: i, edi: arr }, () => R.vcall(arr, 0x20, i)));
+    };
     for (let i = 0; i < n; i++) {
-      const e = R.vcall(arr, 0x20, i);
-      if (m.u32(m.u32(e)) === u32(k)) return u32(m.u32(R.vcall(arr, 0x20, i)) + 4);
+      if (m.u32(m.u32(item(i, 0x0098580d))) === u32(k)) return u32(m.u32(item(i, 0x00985829)) + 4);
     }
     return 0;
   }
   // 00985840: the same or a static empty value; 009858a0: found or not
-  function getValue(R, t, k) { return findValue(R, t, k) || 0x00eeef44; }
-  function hasValue(R, t, k) { return findValue(R, t, k) ? 1 : 0; }
+  // (both push k again)
+  function findUnder(R, t, k, ret) {
+    const X = R.sp;
+    R.m.w32(u32(X - 4), k);
+    return callAt(R, X - 8, ret, () => findValue(R, t, k));
+  }
+  function getValue(R, t, k) { return findUnder(R, t, k, 0x0098584a) || 0x00eeef44; }
+  function hasValue(R, t, k) { return findUnder(R, t, k, 0x009858aa) ? 1 : 0; }
   // 00992c00 / 00992c40: the same through a holder (+0 -> object, table at
   // +4 of it, built by 00992720 when missing)
   function holderTable(R, h) {
@@ -431,14 +479,17 @@
     return R.m.u32(o + 4);
   }
   function holderHas(R, h, k) {
-    const t = holderTable(R, h);
+    const X = R.sp, t = holderTable(R, h);
+    save(R, X - 4, 'esi');
     if (!t) return 0;
-    return hasValue(R, t, k) & 0xff ? 1 : 0;
+    R.m.w32(u32(X - 8), k);
+    return callAt(R, X - 0xc, 0x00992c22, () => withRegs(R, { esi: R.m.u32(h) }, () => hasValue(R, t, k))) & 0xff ? 1 : 0;
   }
   function holderGet(R, h, k) {
     const t = holderTable(R, h);
+    save(R, R.sp - 4, 'esi');
     if (!t) return 0x00eeef44;
-    return getValue(R, t, k);
+    return getValue(R, t, k);            // (a jump: at the same esp)
   }
 
   const PORTS = {

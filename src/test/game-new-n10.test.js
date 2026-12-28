@@ -454,7 +454,7 @@ const PLANTS = [
   ['2 * k, 2 * k + 1, NONE);', '2 * k, 2 * k, NONE);'],
   ['late() ? 3 : 9', 'late() ? 3 : 8'],
   ['k < 0xa; r.edi = ++k', 'k < 9; r.edi = ++k'],
-  ['F.sb(0x18) < late() ? 6 : 5', 'F.sb(0x18) <= late() ? 6 : 5'],
+  ['F.sb(0x18) < big ? 6 : 5', 'F.sb(0x18) <= big ? 6 : 5'],
   // the pots of a draw
   ['F.sw(0x18) + 1 > m.i8(', 'F.sw(0x18) + 4 > m.i8('],
   // the national sides

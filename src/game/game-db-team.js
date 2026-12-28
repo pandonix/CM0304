@@ -113,7 +113,7 @@
     if (m.u16(a + 8) === cap) {
       const c = (cap + step) & 0xffff;
       m.w16(a + 0xc, c);
-      m.w32(a + 4, u32(R.call(0x00401050, NEW_HANDLER_THIS, m.u32(a + 4), u32(s16(c) * 4))));
+      at(R, R.sp, 0x10, () => m.w32(a + 4, u32(R.call(0x00401050, NEW_HANDLER_THIS, m.u32(a + 4), u32(s16(c) * 4)))));
     }
     m.w32(u32(m.u32(a + 4) + s16(m.u16(a + 8)) * 4), v);
     m.w16(a + 8, (m.u16(a + 8) + 1) & 0xffff);

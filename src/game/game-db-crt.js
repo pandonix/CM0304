@@ -17,27 +17,41 @@
   // moves hi under the middle and leaves half elements for odd num, half -
   // 1 for even; a miss above moves lo past the middle and leaves half.
   // With one element left it is compared once more on its own. The
-  // element's address, or 0.
+  // element's address, or 0. Its frame: ebp, ebx, esi, edi saved, then the
+  // element and the key pushed for the comparator; lo and the odd bit go to
+  // the slots of `base` and `num`, when the caller has put them there.
   function bsearch(R, key, base, num, width, cmp) {
     num = u32(num); width = u32(width);
     let lo = u32(base);
     let hi = u32(Math.imul(u32(num - 1), width) + lo);
+    const m = R.m, E = R.sp, regs = R.regs, r0 = regs || {};
+    ['ebp', 'ebx', 'esi', 'edi'].forEach((k, i) => { if (r0[k] !== undefined && r0[k] !== null) m.w32(u32(E - 4 - 4 * i), r0[k]); });
+    const slots = m.u32(u32(E + 4)) === u32(key) && m.u32(u32(E + 8)) === lo && m.u32(u32(E + 0xc)) === num;
+    let esi = r0.esi;
+    const compare = (at, half, ret) => {
+      m.w32(u32(E - 0x14), at); m.w32(u32(E - 0x18), key); m.w32(u32(E - 0x1c), ret);
+      R.sp = u32(E - 0x1c); R.regs = Object.assign({}, r0, { ebp: u32(E - 4), ebx: half, esi, edi: hi });
+      try { return R.call(cmp, 0, key, at) | 0; } finally { R.sp = E; R.regs = regs; }
+    };
     if (lo > hi) return 0;
     for (;;) {
       const half = num >>> 1;
+      if (slots) m.w32(u32(E + 8), lo);
       if (half === 0) {
         if (num === 0) return 0;
-        return (R.call(cmp, 0, key, lo) | 0) === 0 ? lo : 0;
+        return compare(lo, 0, 0x7c36681c) === 0 ? lo : 0;
       }
       const odd = num & 1;
+      if (slots) m.w32(u32(E + 0xc), odd);
       const mid = u32(Math.imul(odd ? half : u32(half - 1), width) + lo);
-      const r = R.call(cmp, 0, key, mid) | 0;
+      esi = mid;
+      const r = compare(mid, half, 0x7c3667dd);
       if (r === 0) return mid;
       if (r < 0) {
-        hi = u32(mid - width);
+        hi = esi = u32(mid - width);
         num = odd ? half : u32(half - 1);
       } else {
-        lo = u32(mid + width);
+        lo = esi = u32(mid + width);
         num = half;
       }
       if (lo > hi) return 0;

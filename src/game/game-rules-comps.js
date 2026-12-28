@@ -3403,7 +3403,8 @@
   // (0097cb50); other units are appended one by one (0097bb50). The text
   // takes the output. With S = esp after the prologue (E - 0x1128).
   // SEH frame: handler 00a88266, state -1 at the end.
-  def(0x00978b90, 4, null, (R, ...a) => inFrame(R, 0x00a88266, 0xffffffff, () => template(R, ...a)));
+  def(0x00978b90, 4, null, (R, ...a) => inFrame(R, 0x00a88266, 0xffffffff, () => KEEP(template)(R, ...a)));
+  const KEEP = f => (R, ...a) => { const old = R.regs; try { return f(R, ...a); } finally { R.regs = old; } };
   function template(R, t, v, kind, key, extra) {
     const m = R.m, E = R.sp, S = u32(E - 0x1128);
     t = u32(t); v = u32(v); key = u32(key); extra = u32(extra);
@@ -3412,14 +3413,18 @@
     const len16 = () => m.u16(u32(m.u32(u32(t + 4)) + 4));
     m.w32(u32(S + 0x10), t);
     m.w32(u32(S + 0x3c), 0);
+    [['ebx', 0xc], ['ebp', 8], ['esi', 4], ['edi', 0]].forEach(([r, o]) => { const x = R.regs && R.regs[r]; if (x !== undefined && x !== null) m.w32(u32(S + o), x); });
+    const g = R.regs = Object.assign({}, R.regs, { ebp: 0, edi: t });
     at(R, u32(S - 4), S_NEW, PIECE);
     at(R, u32(S - 4), S_NEW, VAL);
     m.w32(VAL, RAW);
+    g.ebx = RAW;
     at(R, u32(S - 4), S_NEW, u32(S + 0x44));
     m.w32(u32(S + 0x44), RAW);
     at(R, u32(S - 4), S_NEW, WORD);
     at(R, u32(S - 4), S_NEW, SUF);
     const len = len16();
+    g.esi = len; g.edi = u32(t + 4);
     m.w32(u32(S + 0x34), len);
     // wcslen (import 00ab5214, msvcr71's own code in the oracle)
     m.w32(u32(S - 4), key);
@@ -3431,11 +3436,14 @@
     at(R, u32(S - 4), S_NEW, u32(S + 0xe4));
     const sub = (tmp, from, to) => at(R, u32(S - 0x10), S_SUB, t, tmp, u32(from), u32(to));
     for (let i = 0; (i | 0) < (m.u32(u32(S + 0x34)) | 0); i = u32(i + 1)) {
+      g.ebp = i;
       at(R, u32(S - 8), S_SET, WORD, EMPTY);
       at(R, u32(S - 8), S_SET, SUF, EMPTY);
       const i0 = i;
       let node = m.u32(u32(t + 4));
-      let c = unitAt(m, node, i) & 0xffff;
+      const c0 = unitAt(m, node, i);
+      let c = c0 & 0xffff;
+      g.ebx = i; g.esi = u32(c0);
       // kind of step: 'field' (a field may start here), 'unit' (append the
       // unit at i), 'miss' (append i0..i-1, then the unit at i)
       let step = 'field';
@@ -3446,6 +3454,7 @@
           for (let k = i + 1; (k | 0) < (end | 0); k++) {
             if (m.u16(u32(m.u32(u32(node + 8)) + 2 * k)) === 0x7d) { end = k; break; }
           }
+          g.esi = u32(end);
           if ((end | 0) >= (m.u32(u32(S + 0x34)) | 0)) step = 'unit';
           else {
             const r = sub(u32(S + 0xd8), i + 1, end - 1);
@@ -3453,7 +3462,9 @@
             at(R, u32(S - 4), S_DTOR, u32(S + 0xd8));
             node = m.u32(u32(t + 4));
             i = u32(end + 1);
-            c = unitAt(m, node, i) & 0xffff;
+            const c1 = unitAt(m, node, i);
+            c = c1 & 0xffff;
+            g.ebp = i; g.esi = u32(c1);
           }
         }
       }
@@ -3485,9 +3496,11 @@
           const e1 = u32(at0 + 1);
           pos = u32(at(R, u32(S - 0xc), 0x00977180, node, e1, u32(S + 0x20)));
           const n = u32(pos - e1);
+          g.ebp = pos; g.esi = n; g.edi = t;
           at(R, u32(S - 0x10), 0x0097a610, t, e1, u32(S + 0x80), n);
           m.w8(u32(S + 0x80 + n), 0);
         }
+        g.ebx = ebx;
         i = u32(at(R, u32(S - 0xc), 0x00977f10, u32(t + 4), pos, ebx));
         const T = u32(S + 0x80);
         switch (u32(i8(kind & 0xff) - 1)) {
@@ -3576,6 +3589,7 @@
       // the unit at i (the loaded dword keeps the node pointer's upper half)
       node = m.u32(u32(t + 4));
       const x = u32(i) > m.u16(u32(node + 4)) ? 0 : u32((node & 0xffff0000) | m.u16(u32(m.u32(u32(node + 8)) + 2 * i)));
+      g.edi = u32(t + 4); g.ebp = i;
       at(R, u32(S - 8), S_ADD_UNIT, OUT, x);
     }
     at(R, u32(S - 8), S_SET, t, OUT);

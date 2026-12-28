@@ -91,6 +91,28 @@
     return path.join(__dirname, '..', '..', 'copy', 'CM0304-MC', 'cm0304.exe');
   }
 
+  // Numbers that stand in the exe's code (the immediates of instructions that
+  // fill a table), read from the user's exe when they are needed: the source
+  // holds only where they are. node reads copy/'s exe; elsewhere the caller
+  // gives the bytes to setCode first.
+  let code = null;
+  function setCode(exe) {
+    const s = peSections(exe).find(x => x.name === '.text');
+    code = { lo: s.va, view: new DataView(s.bytes.buffer, s.bytes.byteOffset, s.bytes.byteLength) };
+  }
+  // the immediate at an address: one byte with its sign, 2 and 4 bytes without
+  function imm(a, size = 1) {
+    if (code === null) {
+      if (!node) throw new Error('the exe is needed: CMGameMem.setCode first');
+      setCode(readExe());
+    }
+    const o = a - code.lo;
+    return size === 1 ? code.view.getInt8(o) : size === 2 ? code.view.getUint16(o, true) : code.view.getUint32(o, true);
+  }
+  // n of them, one every `step` bytes; and those at a list of addresses
+  const imms = (first, step, n, size = 1) => Array.from({ length: n }, (_, k) => imm(first + step * k, size));
+  const immsAt = (list, size = 1) => list.map(a => imm(a, size));
+
   class GameMem extends Mem {
     // opts.heapBytes: initial heap buffer (grows on demand up to HEAP_LIMIT).
     constructor(opts = {}) {
@@ -249,7 +271,7 @@
     }
   }
 
-  const api = { GameMem, capacity, peSections, readExe, exePath, HEAP_BASE, HEAP_LIMIT, DATA_LO, DATA_HI,
+  const api = { GameMem, capacity, peSections, readExe, exePath, setCode, imm, imms, immsAt, HEAP_BASE, HEAP_LIMIT, DATA_LO, DATA_HI,
     RDATA_LO, STACK, STACK_SIZE, TEB };
   if (node && module.exports) module.exports = api;
   else root.CMGameMem = api;

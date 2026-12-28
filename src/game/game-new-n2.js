@@ -1621,11 +1621,9 @@
         m.w8(s(0x20), j);
         for (; j >= 0; m.w8(s(0x20), --j)) contract(p);
       }
-      const key = m.u8(0x00d0d312), last = c.A(0x009824d0, null, key);
       // (009824d0 pushes the key once more; three bytes of it are the upper ones
       // of the kind that 006c9d70 puts into new clauses)
-      m.w32(u32(S - 0xc), key);
-      return c.A(0x006c9d70, last);
+      return c.A(0x006c9d70, c.A(0x009824d0, null, m.u8(0x00d0d312)));
 
       // one contract of p's (the number at S+0x20)
       function contract(p) {

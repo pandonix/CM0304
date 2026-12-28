@@ -17,8 +17,9 @@
 // Conventions as in game-day-szn.js: a port is fn(R, ecx, ...stack
 // arguments); E is its entry esp (the return address slot); callees are
 // entered at the original's esp for the call (`at` / `vat`). Stack and TEB
-// are not compared by the step runner, so the callee-saved pushes are not
-// written except where the original reads such a slot back. Branches the
+// are not compared by the step runner; the destructors below write their
+// callee-saved pushes all the same, as a later frame's unset bytes reach the
+// heap (day 253 of 2003: 00803050's saved ebx). Branches the
 // season change of save 222 (day 231, group 1) does not take are ported
 // from the disassembly and marked "untested".
 (function (root) {
@@ -59,6 +60,12 @@
     m.w32(TEB, u32(p - 8));
     return () => m.w32(TEB, m.u32(u32(p - 8)));
   }
+  // what a destructor's frame keeps below its SEH record: this, then the
+  // registers it saves (each only when the caller's value is known)
+  const pushed = (R, E, s, ...names) => {
+    R.m.w32(u32(E - 0x10), s);
+    names.forEach((n, i) => saveReg(R, u32(E - 0x14 - 4 * i), n));
+  };
   // free through the import (call [0x00ab51dc]): the CRT free
   const ifree = (R, sp, p) => at(R, sp, 0x00a3ff52, null, u32(p));
 
@@ -96,6 +103,7 @@
     withRegs(R, { esi: comp, edi: s }, () => {
       vat(R, E - 0x2c, comp, 0x144);
       vat(R, E - 0x30, comp, 0x140, u32(E - 0x18));
+      m.w32(E - 0x2c, 0x007a852f);       // the return address: the entry below keeps three bytes of it
       eax = u32(vat(R, E - 0x2c, comp, 0x138));
       m.w32(E - 0x20, VT_DATE);
       m.w16(E - 0x1a, 0x76c);
@@ -758,14 +766,21 @@
   // (thiscall; slot; ret 4): the object in the slot destroyed (dtor), freed,
   // and (clear) the slot cleared. eax: the free's result (the entry eax when
   // the slot is empty).
+  // d: the bytes of its saved registers (esi; and edi, the slot, when it
+  // clears it)
   function slotDel(dtor, clear) {
+    const d = clear ? 8 : 4;
     return (R, _, pp) => {
       const m = R.m, E = R.sp;
       pp = u32(pp);
       const p = m.u32(pp);
       if (p === 0) return entryEax(R);                      // untested
-      at(R, E - 0xc, dtor, p);
-      const r = u32(at(R, E - 0xc, DEL, null, p));
+      saveReg(R, u32(E - 4), 'esi');
+      if (clear) saveReg(R, u32(E - 8), 'edi');
+      const r = withRegs(R, clear ? { esi: p, edi: pp } : { esi: p }, () => {
+        at(R, E - d - 4, dtor, p);
+        return u32(at(R, E - d - 8, DEL, null, p));
+      });
       if (clear) m.w32(pp, 0);
       return r;
     };
@@ -784,8 +799,9 @@
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7beb8);
     m.w32(E - 4, 0);
+    pushed(R, E, s, 'esi');
     let eax = m.u32(s + 0xc);
-    if (eax !== 0) eax = u32(at(R, E - 0x18, DEL, null, eax));   // untested
+    if (eax !== 0) eax = u32(at(R, E - 0x1c, DEL, null, eax));   // untested
     m.w32(s, VT_DATE);
     un();
     return eax;
@@ -814,7 +830,8 @@
     return (R, s, fl) => {
       const E = R.sp;
       s = u32(s);
-      at(R, E - 8, dtor, s);
+      saveReg(R, u32(E - 4), 'esi');
+      withRegs(R, { esi: s }, () => at(R, E - 8, dtor, s));
       if ((fl & 1) !== 0) at(R, E - 0xc, DEL, null, s);
       return s;
     };
@@ -834,50 +851,58 @@
   //  base (vt, vt2): the same with vftable vt; then the count cleared,
   //   vftable vt2, the buffer (if any still) freed, the count cleared.
   // The count is a byte (w 8) or a short (w 16). eax: the last call's.
-  function arrSlots(R, s, w, sp) {
-    const m = R.m;
+  // z: the register that holds 0 through the body and is saved before esi
+  //  (none in the derived ones of a byte count without +0xc); the loop's
+  //  offset is in ebp, or in ebx where z is ebp. E1: esp + 4 of the body
+  //  (the slot the next push goes to).
+  function arrSlots(R, s, w, E1, z) {
+    const m = R.m, off = z === 'ebp' ? 'ebx' : 'ebp';
     let eax = 0;
     if (m.u32(s + 4) === 0) return eax;
+    saveReg(R, u32(E1), 'edi');
     const cnt = () => (w === 8 ? i8(m.u8(s + 8)) : i16(m.u16(s + 8)));
+    if (cnt() > 0) saveReg(R, u32(E1 - 4), off);
     for (let i = 0; i < cnt(); i++) {
-      eax = u32(withRegs(R, { esi: s, edi: i, ebp: 4 * i }, () => vat(R, sp, s, 0x28, u32(m.u32(s + 4) + 4 * i))));
+      eax = u32(withRegs(R, { edi: i, [off]: 4 * i }, () => vat(R, u32(E1 - 0xc), s, 0x28, u32(m.u32(s + 4) + 4 * i))));
       m.w32(u32(m.u32(s + 4) + 4 * i), 0);
     }
     const b = m.u32(s + 4);
-    if (b !== 0) { eax = u32(ifree(R, sp + 8, b)); m.w32(s + 4, 0); }
+    if (b !== 0) { eax = u32(ifree(R, u32(E1 - 4), b)); m.w32(s + 4, 0); }
     return eax;
   }
   const setCnt = (m, s, w, o) => (w === 8 ? m.w8(u32(s + o), 0) : m.w16(u32(s + o), 0));
-  // (ra: where its last call returns to, for those whose dead frame is read
-  // later: written whole then)
-  const kept = (R, E, s) => { R.m.w32(u32(E - 0x10), s); saveReg(R, u32(E - 0x14), 'ebx'); saveReg(R, u32(E - 0x18), 'esi'); };
+  // (ra: where its last call returns to; z as above)
   function derived(handler, vt, base, w, zc, ra) {
+    const z = w === 16 ? 'ebp' : zc ? 'ebx' : null, d = z ? 0x18 : 0x14;
     return (R, s) => {
       const m = R.m, E = R.sp;
       s = u32(s);
       const un = seh(R, E - 4, handler);
-      if (ra) kept(R, E, s);
+      pushed(R, E, s, ...(z ? [z, 'esi'] : ['esi']));
       m.w32(s, vt);
       m.w32(E - 4, 0);
-      arrSlots(R, s, w, u32(E - 0x28));
-      setCnt(m, s, w, 8);
-      if (zc) setCnt(m, s, w, 0xc);
-      m.w32(E - 4, 0xffffffff);
-      if (ra) m.w32(u32(E - 0x1c), ra);
-      const eax = u32(ra ? withRegs(R, { ebx: 0, esi: s }, () => at(R, E - 0x1c, base, s)) : at(R, E - 0x1c, base, s));
+      const eax = withRegs(R, z ? { [z]: 0, esi: s } : { esi: s }, () => {
+        arrSlots(R, s, w, u32(E - d - 4), z);
+        setCnt(m, s, w, 8);
+        if (zc) setCnt(m, s, w, 0xc);
+        m.w32(E - 4, 0xffffffff);
+        m.w32(u32(E - d - 4), ra);
+        return u32(at(R, E - d - 4, base, s));
+      });
       un();
       return eax;
     };
   }
-  function base(handler, vt, vt2, w, free, whole) {
+  function base(handler, vt, vt2, w, free) {
+    const z = w === 16 ? 'ebp' : 'ebx';
     return (R, s) => {
       const m = R.m, E = R.sp;
       s = u32(s);
       const un = seh(R, E - 4, handler);
-      if (whole) kept(R, E, s);
+      pushed(R, E, s, z, 'esi');
       m.w32(s, vt);
       m.w32(E - 4, 0);
-      let eax = arrSlots(R, s, w, u32(E - 0x28));          // untested: the derived one emptied it
+      let eax = withRegs(R, { [z]: 0, esi: s }, () => arrSlots(R, s, w, u32(E - 0x1c), z));   // untested: the derived one emptied it
       const b = m.u32(s + 4);
       setCnt(m, s, w, 8);
       m.w32(s, vt2);
@@ -889,26 +914,26 @@
   }
   const FREE_I = 0x00a3ff52;
   // derived, byte count
-  def(0x00817240, 0, 'u32', derived(0x00a7e3b8, 0x00c28cc8, 0x00816600, 8, false));
-  def(0x00803e20, 0, 'u32', derived(0x00a7d9c8, 0x00c2878c, 0x00803050, 8, false));
-  def(0x008172f0, 0, 'u32', derived(0x00a7e3d8, 0x00c28cf8, 0x008166b0, 8, false));
-  def(0x008173a0, 0, 'u32', derived(0x00a7e3f8, 0x00c28d28, 0x00816760, 8, false));
-  def(0x0081db30, 0, 'u32', derived(0x00a7e7c8, 0x00c28fec, 0x0046b850, 8, false));
-  def(0x007ec960, 0, 'u32', derived(0x00a7c348, 0x00c26e6c, 0x007ba250, 8, false));
-  def(0x0081da80, 0, 'u32', derived(0x00a7e7a8, 0x00c2904c, 0x0081d320, 8, false));
+  def(0x00817240, 0, 'u32', derived(0x00a7e3b8, 0x00c28cc8, 0x00816600, 8, false, 0x008172d4));
+  def(0x00803e20, 0, 'u32', derived(0x00a7d9c8, 0x00c2878c, 0x00803050, 8, false, 0x00803eb4));
+  def(0x008172f0, 0, 'u32', derived(0x00a7e3d8, 0x00c28cf8, 0x008166b0, 8, false, 0x00817384));
+  def(0x008173a0, 0, 'u32', derived(0x00a7e3f8, 0x00c28d28, 0x00816760, 8, false, 0x00817434));
+  def(0x0081db30, 0, 'u32', derived(0x00a7e7c8, 0x00c28fec, 0x0046b850, 8, false, 0x0081dbc4));
+  def(0x007ec960, 0, 'u32', derived(0x00a7c348, 0x00c26e6c, 0x007ba250, 8, false, 0x007ec9f4));
+  def(0x0081da80, 0, 'u32', derived(0x00a7e7a8, 0x00c2904c, 0x0081d320, 8, false, 0x0081db14));
   // derived, byte count, +0xc cleared too
   def(0x007ecf90, 0, 'u32', derived(0x00a7c3e8, 0x00c26efc, 0x007ec8c0, 8, true, 0x007ed01e));
   def(0x007ec8c0, 0, 'u32', derived(0x00a7c328, 0x00c26ecc, 0x007eb920, 8, true, 0x007ec94e));
   // derived, short count, +0xc cleared too
-  def(0x0046d740, 0, 'u32', derived(0x00a47fc8, 0x00ae5c8c, 0x0046cb50, 16, true));
-  def(0x0046cb50, 0, 'u32', derived(0x00a47e48, 0x00ae5aac, 0x0046b430, 16, true));
+  def(0x0046d740, 0, 'u32', derived(0x00a47fc8, 0x00ae5c8c, 0x0046cb50, 16, true, 0x0046d7cf));
+  def(0x0046cb50, 0, 'u32', derived(0x00a47e48, 0x00ae5aac, 0x0046b430, 16, true, 0x0046cbdf));
   // base, byte count
   def(0x00816600, 0, 'u32', base(0x00a7e2f8, 0x00c28bfc, 0x00c28a5c, 8, FREE_I));
   def(0x00803050, 0, 'u32', base(0x00a7d8b8, 0x00c286cc, 0x00c285b0, 8, FREE_I));
   def(0x008166b0, 0, 'u32', base(0x00a7e318, 0x00c28c2c, 0x00c28a88, 8, FREE_I));
   def(0x00816760, 0, 'u32', base(0x00a7e338, 0x00c28c5c, 0x00c28ab4, 8, FREE_I));
   def(0x007ba250, 0, 'u32', base(0x00a79db8, 0x00c21694, 0x00c214b0, 8, FREE_I));
-  def(0x007eb920, 0, 'u32', base(0x00a7c278, 0x00c26c7c, 0x00c26aac, 8, FREE_I, true));
+  def(0x007eb920, 0, 'u32', base(0x00a7c278, 0x00c26c7c, 0x00c26aac, 8, FREE_I));
   def(0x0081d320, 0, 'u32', base(0x00a7e708, 0x00c28f04, 0x00c28e28, 8, FREE_I));
   def(0x0046b850, 0, 'u32', base(0x00a47cf8, 0x00ae55cc, 0x00adb8c4, 8, FREE_I));
   // base, short count
@@ -931,18 +956,22 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7e288);
+    pushed(R, E, s, 'esi');
     m.w32(s, 0x00c215e4);
     m.w32(E - 4, 0);
-    if (m.u32(s + 0x20) !== 0) at(R, E - 0x18, DEL, null, m.u32(s + 0x20));
+    withRegs(R, { esi: s }, () => {
+    if (m.u32(s + 0x20) !== 0) at(R, E - 0x1c, DEL, null, m.u32(s + 0x20));
     if (m.u32(s + 0x28) !== 0) {
+      saveReg(R, u32(E - 0x18), 'ebx');
       for (let bl = 0; i8(bl) < i8(m.u8(m.u32(s + 0x1c) + 0x14)); bl = (bl + 1) & 0xff) {
-        at(R, E - 0x1c, DEL, null, m.u32(u32(m.u32(s + 0x28) + 4 * i8(bl))));
+        at(R, E - 0x20, DEL, null, m.u32(u32(m.u32(s + 0x28) + 4 * i8(bl))));
       }
-      at(R, E - 0x1c, DEL, null, m.u32(s + 0x28));
+      at(R, E - 0x20, DEL, null, m.u32(s + 0x28));
     }
     const c = m.u32(s + 0x1c);
     if (c !== 0) vat(R, E - 0x1c, c, 0, 1);
     stageTail(R, s, u32(E - 0x1c));
+    });
     un();
     return 0;
   });
@@ -954,21 +983,25 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7e464);
+    pushed(R, E, s, 'ebx', 'esi', 'edi');
     m.w32(s, 0x00c28db8);
     m.w32(E - 4, 4);
-    at(R, E - 0x1c, 0x008173a0, u32(s + 0x3c));
+    withRegs(R, { esi: s }, () => at(R, E - 0x20, 0x008173a0, u32(s + 0x3c)));
+    // from here ebx is 0 and edi the free import's target
+    const eax = withRegs(R, { ebx: 0, esi: s, edi: m.u32(0x00ab51dc) }, () => {
     let b = m.u32(s + 0x34);
     m.w32(s + 0x30, 0x00c289e0);
-    if (b !== 0) { ifree(R, E - 0x20, b); m.w32(s + 0x34, 0); }   // untested
+    if (b !== 0) { ifree(R, E - 0x24, b); m.w32(s + 0x34, 0); }   // untested
     m.w16(s + 0x38, 0);
     b = m.u32(s + 0x28);
     m.w32(s + 0x24, 0x00c289b4);
-    if (b !== 0) { ifree(R, E - 0x20, b); m.w32(s + 0x28, 0); }   // untested
+    if (b !== 0) { ifree(R, E - 0x24, b); m.w32(s + 0x28, 0); }   // untested
     m.w16(s + 0x2c, 0);
     m.w8(E - 4, 1);
-    at(R, E - 0x1c, 0x008172f0, u32(s + 0x18));
+    at(R, E - 0x20, 0x008172f0, u32(s + 0x18));
     m.w8(E - 4, 0);
-    const eax = u32(at(R, E - 0x1c, 0x00817240, u32(s + 0xc)));
+    return u32(at(R, E - 0x20, 0x00817240, u32(s + 0xc)));
+    });
     m.w32(s, 0x00c267a8);
     un();
     return eax;
@@ -980,8 +1013,9 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7da21);
+    pushed(R, E, s, 'esi');
     m.w32(E - 4, 2);
-    at(R, E - 0x18, 0x00803e20, u32(s + 0x68));
+    withRegs(R, { esi: s }, () => at(R, E - 0x18, 0x00803e20, u32(s + 0x68)));
     const b = m.u32(s + 0x5c);
     m.w32(s + 0x58, 0x00c28584);
     if (b !== 0) { ifree(R, E - 0x1c, b); m.w32(s + 0x5c, 0); }
@@ -998,18 +1032,21 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7e7f3);
+    pushed(R, E, s, 'ebx', 'esi');
     m.w32(s, 0x00c2907c);
     m.w32(E - 4, 1);
+    withRegs(R, { ebx: 0, esi: s }, () => {
     const a = m.u32(s + 0x20);
     if (a !== 0) {
-      if (m.u32(a - 4) !== 0) vat(R, E - 0x1c, a, 0, 3);
-      else at(R, E - 0x1c, DEL, null, u32(a - 4));          // untested
+      if (m.u32(a - 4) !== 0) vat(R, E - 0x20, a, 0, 3);
+      else at(R, E - 0x20, DEL, null, u32(a - 4));          // untested
     }
     const c = m.u32(s + 0x1c);
-    if (c !== 0) vat(R, E - 0x1c, c, 0, 1);
+    if (c !== 0) vat(R, E - 0x20, c, 0, 1);
     m.w8(E - 4, 0);
-    at(R, E - 0x18, 0x0081db30, u32(s + 0x28));
-    stageTail(R, s, u32(E - 0x1c));
+    at(R, E - 0x1c, 0x0081db30, u32(s + 0x28));
+    stageTail(R, s, u32(E - 0x20));
+    });
     un();
     return 0;
   });
@@ -1035,14 +1072,15 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7e883);
+    pushed(R, E, s, 'esi');
     m.w32(s, 0x00c2911c);
     m.w32(E - 4, 1);
     for (const o of [0x1c, 0x20]) {
       const c = m.u32(s + o);
-      if (c !== 0) vat(R, E - 0x18, c, 0, 1);               // untested
+      if (c !== 0) vat(R, E - 0x1c, c, 0, 1);               // untested
     }
     m.w8(E - 4, 0);
-    const eax = u32(at(R, E - 0x14, 0x0081da80, u32(s + 0xc)));
+    const eax = u32(withRegs(R, { esi: s }, () => at(R, E - 0x18, 0x0081da80, u32(s + 0xc))));
     m.w32(s, 0x00c267a8);
     un();
     return eax;
@@ -1055,23 +1093,26 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7c469);
+    pushed(R, E, s, 'ebx', 'esi', 'edi');
     m.w32(s, 0x00ae5e6c);
     m.w32(E - 4, 3);
+    withRegs(R, { ebx: 0, esi: s }, () => {
     const a = m.u32(s + 0x1c);
     if (a !== 0) {
-      at(R, E - 0x24, VEC_DTOR, null, a, 0x48, m.u32(a - 4), 0x007e14c0);
-      at(R, E - 0x18, DEL, null, u32(a - 4));
+      at(R, E - 0x30, VEC_DTOR, null, a, 0x48, m.u32(a - 4), 0x007e14c0);
+      at(R, E - 0x24, DEL, null, u32(a - 4));
     }                                                       // untested: no items
     const c = m.u32(s + 0x24);
-    if (c !== 0) vat(R, E - 0x1c, c, 0, 1);
+    if (c !== 0) vat(R, E - 0x24, c, 0, 1);
     const b = m.u32(s + 0x4c);
     m.w32(s + 0x48, 0x00ae4f44);
-    if (b !== 0) { ifree(R, E - 0x1c, b); m.w32(s + 0x4c, 0); }   // untested
+    if (b !== 0) { ifree(R, E - 0x24, b); m.w32(s + 0x4c, 0); }   // untested
     m.w8(s + 0x50, 0);
     m.w32(s + 0x40, VT_DATE);
     m.w8(E - 4, 0);
-    at(R, E - 0x18, 0x0046d740, u32(s + 0x30));
-    stageTail(R, s, u32(E - 0x1c));
+    withRegs(R, { edi: m.u32(0x00ab51dc) }, () => at(R, E - 0x20, 0x0046d740, u32(s + 0x30)));
+    stageTail(R, s, u32(E - 0x24));
+    });
     un();
     return 0;
   });
@@ -1084,8 +1125,7 @@
     const m = R.m, E = R.sp;
     s = u32(s);
     const un = seh(R, E - 4, 0x00a7c4b4);
-    kept(R, E, s);
-    saveReg(R, u32(E - 0x1c), 'edi');
+    pushed(R, E, s, 'ebx', 'esi', 'edi');
     const call = (sp, f, x) => withRegs(R, { ebx: 0, esi: s }, () => at(R, sp, f, x));
     m.w32(s, 0x00c26f8c);
     m.w32(E - 4, 4);

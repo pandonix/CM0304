@@ -111,15 +111,32 @@
   }
   // 0097f7a0: FOLDER vf8: set the path from a FOLDER (same as above, no result)
   function folderSet(R, f, src) { folderAssign(R, f, src); }
+  // a call entered at sp (arguments a, return address ret) with the given
+  // registers; a saved register's slot when its value is known
+  function callIn(R, sp, ret, regs, addr, ecx, ...a) {
+    const s = R.sp, old = R.regs;
+    sp = u32(sp);
+    a.forEach((v, i) => R.m.w32(u32(sp + 4 + 4 * i), v));
+    R.m.w32(sp, ret);
+    R.sp = sp; if (old) R.regs = Object.assign({}, old, regs);
+    try { return R.call(addr, ecx, ...a); } finally { R.sp = s; R.regs = old; }
+  }
+  function saveReg(R, a, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    if (v !== undefined && v !== null) R.m.w32(u32(a), v);
+  }
   // 00981d00: FOLDER from a property table: its 'colf' entry's value
-  // (through 00983190) set by vf8 (+0x20)
+  // (through 00983190) set by vf8 (+0x20). esi, edi and later ebx saved
   function folderFromProps(R, f, props) {
-    const m = R.m;
-    if (m.u8(FOLDER_FLAG) === 0) { R.call(0x00981b40, 0); m.w8(FOLDER_FLAG, 1); }
-    if ((R.call(0x00992c00, props, 0x666c6f63) & 0xff) === 0) return 0;
-    const v = R.call(0x00992c40, props, 0x666c6f63);
-    const x = R.call(0x00983190, v);
-    R.vcall(f, 0x20, x);
+    const m = R.m, E = R.sp, KEY = 0x666c6f63, rg = { esi: u32(f), edi: u32(props) };
+    saveReg(R, E - 4, 'esi'); saveReg(R, E - 8, 'edi');
+    if (m.u8(FOLDER_FLAG) === 0) { callIn(R, E - 0xc, 0x00981d12, { esi: u32(f) }, 0x00981b40, 0); m.w8(FOLDER_FLAG, 1); }
+    if ((callIn(R, E - 0x10, 0x00981d29, rg, 0x00992c00, props, KEY) & 0xff) === 0) return 0;
+    saveReg(R, E - 0xc, 'ebx');
+    rg.ebx = m.u32(f);
+    const v = callIn(R, E - 0x14, 0x00981d41, rg, 0x00992c40, props, KEY);
+    const x = callIn(R, E - 0x10, 0x00981d48, rg, 0x00983190, v);
+    callIn(R, E - 0x14, 0x00981d4e, rg, m.u32(u32(rg.ebx + 0x20)), f, x);
     return 1;
   }
   // a FOLDER's base: vftable, a zeroed 1000-byte path, +8 = 0
@@ -134,14 +151,25 @@
     if (p) for (let i = 0; i < 1000; i += 4) R.m.w32(p + i, 0);
     return p;
   }
-  // 009800e0: FOLDER from a property table
+  // 009800e0: FOLDER from a property table (an exception record, the
+  // folder, esi)
   function folderNew(R, f, props) {
-    const m = R.m;
-    folderBase(R, f);
-    if (m.u8(FOLDER_FLAG) === 0) { R.call(0x00981b40, 0); m.w8(FOLDER_FLAG, 1); }
-    m.w32(f + 4, pathBuffer(R));
+    const m = R.m, E = R.sp, TEB = 0x0efe0000, w = (o, v) => m.w32(u32(E - o), v), rg = { esi: u32(f) };
+    const teb = m.segments && m.segments.some(g => g.base === TEB);
+    w(4, 0xffffffff); w(8, 0x00a8a728);
+    if (teb) { w(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    w(0x10, f); saveReg(R, E - 0x14, 'esi');
+    callIn(R, E - 0x18, 0x00980102, rg, 0x00981880, f);
+    m.w32(f, VT_FOLDER);
+    w(4, 0);
+    if (m.u8(FOLDER_FLAG) === 0) { callIn(R, E - 0x18, 0x0098011e, rg, 0x00981b40, 0); m.w8(FOLDER_FLAG, 1); }
+    w(0x18, 0x3e8); w(0x1c, 0x0098012f);
+    const p = pathBuffer(R);
+    if (p) saveReg(R, E - 0x18, 'edi');
+    m.w32(f + 4, p);
     m.w8(f + 8, 0);
-    folderFromProps(R, f, props);
+    callIn(R, E - 0x1c, 0x0098015c, rg, 0x00981d00, f, props);
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
     return f;
   }
   // 00980a70: the exe's folder into buf (register argument esi): found once

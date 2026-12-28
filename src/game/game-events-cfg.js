@@ -389,7 +389,9 @@
   // (004b1710 for room, 0047a710 copies the unit from the argument's slot),
   // then the current small-text pool's vf2; returns pp
   function appendUnit(R, pp, c) {
-    const m = R.m, E = R.sp;
+    const m = R.m, E = R.sp, old = R.regs;
+    ['ebx', 'esi', 'edi'].forEach((r, j) => { const x = old && old[r]; if (x !== undefined && x !== null) m.w32(u32(E - 4 - 4 * j), x); });
+    const g = R.regs = Object.assign({}, old, { edi: u32(pp) });
     try {
       const slot = u32(E + 4);           // the argument's own slot (the caller's frame)
       m.w32(slot, c);
@@ -397,22 +399,26 @@
       const d = u32(R.call(0x004b1710, m.u32(pp), m.u16(u32(m.u32(pp) + 4)) + 1));
       const at = u32(m.u32(u32(d + 8)) + 2 * m.u16(u32(d + 4)));
       R.sp = u32(E - 0x1c);
+      g.esi = d; g.ebx = at;
       R.call(0x0047a710, 0, at, slot, 1);
       m.w16(u32(at + 2), 0);
       m.w16(u32(d + 4), m.u16(u32(d + 4)) + 1);
       R.sp = u32(E - 0x10);
       R.vcall(m.u32(0x00d4bd14), 8);
       m.w32(pp, d);
-    } finally { R.sp = E; }
+    } finally { R.sp = E; R.regs = old; }
     return u32(pp);
   }
   // 0097bb50 (J3): append one unit to a STRING; returns it
   function appendChar(R, s, c) {
-    const E = R.sp;
+    const E = R.sp, old = R.regs;
+    if (old && old.esi !== undefined && old.esi !== null) R.m.w32(u32(E - 4), old.esi);
+    R.m.w32(u32(E - 8), c); R.m.w32(u32(E - 0xc), 0x0097bb60);
     try {
       R.sp = u32(E - 0xc);
+      if (old) R.regs = Object.assign({}, old, { esi: u32(s) });
       R.call(0x0097ba10, u32(s + 4), c);
-    } finally { R.sp = E; }
+    } finally { R.sp = E; R.regs = old; }
     return u32(s);
   }
   // 009797b0 (I): n bytes widened into units, backwards when dst is above

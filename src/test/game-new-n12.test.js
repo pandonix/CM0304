@@ -431,8 +431,8 @@ const PLANTS = [
   // people
   ['F.b(0x20, 6);', 'F.b(0x20, 7);'],
   ['< 0xbb8)', '< -1)'],
-  ['F.w(0x10, 0x1a);', 'F.w(0x10, 0x1b);'],
-  ['putd(m, F.at(0x30), bar);\n      if (!(bar >', 'putd(m, F.at(0x30), bar);\n      if (!(bar + 1 >'],
+  ['cap > 0x1a ? lo16(team, cap) : 0x1a);', 'cap > 0x1a ? lo16(team, cap) : 0x1b);'],
+  ['if (!(bar > f64(m, 0x00ab6eb0)))', 'if (!(bar + 1 > f64(m, 0x00ab6eb0)))'],
   ['0x2d0, 0x2dc]]];', '0x2d0, 0x2db]]];', OWNF, '006ab580'],
   ['if (!today(0x1c) && !today(0x24)) continue;', 'if (!today(0x1c)) continue;'],
   ['m.w8(y, m.u8(y) & 0xfb);', 'm.w8(y, m.u8(y));'],

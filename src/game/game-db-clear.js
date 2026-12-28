@@ -104,7 +104,11 @@
     const m = R.m;
     const p = m.u32(slot);
     if (p !== 0) {
-      R.call(0x009740b0, 0, p);
+      const E = R.sp;                      // esi and p pushed
+      if (R.regs && R.regs.esi !== undefined && R.regs.esi !== null) m.w32((E - 4) >>> 0, R.regs.esi);
+      m.w32((E - 8) >>> 0, p); m.w32((E - 0xc) >>> 0, 0x0040ae11);
+      R.sp = (E - 0xc) >>> 0;
+      try { R.call(0x009740b0, 0, p); } finally { R.sp = E; }
       m.w32(slot, 0);
     }
   }

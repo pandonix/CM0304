@@ -16,6 +16,20 @@
   const i32 = v => v | 0;
   const Rt = node ? require('./game-rt.js') : root.CMGameRt;
 
+  // a call entered at sp with its return address there and the registers
+  // the caller holds; a saved register's slot (when its value is known)
+  function callIn(R, sp, ret, regs, f) {
+    const s = R.sp, old = R.regs;
+    R.sp = u32(sp);
+    if (ret !== null) R.m.w32(R.sp, ret);
+    R.regs = Object.assign({}, old, regs);
+    try { return f(); } finally { R.sp = s; R.regs = old; }
+  }
+  function saveReg(R, a, r) {
+    const v = R.regs ? R.regs[r] : undefined;
+    if (v !== undefined && v !== null) R.m.w32(u32(a), v);
+  }
+
   function textPorts(GT) {
     const out = {};
     for (const [a, f] of Object.entries(GT.PORTS)) {
@@ -214,7 +228,62 @@
   // ctor on each element in order; the destructor iterator (00a3ffce) calls
   // dtor from the last element back
   function vecCtor(R, p, size, n, ctor) { for (let i = 0; i < n; i++) R.call(ctor, u32(p + size * i)); }
-  function vecDtor(R, p, size, n, dtor) { for (let i = n - 1; i >= 0; i--) R.call(dtor, u32(p + size * i)); }
+  // the same as a call of its own: the frame it leaves (00a40578 makes it,
+  // 00a405b3 ends it) is kept, for messages copy such dead bytes (008176b0).
+  // Only for a caller that has put the arguments where the original does:
+  // others call it at their own entry esp, where the frame would lie on
+  // theirs
+  function framedCtor(R, p, size, n, ctor) {
+    const m = R.m, E = R.sp, was = R.regs, r = was || {}, w = (o, v) => m.w32(u32(E + o), v);
+    if (!E || [p, size, n, ctor].some((v, i) => m.u32(u32(E + 4 + 4 * i)) !== u32(v))) return vecCtor(R, p, size, n, ctor);
+    const keep = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    w(-8, 0x00c5b178); w(-0x10, 0x00a405c4);
+    keep(-4, r.ebp); keep(-0x28, r.ebx); keep(-0x2c, r.esi); keep(-0x30, r.edi);
+    w(-0x1c, E - 0x30); w(-0xc, 0x00c5b178); w(-0x24, 0); w(-8, 0);
+    const TEB = 0x0efe0000, fs = m.segments && m.segments.some(g => g.base === TEB);   // (as seh of game-day-s08.js)
+    if (fs) { w(-0x14, m.u32(TEB)); m.w32(TEB, u32(E - 0x14)); }
+    try {
+      for (let i = 0; ; i++) {
+        w(-0x20, i);
+        if (i >= (n | 0)) break;
+        const at = u32(p + size * i);
+        w(-0x34, 0x00a400d3);
+        R.regs = Object.assign({}, r, { ebp: u32(E - 4), esi: at, ecx: at, eax: i });
+        R.sp = u32(E - 0x34);
+        R.call(ctor, at);
+        w(4, u32(at + size));
+      }
+    } finally { R.sp = E; R.regs = was; if (fs) m.w32(TEB, m.u32(u32(E - 0x14))); }
+    w(-0x24, 1); w(-8, 0xffffffff); w(-0x34, 0x00a400f3); w(-4, 0x00a400f3);
+  }
+  // the destructor iterator, with its frame when the caller has put the
+  // arguments where the original does (as framedCtor)
+  function vecDtor(R, p, size, n, dtor) {
+    const m = R.m, E = R.sp, was = R.regs, r = was || {}, w = (o, v) => m.w32(u32(E + o), v);
+    if (!E || [p, size, n, dtor].some((v, i) => m.u32(u32(E + 4 + 4 * i)) !== u32(v))) {
+      for (let i = n - 1; i >= 0; i--) R.call(dtor, u32(p + size * i));
+      return;
+    }
+    const keep = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
+    w(-0x10, 0x00a405c4);
+    keep(-4, r.ebp); keep(-0x24, r.ebx); keep(-0x28, r.esi); keep(-0x2c, r.edi);
+    w(-0x1c, E - 0x2c); w(-0xc, 0x00c5b168); w(-0x20, 0); w(-8, 0);
+    const TEB = 0x0efe0000, fs = m.segments && m.segments.some(g => g.base === TEB);
+    if (fs) { w(-0x14, m.u32(TEB)); m.w32(TEB, u32(E - 0x14)); }
+    w(4, u32(p + Math.imul(size, n)));
+    try {
+      for (let i = (n | 0) - 1; ; i--) {
+        w(0xc, i);
+        if (i < 0) break;
+        const at = u32(p + size * i);
+        w(4, at); w(-0x30, 0x00a3fffc);
+        R.regs = Object.assign({}, r, { ebp: u32(E - 4), esi: u32(size), ecx: at });
+        R.sp = u32(E - 0x30);
+        R.call(dtor, at);
+      }
+    } finally { R.sp = E; R.regs = was; if (fs) m.w32(TEB, m.u32(u32(E - 0x14))); }
+    w(-0x20, 1); w(-8, 0xffffffff); w(-0x30, 0x00a40013); w(-4, 0x00a40013);
+  }
   // 00435110: clear (every string emptied, date 1900-0, the two words 0)
   function summaryClear(R, s) {
     const m = R.m;
@@ -383,6 +452,7 @@
   // another), then [[this + 4*day] + 4*k] (day at d+4, signed)
   function dayList(R, t, d, k) {
     const m = R.m;
+    saveReg(R, u32(R.sp - 4), 'esi'); saveReg(R, u32(R.sp - 8), 'edi');
     let y = m.u16(d + 6);
     while (y !== m.u16(t + 0x5ba)) {
       const n = m.u32(t + 0x5c0);
@@ -463,7 +533,8 @@
     // registers as far as they are known
     const g = R.regs || {}, fr = (o, v) => m.w32(u32(E - o), v), TEB = 0x0efe0000;
     fr(4, 0xffffffff); fr(8, 0x00a7b6eb);
-    if (m.segments.some(q => q.base === TEB)) fr(0xc, m.u32(TEB));
+    const teb = m.segments.some(q => q.base === TEB);
+    if (teb) { fr(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
     [['ebx', 0xa4], ['ebp', 0xa8], ['esi', 0xac], ['edi', 0xb0]].forEach(([k, o]) => { if (g[k] !== undefined && g[k] !== null) fr(o, g[k]); });
     fr(0x80, t); fr(0x9c, 0);
     // esi, edi as the original holds them (ebp is from, ebx 0), for the frames below
@@ -472,9 +543,10 @@
     m.w16(cur + 6, 0x76c); m.w16(cur + 4, 0); m.w32(cur, 0x00add61c); m.w8(cur + 8, 0);
     fr(4, 0);
     [0x007d9ba3, buf, club, 0, comp].forEach((v, i) => fr(0xc4 - 4 * i, v));
-    R.sp = u32(E - 0xc4);
-    const n = R.call(0x007d6480, t, buf, club, 0, comp) & 0xff;
+    const n = callIn(R, E - 0xc4, null, { ebx: 0 }, () => R.call(0x007d6480, t, buf, club, 0, comp)) & 0xff;
     R.sp = u32(E - 0xb0);
+    // a call of the loop: ebx 0, ebp the first date
+    const go = (o, ret, f) => callIn(R, E - o, ret, { ebx: 0, ebp: u32(from), esi: whole ? esi : undefined, edi }, f);
     m.w8(u32(E - 0x9d), n);
     m.w16(cur + 6, m.u16(from + 6)); m.w16(cur + 4, m.u16(from + 4)); m.w8(cur + 8, m.u8(from + 8));
     while (!dateBefore(m, to, cur)) {
@@ -482,43 +554,42 @@
       if (s8(n) > 0) {
         for (let j = 0; j < n; j++) {
           fr(0x94, u32(buf + j)); fr(0x84, n - j);
-          const day = R.call(0x007d7150, t, cur, m.u8(u32(buf + j)));
+          const id = m.u8(u32(buf + j));
+          fr(0xb4, id); fr(0xb8, cur);
+          const day = go(0xbc, 0x007d9c2c, () => R.call(0x007d7150, t, cur, id));
           edi = u32(day);
           if (day === 0 || m.i16(day + 8) <= 0) continue;
           fr(0x98, 0);
           for (let i = 0; s16(i) < m.i16(day + 8); i = u32(i + 1), fr(0x98, i)) {
-            const e = R.vcall(day, 0x24, i);
+            fr(0xb4, i);
+            const e = go(0xb8, 0x007d9c50, () => R.vcall(day, 0x24, i));
             esi = u32(e); whole = true;
             if ((inRange & 0xff) !== 0 && (dateBefore(m, e + 0x24, from) || dateBefore(m, to, e + 0x24))) continue;
             if (comp !== 0 && m.u32(e + 4) !== u32(comp)) continue;
             if ((b48 & 0xff) !== 0xff && m.u8(e + 0x48) !== (b48 & 0xff)) continue;
             if ((b49 & 0xff) !== 0xff && m.u8(e + 0x49) !== (b49 & 0xff)) continue;
             if (club !== 0 && m.u32(e + 0x10) !== u32(club) && m.u32(e + 0x18) !== u32(club)) continue;
-            if ((unplayed & 0xff) !== 0 && (R.vcall(e, 0) & 0xff) !== 0) continue;
+            if ((unplayed & 0xff) !== 0 && (go(0xb4, 0x007d9d2a, () => R.vcall(e, 0)) & 0xff) !== 0) continue;
             if (list === 0) {
+              fr(0xb4, 0x10); fr(0xb8, 0x007d9d3b);
               const p = R.newMem(0x10);
               if (p !== 0) { m.w32(p + 4, 0); m.w16(p + 8, 0); m.w16(p + 0xc, 0); m.w32(p, 0x00c26518); }
               list = p; fr(0x9c, p);
             }
-            const x = R.vcall(e, 0xc);
-            R.vcall(list, 4, x);
+            const x = go(0xb4, 0x007d9d62, () => R.vcall(e, 0xc));
+            fr(0xb4, x);
+            go(0xb8, 0x007d9d6c, () => R.vcall(list, 4, x));
           }
         }
       }
       if (s8(n) > 0) { fr(0x94, u32(buf + n)); fr(0x84, 0); }
-      const X = u32(E - 0xbc);                                  // 00995c20's entry (from 007d9da2)
-      const w = (o, v) => m.w32(u32(X + o), v);
-      w(8, 1); w(4, out); w(0, 0x007d9da7);
-      w(-4, 1); w(-8, 0x00a8ba00); w(-0xc, u32(E - 0xc));
-      w(-0x20, 0x00ab53bc); m.w16(u32(X - 0x1c), m.u16(cur + 4)); m.w16(u32(X - 0x1a), m.u16(cur + 6));
-      w(-0x18, 0x00add61c); m.w16(u32(X - 0x14), 0); m.w16(u32(X - 0x12), 0x76c); m.w8(u32(X - 0x10), 0);
-      w(-0x24, 0);
-      if (whole) w(-0x28, esi); else m.w16(u32(X - 0x28), esi & 0xffff);
-      w(-0x2c, 1); w(-0x30, 0x00995c89); w(-0x34, cur); w(-0x38, u32(from)); w(-0x3c, edi);   // 009761a0
-      const p = R.call(0x00995c20, cur, out, 1);
+      fr(0xb4, 1); fr(0xb8, out);
+      if (!whole) m.w16(u32(E - 0xe4), esi & 0xffff);           // (si only: the slot 00995c20 saves esi in)
+      const p = go(0xbc, 0x007d9da7, () => R.call(0x00995c20, cur, out, 1));
       m.w16(cur + 6, m.u16(p + 6)); m.w16(cur + 4, m.u16(p + 4)); m.w8(cur + 8, m.u8(p + 8));
       m.w32(out, 0x00ab53bc);
     }
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
     R.sp = E;
     return list;
   }
@@ -540,7 +611,7 @@
     // 00a400ac / 00a3ffce: the compiler's vector constructor / destructor
     // iterators (stdcall; the dtor argument of the first is only for the
     // unwind)
-    0x00a400ac: (R, _, p, size, n, ctor) => { vecCtor(R, p, size, n, ctor); },
+    0x00a400ac: (R, _, p, size, n, ctor) => framedCtor(R, p, size, n, ctor),
     0x00a3ffce: (R, _, p, size, n, dtor) => { vecDtor(R, p, size, n, dtor); },
     0x00657780: (R, o) => resetPeople(R, o),
     0x006b3870: (R, o) => resetTeams(R, o),
@@ -552,8 +623,16 @@
     0x00436990: (R, s) => summaryNew(R, s),
     0x00436a40: (R, s) => summaryFree(R, s),
     // manager resets
-    0x005abab0: (R, o) => { clrPtr(R, R.m.u32(o + 8)); clrPtr(R, R.m.u32(o + 0xc)); },
-    0x00429b40: (R, o) => { clrPtr(R, R.m.u32(o + 8)); clrPtr(R, R.m.u32(o + 0xc)); },
+    0x005abab0: (R, o) => {                         // (esi saved; two 1s pushed)
+      const E = R.sp;
+      saveReg(R, E - 4, 'esi');
+      for (const [k, ret] of [[8, 0x005ababf], [0xc, 0x005abacb]]) {
+        const p = R.m.u32(o + k);
+        R.m.w32(u32(E - 8), 1); R.m.w32(u32(E - 0xc), 1);
+        callIn(R, E - 0x10, ret, { esi: u32(o) }, () => clrPtr(R, p));
+      }
+    },
+    0x00429b40: (R, o) => R.call(0x005abab0, o),      // (a jump)
     0x005df650: (R, o) => { const p = R.m.u32(o + 8); if (p !== 0) { R.vcall(p, 0, 1); R.m.w32(o + 8, 0); } },
     0x00621ae0: (R, o) => { clr(R, o + 0x18); },
     0x00649c10: (R, o) => { clr(R, o + 0x10); },
@@ -588,7 +667,11 @@
       for (const k of [0x34, 0x44, 0x54, 0x64, 0x74, 0x84]) clr(R, o + k);
     },
     // 00428120: the registry entry for the key at 00d0d30c, its +8
-    0x00428120: (R) => R.m.u32(u32(R.call(0x009824d0, 0, R.m.u8(0x00d0d30c)) + 8)),
+    0x00428120: (R) => {
+      const k = R.m.u8(0x00d0d30c), E = R.sp;
+      R.m.w32(u32(E - 4), k);
+      return R.m.u32(u32(callIn(R, E - 8, 0x0042812d, {}, () => R.call(0x009824d0, 0, k)) + 8));
+    },
     // 00435340: copy a date into +0xbc
     0x00435340: (R, o, d) => { R.m.w16(o + 0xbe, R.m.u16(d + 6)); R.m.w16(o + 0xbc, R.m.u16(d + 4)); },
     // 00436be0: the network's client i (00436be0 tail-calls the array's vf9)
@@ -677,6 +760,9 @@
   Object.assign(PORTS, (node ? require('./game-new-n12.js') : root.CMGameNewN12).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n4.js') : root.CMGameNewN4).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n7.js') : root.CMGameNewN7).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-sea.js') : root.CMGameDaySea).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-se2.js') : root.CMGameDaySe2).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-se3.js') : root.CMGameDaySe3).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n6.js') : root.CMGameNewN6).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from
@@ -685,9 +771,12 @@
   // to address 0 (a fault in the original too). Not run in save 222.
   function fixtureCopy(R, o) {
     const m = R.m;
-    const q = R.call(0x009740c0, 0, 100);
+    const E = R.sp;
+    saveReg(R, E - 4, 'esi'); saveReg(R, E - 8, 'edi');
+    m.w32(u32(E - 0xc), 100);
+    const q = callIn(R, E - 0x10, 0x007b258b, { esi: u32(o) }, () => R.call(0x009740c0, 0, 100));
     if (q === 0) throw new Error('007b2580: new failed, the original copies to address 0');
-    const p = u32(R.call(0x007b24f0, q));
+    const p = u32(callIn(R, E - 0xc, 0x007b2599, { esi: u32(o) }, () => R.call(0x007b24f0, q)));
     for (let k = 0; k < 100; k += 4) m.w32(u32(p + k), m.u32(u32(o + k)));
     return p;
   }

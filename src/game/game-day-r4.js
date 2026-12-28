@@ -118,18 +118,19 @@
   def(0x008a7540, 2, 'u32', (R, t, stage) => {
     const m = R.m, E = R.sp, S = u32(E - 0x100), D = u32(S + 0x38), state = u32(E - 4);
     t = u32(t); stage &= 0xff;
+    // (its two groups: game-day-se3.js)
+    if (stage === 0) { h('7574'); return (node ? require('./game-day-se3.js') : root.CMGameDaySe3).twoGroups(R, t, stage); }   // untested
     const done = seh(R, E, 0x00a858e8);
     try {
       save(R, u32(E - 0xf0), 'ebx', 'ebp', 'esi', 'edi');
       const r = regs(R, { ebx: 0 }), c = caller(R, S, r);
       m.w32(u32(S + 0x24), t);
-      if (stage !== 1) no(stage === 0 ? 0x008a7574 : 0x008a79a6);
+      if (stage !== 1) { h('79a6'); return 0; }                              // untested
       const p = c.A(NEW, null, 0x48);
       m.w32(u32(S + 0x28), p);
       r.edi = 4;
       m.w32(state, 4);
-      if (p === 0) no(0x008a77ea);
-      const s = r.esi = c.A(0x00817520, p);
+      const s = r.esi = p !== 0 ? c.A(0x00817520, p) : 0;
       r.ebp = NONE;
       m.w32(state, NONE);
       m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 4);

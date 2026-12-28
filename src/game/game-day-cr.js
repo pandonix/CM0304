@@ -140,14 +140,15 @@
         // vf +0x1c(1) says so
         m.w8(u32(E - 0x41), 0);
         do {
-          bl = 0;
+          const low = v => { bl = v; if (ebx !== undefined && ebx !== null) ebx = u32((ebx & 0xffffff00) | v); };
+          low(0);
           m.w8(IDX, 0);
           if (nRules() > 0) {
             do {
               edi = rule();
               eax = V(S1, edi, 0x1c, 1);
               if ((eax & 0xff) !== 0) eax = V(S1, edi, 0xd8, m.u8(u32(E - 0x41)) === 0 ? 1 : 0);
-              bl = (bl + 1) & 0xff;
+              low((bl + 1) & 0xff);
               m.w8(IDX, bl);
             } while (i8(bl) < nRules());
           }
@@ -1189,7 +1190,7 @@
     if (esi === 0) return 0;
     while (esi > m.u32(u32(s + 4))) {
       esi = u32(esi - 6);
-      const r = u32(withRegs(R, Object.assign({ esi }, rg), () => at(R, u32(E - 0x18), u32(cmp), null, u32(key), esi)));
+      const r = u32(withRegs(R, Object.assign({ esi }, rg), () => at(R, u32(E - 0x1c), u32(cmp), null, u32(key), esi)));
       if (r !== 0) return u32(esi + 6);
     }
     return esi;
@@ -1323,7 +1324,7 @@
     if (esi === 0) return 0;
     while (esi > m.u32(u32(s + 4))) {
       esi = u32(esi - 4);
-      const r = u32(withRegs(R, Object.assign({ esi }, rg), () => at(R, u32(E - 0x18), u32(cmp), null, u32(key), esi)));
+      const r = u32(withRegs(R, Object.assign({ esi }, rg), () => at(R, u32(E - 0x1c), u32(cmp), null, u32(key), esi)));
       if (r !== 0) return u32(esi + 4);
     }
     return esi;

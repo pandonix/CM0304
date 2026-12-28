@@ -820,6 +820,29 @@
     const s = c.X(L, 0x24, 0);
     withRegs(R, Object.assign({}, r0, { eax: s }), () => at(R, R.sp, 0x007e3140, s));
   });
+  // 0045e800 (thiscall on a list of pointers; what, the place, a mark not
+  // read; ret 0xc): put there; past the end it is the new last one, the room
+  // grown by 0x1e until it fits
+  def(0x0045e800, 3, 'none', (R, t, x, i) => {
+    const m = R.m, E = R.sp, n = i16(i), to = o => u32(t + o);
+    t = u32(t);
+    save(R, E, 'ebp', 'esi');
+    if (n < m.i16(to(8))) { m.w32(u32(m.u32(to(4)) + 4 * n), x); return; }  // untested
+    if (n >= m.i16(to(0xc))) {
+      h('e826');                                                            // untested
+      let room = m.i16(to(0xc));
+      do room = i16(room + 0x1e); while (n >= room);
+      save(R, u32(E - 8), 'ebx', 'edi');
+      const c = caller(R, u32(E - 0x10), regs(R, { esi: t, ebp: u32(i), edi: u32(room) }));
+      const old = m.u32(to(4));
+      m.w16(to(0xc), room);
+      const p = c.A(0x00401050, 0x00eecc70, old, u32(4 * room)), k = m.i16(to(8));
+      m.w32(to(4), p);
+      for (let j = k; j < room; j++) m.w32(u32(p + 4 * j), 0);
+    }
+    m.w32(u32(m.u32(to(4)) + 4 * n), x);
+    m.w16(to(8), n + 1);
+  });
   // 007b8e80 (cdecl; a competition's number, a list or 0, how many, whether
   // drawn, whether those above it count; the places it takes): the clubs that
   // play in it, put in the list; their number
@@ -842,14 +865,33 @@
         let on = r.ebx !== 0;
         if (u8(above) !== 0 && own() !== 0 && c.x(own(), 0x24) !== 0 && c.X(own(), 0x104) !== 0) on = c.X(c.X(own(), 0x104), 8) === id || on;
         if (!on) continue;
-        if (u8(drawn) !== 0) no(0x007b8f6a);
-        if (i16(few) > 0) no(0x007b8f76);
+        if (u8(drawn) !== 0) { h('8f6a'); if (m.u32(u32(x + 0x20)) !== 0) continue; }
+        if (i16(few) > 0) { h('8f76'); c.A(0x0052ffe0, u32(S + 0x20), x); continue; }   // untested
         if (list !== 0) c.X(list, 4, x);
         F.w(0x10, F.d(0x10) + 1);
       }
-      // (what is drawn stays empty: the places drawn are not ported)
+      const L = u32(S + 0x20), many = () => m.i16(u32(S + 0x28));
+      if (many() !== 0 && i16(few) !== 0) {
+        // so many of them drawn, each once
+        h('8fc0');                                                          // untested
+        r.edi = F.d(0x28);
+        while (i16(r.edi) !== 0) {
+          let k = r.esi = c.A(0x00982790, 0x00eee510, many());
+          while (c.X(L, 0x24, k) === 0) { k = i16(k + 1) < many() ? u32(k + 1) : 0; r.esi = k; }
+          if (list !== 0) { r.ebx = m.u32(list); c.X(list, 4, c.X(L, 0x24, k)); }
+          F.w(0x10, F.d(0x10) + 1);
+          r.ebx = u32(F.d(0x14) + 1);
+          F.w(0x14, r.ebx);
+          c.A(0x0045e800, L, 0, k, 1);
+          r.edi = u32(r.edi - 1);
+          if (i16(r.ebx) === i16(few)) break;
+        }
+      }
+      const got = r.ebx = F.d(0x10);
+      F.w(0x20, 0x00af7590);
+      if (F.d(0x24) !== 0) { r.esi = m.u32(0x00ab51dc); c.A(0x00a3ff52, null, F.d(0x24)); F.w(0x24, 0); }
       F.s(0x28, 0); F.s(0x2c, 0); F.w(0x20, 0x00af2bc0);
-      return u16(F.d(0x10));
+      return u16(got);
     } finally { done(); }
   });
   // 007fff10 (thiscall on the places by nation): one for each nation of the

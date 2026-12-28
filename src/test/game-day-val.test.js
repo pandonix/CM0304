@@ -519,7 +519,7 @@ const PLANTS = [
   // the ids' sum for their product (00723b29 reads it before add esp)
   ["(rem(s2, 0x28) + bl * 3)", "(rem(s, 0x28) + bl * 3)"],
   // a judge's quality without its half point
-  ["* bl + K(0x00ab5ec8)));", "* bl));"],
+  ["* bl + K(0x00ab5ec8))));", "* bl)));"],
   // the same club counts as the same nation
   ["h('2960:club'); return lo(eax, 2);", "h('2960:club'); return lo(eax, 3);"],
   // the clubs' nations not compared

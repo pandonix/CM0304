@@ -19,11 +19,33 @@
 
   const VT_PERSON_NAME = 0x00bf307c;
 
+  // the string members of a record at `offs` constructed (0097ac30), with
+  // the original's frame: an exception record (its state counts the members
+  // done), the record, the saved registers (ebx, zero from then on, only
+  // when `bx`), then the call. rets: the calls' return addresses.
+  const TEB = 0x0efe0000;
+  function stringsNew(R, p, handler, bx, offs, rets) {
+    const m = R.m, E = R.sp, old = R.regs, r = old || {};
+    const w = (k, v) => { if (v !== undefined && v !== null) m.w32(u32(E - k), v); };
+    const teb = m.segments && m.segments.some(g => g.base === TEB);
+    w(4, 0xffffffff); w(8, handler);
+    if (teb) { w(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    w(0x10, p);
+    if (bx) w(0x14, r.ebx);
+    w(bx ? 0x18 : 0x14, r.esi);
+    const k = bx ? 0x1c : 0x18;
+    R.regs = Object.assign({}, r, bx ? { esi: u32(p), ebx: 0 } : { esi: u32(p) });
+    R.sp = u32(E - k);
+    try {
+      offs.forEach((o, i) => { w(4, i); w(k, rets[i]); R.call(0x0097ac30, u32(p + o)); });
+    } finally { R.sp = E; R.regs = old; }
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
+  }
   // 00606830: PERSON_NAME constructor
   function nameNew(R, p) {
     const m = R.m;
     m.w32(p, VT_PERSON_NAME);
-    R.call(0x0097ac30, u32(p + 0xc));
+    stringsNew(R, p, 0x00a66e68, false, [0xc], [0x00606863]);
     m.w32(u32(p + 0x18), 0);
     m.w16(u32(p + 0x1c), 0);
     return p;
@@ -113,7 +135,7 @@
     0x00796c00: (R, o, ...a) => nameRead(R, o, ...a),
   };
 
-  const api = { PORTS, nameTable, nameNew, nameRead, holderOf };
+  const api = { PORTS, stringsNew, nameTable, nameNew, nameRead, holderOf };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbNames = api;
 })(this);

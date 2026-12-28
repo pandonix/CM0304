@@ -660,7 +660,7 @@
     if (y > lo4 && !(y < hi)) v = hi;
     else if (y > lo4) v = y;
     else v = lo4;
-    return u32(ftol(v));
+    return u32(B.ftolAt(R, u32(E - 4), v === lo4 ? 0x007909c8 : 0x007909d9, v));
   });
   // 00790ae0: ACTUAL_NON_PLAYER thunk (this minus its offset) to 00790950
   offThunk(0x00790ae0, 1, 4, 0, 0x00790950);

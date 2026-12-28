@@ -1262,7 +1262,7 @@
         edi = m.u32(vb);
         eax = u32(V(R, E - 0x68, rg(), vb, 0x90));
         eax = u32(withRegs(R, rg(), () => at(R, u32(E - 0x6c), m.u32(u32(edi + 0xe4)), vb, eax)));
-        eax = u32(C(R, E - 0x70, rg(), 0x00a40114, null, eax, 0, 0x00d15d18, 0x00d1d740, 0));
+        eax = u32(C(R, E - 0x6c, rg(), 0x00a40114, null, eax, 0, 0x00d15d18, 0x00d1d740, 0));
         edi = eax;
         if (edi !== 0 && (m.u8(u32(edi + 0x3c)) & 4) === 0 && club !== 0) {
           ebp = m.u32(u32(club + 0x1c));

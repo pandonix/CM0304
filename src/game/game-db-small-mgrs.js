@@ -17,7 +17,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
-  const { at, vat } = B;
+  const { at, vat, withRegs, saveReg } = B;
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -1478,6 +1478,9 @@
     const m = R.m;
     t = u32(t);
     m.w32(t, 0xffffffff);
+    // esi (this) saved by 0097ac30, whose port has no frame: a later message
+    // copies a byte of it (0040c470's, its +0x1d)
+    saveReg(R, u32(R.sp - 4), 'esi'); m.w32(u32(R.sp - 8), 0x0042d121); m.w32(u32(R.sp - 0xc), t);
     at(R, u32(R.sp - 8), 0x0097ac30, u32(t + 4));
     m.w16(u32(t + 0x14), 0); m.w32(u32(t + 0x10), VT_DATE0); m.w16(u32(t + 0x16), 0x76c);
     m.w16(u32(t + 0x1c), 0); m.w32(u32(t + 0x18), VT_DATE0); m.w16(u32(t + 0x1e), 0x76c);
@@ -1491,7 +1494,8 @@
     const m = R.m;
     t = u32(t);
     m.w32(t, 0);
-    at(R, u32(R.sp - 8), 0x0042d110, u32(t + 4));
+    saveReg(R, u32(R.sp - 4), 'esi'); m.w32(u32(R.sp - 8), 0x0042e181);
+    withRegs(R, { esi: t }, () => at(R, u32(R.sp - 8), 0x0042d110, u32(t + 4)));
     m.w8(u32(t + 0x34), 0); m.w8(u32(t + 0x35), 0); m.w8(u32(t + 0x36), 0xff);
     return t;
   });
@@ -1502,9 +1506,11 @@
     const m = R.m, E = R.sp;
     t = u32(t);
     m.w32(u32(E - 0x10), t);
+    saveReg(R, u32(E - 0x14), 'esi');
     at(R, u32(E - 0x18), 0x0074b770, t);
     m.w32(t, 0x00af05ec); m.w32(u32(t + 4), 0x00af05dc);
-    at(R, u32(E - 0x18), 0x0042e170, u32(t + 0x20));
+    m.w32(u32(E - 0x18), 0x004b33bf);
+    withRegs(R, { esi: t }, () => at(R, u32(E - 0x18), 0x0042e170, u32(t + 0x20)));
     return t;
   });
   // kind 901 (0xc8 bytes): 004b3380 (entered at E-8), vftables 00bf3124 /

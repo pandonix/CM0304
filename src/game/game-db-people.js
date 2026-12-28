@@ -280,7 +280,7 @@
   // 00522ca0 FULL_CONTRACT (0x68)
   function fullContractNew(R, o) {
     const m = R.m;
-    R.call(0x00764e20, o);
+    at(R, R.sp, 8, () => R.call(0x00764e20, o));
     m.w32(o, 0x00afbcbc);
     m.w32(o + 0x5c, 0); m.w8(o + 0x60, 0); m.w8(o + 0x64, 0);
     m.w32(o + 0x58, 0x00afbc8c);
@@ -376,11 +376,14 @@
   // data, or 0 when a node could not be made.
   function nodeOf(R, v, own) {
     const m = R.m;
-    const n = newMem(R, 0xc);
+    // 00726ca0 (R.sp its entry): an exception record, a local and ebx, esi,
+    // edi, then the size; both news are called at the same depth
+    const mem = k => at(R, R.sp, 0x24, () => newMem(R, k));
+    const n = mem(0xc);
     if (n === 0) return 0;
     m.w32(n + 8, 0); m.w32(n + 4, 0);
     if (own & 0xff) {
-      const b = newMem(R, 4);
+      const b = mem(4);
       m.w32(n, b);
       if (b !== 0) m.w32(b, m.u32(v));
     } else m.w32(n, v);
@@ -411,8 +414,8 @@
     const m = R.m;
     m.w32(n + 8, 0); m.w32(n + 4, 0);
     if (!(own & 0xff)) { m.w32(n, p); return n; }
-    const q = newMem(R, 0x20);
-    const c = q === 0 ? 0 : u32(R.call(0x0078fc50, q));
+    const q = at(R, R.sp, 0x18, () => newMem(R, 0x20));
+    const c = q === 0 ? 0 : u32(at(R, R.sp, 0x14, () => R.call(0x0078fc50, q)));
     m.w32(n, c);
     if (c === 0) return n;
     m.w32(c + 4, m.u32(p + 4)); m.w8(c + 8, m.u8(p + 8)); m.w8(c + 9, m.u8(p + 9));
@@ -421,8 +424,8 @@
   }
   // 005db8f0 (list, offer, own): the same list with offer nodes
   function offerListAdd(R, l, p, own) {
-    const q = newMem(R, 0xc);
-    const n = q === 0 ? 0 : u32(R.call(0x005d9c60, q, p, own));
+    const q = at(R, R.sp, 0x1c, () => newMem(R, 0xc));
+    const n = q === 0 ? 0 : u32(at(R, R.sp, 0x20, () => R.call(0x005d9c60, q, p, own)));
     return listPush(R, l, n);
   }
   // 00522aa0: append two dwords (8-byte elements) with a byte capacity at

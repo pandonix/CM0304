@@ -1192,7 +1192,7 @@
     const level = () => m.i16(u32(club + 0x48));
     if (level() < 0x1770) { h('1e0d'); return 0; }   // untested
     save(R, u32(E - 4), 'ebx');
-    if (m.u16(u32(list + 8)) === 0) no(0x007f1e1f);
+    if (m.u16(u32(list + 8)) === 0) return 0;
     save(R, u32(E - 8), 'ebp', 'edi');
     m.w8(I, 0);
     const r = regs(R, { esi: club, ebx: list }), c = caller(R, u32(E - 0x10), r);
@@ -1570,8 +1570,27 @@
       } else h('5d29');   // untested
       c.X(u32(d(at0) + 0x18), 0xc, 1, i, 1);
       if (c.a(0x0080a470, d(at0)) !== 0) {
-        if (c.a(0x007f5be0, null, d(at0), F.at(0x10), 0) === 0) no(0x007f5d62);
-        c.X(d(at0), 0x28);
+        if (c.a(0x007f5be0, null, d(at0), F.at(0x10), 0) === 0) {
+          // it cannot be after all: all of them are told
+          h('5d62');
+          const M = F.at(0x1c), own = () => d(d(at0) + 4);
+          c.A(0x0074b770, M);
+          m.w32(M, 0x00bf98ac); F.w(0x20, 0x00bf98a0);
+          F.b(0xa8, 1);
+          const news = r.edi = c.A(PART, null, m.u8(0x00d0d30e)), kind = () => c.x(d(at0), 0x18);
+          r.ebp = 0;
+          if (kind() === 1) r.ebp = d(d(at0) + 0x30);
+          else if (kind() === 2 || kind() === 3) r.ebx = c.under([0], () => c.X(u32(d(at0) + 0xc), 0x24, 0));
+          const rest = [0, r.ebp, own(), r.ebx, 0];
+          c.A(0x00559810, M, c.under(rest, () => c.X(d(at0), 0x18)), ...rest);
+          c.A(0x0064fd50, news, M, own(), 0);
+          r.ebx = lo(r.ebx, 0);
+          F.b(0x10, 0);
+          for (let k = 0; k < m.i8(u32(d(at0) + 0x14)); r.ebx = lo(r.ebx, ++k), F.b(0x10, k)) {
+            c.A(0x0064fd50, news, M, c.under([0], () => c.X(u32(d(at0) + 0xc), 0x24, F.d(0x10))), 0);
+          }
+          F.b(0xa8, 0);
+        } else c.X(d(at0), 0x28);
         r.ebx = u32(t + 4);
         r.ebp = u32(m.i16(u32(t + 0xc)) - 1);
         takeOff(R, c, F, 0x10, u32(t + 4), at0);
@@ -1581,6 +1600,37 @@
       return c.A(0x0064a2a0, L);
     } finally { done(); }
   });
+  // 007f3700 (thiscall on the tours; where a tour's address is, which of its
+  // clubs; ret 8): that club says no: another one may be found for a tour of
+  // a club somebody plays, any other is off
+  def(0x007f3700, 2, 'none', (R, t, at0, i) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x6c), F = frame(m, S), d = a => m.u32(u32(a));
+    const done = seh(R, E, 0x00a7cce8), L = F.at(0x18);
+    t = u32(t); at0 = u32(at0); i = u32(i);
+    try {
+      save(R, u32(E - 0x5c), 'ebx', 'ebp', 'esi', 'edi');
+      const r = regs(R, { ebx: t }), c = caller(R, S, r);
+      c.A(0x0064a200, L);
+      F.w(0x68, 0);
+      const post = c.A(PART, null, m.u8(0x00d0d30e));
+      r.ebp = i; r.esi = at0; r.edi = post;
+      c.A(0x00559d80, L, d(at0), i, 0);
+      c.A(0x0064fd50, post, L, d(d(at0) + 4), 0);
+      if (c.x(d(at0), 0x18) !== 0 && c.a(0x0074ecf0, d(d(at0) + 4), 0) !== 0) {
+        h('3787');                                                        // untested
+        r.esi = d(at0);
+        c.X(u32(r.esi + 0xc), 0xc, 0, i, 1);
+      } else {
+        h('3799');
+        r.ebx = u32(t + 4);
+        if (d(t + 8) !== 0) r.ebp = u32(m.i16(u32(t + 0xc)) - 1);
+        takeOff(R, c, F, 0x10, u32(t + 4), at0);
+        m.w32(at0, 0);
+      }
+      F.w(0x68, NONE);
+      c.A(0x0064a2a0, L);
+    } finally { done(); }
+  });
   // 007f70e0 (thiscall on the tours; where a tour's address is, which club; ret
   // 8): does it say yes: always, unless it is much greater
   def(0x007f70e0, 2, 'u8', (R, t, at0, i) => {
@@ -1588,7 +1638,7 @@
     save(R, E, 'ebx', 'ebp', 'esi', 'edi');
     const own = d(d(at0) + 4), c = caller(R, u32(E - 0x10), regs(R, { ebx: u32(at0), ebp: u32(i), esi: own, edi: u32(t) }));
     const club = c.X(u32(d(at0) + 0xc), 0x24, i);
-    if (m.i16(u32(club + 0x48)) - m.i16(u32(own + 0x48)) > 0x5dc) no(0x007f7120);
+    if (m.i16(u32(club + 0x48)) - m.i16(u32(own + 0x48)) > 0x5dc) { h('7120'); c.A(0x007f3700, t, at0, i); return 0; }
     c.A(0x007f5c90, t, at0, i);
     return 1;
   });

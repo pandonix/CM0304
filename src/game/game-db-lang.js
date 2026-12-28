@@ -237,44 +237,134 @@
   const free = (R, sp, p) => at(R, sp, 0x00a3ff52, null, u32(p));
   // the "delete" arrays: vt, then each element dropped through the
   // array's vf28 (given the element's slot) and cleared, the block freed.
-  // w: the count's width (1, 2 or 4 bytes, signed) at +8
-  function dropAll(R, o, w, sp) {
-    const m = R.m;
-    const n = () => (w === 1 ? s8(m.u8(u32(o + 8))) : w === 2 ? ((m.u16(u32(o + 8)) << 16) >> 16) : (m.u32(u32(o + 8)) | 0));
-    if (m.u32(u32(o + 4)) === 0) return;
-    for (let i = 0; i < n(); i++) {
-      vat(R, sp, o, 0x28, u32(m.u32(u32(o + 4)) + 4 * i));
-      m.w32(u32(m.u32(u32(o + 4)) + 4 * i), 0);
-    }
-    if (m.u32(u32(o + 4))) { free(R, sp, m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+  // w: the count's width (1, 2 or 4 bytes, signed) at +8.
+  // Their frames: an exception record, the array, the registers saved at
+  // once (`first`), esi; for the drops edi (the index) and one more (`off`,
+  // the slot's offset). [first, off, handler, and the return addresses of
+  // the drop, of the free, and of the next level or the last free]
+  const LEVELS = {
+    0x00431850: ['ebx', 'ebp', 0x00a42918, 0x004318a4, 0x004318c2, 0x004318dd],
+    0x00431790: ['ebx', 'ebp', 0x00a428f8, 0x004317e4, 0x00431802, 0x0043181d],
+    0x00431550: ['ebx', 'ebp', 0x00a428d8, 0x004315a4, 0x004315c2, 0x004315de],
+    0x0075b280: ['ebx', 'ebp', 0x00a76568, 0x0075b2d4, 0x0075b2f3, 0x0075b30e],
+    0x0075b180: ['ebx', 'ebp', 0x00a76548, 0x0075b1d4, 0x0075b1f3, 0x0075b20e],
+    0x0075ab00: ['ebx', 'ebp', 0x00a764e8, 0x0075ab54, 0x0075ab73, 0x0075ab90],
+    0x0075af70: [null, 'ebp', 0x00a76528, 0x0075afc4, 0x0075afe7, 0x0075b004],
+    0x0075a990: ['ebx', 'ebp', 0x00a764c8, 0x0075a9e4, 0x0075aa03, 0x0075aa20],
+    0x0075aec0: [null, 'ebx', 0x00a76508, 0x0075af14, 0x0075af37, 0x0075af56],
+    0x0075a840: ['ebp', 'ebx', 0x00a764a8, 0x0075a894, 0x0075a8b3, 0x0075a8d1],
+    0x0075e650: [null, 'ebp', 0x00a76768, 0x0075e6a4, 0x0075e6c7, 0x0075e6e4],
+    0x0075e440: ['ebx', 'ebp', 0x00a76748, 0x0075e494, 0x0075e4b3, 0x0075e4d0],
+  };
+  const TEB = 0x0efe0000;
+  function levelFrame(R, o, addr) {
+    const m = R.m, E = R.sp, old = R.regs || {}, [first, off, handler, dropRet, freeRet, nextRet] = LEVELS[addr];
+    const w = (k, v) => { if (v !== undefined && v !== null) m.w32(u32(E - k), v); };
+    const teb = m.segments && m.segments.some(g => g.base === TEB);
+    w(4, 0xffffffff); w(8, handler);
+    if (teb) { w(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    w(0x10, o);
+    let top = 0x14;
+    const held = Object.assign({}, old, { esi: u32(o) });
+    if (first) { w(top, old[first]); held[first] = 0; top += 4; }
+    w(top, old.esi);
+    w(4, 0);
+    const call = (sp, ret, regs, f) => {
+      const was = R.regs;
+      w(sp, ret); R.sp = u32(E - sp); R.regs = regs;
+      try { return f(); } finally { R.sp = E; R.regs = was; }
+    };
+    const F = {
+      drops(count) {                   // the elements, then the block
+        const arr = () => m.u32(u32(o + 4));
+        if (arr() === 0) return;
+        w(top + 4, old.edi);
+        if (count() > 0) w(top + 8, old[off]);
+        for (let i = 0; i < count(); i++) {
+          const slot = u32(arr() + 4 * i);
+          w(top + 0xc, slot);
+          call(top + 0x10, dropRet, Object.assign({}, held, { edi: i, [off]: 4 * i }), () => R.vcall(o, 0x28, slot));
+          m.w32(u32(arr() + 4 * i), 0);
+        }
+        F.free(freeRet);
+      },
+      free(ret) {
+        const p = m.u32(u32(o + 4));
+        if (p === 0) return;
+        w(top + 4, p);
+        call(top + 8, ret, held, () => R.call(0x00a3ff52, null, p));
+        m.w32(u32(o + 4), 0);
+      },
+      next(addr2) { w(4, 0xffffffff); call(top + 4, nextRet, held, () => R.call(addr2, u32(o))); },
+      last() { F.free(nextRet); },
+      end() { if (teb) m.w32(TEB, m.u32(u32(E - 0xc))); },
+    };
+    return F;
   }
+  const counter = (m, o, w) => () => (w === 1 ? s8(m.u8(u32(o + 8))) : w === 2 ? ((m.u16(u32(o + 8)) << 16) >> 16) : (m.u32(u32(o + 8)) | 0));
   const setW = (R, p, w, v) => (w === 1 ? R.m.w8(u32(p), v) : w === 2 ? R.m.w16(u32(p), v) : R.m.w32(u32(p), v));
   // a delete-array level: vt, drop all, count (and capacity) cleared, then
   // the next level's destructor
-  function delLevel(R, o, vt, w, cap, next) {
-    const E = R.sp;
+  function delLevel(R, addr, o, vt, w, cap, next) {
+    const F = levelFrame(R, o, addr);
     R.m.w32(o, vt);
-    dropAll(R, o, w, u32(E - 0x18));
+    F.drops(counter(R.m, o, w));
     setW(R, o + 8, w, 0);
     if (cap) setW(R, o + 0xc, w, 0);
-    at(R, u32(E - 0x14), next, o);
+    F.next(next);
+    F.end();
   }
   // the last level: drop all, count cleared, the base vftable, the block
   // freed again if there is one, count cleared
-  function delBase(R, o, vt, w, vt0) {
-    const m = R.m, E = R.sp;
-    m.w32(o, vt);
-    dropAll(R, o, w, u32(E - 0x18));
+  function delBase(R, addr, o, vt, w, vt0) {
+    const F = levelFrame(R, o, addr);
+    R.m.w32(o, vt);
+    F.drops(counter(R.m, o, w));
     setW(R, o + 8, w, 0);
-    m.w32(o, vt0);
-    if (m.u32(u32(o + 4))) { free(R, u32(E - 0x18), m.u32(u32(o + 4))); m.w32(u32(o + 4), 0); }
+    R.m.w32(o, vt0);
+    F.last();
     setW(R, o + 8, w, 0);
+    F.end();
   }
-  // a record's strings (in order) and its base vftable
-  function strsDel(R, o, offs, vt0) {
-    const E = R.sp;
-    for (const k of offs) strDel(R, u32(E - 0x14), u32(o + k));
-    if (vt0) R.m.w32(o, vt0);
+  // a record's destructor: its members (strings; or [offset, destructor])
+  // in order, then its base vftable vt0 when it has one. The frame: an
+  // exception record (its state counts down; -1 for the last member of an
+  // item without a base), the record, esi; every member's destructor is
+  // entered at E-0x18. PARTS: [handler, the return addresses of the calls]
+  const PARTS = {
+    0x00431910: [0x00a42938, 0x00431943],
+    0x004b3330: [0x00a4e6b3, 0x004b335d, 0x004b336a],
+    0x0042e310: [0x00a42873, 0x0042e33d, 0x0042e34a],
+    0x004614c0: [0x00a46eee, 0x004614ed, 0x004614fa, 0x00461507],
+    0x005522b0: [0x00a59d63, 0x005522ff, 0x0055230c],
+    0x0072bb70: [0x00a73723, 0x0072bba4, 0x0072bbb1],
+    0x0079d960: [0x00a77c7b, 0x0079d98d, 0x0079d99d],
+    0x007a0040: [0x00a7804c, 0x007a006d, 0x007a007a, 0x007a0087, 0x007a0094, 0x007a00a4],
+    0x0079d9c0: [0x00a77ca6, 0x0079d9ed, 0x0079d9fa, 0x0079da0a],
+    0x007a0f60: [0x00a78337, 0x007a0f8d, 0x007a0f9a, 0x007a0fa7, 0x007a0fb4, 0x007a0fc1, 0x007a0fd1],
+    0x007a0ff0: [0x00a7804c, 0x007a101d, 0x007a102a, 0x007a1037, 0x007a1044, 0x007a1054],
+    0x00775e40: [0x00a7713f, 0x00775e7a, 0x00775e87, 0x00775e94, 0x00775ea1, 0x00775eae, 0x00775ebb],
+  };
+  function partsDel(R, addr, o, offs, vt0, before) {
+    const m = R.m, E = R.sp, old = R.regs, r = old || {}, [handler, ...rets] = PARTS[addr];
+    const w = (k, v) => m.w32(u32(E - k), v), n = offs.length - (vt0 ? 1 : 2);
+    const teb = m.segments && m.segments.some(g => g.base === TEB);
+    w(4, n); w(8, handler);
+    if (teb) { w(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    w(0x10, o);
+    if (r.esi !== undefined && r.esi !== null) w(0x14, r.esi);
+    R.regs = Object.assign({}, r, { esi: u32(o) });
+    R.sp = u32(E - 0x18);
+    try {
+      if (before) before(w);
+      offs.forEach((x, i) => {
+        const [k, f] = typeof x === 'number' ? [x, 0x0097acb0] : x;
+        w(4, n - i); w(0x18, rets[i]);
+        R.call(f, u32(o + k));
+      });
+    } finally { R.sp = E; R.regs = old; }
+    if (vt0) m.w32(o, vt0);
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
   }
   const VT_DBREC = 0x00ab53dc;
   // 0075e240: an element of NATION's +0x14c arrays
@@ -391,25 +481,24 @@
   }
   // 005522b0: MEDIA_SOURCE (an array at +0x34, two strings)
   function mediaDel(R, o) {
-    const m = R.m, E = R.sp;
+    const m = R.m;
     m.w32(u32(o + 0x34), 0x00ae2990);
-    if (m.u32(u32(o + 0x38))) { free(R, u32(E - 0x18), m.u32(u32(o + 0x38))); m.w32(u32(o + 0x38), 0); }
-    m.w8(u32(o + 0x3c), 0);
-    strsDel(R, o, [0x20, 0x10], VT_DBREC);
+    partsDel(R, 0x005522b0, o, [0x20, 0x10], VT_DBREC, w => {
+      const p = m.u32(u32(o + 0x38));
+      if (p) { w(0x18, p); w(0x1c, 0x005522e9); R.call(0x00a3ff52, null, p); m.w32(u32(o + 0x38), 0); }
+      m.w8(u32(o + 0x3c), 0);
+    });
   }
   // 00775e40: CONTINENT
   function continentDel(R, o) {
-    const m = R.m, E = R.sp;
+    const m = R.m;
     m.w32(o, 0x00c173bc); m.w32(u32(o + 0xc), 0x00c173ac);
-    at(R, u32(E - 0x14), 0x00431850, u32(o + 0x60));
-    strsDel(R, o, [0x48, 0x38, 0x2c, 0x20, 0x10], VT_DBREC);
+    partsDel(R, 0x00775e40, o, [[0x60, 0x00431850], 0x48, 0x38, 0x2c, 0x20, 0x10], VT_DBREC);
   }
   // 00431910: PLAYER_TYPE
   function playerTypeDel(R, o) {
-    const E = R.sp;
     R.m.w32(o, 0x00adc750);
-    at(R, u32(E - 0x14), 0x00431850, u32(o + 0xc));
-    R.m.w32(o, VT_DBREC);
+    partsDel(R, 0x00431910, o, [[0xc, 0x00431850]], VT_DBREC);
   }
 
   // -- the language lists ------------------------------------------------------------
@@ -619,12 +708,17 @@
   // index in the language database object)
   const L3 = [0x007a0170, 0x007a0210, 0x007a02b0, 0x007a0350, 0x007a03f0, 0x007a0490, 0x007a0530, 0x007a05d0,
     0x007a0730, 0x007a07d0, 0x007a0870, 0x007a0910];
+  // the handlers of their exception records; the frame as LEVELS has it
+  const L3_EH = [0x00a78088, 0x00a780a8, 0x00a780c8, 0x00a780e8, 0x00a78108, 0x00a78128, 0x00a78148, 0x00a78168, 0x00a78188, 0x00a781a8, 0x00a781c8, 0x00a781e8];
   const LIST_PORTS = {};
   for (let i = 0; i < 12; i++) {
     const l2 = 0x0079f6e0 + 0xa0 * i, l1 = 0x0079e7f0 + 0xb0 * i;
-    LIST_PORTS[L3[i]] = (R, o) => { delLevel(R, o, 0x00c1de6c + 0x30 * i, 4, true, l2); };
-    LIST_PORTS[l2] = (R, o) => { delLevel(R, o, 0x00c1dc2c + 0x30 * i, 4, true, l1); };
-    LIST_PORTS[l1] = (R, o) => { delBase(R, o, 0x00c1d9c0 + 0x30 * i, 4, 0x00c1d7b0 + 0x2c * i); };
+    for (const [a, eh, next] of [[L3[i], L3_EH[i], 0x8d], [l2, 0x00a77ea8 + 0x20 * i, 0x8d], [l1, 0x00a77d08 + 0x20 * i, 0x8f]]) {
+      LEVELS[a] = ['ebp', 'ebx', eh, a + 0x54, a + 0x72, a + next];
+    }
+    LIST_PORTS[L3[i]] = (R, o) => { delLevel(R, L3[i], o, 0x00c1de6c + 0x30 * i, 4, true, l2); };
+    LIST_PORTS[l2] = (R, o) => { delLevel(R, l2, o, 0x00c1dc2c + 0x30 * i, 4, true, l1); };
+    LIST_PORTS[l1] = (R, o) => { delBase(R, l1, o, 0x00c1d9c0 + 0x30 * i, 4, 0x00c1d7b0 + 0x2c * i); };
   }
 
   // -- 007a1260 / 007a1360 / 007a0e80: the language database object --------------------
@@ -1226,12 +1320,12 @@
     0x0079ffe0: itemDrop(0x0079d960), 0x007a0010: itemDrop(0x007a0040), 0x007a00c0: itemDrop(0x0079d9c0),
     0x007a13f0: itemDrop(0x007a0f60), 0x007a1420: itemDrop(0x007a0ff0), 0x007a00f0: itemDrop(0x0079d9b0),
     0x007a1450: itemDrop(0x007a1480),
-    0x0079d960: (R, p) => { strsDel(R, p, [0x14, 4], 0); },
-    0x007a0040: (R, p) => { strsDel(R, p, [0x40, 0x30, 0x24, 0x14, 4], 0); },
-    0x0079d9c0: (R, p) => { strsDel(R, p, [0x24, 0x14, 4], 0); },
+    0x0079d960: (R, p) => { partsDel(R, 0x0079d960, p, [0x14, 4], 0); },
+    0x007a0040: (R, p) => { partsDel(R, 0x007a0040, p, [0x40, 0x30, 0x24, 0x14, 4], 0); },
+    0x0079d9c0: (R, p) => { partsDel(R, 0x0079d9c0, p, [0x24, 0x14, 4], 0); },
     0x0079d9b0: (R, p) => { at(R, R.sp, 0x0097acb0, u32(p + 4)); },
-    0x007a0f60: (R, p) => { at(R, u32(R.sp - 0x14), 0x00431850, u32(p + 0x4c)); strsDel(R, p, [0x3c, 0x2c, 0x20, 0x14, 4], 0); },
-    0x007a0ff0: (R, p) => { at(R, u32(R.sp - 0x14), 0x00431850, u32(p + 0x3c)); strsDel(R, p, [0x30, 0x24, 0x14, 4], 0); },
+    0x007a0f60: (R, p) => { partsDel(R, 0x007a0f60, p, [[0x4c, 0x00431850], 0x3c, 0x2c, 0x20, 0x14, 4], 0); },
+    0x007a0ff0: (R, p) => { partsDel(R, 0x007a0ff0, p, [[0x3c, 0x00431850], 0x30, 0x24, 0x14, 4], 0); },
     0x007a1480: (R, p) => { at(R, R.sp, 0x00431850, u32(p + 8)); },
     0x0074cb10: (R, o, db) => { copyInto(R, o, db, COPIES[0x0074cb10]); return 1; },
     0x00781a90: (R, o, db) => { copyInto(R, o, db, COPIES[0x00781a90]); return 1; },
@@ -1253,26 +1347,26 @@
     0x006aa6f0: (R, o) => { teamContTail(R, o); },
     0x00724ea0: (R, o) => { chainDel(R, o); },
     0x0075e240: (R, o) => { natArrDel(R, o); },
-    0x0042e310: (R, o) => { strsDel(R, o, [0x20, 0x10], VT_DBREC); },
-    0x004b3330: (R, o) => { strsDel(R, o, [0x34, 0x10], VT_DBREC); },
-    0x004614c0: (R, o) => { strsDel(R, o, [0x30, 0x20, 0x10], VT_DBREC); },
+    0x0042e310: (R, o) => { partsDel(R, 0x0042e310, o, [0x20, 0x10], VT_DBREC); },
+    0x004b3330: (R, o) => { partsDel(R, 0x004b3330, o, [0x34, 0x10], VT_DBREC); },
+    0x004614c0: (R, o) => { partsDel(R, 0x004614c0, o, [0x30, 0x20, 0x10], VT_DBREC); },
     0x005522b0: (R, o) => { mediaDel(R, o); },
     0x00775e40: (R, o) => { continentDel(R, o); },
     0x00431910: (R, o) => { playerTypeDel(R, o); },
-    0x0072bb70: (R, o) => { R.m.w32(u32(o + 0x50), 0x00ab53bc); strsDel(R, o, [0x20, 0x10], VT_DBREC); },
+    0x0072bb70: (R, o) => { R.m.w32(u32(o + 0x50), 0x00ab53bc); partsDel(R, 0x0072bb70, o, [0x20, 0x10], VT_DBREC); },
     // delete-arrays (byte counts; 0075aec0 / 0075a840 short counts)
-    0x00431850: (R, o) => { delLevel(R, o, 0x00adc720, 1, true, 0x00431790); },
-    0x00431790: (R, o) => { delLevel(R, o, 0x00adc6f0, 1, true, 0x00431550); },
-    0x00431550: (R, o) => { delBase(R, o, 0x00adc6c0, 1, 0x00adc694); },
-    0x0075b280: (R, o) => { delLevel(R, o, 0x00c12aa4, 1, true, 0x0075b180); },
-    0x0075b180: (R, o) => { delLevel(R, o, 0x00c12a74, 1, true, 0x0075ab00); },
-    0x0075ab00: (R, o) => { delBase(R, o, 0x00c1277c, 1, 0x00c12568); },
-    0x0075af70: (R, o) => { delLevel(R, o, 0x00c12a44, 1, false, 0x0075a990); },
-    0x0075a990: (R, o) => { delBase(R, o, 0x00c129b8, 1, 0x00c1253c); },
-    0x0075aec0: (R, o) => { delLevel(R, o, 0x00c12a14, 2, false, 0x0075a840); },
-    0x0075a840: (R, o) => { delBase(R, o, 0x00c12988, 2, 0x00c12510); },
-    0x0075e650: (R, o) => { delLevel(R, o, 0x00c12d34, 1, false, 0x0075e440); },
-    0x0075e440: (R, o) => { delBase(R, o, 0x00c12cd8, 1, 0x00c12b9c); },
+    0x00431850: (R, o) => { delLevel(R, 0x00431850, o, 0x00adc720, 1, true, 0x00431790); },
+    0x00431790: (R, o) => { delLevel(R, 0x00431790, o, 0x00adc6f0, 1, true, 0x00431550); },
+    0x00431550: (R, o) => { delBase(R, 0x00431550, o, 0x00adc6c0, 1, 0x00adc694); },
+    0x0075b280: (R, o) => { delLevel(R, 0x0075b280, o, 0x00c12aa4, 1, true, 0x0075b180); },
+    0x0075b180: (R, o) => { delLevel(R, 0x0075b180, o, 0x00c12a74, 1, true, 0x0075ab00); },
+    0x0075ab00: (R, o) => { delBase(R, 0x0075ab00, o, 0x00c1277c, 1, 0x00c12568); },
+    0x0075af70: (R, o) => { delLevel(R, 0x0075af70, o, 0x00c12a44, 1, false, 0x0075a990); },
+    0x0075a990: (R, o) => { delBase(R, 0x0075a990, o, 0x00c129b8, 1, 0x00c1253c); },
+    0x0075aec0: (R, o) => { delLevel(R, 0x0075aec0, o, 0x00c12a14, 2, false, 0x0075a840); },
+    0x0075a840: (R, o) => { delBase(R, 0x0075a840, o, 0x00c12988, 2, 0x00c12510); },
+    0x0075e650: (R, o) => { delLevel(R, 0x0075e650, o, 0x00c12d34, 1, false, 0x0075e440); },
+    0x0075e440: (R, o) => { delBase(R, 0x0075e440, o, 0x00c12cd8, 1, 0x00c12b9c); },
     0x00431620: (R, o, p) => strArrAppend(R, o, p),
     0x004f9570: (R, o, a, f) => { strArrReset(R, o, a, f); },
     0x0097aa90: R => rawFromPool(R),

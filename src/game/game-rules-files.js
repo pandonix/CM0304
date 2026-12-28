@@ -1529,7 +1529,12 @@
     const m = R.m, E = R.sp;
     t = u32(t);
     const c = i8(n);
-    const p = u32(at(R, u32(E - 0x18), REALLOC, HEAP, m.u32(u32(t + 4)), u32(c * 8)));
+    // ebx, esi, edi saved here and by the callee: a later frame's record
+    // (008afe70's) keeps bytes of them
+    const old3 = R.regs || {};
+    [['ebx', 4], ['esi', 8], ['edi', 0xc]].forEach(([g, o]) => { if (old3[g] !== undefined && old3[g] !== null) m.w32(u32(E - o), old3[g]); });
+    m.w32(u32(E - 0x18), 0x00624900);
+    const p = u32(withRegs(R, { esi: u32(c), edi: t }, () => at(R, u32(E - 0x18), REALLOC, HEAP, m.u32(u32(t + 4)), u32(c * 8))));
     m.w32(u32(t + 4), p);
     if (z & 0xff) {
       const old = i8(m.u8(u32(t + 8)));
@@ -2536,7 +2541,9 @@
   def(0x00750000, 2, 'u32', (R, t, a, b) => {
     const m = R.m, E = R.sp;
     t = u32(t);
-    at(R, u32(E - 0x10), 0x006248e0, t, (m.u8(u32(t + 8)) + 1) & 0xff, 0);
+    if (R.regs && R.regs.esi !== undefined && R.regs.esi !== null) m.w32(u32(E - 4), R.regs.esi);
+    m.w32(u32(E - 0x10), 0x00750012);
+    withRegs(R, { esi: t }, () => at(R, u32(E - 0x10), 0x006248e0, t, (m.u8(u32(t + 8)) + 1) & 0xff, 0));
     const p = u32(m.u32(u32(t + 4)) + i8(m.u8(u32(t + 8))) * 8);
     m.w32(p, a); m.w32(u32(p + 4), b);
     const k = (m.u8(u32(t + 8)) + 1) & 0xff;

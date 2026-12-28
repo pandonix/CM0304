@@ -15,6 +15,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
+  const { imm, imms, immsAt } = node ? require('./game-mem.js') : root.CMGameMem;
   const { at, vat, withRegs, saveReg } = B;
 
   const u32 = v => v >>> 0;
@@ -619,7 +620,10 @@
   // 008055d0 (thiscall on a cup; which part of it, where to; ret 8): the
   // rules of the part. Ported: the eight groups of four, with their days,
   // their prizes, who goes on to what
-  const DAYS4 = [[0, 0], [3, 1], [5, 2], [6, 5], [9, 3], [0xa, 4]], DAYS8 = [[1, 0], [2, 1], [4, 2], [7, 5], [8, 3], [0xb, 4]];
+  // (the days of a group: which, a mark, the first four groups and the others:
+  // the mark stands 2 bytes before)
+  const days = first => (first ? [[0, 0]] : [[imm(0x00805b45), 0]])
+    .concat((first ? [0x00805b05, 0x00805b14, 0x00805b23, 0x00805b32, 0x00805b41] : [0x00805b50, 0x00805b5f, 0x00805b6e, 0x00805b7d, 0x00805b8c]).map(a => [imm(a), imm(a - 2)]));
   def(0x008055d0, 2, 'u32', (R, t, part) => {
     const m = R.m, E = R.sp, F = frame(R, E), Y = u32(E - 0x158), K = u32(E - 0x170), CUP2 = 0x0013db94;
     t = u32(t);
@@ -634,9 +638,61 @@
       F.w(0x164, c.A(0x0098b2c0, null, 0x3d090, 0, 0x16, 0));
       c.esp = u32(E - 0x194);
       if (u8(part) === 0) return early();
-      if (u8(part) !== 1) no(0x00805bdf);
-      [0, 0, 6, 7].forEach((v, i) => { F.b(0x178 - i, v); F.b(0x17c - i, v); });
-      [5, 5, 6, 7].forEach((v, i) => F.b(0x174 - i, v));
+      if (u8(part) === 2) {                                                 // the knock-out stage: untested
+        h('5be7');
+        const p = c.A(NEW, null, 0x48);
+        F.w(0x15c, p);
+        F.w(4, 7);
+        const s = r.esi = p !== 0 ? c.A(0x00817520, p) : 0, D = u32(E - 0x12c), g = (a, ...x) => c.A(a, D, ...x);
+        const w = (o, v) => m.w16(u32(D + o), v), b = (o, v) => m.w8(u32(D + o), v);
+        const size = (x, y, z) => { w(0x26, x); w(0x28, y); w(0x2a, z); }, prizes = v => c.A(0x0098b2c0, null, v, 0, 0x16, 0);
+        F.w(4, NONE);
+        m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 0x10);
+        g(0x00818220, 0x7d0, t, s);
+        F.w(4, 8);
+        b(0x3e, 0); w(0x22, 0); b(0x25, 7); w(0x2e, 0x40f); w(0x30, 0); b(0x33, 0); b(0x34, 2); b(0x4d, 0xff); b(0x4e, 0xfe); b(0x64, 1); b(0x65, 1); w(0x20, 0x2004);
+        g(0x00815700, 7);
+        g(0x00811a50, 0x4b0, 0xf, 0xb, 0x7d0, 6);
+        g(0x00811e10, 7, 3, 7, 4);
+        size(0x10, 8, 0x10);
+        g(0x008183b0);
+        g(0x00815700, 0x11);
+        g(0x00811b40, 0x4b0, 7, 2);
+        g(0x00811e10, 0x11, 3, 0x11, 4);
+        w(0x20, 4);
+        size(8, 4, 0);
+        g(0x0080f560, 0, 0, prizes(0x3d0900));
+        g(0x008183b0);
+        g(0x00815700, 0x12);
+        g(0x00811b40, 0x4bf, 0x11, 2);
+        g(0x00811e10, 0x12, 3, 0x12, 4);
+        size(4, 2, 0);
+        g(0x0080f560, 0, 0, prizes(0x4c4b40));
+        g(0x008183b0);
+        g(0x00815700, 0x14);
+        g(0x00811b40, 0x7d0, 0x12, 0);
+        g(0x00811e10, 0x14, NONE, NONE, NONE);
+        b(0x34, 1); w(0x22, 0x403);
+        size(2, 1, 0);
+        b(0x32, 4);
+        const sp = c.esp;
+        c.esp = u32(sp - 4);
+        const lost = prizes(0x5b8d80);
+        c.esp = u32(sp - 8);
+        const won = prizes(0x989680);
+        c.esp = sp;
+        g(0x0080f560, won, lost, 0);
+        g(0x008183b0);
+        c.A(0x00811670, s, 0, 0);
+        immsAt([0x00805e8a, 0x00805e97, 0x00805ea4, 0x00805eb1, 0x00805ebd]).forEach((k, i) => c.A(0x008153d0, s, k, i < 4 ? 1 : 0, NONE));
+        F.w(4, NONE);
+        m.w32(u32(D + 0x84), NODATE); m.w32(u32(D + 0x7c), NODATE);
+        g(0x00804210);
+        return s;
+      }
+      if (u8(part) !== 1) return 0;                                         // untested
+      [0, 0, ...imms(0x00805934, 5, 2)].forEach((v, i) => { F.b(0x178 - i, v); F.b(0x17c - i, v); });
+      imms(0x00805950, 5, 4).forEach((v, i) => F.b(0x174 - i, v));
       const set = c.A(NEW, null, 0x24);
       F.w(0x184, set);
       F.w(4, 3);
@@ -675,7 +731,7 @@
         c.A(0x007e4d60, s, 3, 3, NONE);
         c.A(0x007e4d60, s, 2, 2, CUP2);
         c.A(0x007e4e00, s, 2, CUP2, 0);
-        for (const [n, mark] of (F.ub(0x180) < 4 ? DAYS4 : DAYS8)) c.A(0x007e8d10, Y, 0x6a, n, mark);
+        for (const [n, mark] of days(F.ub(0x180) < 4)) c.A(0x007e8d10, Y, 0x6a, n, mark);
         c.A(0x00818f50, F.d(0x184), F.d(0x180), s);
         F.w(4, NONE);
         F.w(0x138, NODATE); F.w(0x140, NODATE);
@@ -977,7 +1033,7 @@
   // by pot each goes to a random half of the groups, a pair's two to
   // different halves, and to the first group of the half with a place for
   // the pot
-  def(0x0081a090, 2, 'none', (R, t, out) => {
+  def(0x0081a090, 2, 'none', (R, t, out, tries) => {
     const m = R.m, E = R.sp, F = frame(R, E), ROW = 12;
     t = u32(t); out = u32(out);
     save(R, u32(E - 0x48), 'ebx', 'ebp', 'esi', 'edi');
@@ -1079,17 +1135,25 @@
             if (m.u32(q(g * G + pot)) !== 0) continue;
             F.b(0x41, 0);
             r.edi = u32((g + 1) * G);
+            let clash = false;
             for (let k = g * G; k < (g + 1) * G; k++) {
               const x = m.u32(q(k));
               r.esi = u32(k);
               if (x === 0) continue;
               F.w(0xc, c.A(NATION, x));
-              if (c.A(NATION, m.u32(a)) === F.d(0xc)) no(0x0081a4d6);
+              if (c.A(NATION, m.u32(a)) === F.d(0xc)) { clash = true; F.b(0x41, 1); }
             }
             r.esi = u32((g + 1) * G);
-            break;
+            if (!clash) break;
+            h('a4f3');                                                  // one of his nation is in it
           }
-          if (g >= from + half) no(0x0081a503);
+          if (g >= from + half) {
+            // no group without one: the first with room
+            h('a507');
+            F.w(0x24, u32((left_ & 0xffff0000) + g));
+            for (g = from; g < from + half && m.u32(q(g * G + pot)) !== 0;) g++;
+            if (g >= from + half) { h('a564'); continue; }              // untested
+          }
           m.w32(q(g * G + pot), m.u32(a));
           m.w32(a, 0);
         }
@@ -1099,7 +1163,8 @@
       r.esi = t;
     }
     c.A(DELETE, null, p);
-    // two of one nation in a group: another change (none recorded)
+    // two of one nation in a group: meant as a change with a group of the
+    // same half that has none of either's nation
     F.b(0x44, 0);
     if (N > 0) {
       F.s(0x30, G); F.w(0x28, half);
@@ -1112,13 +1177,38 @@
             F.b(0x3c, g);
             r.edi = u32(g);
             F.b(0x43, 0);
-            for (let k = 0; k < G; k++) {
+            let clash = false;
+            for (let k = 0; k < G && !clash; k++) {
               r.ebp = u32(k);
               if (k === slot) continue;
               r.esi = u32(G * g);
               const x = c.A(NATION, m.u32(q(G * g + k)));
               F.w(4, x);
-              if (c.A(NATION, m.u32(q(G * g + slot))) === x) no(0x0081a680);
+              if (c.A(NATION, m.u32(q(G * g + slot))) === x) { clash = true; F.b(0x43, 1); }
+            }
+            if (!clash) continue;
+            h('a699');
+            r.esi = u32(G);
+            for (let s = g0; s < g0 + half; s++) {
+              F.b(0x42, s);
+              // (0081a6b4 leaves out every group BUT its own: compared with
+              // itself it always clashes, so nothing is ever changed and the
+              // check below draws again)
+              if (s !== g) { F.b(0x42, s + 1); continue; }
+              let no2 = false;
+              F.b(0x43, 0);
+              for (let k = 0; k < G && !no2; k++) {
+                r.ebp = u32(k);
+                const x = c.A(NATION, m.u32(q(G * s + k)));
+                F.w(4, x);
+                if (c.A(NATION, m.u32(q(G * g + slot))) === x) { no2 = true; F.b(0x43, 1); }
+              }
+              if (no2) { h('a724'); F.b(0x42, s + 1); continue; }
+              h('a73f');                                              // never reached (see above)
+              const one = q(G * g + slot), two = q(G * s + slot), v = m.u32(one);
+              m.w32(one, m.u32(two));
+              m.w32(two, v);
+              break;
             }
           }
           F.b(0x3c, g0 + half);
@@ -1141,7 +1231,17 @@
           for (let k = a + 1; k < G; k++) {
             r.edi = u32(k);
             const x = r.ebp = c.A(NATION, m.u32(q(base + k)));
-            if (c.A(NATION, m.u32(q(base + a))) === x) no(0x0081a83a);
+            if (c.A(NATION, m.u32(q(base + a))) === x) {
+              if (i8(tries) < 5) {
+                // still two of one nation somewhere: the draw once more
+                // (nothing counts how often)
+                h('a91e');
+                c.A(DELETE, null, cells);
+                return R.port(0x0081a090)(R, t, out, tries);
+              }
+              h('a845');                                                // untested
+              break;
+            }
           }
           r.ebp = u32(G); r.edi = a + 1;
         }
@@ -1192,7 +1292,20 @@
       c.X(p, 4, x);
     }
     const kind = m.u8(u32(rules() + 0xa));
-    if (kind === 0 || kind === 0xc) no(0x0081e940);
+    if (kind === 0 || kind === 0xc) {
+      // the sides in the order they stand in, as many to a group as its rule says
+      h('e940');
+      let k = 0;
+      for (let i = 0; i < m.i8(u32(rules() + 8)); i++) {
+        const g = r.ebx = c.X(p, 0x24, i), q = c.X(u32(rules() + 0xc), 0x24, i);
+        for (let j = 0; j < m.i8(u32(q + 0xb)); j++, k++) {
+          const x = 12 * i16(k) + 4;
+          c.X(g, 4, m.u32(u32(m.u32(u32(t + 0x20)) + x)));
+          m.w32(u32(m.u32(u32(t + 0x20)) + x), 0);
+        }
+      }
+      return p;
+    }
     if ([4, 5, 9, 0xb, 0xd].includes(kind)) { h('e92e'); c.A(0x00819ee0, t, p); return p; }
     if (kind === 0xa) {
       // the pots by the sides' reputation
@@ -1937,7 +2050,7 @@
     m.w32(u32(t + 0x24), club);
     m.w16(u32(t + 0x34), w);
     if (club !== 0 && c.A(0x0074d2e0, club) !== 0 && c.A(0x0074f9c0, club) !== 0) m.w32(u32(t + 0x38), c.A(0x0074f9c0, club));
-    if (m.u32(u32(t + 0x38)) === 0) no(0x0057fd58);
+    if (m.u32(u32(t + 0x38)) === 0) { h('fd58'); m.w32(u32(t + 0x38), c.A(0x00547fb0, m.u32(0x00d54f20), 0x00023e56)); }   // untested
     return m.u32(u32(t + 0x38));
   });
   def(0x0057fd70, 1, 'u8', (R, t, F) => {
@@ -2496,52 +2609,117 @@
         if (m.u32(e) === nation()) break;
       }
     }
-    F.w(0x20, nation());
-    [0x24, 0x2c, 0x1c].forEach((o, k) => {
-      F.w(0xc, cups[k]);
-      r.esi = 0;
-      if (k > 0) r.ebx = nation();
-      if (n() <= 0) no(0x0080012b);
-      r.edi = L;
-      for (let i = 0; ; r.esi = ++i) {
-        if (i >= n()) no([0x0080012b, 0x0080015d, 0x00800197][k]);
-        const e = c.X(L, 0x24, i);
-        if (m.u32(e) === nation()) { F.b(o, c.A(0x007ff110, e, cups[k])); break; }
-      }
-    });
-    r.ebx = stage;
-    F.w(0x20, 0);
     const less = o => F.b(o, F.ub(o) - 1), all = () => m.i32(u32(m.u32(m.u32(0x00d54f2c)) + 8));
-    for (let i = 0; i < all(); F.w(0x20, ++i)) {
-      const club = c.A(0x00732240, WORLD, i);
-      r.edi = nation(); r.esi = club;
-      if (c.A(NATION, club) !== nation()) continue;
-      const got = m.u32(u32(club + 0x88)), year = a => m.u16(u32(a + 0x7c)), now = m.u16(u32(stage + 0x3c));
-      if (got === cups[0] && F.ub(0x2e) === 0) {
-        less(0x24);
-        F.b(0x30, 0);
-        if (year(cups[0]) === now) { h('020f'); F.b(0x2e, 1); }
-        continue;
+    const year = a => m.u16(u32(a + 0x7c)), now = () => m.u16(u32(stage + 0x3c)), cup = k => m.u32(u32(t + 0x50 + 4 * k));
+    let top;
+    for (;;) {
+      F.w(0x20, nation());
+      [0x24, 0x2c, 0x1c].forEach((o, k) => {
+        F.w(0xc, cups[k]);
+        r.esi = 0;
+        if (k > 0) r.ebx = nation();
+        if (n() > 0) r.edi = L;
+        let left = 0;
+        for (let i = 0; i < n(); r.esi = ++i) {
+          const e = c.X(L, 0x24, i);
+          if (m.u32(e) === nation()) { left = c.A(0x007ff110, e, cups[k]); break; }
+        }
+        F.b(o, left);
+      });
+      r.ebx = stage;
+      F.w(0x20, 0);
+      for (let i = 0; i < all(); F.w(0x20, ++i)) {
+        const club = c.A(0x00732240, WORLD, i);
+        r.edi = nation(); r.esi = club;
+        if (c.A(NATION, club) !== nation()) continue;
+        const got = m.u32(u32(club + 0x88));
+        if (got === cups[0] && F.ub(0x2e) === 0) {
+          less(0x24);
+          F.b(0x30, 0);
+          if (year(cups[0]) === now()) { h('020f'); F.b(0x2e, 1); }
+          continue;
+        }
+        const next = r.edi = m.u32(u32(club + 0x90)), whole = m.u8(u32(club + 0x94)) === 0xff;
+        if (next === cups[0] && whole) { h('025f'); less(0x24); continue; }
+        if (got === cups[1] && F.ub(0x2d) === 0) {
+          less(0x2c);
+          F.b(0x30, 0);
+          if (year(cups[1]) === now()) { h('0287'); F.b(0x2d, 1); }
+          continue;
+        }
+        if (got === cups[2]) { h('0295'); if (year(cups[2]) > now()) less(0x1c); continue; }
+        if (next === cups[1] && whole) { h('02a9'); less(0x2c); }
       }
-      const next = r.edi = m.u32(u32(club + 0x90));
-      if (next === cups[0] && m.u8(u32(club + 0x94)) === 0xff) no(0x0080025f);
-      if (got === cups[1] && F.ub(0x2d) === 0) {
-        less(0x2c);
-        F.b(0x30, 0);
-        if (year(cups[1]) === now) { h('0287'); F.b(0x2d, 1); }
-        continue;
+      // a list for the teams, when a place of this nation is waiting (+0x40)
+      r.edi = 0;
+      for (let i = 0; i < m.i16(u32(t + 0x48)) && F.d(0x28) === 0; r.edi = ++i) {
+        r.esi = nation();
+        if (m.u32(u32(c.X(u32(t + 0x40), 0x24, i) + 8)) !== nation()) continue;
+        h('0360');
+        const p = r.ebx = c.A(NEW, null, 0xc);
+        if (p !== 0) { m.w32(p, 0x00aca3cc); m.w32(u32(p + 4), 0); m.w8(u32(p + 8), 0); }
+        F.w(0x28, p);
+        break;
       }
-      if (got === cups[2]) no(0x00800295);
-      if (next === cups[1]) no(0x008002a9);
+      r.ebx = F.d(0x28);
+      top = r.esi = F.d(8);
+      // are the stages of the league over
+      let over = false;
+      if (c.x(top, 0xe4, 1, 0, 0xc, 1) !== 0) {
+        h('031f');
+        const two = F.d(0x14);
+        if (two === 0 || c.x(two, 0xe4, 1, 0, NONE, 1) !== 0) {
+          const three = r.edi = F.d(0x18);
+          over = three === 0 || c.x(three, 0xe4, 1, 0, NONE, 1) !== 0;
+        }
+      }
+      r.edi = F.d(0x18);
+      F.b(0x10, over ? 1 : 0);
+      if (c.a(0x007b8520, top, F.d(0x24), F.d(0x2c), F.d(0x1c), F.d(0x10)) === 0) return;
+      h('03c3');
+      if (c.a(0x007b5090, top, cup(0), F.at(0x24), r.ebx) !== 0) break;
+      h('03d8');                                                            // untested
+      r.ebx = stage;
+      F.b(0x2f, 1);
     }
-    r.edi = 0;
-    if (m.i16(u32(t + 0x48)) > 0) no(0x008002e0);
-    r.ebx = 0;
-    const top = r.esi = F.d(8);
-    if (c.x(top, 0xe4, 1, 0, 0xc, 1) !== 0) no(0x0080031f);
-    r.edi = F.d(0x18);
-    F.b(0x10, 0);
-    if (c.a(0x007b8520, top, F.d(0x24), F.d(0x2c), F.d(0x1c), F.d(0x10)) !== 0) no(0x008003c3);
+    const list = r.ebx, done = () => c.x(top, 0xe4, 1, 0, 0xc, 1) !== 0;
+    for (const o of [0x14, 0x18]) {
+      if (F.d(o) !== 0 && done()) { h('0404'); c.A(0x007b5090, F.d(o), cup(1), F.at(0x2c), list); }
+    }
+    c.A(0x007b5090, top, cup(1), F.at(0x2c), list);
+    if (F.ub(0x30) !== 0) { h('045b'); c.A(0x007b5090, top, cup(2), F.at(0x1c), list); }
+    if (list === 0) return;
+    // the teams put in the list: the places waiting are theirs
+    h('0474');
+    F.w(0x20, 0);
+    for (let i = 0; i < m.i8(u32(list + 8)); F.w(0x20, ++i)) {
+      const x = r.esi = c.X(list, 0x24, i), give = (a, b) => {
+        c.A(0x0074ec80, x, a);
+        c.A(0x0074ec90, x, b);
+        c.A(0x0074eca0, x, 0, 0);
+      };
+      if (F.ub(0x2f) !== 0 && m.u32(u32(x + 0x90)) === cup(1)) {
+        h('04a2');                                                          // untested
+        give(cup(1), 0);
+        F.b(0x2f, 0);
+        continue;
+      }
+      F.w(0x18, 0);
+      if (m.i16(u32(t + 0x48)) <= 0) continue;
+      const wait = r.ebx = u32(t + 0x40);
+      for (let k = 0; k < m.i16(u32(t + 0x48)); F.w(0x18, ++k)) {
+        const e = r.edi = c.X(wait, 0x24, k);
+        if (m.u32(u32(e + 8)) !== nation() || m.u32(e) !== m.u32(u32(x + 0x90))) continue;
+        h('0515');
+        give(m.u32(e), m.u8(u32(e + 4)));
+        c.X(wait, 0x10, k, 1, 1);
+        const left = u32(F.d(4) + 0x1a);
+        m.w8(left, m.u8(left) - 1);
+        break;
+      }
+      r.ebx = list;
+    }
+    c.X(list, 0, 1);
   });
   const api = { PORTS: P, SPEC, HIT };
   if (node) module.exports = api;

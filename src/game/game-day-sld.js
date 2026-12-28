@@ -276,14 +276,14 @@
 
   // 00403fd0 (thiscall on the small pointer list t; v; ret 4): appends v
   // (the block +4 grown by 00401050 on 00eecc70 to (count + 1) * 4 bytes,
-  // entered at E-0xc); eax = the new count - 1. esi saved at E-4.
+  // entered at E-0x10); eax = the new count - 1. esi saved at E-4.
   def(0x00403fd0, 1, 'u32', (R, t, v) => {
     const m = R.m, E = R.sp;
     t = u32(t);
     saveReg(R, u32(E - 4), 'esi');
     const n = i16(m.u16(u32(t + 8)) + 1);
     const r0 = R.regs || {};
-    const d = u32(C(R, E - 0xc, { ebx: r0.ebx, ebp: r0.ebp, esi: t, edi: r0.edi }, 0x00401050, 0x00eecc70,
+    const d = u32(C(R, E - 0x10, { ebx: r0.ebx, ebp: r0.ebp, esi: t, edi: r0.edi }, 0x00401050, 0x00eecc70,
       m.u32(u32(t + 4)), u32(n * 4)));
     const k = i16(m.u16(u32(t + 8)));
     m.w32(u32(t + 4), d);
@@ -970,8 +970,9 @@
       const kb = vb(m, K, 4);
       eax = VV(E - 0x44, kb, 0x98);
       if (eax !== 0) {
+        // the 0 pushed for it stays: 00755950's argument
         eax = VV(E - 0x48, kb, 0x98, 0);
-        eax = A(E - 0x44, 0x00755950, eax);
+        eax = A(E - 0x48, 0x00755950, eax, 0);
       }
       // 00691231
       eax = A(E - 0x44, 0x00754570, ebx);

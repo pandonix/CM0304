@@ -427,13 +427,15 @@
     m.w32(TEB, u32(E - 0xc));
     return () => m.w32(TEB, m.u32(u32(E - 0xc)));
   }
-  def(0x007d71c0, 6, 4, (R, t, from, to, a, b, comp, flag) => {
+  def(0x007d71c0, 6, 4, B.keepRegs((R, t, from, to, a, b, comp, flag) => {
     const m = R.m;
     const E = R.sp;
     const done = seh(R, E, 0x00a7b456);
     saveReg(R, u32(E - 0xfc), 'ebx');
     saveReg(R, u32(E - 0x100), 'esi');
+    const g = R.regs = Object.assign({}, R.regs, { esi: u32(t) });
     at(R, u32(E - 0x104), 0x007b24f0, u32(E - 0xd4));
+    g.ebx = u32(b);
     m.w32(u32(E - 0xe4), t);
     m.w32(u32(E - 4), 0);
     const D = u32(E - 0xf0);
@@ -469,21 +471,19 @@
     at(R, u32(E - 0x108), 0x009957d0, D, from);
     saveReg(R, u32(E - 0x104), 'ebp');
     saveReg(R, u32(E - 0x108), 'edi');
-    let di = R.regs ? R.regs.edi : undefined;
+    g.esi = u32(to);
     for (;;) {
       const y = m.u16(u32(D + 6)), d = i16(m.u16(u32(D + 4)));
       const ty = m.u16(u32(to + 6));
       if (y > ty || (y === ty && d > i16(m.u16(u32(to + 4))))) return fin(0);
       m.w8(u32(E - 0xf6), 0);
-      let si = to;
       for (;;) {
-        // what the calls push: a round's entry has the bytes later
-        m.w32(u32(E - 0x118), si); if (di !== undefined) m.w32(u32(E - 0x11c), di);
-        const l = di = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
+        const l = g.edi = u32(at(R, u32(E - 0x114), 0x007d7150, m.u32(u32(E - 0xe4)), D, m.u32(u32(E - 0xf4))));
         if (l !== 0) {
           for (let k = 0; i16(k) < i16(m.u16(u32(l + 8))); k = (k + 1) & 0xffff) {
             m.w32(u32(E - 0x110), 0x007d7319);
-            const f = si = u32(vat(R, u32(E - 0x110), l, 0x24, k));
+            g.ebp = k;
+            const f = g.esi = u32(vat(R, u32(E - 0x110), l, 0x24, k));
             if ((flag & 0xff) !== 0 && (vat(R, u32(E - 0x10c), f, 0) & 0xff) !== 0) continue;  // untested
             if (u32(comp) !== 0 && m.u32(u32(f + 4)) !== u32(comp)) continue;
             const home = m.u32(u32(f + 0x10)), away = m.u32(u32(f + 0x18));
@@ -497,14 +497,14 @@
         m.w8(u32(E - 0xf4), m.u8(u32(E - 0x70 + i)));
         m.w8(u32(E - 0xf6), i + 1);
       }
-      m.w32(u32(E - 0x118), 0xffffffff); m.w32(u32(E - 0x11c), 0x00a8ba00);   // 00995c20's way in: a round's entry has the bytes later
       const r = u32(at(R, u32(E - 0x114), 0x00995c20, D, u32(E - 0xe0), 1));
       m.w16(u32(D + 6), m.u16(u32(r + 6)));
       m.w16(u32(D + 4), m.u16(u32(r + 4)));
       m.w8(u32(D + 8), m.u8(u32(r + 8)));
       m.w32(u32(E - 0xe0), 0x00ab53bc);
+      g.esi = u32(to);
     }
-  });
+  }));
 
   // ---- small world getters --------------------------------------------------
   // 007559a0 (thiscall on a club): when the signed byte +0x60 is above 0,
@@ -869,13 +869,13 @@
       if (!(i8(bl) < m.i8(u32(l + 8)))) return 0;
     }
   });
-  // 0075f0d0: the +4 of the element with key 8 (0079aa40, entered at E-4)
+  // 0075f0d0: the +4 of the element with key 8 (0079aa40, entered at E-8)
   // of the list at -0x34; 0 without the list or the element
   def(0x0075f0d0, 0, 4, (R, b) => {
     const m = R.m;
     const l = m.u32(u32(b - 0x34));
     if (l === 0) return 0;                                                   // untested
-    const e = u32(at(R, u32(R.sp - 4), 0x0079aa40, l, 8));
+    const e = u32(at(R, u32(R.sp - 8), 0x0079aa40, l, 8));
     return e === 0 ? 0 : m.u32(u32(e + 4));
   });
   // 0075f8d0 (ret 4): the list at -0x34's vf +0x1c (a tail jump), 0
@@ -1420,10 +1420,10 @@
     if (o === 0) return 0;
     const vb = () => u32(o + 4 + m.u32(u32(m.u32(u32(o + 4)) + 4)));
     const r3 = rg({ esi: o });
-    V(R, u32(E - 0x14), r3, vb(), 0x124, m.u32(u32(c + 0x9c)));
+    V(R, u32(E - 0x18), r3, vb(), 0x124, m.u32(u32(c + 0x9c)));
     const t = m.i8(u32(c + 0x60)) > 0 ? u32(V(R, u32(E - 0x18), r3, list, 0x24, 0)) : 0;
-    V(R, u32(E - 0x14), r3, vb(), 0x1e4, t);
-    return u32(C(R, u32(E - 0x10), r3, 0x007220b0, vb()));
+    V(R, u32(E - 0x18), r3, vb(), 0x1e4, t);
+    return u32(C(R, u32(E - 0x14), r3, 0x007220b0, vb()));
   });
 
   // the +0xcc-based thunks 0076dc60, 0076dca0 .. 0076dce0 to 0075f3a0 ..

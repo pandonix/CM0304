@@ -881,13 +881,14 @@
   // locals E-0x24 .. E-0x10 (the DATE at E-0x24, the next day at E-0x18),
   // ebp, esi saved; body esp E-0x2c.
   // ---------------------------------------------------------------------
-  def(0x0061bf10, 0, 'u32', (R, t) => {
+  def(0x0061bf10, 0, 'u32', B.keepRegs((R, t) => {
     const m = R.m;
     const E = R.sp;
     const done = seh(R, E, 0x00a68190);
     B.saveReg(R, u32(E - 0x28), 'ebp');
     B.saveReg(R, u32(E - 0x2c), 'esi');
-    const mgr = u32(at(R, u32(E - 0x30), 0x00428120, t));
+    const g = R.regs = Object.assign({}, R.regs, { ebp: u32(t) });
+    const mgr = g.esi = u32(at(R, u32(E - 0x30), 0x00428120, t));
     at(R, u32(E - 0x38), 0x00995b80, GAME_DATE, u32(E - 0x18), 1);
     m.w32(u32(E - 4), 0);
     m.w8(u32(E - 0x10), 0);
@@ -899,9 +900,12 @@
     const l = u32(at(R, u32(E - 0x50), 0x007d9b40, mgr, u32(E - 0x18), u32(E - 0x24), 1, 0, 0, 1,
       0xffffffff, 0xffffffff));
     let eax = l;
+    g.esi = l;
     if (l !== 0) {
       B.saveReg(R, u32(E - 0x30), 'edi');
+      g.edi = 0;
       for (let i = 0; i < i16(m.u16(u32(l + 8))); i++) {
+        g.edi = i;
         const f = u32(vat(R, u32(E - 0x38), l, 0x24, i));
         at(R, u32(E - 0x44), PLAY, t, f, 3, 0, 0);
       }
@@ -910,7 +914,7 @@
     }
     done();
     return eax;
-  });
+  }));
 
   const api = { PORTS: P, SPEC };
   if (node && module.exports) module.exports = api;

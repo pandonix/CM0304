@@ -323,7 +323,7 @@
   // The loop counters live in the argument slots (flag: dword counter or
   // byte), and the team-index loop reads the dword at E-8 whose low byte it
   // keeps (00493370 uses the low byte only).
-  def(0x00732280, 4, 'u32', (R, t, person, kind, flag, src) => {
+  def(0x00732280, 4, 'u32', B.keepRegs((R, t, person, kind, flag, src) => {
     const m = R.m;
     const E = R.sp;
     const S1 = u32(E - 0x30), S0 = u32(E - 0x2c);
@@ -345,7 +345,10 @@
       return item(o, i);
     };
     let p = u32(person);
+    const g = R.regs = Object.assign({}, R.regs);
+    g.ebp = p;
     if (p !== 0) {
+      g.esi = k;
       m.w32(L_BASE, at(R, S1, 0x0075ba10, p, k));
       const lv = u32(at(R, S1, 0x0075ba40, p, k)) | 0;
       m.w32(L_LEVEL, lv);
@@ -374,16 +377,20 @@
     }
     // best of n picks around the base, by the i16 at +0x1c
     const bestOf = (n, counterDword) => {
+      const ebp = m.u32(m.u8(A_FLAG) === 0 ? L_LIST : L_LEVEL);
       let bx = -1;
+      g.ebp = ebp; g.ebx = 0xffffffff;
       for (let c = n; c > 0; c--) {
         if (counterDword) m.w32(A_FLAG, c);
         const i = u32(rnd(m.i32(L_LEVEL)) + m.u32(L_BASE)) | 0;
         const o = m.u32(m.u32(L_LIST));
+        g.esi = u32(i);
         if (i >= m.i32(u32(o + 8))) continue;
-        const e = item(o, i);
+        const e = g.edi = item(o, i);
         if (e === 0 || m.i16(u32(e + 0x1c)) <= bx) continue;
-        if (k === 0xf && (withRegs(R, { ebx: 0xffff0000 | (bx & 0xffff) }, () => at(R, S0, 0x00796d00, e)) & 0xff) !== 0) continue;
+        if (k === 0xf && (withRegs(R, { ebx: u32(0xffff0000 | (bx & 0xffff)), esi: u32(i), edi: e, ebp }, () => at(R, S0, 0x00796d00, e)) & 0xff) !== 0) continue;
         bx = m.i16(u32(e + 0x1c));
+        g.ebx = u32(0xffff0000 | (bx & 0xffff));
         m.w32(L_BEST, i);
       }
       if (counterDword) m.w32(A_FLAG, 0);
@@ -438,7 +445,7 @@
     const r = rnd(at(R, S1, 0x0075ba40, edi, k));
     const i = u32(r + u32(at(R, S1, 0x0075ba10, edi, k))) | 0;
     return pick(i);
-  });
+  }));
 
   const api = { PORTS: P, SPEC };
   if (node && module.exports) module.exports = api;

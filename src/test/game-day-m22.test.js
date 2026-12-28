@@ -443,7 +443,7 @@ const PLANTS = [
   ['r.ebx |= 8;', 'r.ebx |= 4;'],
   // 005553e0, 005737d0, 00570a50, 00622110: the weeks, a field, a flag, a mark
   ['DATE, T, 0x34)', 'DATE, T, 0x33)'],
-  ['m.w8(u32(t + 0x7d), 5);', 'm.w8(u32(t + 0x7d), 4);'],
+  ['m.w8(u32(t + 0x7d), kind);', 'm.w8(u32(t + 0x7d), kind - 1);'],
   ['c.A(0x0062ff70, s, 1, lo_, hi_) & 0xffff) !== 0 ? 1 : 0', 'c.A(0x0062ff70, s, 1, lo_, hi_) & 0xffff) !== 0 ? 0 : 1'],
   ['mark(); b(0x20, 0);', 'mark(); b(0x20, 1);'],
   // 006d09b0: put in; 004c6bd0: dropped

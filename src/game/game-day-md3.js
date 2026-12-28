@@ -76,11 +76,12 @@
   // this+0x14) whose byte +0x2d is 2 (1 when vf +0x18 is clear). The loop
   // index is the low byte of the flag's argument slot, and the whole dword
   // goes to vf +0x24 (as the original).
-  def(0x007af180, 2, 'u32', (R, t, p, flag) => {
+  def(0x007af180, 2, 'u32', B.keepRegs((R, t, p, flag) => {
     const m = R.m;
     const E = R.sp;
     save(R, E, 'ebx', 'ebp', 'esi', 'edi');
     const C = u32(E - 0x14), C1 = u32(E - 0x18);
+    const rg = R.regs = Object.assign({}, R.regs, { ebp: u32(t), esi: u32(p) });
     const list = u32(t + 0xc);
     const scan = kind => {
       m.w8(u32(E + 8), 0);
@@ -98,7 +99,9 @@
     if (m.u32(u32(p + 0x9c)) === 0) return 0;                                                  // untested
     const bl = flag & 0xff;
     const c = () => m.u32(u32(p + 0x9c));
-    if (u32(vat(R, C1, c(), 0x20, 1)) !== 0) {
+    const first = u32(vat(R, C1, c(), 0x20, 1));
+    if (rg.ebx !== undefined && rg.ebx !== null) rg.ebx = u32((rg.ebx & 0xffffff00) | bl);
+    if (first !== 0) {
       // the data always has bit 0 of the flag set (0x007af1bb untested)
       if ((bl & 1) !== 0 || m.u8(u32(u32(vat(R, C1, c(), 0x20, 1)) + 0x14)) !== 0) {
         m.w32(C1, 0x007af1dc);                                              // the return address: a round's entry has the bytes later
@@ -108,7 +111,7 @@
     const a = m.u32(u32(m.u32(u32(c() + 0x88)) + 0x70));                                       // untested from here
     if (a !== 0 && ((bl & 1) !== 0 || m.u8(u32(a + 0x14)) !== 0)) return a;
     return scan(2);
-  });
+  }));
 
   // ---------------------------------------------------------------------
   // 007d6480 with its filters (game-load.js ports only the unfiltered call)
@@ -161,10 +164,10 @@
     save(R, u32(E - 0x18), 'ebx', 'ebp', 'esi', 'edi');
     const T1 = u32(E - 0x10), T2 = u32(E - 0x14), CC = u32(E - 0xc), K = u32(E - 8), N = u32(E - 0x15);
     m.w8(N, 0); m.w32(T1, 0); m.w32(T2, 0); m.w32(CC, 0);
-    const id = m.u8(0x00d0d30c), reg = u32(at(R, u32(E - 0x30), REGISTRY, null, id));
+    const id = m.u8(0x00d0d30c);
+    m.w32(u32(E - 0x30), 0x007d64aa);          // later frames copy it
+    const reg = u32(at(R, u32(E - 0x30), REGISTRY, null, id));
     m.w32(u32(E - 4), reg);
-    // the call's words and its own call's (009824d0): later frames copy them
-    [0x009824e5, id, 0x007d64aa, id].forEach((v, i) => m.w32(u32(E - 0x38 + 4 * i), v));
     const S = u32(E - 0x2c);
     let edi = 0;
     if (match !== 0) {
@@ -256,12 +259,15 @@
       m.w16(u32(out + 4), d);
       return isNull(y, d);
     }
+    // ebx is the competition from here on (the callees save it: a later
+    // message copies the slot), and the calls leave their return addresses
+    const at_ = (o, ra, ...x) => { m.w32(u32(E - o), ra); return u32(B.withRegs(R, { ebx: u32(t) }, () => vat(R, u32(E - o), ...x))); };
     let st = 0;
-    if (i8(al) >= 0 && i8(al) < i8(m.u8(u32(t + 0x78)))) st = u32(vat(R, u32(E - 0x18), u32(t + 0x70), 0x24, m.u32(u32(E + 8))));
+    if (i8(al) >= 0 && i8(al) < i8(m.u8(u32(t + 0x78)))) st = at_(0x18, 0x007b86d7, u32(t + 0x70), 0x24, m.u32(u32(E + 8)));
     save(R, u32(E - 0x10), 'ebp', 'esi', 'edi');
     m.w32(u32(E - 0xc), 0xffffffff);
     if (st !== 0) {
-      const r = u32(vat(R, u32(E - 0x24), st, 0x2c, u32(E - 8)));
+      const r = at_(0x24, 0x007b86f6, st, 0x2c, u32(E - 8));
       m.w16(u32(out + 6), m.u16(u32(r + 6)));
       m.w16(u32(out + 4), m.u16(u32(r + 4)));
     } else {                                                                                   // untested

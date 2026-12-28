@@ -39,6 +39,7 @@
       const m = R.m, E = R.sp;
       for (const [o, r] of [[4, 'ebx'], [8, 'esi'], [0xc, 'edi']]) if (regOf(R, r) !== null) m.w32(u32(E - o), regOf(R, r));
       m.w32(u32(E - 0x10), u32(n)); m.w32(u32(E - 0x14), u32(p));
+      m.w32(u32(E - 0x18), 0x00401064);     // where realloc returns to: 008176b0 copies it with a later frame
     }
     const q = R.m.realloc(p, n);
     if (q === 0 && n !== 0) return R.call(0x00973fe0, ecx) /* never reached with the stand-in */;
@@ -144,12 +145,18 @@
 
   // 0079e770: array ecx slot i = p, growing the array to exactly i + 1
   // (new slots 0). When i is inside and `drop` is set, the slot's old
-  // object goes first through the array's vf10 (+0x28).
+  // object goes first through the array's vf10 (+0x28). ebp and esi saved.
   function setAt(R, arr, p, i, drop) {
-    const m = R.m;
+    const m = R.m, E = R.sp, regs = R.regs;
     i |= 0;
     if (i < m.i32(arr + 8)) {
-      if (drop & 0xff) R.vcall(arr, 0x28, u32(m.u32(arr + 4) + 4 * i));
+      if (regs) [['ebp', 4], ['esi', 8]].forEach(([k, o]) => { if (regs[k] !== undefined && regs[k] !== null) m.w32(u32(E - o), regs[k]); });
+      if (drop & 0xff) {
+        const at = u32(m.u32(arr + 4) + 4 * i);
+        m.w32(u32(E - 0xc), at); m.w32(u32(E - 0x10), 0x0079e793);
+        R.sp = u32(E - 0x10); if (regs) R.regs = Object.assign({}, regs, { ebp: u32(i), esi: u32(arr) });
+        try { R.vcall(arr, 0x28, at); } finally { R.sp = E; R.regs = regs; }
+      }
       m.w32(u32(m.u32(arr + 4) + 4 * i), p);
       return;
     }
@@ -168,7 +175,14 @@
   function put(R, arr, p, i, drop) {
     const m = R.m;
     i |= 0;
-    if (i < m.i32(arr + 8)) { R.call(0x0079e770, arr, p, i, drop); return; }
+    if (i < m.i32(arr + 8)) {               // (ebx, esi saved)
+      const E = R.sp, regs = R.regs;
+      if (regs) [['ebx', 4], ['esi', 8]].forEach(([k, o]) => { if (regs[k] !== undefined && regs[k] !== null) m.w32(u32(E - o), regs[k]); });
+      [drop, i, p, 0x0073a6ef].forEach((v, k) => m.w32(u32(E - 0xc - 4 * k), v));
+      R.sp = u32(E - 0x18); if (regs) R.regs = Object.assign({}, regs, { ebx: u32(i), esi: u32(arr) });
+      try { R.call(0x0079e770, arr, p, i, drop); } finally { R.sp = E; R.regs = regs; }
+      return;
+    }
     if (i >= m.i32(arr + 0xc)) {
       let cap = m.i32(arr + 0xc);
       do cap = (cap + 0x32) | 0; while (i >= cap);
@@ -186,9 +200,13 @@
   // deleting destructor) and clear the slot.
   function dropSlot(R, _ecx, slot) {
     const m = R.m;
-    const o = m.u32(slot);
+    const E = R.sp, regs = R.regs, o = m.u32(slot);
+    if (regs && regs.esi !== undefined && regs.esi !== null) m.w32(u32(E - 4), regs.esi);
     if (o !== 0) {
-      R.vcall(o, 0, 1);
+      m.w32(u32(E - 8), 1); m.w32(u32(E - 0xc), 0x0073d8c1);
+      R.sp = u32(E - 0xc);
+      if (regs) R.regs = Object.assign({}, regs, { esi: u32(slot) });
+      try { R.vcall(o, 0, 1); } finally { R.sp = E; R.regs = regs; }
       m.w32(slot, 0);
     }
   }

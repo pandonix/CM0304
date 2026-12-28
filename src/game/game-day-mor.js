@@ -1533,6 +1533,8 @@
       asked(a, b, grp) { return i16(K.c(0x0075ed90, vb(m, p, 8), a, b, grp)); },
       drop(kind, grp) { K.c(0x0075ee00, vb(m, p, 8), kind, grp); },
       club(grp) { return K.c(0x0074d2e0, grp); },
+      // the same with v pushed first (an argument of the call it is for)
+      clubUnder(v, grp) { m.w32(u32(F.E - base), v); return F.c(base + 4, 0x0074d2e0, grp); },
       nat(grp) { return K.c(0x0074d2f0, grp); },
       days() { return i32(K.v(0x1cc, 1)); },
     };
@@ -1722,10 +1724,10 @@
   });
 
   // what a wanted man (his vf 0x68, a number of admirers or days; 0 none)
-  // adds: a base 1 .. 7 squared times the gap between the other club's
+  // adds: a base 1 .. 7 (squared in 00639af0 only) times the gap between the other club's
   // nation (vf `slot`, its word `word`) and his own, a tenth of it and at
   // least 5
-  function wanted(K, m, F, E, grp, slot, word, labels) {
+  function wanted(K, m, F, E, grp, slot, word, labels, squared) {
     const { g } = F;
     let k;
     if ((K.v(0x68) & 0xff) < 5) k = K.v(0x68) & 0xff;
@@ -1737,7 +1739,8 @@
     const other = K.v(slot);
     if (word === 0x48) g.ebx = grp;
     const gap = i32((m.i16(u32(other + word)) - m.i16(u32(grp + 0x48))) / 10);
-    return i32(Math.imul(Math.imul(i16(gap) < 5 ? 5 : gap, k), k));
+    const once = Math.imul(i16(gap) < 5 ? 5 : gap, k);
+    return squared ? i32(Math.imul(once, k)) : once;
   }
 
   // 00639af0 (thiscall; a player, his contract, the group, a float, a flag;
@@ -1875,7 +1878,7 @@
           times(f(0x164) > 0xf && f(0x28, 0) > 0x13 && f(0x28, 0) < 0x1a ? 1.5 : 1.25);
         }
       }
-      let w = wanted(K, m, F, E, grp, 0x60, 0xbc, ['a273']);
+      let w = wanted(K, m, F, E, grp, 0x60, 0xbc, ['a273'], true);
       if (w !== null) {
         g.edi = u32(w);
         if (f(0x28, 0) < 0x18 && i16(w) < 0xfa) { h('a2cc'); w = 0xfa; g.edi = w; }
@@ -1975,7 +1978,7 @@
       h('a74c');
       const pay = m.i32(u32(con + 0x10));
       let x = pay > 0xc350 ? 0x78 : pay > 0x7530 ? 0x7d : pay > 0x4e20 ? 0x96 : pay > 0x2710 ? 0xaf
-        : pay > 0x1388 ? 0xe6 : pay > 0x7d0 ? 0x12c : 0x104;
+        : pay > 0x1388 ? 0xe6 : pay > 0x7d0 ? 0x104 : 0x12c;
       g.ebp = u32(x);
       const put = d => { x = i32(x + d); g.ebp = u32(x); };
       put(f(0x16c) > 0xa ? (f(0x16c) - 6) * 5 : f(0x16c) * 2);
@@ -2633,8 +2636,56 @@
     m.w32(u32(E - 0x10), news);
     Object.assign(g, { edi: con, ebx: grp, esi: p });
     if (con === 0 || grp === 0 || p === 0) return 0;               // never
-    if ((mode & 0xff) !== 0) stop(0x0063d886, 'mode ' + i8(mode));
-    if ((m.u32(u32(con + 0x2c)) & 0x20) === 0) return 0;
+    const flag = (m.u32(u32(con + 0x2c)) & 0x20) !== 0, M = u32(E - 0x10);
+    // what he and the other one are to each other now, at a place of the frame
+    const tie = at_ => {
+      if (F.c(0x24, 0x007ce5c0, vb(m, other)) === 0) return;                // untested
+      m.w8(u32(at_ + 3), 0); m.w32(u32(at_ + 4), 0);
+      m.w8(u32(at_ + 1), 0); m.w8(at_, 0x56); m.w8(u32(at_ + 2), 0xa);
+      m.w32(u32(at_ + 4), F.c(0x24, 0x007ce5c0, vb(m, other)));
+      m.w8(u32(at_ + 1), 3); m.w8(u32(at_ + 3), 0x16);
+      K.c(0x00761e90, vb(m, p, 8), at_);
+    };
+    other = u32(other); mode = i8(mode);
+    if (mode === 1 || mode === 2) {
+      // a new player of his place, or a friend's going: he may want to leave
+      if (flag) return 0;
+      const more = (slot, n) => { const x = K.rnd(4) + n; g.ebp = u32(x); return f(slot) > x; };
+      if (mode === 1) {
+        if (K.al(0x007630f0, con, 0, 0x20) === 0) return 0;
+        if (f(0x28, 0) < 0x17 || K.no(t, con, grp, 0x0200023f, 0x110)) return 0;
+        h('d8eb');                                                          // untested
+        if (!more(0x168, 7) || !more(0x164, 7)) return 0;
+      } else {
+        if (K.no(t, con, grp, 0x0200023f, 0x10) || f(0x28, 0) < 0x17) return 0;
+        h('da4e');                                                          // untested
+        if (!more(0x170, 8)) return 0;
+        const x = g.ebp = K.rnd(4);
+        if (f(0x17c) >= 0xc - x) return 0;
+        K.says(news, grp, 0x27, 0x56);
+      }
+      h('d949');                                                            // untested
+      g.ebp = other;
+      const o = F.c(0x24 + 8, 0x007ce5c0, vb(m, other)), w = F.c(0x24 + 0xc, 0x007ce5c0, vb(m, p));
+      K.c(0x0061f5f0, news, w, o, 0x13, 0x64);
+      K.set(con, 0, 0x20);
+      tie(M);
+      K.log(t, grp, 0, 0x20, 1);
+      return 1;
+    }
+    if (!flag) return 0;
+    if (mode === -1) {
+      h('dd1d');                                                            // untested
+      K.says(news, grp, 0x28, 0x56);
+      K.clear(con, 0, 0x20);
+      K.mood(con, 0xf);
+      K.c(0x0062c8a0, t, p, 0x13);
+      g.edi = other;
+      if (other !== 0) tie(u32(E - 8));
+      K.log(t, grp, 0, 0x20, 0);
+      return 1;
+    }
+    if (mode !== 0) return 0;
     const ends = () => {
       if (K.no(t, con, grp, 0x0200023f, 0)) return true;
       if (K.rnd(5) !== 0) { h('dbbf'); return false; }
@@ -2656,6 +2707,64 @@
     K.c(0x0062c8a0, t, p, 0x13);
     K.log(t, grp, 0, 0x20, 0);
     return 1;
+  });
+  // 0063d490 (thiscall on the players' part; a player, his contract, the club,
+  // the other man, 1 / 0 / -1; ret 0x14): the same for a young one (0x40)
+  def(0x0063d490, 5, 'u8', (R, t, p, con, grp, other, mode) => {
+    const F = frame(R), { m, E, g } = F;
+    t = u32(t); p = u32(p); con = u32(con); grp = u32(grp); other = u32(other); mode = i8(mode);
+    F.sv(0x10, 'ebx'); F.sv(0x14, 'ebp'); F.sv(0x18, 'esi'); F.sv(0x1c, 'edi');
+    const K = deep(F, 0x20, p), { f } = K, M = u32(E - 8);
+    g.ebx = t;
+    m.w32(u32(E - 0xc), t);
+    const news = K.reg(NEWS);
+    m.w32(M, news);
+    Object.assign(g, { edi: con, esi: p, ebp: other });
+    if (con === 0 || grp === 0 || p === 0 || other === 0) return 0;         // never
+    const flag = (m.u32(u32(con + 0x2c)) & 0x40) !== 0;
+    const over = () => {
+      K.clear(con, 0, 0x40);
+      K.mood(con, 5);
+      K.c(0x0062c8a0, t, p, 0x14);
+      K.log(t, grp, 0, 0x40, 0);
+      return 1;
+    };
+    if (mode === 1) {
+      if (flag || K.al(0x007630f0, con, 0, 0x40) === 0) return 0;
+      if (f(0x28, 0) < 0x17 || K.no(t, con, grp, 0x0200023f, 0x10)) return 0;
+      h('d548');                                                            // untested
+      for (const slot of [0x168, 0x164]) {
+        const x = K.rnd(4);
+        m.w32(u32(E + 0x14), x);
+        if (f(slot) <= x + 7) return 0;
+      }
+      h('d5b4');                                                            // untested
+      const o = F.c(0x20 + 8, 0x007ce5c0, vb(m, other)), w = F.c(0x20 + 0xc, 0x007ce5c0, vb(m, p));
+      K.c(0x0061f5f0, news, w, o, 0x14, 0x64);
+      K.set(con, 0, 0x40);
+      if (F.c(0x20, 0x007ce5c0, vb(m, other)) !== 0) {
+        m.w8(u32(M + 3), 0); m.w32(u32(M + 4), 0);
+        m.w8(u32(M + 1), 0); m.w8(M, 0x56); m.w8(u32(M + 2), 0xa);
+        m.w32(u32(M + 4), F.c(0x20, 0x007ce5c0, vb(m, other)));
+        m.w8(u32(M + 1), 3); m.w8(u32(M + 3), 0x17);
+        K.c(0x00761e90, vb(m, p, 8), M);
+      }
+      K.log(t, grp, 0, 0x40, 1);
+      return 1;
+    }
+    if ((mode !== 0 && mode !== -1) || !flag) return 0;
+    h('d67f:' + mode);                                                      // untested
+    if (mode === -1 || K.no(t, con, grp, 0x23f, 0)) return over();
+    if (K.rnd(5) !== 0) return 0;
+    g.ebp = grp;
+    if (K.club(grp) !== 0 && m.i8(u32(K.club(grp) + 0x110)) > 2) return K.rnd(f(0x170) + 5) !== 0 ? over() : 0;
+    const low = K.club(grp) !== 0 && m.i8(u32(K.club(grp) + 0x110)) >= 0;
+    const x = f(0x170) + 5;
+    g.ebp = u32(x);
+    const y = g.ebx = K.rnd(f(0x164) + (low ? 5 : 0x19));
+    if (K.rnd(x) <= y) return 0;
+    g.ebx = t; g.ebp = grp;
+    return over();
   });
   // 0062c8a0 (thiscall; a person, a kind; ret 8; eax dropped by 0063dd00,
   // 0063dd48): his entries of the kind removed
@@ -3519,7 +3628,7 @@
       see(0x0063c3f0, 0);
       see(0x0063cee0);
       see(0x0063c7f0, 0, 0);
-      if (K.club(grp) !== 0) K.c(0x0062ccd0, t, p, con, K.club(grp), 0);
+      if (K.club(grp) !== 0) K.c(0x0062ccd0, t, p, con, K.clubUnder(0, grp), 0);
       see(0x0063d140);
       K.reg(NEWS);
       see(0x0063d840, 0, 0);
@@ -4200,7 +4309,7 @@
     m.w8(L(0xc), age);
     const grp = m.i8(u32(club + 0x60)) > 0 ? F.v(8, u32(club + 0x58), 0x24, 0) : 0;
     m.w32(L(-4), place); m.w32(L(-8), grp);
-    let kind = F.c(0x14, 0x00678210, F.c(0x10, REG, null, m.u8(0x00d0d310)), grp, place);
+    let kind = F.c(0xc, 0x00678210, F.c(0x10, REG, null, m.u8(0x00d0d310)), grp, place);
     m.w32(L(0x18), kind);
     if (m.u32(u32(place + 0x14)) === v(8) && v(0x98) === club) { h('6a44'); kind = u32(kind | 0x810000); m.w32(L(0x18), kind); }
     const g0 = g.ebx = c(0x004027d0, club, 0);

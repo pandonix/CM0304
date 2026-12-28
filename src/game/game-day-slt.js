@@ -2595,7 +2595,8 @@
 
   // 007fc850 from 007fc8c2 (game-matchday-b4b.js has the start): is one of
   // his entries, on the date of a match b or today, in force for the
-  // competition a. The branch with a list of the match (c) is not ported.
+  // competition a; with a list of the matches till then (c) what they will
+  // have cost of his entries by that day is taken off first, in a copy
   function shutOut(R, t, a, b, l) {
     const m = R.m, E = R.sp, T = u32(E - 0x34);
     a = u32(a); b = u32(b);
@@ -2605,7 +2606,62 @@
     if (a === 0) return 0;
     const r = regs(R, { esi: t }), c = caller(R, E - 0x2c, r);
     if (c.x(a, 0x1c, 1) === 0) { h('c8f0'); return 0; }
-    if (u32(l) !== 0) no(0x007fc904);
+    if (u32(l) !== 0) {
+      h('c904');                                                            // untested
+      l = u32(l);
+      save(R, E - 0x2c, 'ebx', 'ebp');
+      c.esp = T;
+      r.ebp = l; r.ebx = lo(r.ebx === undefined ? 0 : r.ebx, 0);
+      const V = u32(T + 0x18), I = u32(E + 4), at = i => c.X(V, 0x24, i), many = () => m.i8(u32(V + 8));
+      m.w32(u32(V + 4), 0); m.w8(u32(V + 8), 0); m.w8(u32(V + 0xc), 0);
+      m.w32(V, 0x00c27d84);
+      m.w32(u32(E - 4), 1);
+      m.w8(I, 0);
+      for (let i = 0; i < i8(c.A(0x0076bec0, t)); r.ebx = lo(r.ebx, ++i), m.w8(I, i)) {
+        const raw = r.edi = c.A(0x009740c0, null, 0x28);
+        m.w32(u32(E + 0xc), raw);
+        m.w8(u32(E - 4), 2);
+        const copy = raw !== 0 ? c.A(0x007829a0, raw, c.A(0x00769350, t, m.u32(I))) : 0;
+        m.w8(u32(E - 4), 1);
+        c.A(0x004cbf10, V, copy);
+      }
+      // is one of the copies in force for a competition on a day
+      const which = (rules, comp, d) => {
+        r.ebx = lo(r.ebx, 0);
+        m.w8(I, 0);
+        for (let i = 0; i < many(); r.ebx = lo(r.ebx, ++i), m.w8(I, i)) {
+          const k = m.u32(I);
+          if (at(k) !== 0 && c.a(0x007f9f70, m.u32(rules), c.under([comp, d], () => at(k)), comp, d) !== 0) return k;
+        }
+        return -1;
+      };
+      m.w32(u32(l + 0xc), m.u32(u32(l + 4)));
+      for (;;) {
+        const n = m.u32(u32(l + 0xc));
+        if (n === 0) break;
+        const x = r.esi = m.u32(n);
+        m.w32(u32(l + 0xc), m.u32(u32(n + 4)));
+        if (x === 0) break;
+        const k = which(u32(T + 0x10), m.u32(u32(x + 4)), u32(x + 0x24));
+        if (k < 0) continue;
+        const e = at(k), left = m.u16(u32(e + 8));
+        if (i16(left) > -1) {
+          const d = c.A(0x009761a0, u32(e + 0x10), left), y = m.u16(u32(d + 6)), now = m.u16(u32(DATE + 6));
+          if (y > now || (y === now && m.i16(u32(d + 4)) >= m.i16(u32(DATE + 4)))) continue;
+        } else {
+          if (m.i8(u32(e + 5)) < 0) continue;
+          const v = i8(m.u8(u32(e + 6)) + 1);
+          r.ebx = lo(r.ebx, v);
+          m.w8(u32(e + 6), v);
+          if (m.i8(u32(e + 5)) > v) continue;
+        }
+        c.A(0x0046d250, V, 0, k, 1);
+      }
+      const hit = many() > 0 ? which(u32(T + 0x10), m.u32(u32(b + 4)), u32(b + 0x24)) >= 0 : false;
+      m.w32(u32(E - 4), NONE);
+      c.A(0x007fc7b0, V);
+      return hit ? 1 : 0;
+    }
     save(R, E - 0x2c, 'ebx', 'ebp');
     c.esp = T;
     r.ebp = 0;

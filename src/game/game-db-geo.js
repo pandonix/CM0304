@@ -20,6 +20,29 @@
   const r32s = (R, s, p) => R.call(0x009742a0, s, u32(p)) & 0xff;
   const dbv = (R, db) => R.m.u16(u32(db + 0xae));
   const rawNew = (R, p) => R.call(0x0097ac30, u32(p));
+  // a constructor's frame at its entry esp E: the exception record (state
+  // -1), the object, then the registers `saved`; call(o, ret, ...) enters a
+  // callee at E - o with esi = the object and the registers `held`
+  const TEB = 0x0efe0000;
+  function ctorFrame(R, p, handler, saved, held) {
+    const m = R.m, E = R.sp, old = R.regs, w = (o, v) => m.w32(u32(E - o), v);
+    const teb = m.segments && m.segments.some(g => g.base === TEB);
+    w(4, 0xffffffff); w(8, handler);
+    if (teb) { w(0xc, m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    w(0x10, p);
+    if (old) saved.forEach((k, i) => { if (old[k] !== undefined && old[k] !== null) w(0x14 + 4 * i, old[k]); });
+    const inner = Object.assign({}, old, { esi: u32(p) }, held);
+    return {
+      w, held: inner,
+      call(o, ret, addr, ecx, ...a) {
+        a.forEach((v, i) => m.w32(u32(E - o + 4 + 4 * i), v));
+        w(o, ret);
+        R.sp = u32(E - o); R.regs = inner;
+        try { return R.call(addr, ecx, ...a); } finally { R.sp = E; R.regs = old; }
+      },
+      end() { if (teb) m.w32(TEB, m.u32(u32(E - 0xc))); },
+    };
+  }
   const head = (R, p, vt0, vt12) => { R.m.w32(p + 0xc, VT_STRING_CLIENT); R.m.w32(p, vt0); R.m.w32(p + 0xc, vt12); };
 
   // -- CITY (0x44) ------------------------------------------------------------
@@ -92,12 +115,16 @@
   }
   // 00401760
   function compNew(R, p) {
-    const m = R.m;
+    const m = R.m, F = ctorFrame(R, p, 0x00a40759, ['esi', 'edi'], { edi: 0 });
     head(R, p, 0x00ab5e0c, 0x00ab5df8);
+    F.w(4, 0);
     m.w32(p + 0x14, 0xffffffff);
-    rawNew(R, p + 0x18); rawNew(R, p + 0x28); rawNew(R, p + 0x38);
+    F.call(0x1c, 0x004017a7, 0x0097ac30, u32(p + 0x18)); F.w(4, 1);
+    F.call(0x1c, 0x004017b4, 0x0097ac30, u32(p + 0x28)); F.w(4, 2);
+    F.call(0x1c, 0x004017c1, 0x0097ac30, u32(p + 0x38)); F.w(4, 3);
     m.w32(p + 0x54, 0); m.w32(p + 0x58, 0); m.w32(p + 0x5c, 0);
-    R.call(0x0072aa40, p);
+    F.call(0x1c, 0x004017d6, 0x0072aa40, p);
+    F.end();
     return p;
   }
   // 0072af80
@@ -136,10 +163,12 @@
   }
   // 0075e720
   function nationNew(R, p) {
-    const m = R.m;
-    R.call(0x00759a40, p, 1);
+    const m = R.m, F = ctorFrame(R, p, 0x00a76800, ['ebx', 'esi'], {});
+    F.call(0x20, 0x0075e745, 0x00759a40, p, 1);
     m.w32(p, 0x00c12d74); m.w32(p + 0xc, 0x00c12d64);
-    rawNew(R, p + 0x70); rawNew(R, p + 0x7c);
+    F.held.ebx = 0; F.w(4, 0);
+    F.call(0x1c, 0x0075e760, 0x0097ac30, u32(p + 0x70)); F.w(4, 1);
+    F.call(0x1c, 0x0075e76d, 0x0097ac30, u32(p + 0x7c));
     m.w32(p + 0x94, 0x00c12b44); m.w32(p + 0x98, 0); m.w8(p + 0x9c, 0);
     m.w32(p + 0xb0, 0); m.w8(p + 0xb4, 0); m.w8(p + 0xb8, 0); m.w32(p + 0xac, 0x00adc720);
     m.w32(p + 0xd8, 0); m.w8(p + 0xdc, 0); m.w32(p + 0xd4, 0x00c12cac); m.w8(p + 0xe0, 0);
@@ -148,7 +177,9 @@
     m.w32(p + 0xfc, 0x00c12b70); m.w32(p + 0x100, 0); m.w8(p + 0x104, 0);
     m.w32(p + 0x13c, 0); m.w16(p + 0x140, 0); m.w32(p + 0x138, 0x00c12d08);
     m.w16(p + 0x144, 0);
-    R.call(0x00a400ac, 0, u32(p + 0x14c), 0x14, 8, 0x0075e630, 0x0075e240);
+    F.w(4, 9);
+    F.call(0x30, 0x0075e83b, 0x00a400ac, 0, u32(p + 0x14c), 0x14, 8, 0x0075e630, 0x0075e240);
+    F.end();
     m.w8(p + 0x10c, 0); m.w32(p + 0x108, 0); m.w32(p + 0x118, 0); m.w32(p + 0xcc, 0);
     m.w32(p + 0xc8, 0); m.w8(p + 0x11e, 0); m.w8(p + 0x114, 0xff);
     return p;

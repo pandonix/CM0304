@@ -1000,15 +1000,67 @@
   }
   const DAY_ON = 0x007e8d10;
   // 0088ebf0 (thiscall on a competition; which part of it, a word nobody reads
-  // here; ret 8): the rules of its eight groups of four
-  def(0x0088ebf0, 2, 'u32', (R, t, part) => {
+  // here; ret 8): the rules of its eight groups of four; the second part
+  // (0088ee4d, W2C-S2): the four rounds after them, sixteen sides, each with
+  // its day, its draw and its money
+  const after = (R, c, F, t, ref) => {
+    const m = R.m, r = c.r, D = F.at(0x28), g = (a, ...x) => c.A(a, D, ...x);
+    const b = (o, v) => m.w8(u32(D + o), v), w = (o, v) => m.w16(u32(D + o), v);
+    if (m.i16(u32(ref)) === -1) { h('ee5a'); m.w16(u32(ref), 0x18); }
+    const p = c.A(NEW, null, 0x48);
+    F.w(0x24, p);
+    r.edi = 4;
+    F.w(0xf8, 4);
+    const s = r.esi = p !== 0 ? c.A(0x00817520, p) : 0;
+    F.w(0xf8, NONE);
+    m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 0x18);
+    c.A(0x00818220, D, 0x7d0, t, s);
+    F.w(0xf8, 5);
+    const money = v => { g(0x0080f560, v, 0, 0); g(0x008183b0); };
+    const day = id => { g(0x00815700, id); g(0x00811a50, 0x4b0, 7, 7, 0x7d0, 2); g(0x00811ef0, id); };
+    b(0x3e, 0); w(0x20, 0); w(0x22, 0); b(0x25, 3); w(0x2e, 0x40f); w(0x30, 0); b(0x33, 0); b(0x34, 2); b(0x4d, 0xff); b(0x4e, 0xfe);
+    g(0x0080f560, 0, 0, 0);
+    w(0x20, 4);
+    day(6);
+    r.edi = 8;
+    w(0x26, 0x10); w(0x28, 8); w(0x2a, 0x10);
+    money(0x2710);
+    w(0x20, 4);
+    day(7);
+    w(0x26, 0x10); w(0x28, 8); w(0x2a, 8);
+    for (let k = 0; k < 8; k++) g(0x00812140, k, NONE, k);
+    money(0x4e20);
+    w(0x20, 0);
+    day(0x11);
+    r.edi = 4;
+    w(0x26, 8); w(0x28, 4); b(0x25, 5); w(0x2a, 0);
+    money(0x186a0);
+    day(0x12);
+    r.edi = 2;
+    w(0x26, 4); w(0x28, 2); w(0x2a, 0);
+    money(0x3d090);
+    g(0x00815700, 0x14);
+    g(0x00811b40, 0x4b0, 0x12, 1);
+    g(0x00811e10, 0x14, 3, NONE, NONE);
+    const year = m.u16(u32(t + 0x7c)), short = c.a(0x007a8600, c.under([0, year], () => c.X(t, 0x100, 0)), 0, year);
+    w(0x38, 0x5dc);
+    w(0x36, short !== 0 ? 0x1f : 0x2d);
+    w(0x26, 2); w(0x28, 1); b(0x32, 2); w(0x2a, 0);
+    money(0xf4240);
+    c.A(0x00811670, s, 0, 0);
+    F.w(0xf8, NONE);
+    m.w32(u32(D + 0x84), NODATE); m.w32(u32(D + 0x7c), NODATE);
+    g(0x00804210);
+    return s;
+  };
+  def(0x0088ebf0, 2, 'u32', (R, t, part, ref) => {
     const m = R.m, E = R.sp, S = u32(E - 0xfc), F = frame(m, S), done = seh(R, E, 0x00a84aa5);
     t = u32(t);
     try {
       save(R, u32(E - 0xec), 'ebx', 'ebp', 'esi', 'edi');
       const r = regs(R, { ebx: 0, ebp: t }), c = caller(R, S, r), L = { ptr: 0x24, st: 0xf8, Y: 0xc4, k: 1 };
       row(F, 0x1c, 0, 6, 7, 8); row(F, 0x20, 0, 6, 7, 8); row(F, 0x14, 5, 6, 7, 8);
-      if (u8(part) !== 0) no(0x0088ee45);
+      if (u8(part) !== 0) return u8(part) === 1 ? after(R, c, F, t, ref) : 0;
       const p = c.A(NEW, null, 0x24);
       F.w(0x10, p);
       F.w(0xf8, 0);
@@ -1078,14 +1130,73 @@
     } finally { done(); }
   });
   // 008a6f30 (the same of another): the groups of 008a2880's nations, nine or
-  // ten of five or six sides, ten days each
+  // ten of five or six sides, ten days each; then (008a721e, W2C-S2) what the
+  // seconds of the groups play for: a table of them (when there are nine),
+  // and two matches of each pair
+  const nines = (m, t) => (m.u8(u32(t + 0x11c)) === 1 ? 0xa : m.u8(u32(t + 0x11c)) === 2 ? 9 : 0xa);
+  const seconds = (m, t) => (m.u8(u32(t + 0x11c)) === 1 ? 0xa : m.u8(u32(t + 0x11c)) === 2 ? 8 : 0xa);
+  const table = (R, c, F, t) => {                                            // untested
+    const m = R.m, r = c.r;
+    const p = c.A(NEW, null, 0x84);
+    F.w(0x10, p);
+    F.w(0x104, 4);
+    const s = r.esi = p !== 0 ? c.A(0x007ed870, p) : 0, b = (o, v) => m.w8(u32(s + o), v);
+    F.w(0x104, NONE);
+    c.A(0x007f1660, s, 0x3f);
+    m.w16(u32(s + 8), 0); b(0xa, 2); b(0xe, 6); b(0xb, nines(m, t));
+    const l = r.edi = u32(s + 0x1c);
+    c.X(l, 4, 0); c.X(l, 4, 1);
+    for (const [o, v] of [[0x11, 1], [0x12, seconds(m, t)], [0x13, 0], [0x14, 0], [0x29, 9], [0x2a, 0], [0x2b, 0], [0x15, 3], [0x18, 1], [0x28, 0], [0x47, 2]]) b(o, v);
+    m.w16(u32(s + 0xc), 0x204);
+    c.A(0x007e4e50, s, 5, 0x0013db8c);
+    for (const k of [2, 5]) c.A(0x007e4d10, s, k, c.under([0, 0, k], () => c.X(t, 8)), 0, 0, k);
+    return s;
+  };
+  const pairs = (R, c, F, t) => {
+    const m = R.m, r = c.r, D = F.at(0x40), g = (a, ...x) => c.A(a, D, ...x);
+    const b = (o, v) => m.w8(u32(D + o), v), w = (o, v) => m.w16(u32(D + o), v);
+    h('735c');
+    const p = c.A(NEW, null, 0x48);
+    F.w(0x10, p);
+    F.w(0x104, 5);
+    const s = r.esi = p !== 0 ? c.A(0x00817520, p) : 0;
+    m.w32(u32(s + 4), 0);
+    r.edi = NONE;
+    F.w(0x104, NONE);
+    m.w16(u32(s + 8), seconds(m, t));
+    g(0x00818220, 0x7d0, t, s);
+    F.w(0x104, 6);
+    b(0x3e, 0); w(0x20, 0); w(0x22, 0); b(0x25, 9); w(0x2e, 0x40f); w(0x30, 0); b(0x33, 0); b(0x34, 2); b(0x4d, 0xff); b(0x4e, 0xfe);
+    g(0x0080f560, 0, 0, 0);
+    b(0x64, 1);
+    g(0x00815700, 0x15);
+    g(0x00811a50, 0x4b0, 1, 5, 0x7d1, 6);
+    g(0x00811ef0, 0x15);
+    const n = m.i16(u32(s + 8));
+    w(0x26, n); w(0x28, div(n, 2)); w(0x2a, n);
+    g(0x0080f5b0, 0, 2, NONE, NONE);
+    g(0x0080f5b0, 1, 3, NONE, NONE);
+    g(0x008183b0);
+    const from = (k, group) => c.A(0x00816350, s, 0x15, k, c.under([0, group, 5 + k], () => c.X(t, 8)), 0, group, 5 + k);
+    from(0, 0); from(1, 0);
+    if (m.u8(u32(t + 0x11c)) === 2) { h('74cc'); from(0, 1); from(1, 1); }  // untested
+    c.A(0x00815430, s, 0x15, 0, 0x0013db8c, 1);
+    F.w(0x104, NONE);
+    m.w32(u32(D + 0x84), NODATE); m.w32(u32(D + 0x7c), NODATE);
+    g(0x00804210);
+    return s;
+  };
   def(0x008a6f30, 2, 'u32', (R, t, part) => {
     const m = R.m, E = R.sp, S = u32(E - 0x108), F = frame(m, S), done = seh(R, E, 0x00a85836);
     t = u32(t);
     try {
       save(R, u32(E - 0xf8), 'ebx', 'ebp', 'esi', 'edi');
       const r = regs(R, { ebx: 0, ebp: t }), c = caller(R, S, r), L = { ptr: 0x10, st: 0x104, Y: 0xd0, k: 1 };
-      if (u8(part) !== 0) no(0x008a721e);
+      if (u8(part) !== 0) {
+        const k = m.u8(u32(t + 0x11c)), w = u8(part);
+        if (w === 1 && k === 2) { h('7234'); return table(R, c, F, t); }
+        return (w === 1 && k === 1) || (w === 2 && k === 2) ? pairs(R, c, F, t) : 0;
+      }
       row(F, 0x2c, 0, 1, 3, 4, 5, 6); row(F, 0x1c, 0, 1, 3, 4, 5, 6); row(F, 0x24, 0, 2, 3, 4, 5, 6);
       const p = c.A(NEW, null, 0x24);
       F.w(0x10, p);
@@ -1094,8 +1205,7 @@
       const set = r.esi = c.A(0x0081eac0, p), known = () => m.u8(u32(t + 0x11c)), late = () => (m.u16(u32(t + 0x7c)) !== 0x7d2 ? 1 : 0);
       F.w(0x14, set);
       F.w(0x104, NONE);
-      if (known() !== 1) no(0x008a6ffd);
-      m.w8(u32(set + 8), 0xa); m.w8(u32(set + 9), 1);
+      m.w8(u32(set + 8), nines(m, t)); m.w8(u32(set + 9), 1);
       c.A(0x007f1660, set, 0x49);
       r.edi = 0x7d2;
       m.w8(u32(set + 0xa), late() ? 3 : 9);
@@ -1105,11 +1215,11 @@
         const s = rule(c, F, m, t, L, 0x008a706b), b = (o, v) => m.w8(u32(s + o), v);
         m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 0); b(0xa, 2);
         F.w(0x104, 2);
-        if (known() !== 1) no(0x008a70b4);
-        b(0xb, F.sb(0x18) < late() ? 6 : 5);
+        const big = known() === 1 ? late() : known() === 2 ? late() + 4 : 0;  // two and more: untested
+        b(0xb, F.sb(0x18) < big ? 6 : 5);
         points(c, s);
         m.w16(u32(s + 0xc), 4);
-        for (const [o, v] of [[0x11, 1], [0x12, 1], [0x13, 0], [0x14, 0], [0x29, 9], [0x2a, 0], [0x2b, 0], [0x15, 3], [0x18, 1]]) b(o, v);
+        for (const [o, v] of [[0x11, 1], [0x12, known() === 1 ? 1 : 0], [0x13, 0], [0x14, 0], [0x29, 9], [0x2a, 0], [0x2b, 0], [0x15, 3], [0x18, 1]]) b(o, v);
         c.A(0x007e1e20, s, F.at(0x2c), F.at(0x1c), F.at(0x24));
         c.A(0x007e4e50, s, 5, 0x0013db8c);
         next(c, F, m, L, 0x34, s, 0x15, 2, 2);
@@ -1117,7 +1227,7 @@
         for (let k = r.edi = 0; k < 0xa; r.edi = ++k, F.w(0x10, 0xa - k)) c.A(DAY_ON, F.at(0xd0), 0x49, k, NONE);
         put(c, F, m, L, s, 0x18, 0x14);
       }
-      if (known() === 2) no(0x008a7206);
+      if (known() === 2) { h('7206'); m.w8(u32(set + 0x18), 1); c.A(0x0081af70, set, 1, 1, 4); }   // untested
       return set;
     } finally { done(); }
   });

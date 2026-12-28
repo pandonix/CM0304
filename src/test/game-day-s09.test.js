@@ -428,10 +428,10 @@ const PLANTS = [
   ['(n() - 1) * m.i8(u32(rule() + 0xa)))', 'n() * m.i8(u32(rule() + 0xa)))'],
   // 008055d0: a prize, the days of the last four groups; 00810620: which of
   // a tie's two; 00800080: the places left
-  ['F.ub(0x180) < 4 ? DAYS4 : DAYS8', 'F.ub(0x180) < 5 ? DAYS4 : DAYS8'],
+  ['days(F.ub(0x180) < 4)', 'days(F.ub(0x180) < 5)'],
   ['m.w32(u32(s + 0x30), F.d(0x164));', 'm.w32(u32(s + 0x30), F.d(0x160));'],
   ['how === 0 && m.u8(u32(tie + 0x10)) === 0;', 'how === 0 && m.u8(u32(tie + 0x10)) !== 0;'],
-  ['less(0x2c);\n        F.b(0x30, 0);', 'less(0x24);\n        F.b(0x30, 0);'],
+  ['less(0x2c);\n          F.b(0x30, 0);', 'less(0x24);\n          F.b(0x30, 0);'],
   // 0081eba0: the others of the group; 007b4ae0: the amount
   ['m.w8(at_(0x2c), have() + 1);', 'm.w8(at_(0x2c), have());'],
   ['c.X(money, 0x7c, sum);', 'c.X(money, 0x7c, u32(sum + 1));'],

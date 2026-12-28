@@ -72,13 +72,12 @@
   }
 
   // 004027f0 (thiscall on a person): the byte count +0x60 above 0: its list
-  // +0x58's vf 0x24(0) (a tail call: entered at E-4 with the 0 at E);
-  // else al = that count (0 or below), the rest of eax the caller's.
+  // +0x58's vf 0x24(0); else 0.
   def(0x004027f0, 0, 'u32', (R, p) => {
     const m = R.m, E = R.sp;
-    const n = m.u8(u32(p + 0x60));
-    if (i8(n) <= 0) return lo(eaxIn(R), n);
-    return u32(vat(R, u32(E - 4), u32(p + 0x58), 0x24, 0));
+    if (i8(m.u8(u32(p + 0x60))) <= 0) return 0;
+    m.w32(u32(E - 8), 0x00402804);
+    return u32(vat(R, u32(E - 8), u32(p + 0x58), 0x24, 0));
   });
 
   // 004047b0 (thiscall on a table holder; i; ret 4): its table +0x34:

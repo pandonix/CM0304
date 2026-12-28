@@ -456,13 +456,29 @@
     return eax;
   }
 
+  // What MATCH::start leaves on the dead stack that is read later: the two
+  // kick-off set-ups (009640e0; the home team, then the away team) are
+  // entered at S - 0x3c and keep the caller's registers below a frame of
+  // 0x3e4 bytes: ebx (0 since 008e01ef), ebp (-1 since 008e0693), esi (the
+  // MATCH); their last call (004014b0) returns to 009643c7. A frame of the
+  // same depth reads the ebp slot unset (0088f710's cup record, copied to the
+  // heap by 008176b0: day 253 of 2003).
+  function kickoffFrame(R, S, mt) {
+    const m = R.m, E = u32(S - 0x3c);
+    m.w32(u32(E - 0x3f4), 0);
+    m.w32(u32(E - 0x3f8), 0xffffffff);
+    m.w32(u32(E - 0x3fc), mt);
+    m.w32(u32(E - 0x400), 0x009643c7);
+  }
+
   // 008e01d0 MATCH::start(a, b) (thiscall; ret 8): start.js start
-  def(0x008e01d0, 2, 4, (R, mt, a, b) => engine(R, u32(mt), m => lastStringDtor(() => {
+  def(0x008e01d0, 2, 4, (R, mt, a, b) => { const eax = startMatch(R, mt, a, b); kickoffFrame(R, R.sp, u32(mt)); return eax; });
+  const startMatch = (R, mt, a, b) => engine(R, u32(mt), m => lastStringDtor(() => {
     const run = () => Start().start(m, u32(mt), a, b, input(R));
     if (m.u8(TABLES_PENDING) === 0) return run();
     // the first start of a session: the loaders at the test (008e03dc)
     return hooked(m, 'u8', TABLES_PENDING, () => { loadTables(R, u32(mt)); return 0; }, run);
-  })));
+  }));
 
   // 008ddcf0 the quick driver (thiscall; no arguments): quick-result.js
   def(0x008ddcf0, 0, 0, (R, mt) => {

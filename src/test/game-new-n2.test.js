@@ -425,7 +425,7 @@ const plantAll = mod => {
     for (const [a, g] of Object.entries(mod.PORTS)) R.ports.set(Number(a), g);
     return null;
   };
-  f.HIT = mod.HIT;
+  f.HIT = mod.HIT || new Set();                                // (game-util.js has no labels)
   return f;
 };
 
@@ -461,7 +461,8 @@ const PLANTS = [
   ["h('a153'); birthday(0x54", "h('a153'); birthday(0x5c"],
   ['>= 0x23) { h(', '>= 0x22) { h('],
   ['* 0.8 > i32(v)', '* 0.7 > i32(v)'],
-  ['m.w32(u32(S - 0xc), key);', ''],
+  // (the key that 009824d0 pushes: 006c9d70 copies three bytes of it)
+  ['m.w32(u32(X - 4), key);', '', 'game-util.js', '005d9d20'],
   ['Math.imul(wage(), 5)); } else', 'Math.imul(wage(), 4)); } else'],
   // the transfers
   ['if (now - born >= age) {', 'if (now - born >= age - 3) {'],

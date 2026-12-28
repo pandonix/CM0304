@@ -619,7 +619,11 @@
   // a 64-bit product, the high dword: a value in [0, n)
   function randomGet(R, g, n) {
     const m = R.m;
-    if (m.u32(u32(g + 0x9c0)) === 0) R.call(0x00982670, g);
+    if (m.u32(u32(g + 0x9c0)) === 0) {
+      const E = R.sp;
+      R.sp = u32(E - 4); m.w32(R.sp, 0x0098272f);
+      try { R.call(0x00982670, g); } finally { R.sp = E; }
+    }
     const i = u32(m.u32(u32(g + 0x9c0)) - 1);
     m.w32(u32(g + 0x9c0), i);
     let y = m.u32(u32(g + 4 * i));

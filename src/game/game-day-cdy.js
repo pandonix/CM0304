@@ -1202,6 +1202,7 @@
   });
   append(0x007cb950, 0x00a7a726, 0x007cb3c0);
   append(0x0073b4d0, 0x00a74406, 0x00735060);
+  append(0x00656d60, 0x00a69cc6, 0x00655840);
 
   // 005d2fa0 (thiscall on a list; another, ret 4): the other's nodes put at
   // its end
@@ -1435,6 +1436,43 @@
       m.w32(u32(p + 0xc), 0x00c0c54c);
       return c.x(u32(p + 0xc), 8, F) !== 0 ? p : 0;
     },
+  });
+  // 00657430 (thiscall on the news kept of the people): the same of its
+  // records (0x34 bytes), 00656d60 its append with the entry 00655840   // untested
+  reader(0x00657430, 0x00a69d83, {
+    start: (r, idx) => { r.ebp = 0xffffffff; r.edi = idx; },
+    open: () => {},
+    append: 0x00656d60,
+    make: (c, k, state, l, F) => {
+      const p = c.A(NEW, null, 0x34);
+      c.m.w32(l(0x20), p);
+      state(k);
+      const o = c.r.esi = p !== 0 ? c.A(0x00654280, p) : 0;
+      state(2);
+      return o !== 0 && c.x(o, 8, F) !== 0 ? o : 0;
+    },
+  });
+  def(0x00655840, 2, 'u32', (R, t, o, copy) => {                             // untested
+    const m = R.m, E = R.sp;
+    t = u32(t); o = u32(o);
+    const done = seh(R, E, 0x00a69b1b);
+    try {
+      save(R, E - 0xc, 'esi');
+      m.w32(u32(t + 8), 0);
+      m.w32(u32(t + 4), 0);
+      if ((copy & 0xff) === 0) { m.w32(t, o); return t; }
+      const c = caller(R, E - 0x10, regs(R, { esi: t }));
+      const p = c.A(NEW, null, 0x34);
+      m.w32(u32(E + 8), p);
+      m.w32(u32(E - 4), 0);
+      const q = p !== 0 ? c.A(0x00654280, p) : 0;
+      m.w32(t, q);
+      if (q === 0) return t;
+      for (const k of [8, 0xa]) m.w16(u32(q + k), m.u16(u32(o + k)));
+      for (const k of [0xc, 0x10]) m.w8(u32(q + k), m.u8(u32(o + k)));
+      for (let k = 0x14; k <= 0x30; k += 4) m.w32(u32(q + k), m.u32(u32(o + k)));
+      return t;
+    } finally { done(); }
   });
   // 00762310 (thiscall on a person's base): his list in the second store
   def(0x00762310, 0, 'u32', (R, t) => {

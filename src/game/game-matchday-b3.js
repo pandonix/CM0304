@@ -161,6 +161,7 @@
   // 0071e9b0: whether the byte this + 0xc + i (i the signed low byte of a)
   // is at least 15 (signed); al only, the rest of eax is the sign-extended i
   def(0x0071e9b0, 1, 'u32', (R, t, a) => {
+    B.saveReg(R, u32(R.sp - 4), 'ebx');
     const i = i8(a);
     const b = i8(R.m.u8(u32(t + i + 0xc)));
     return u32((i & 0xffffff00) | (b >= 0xf ? 1 : 0));
@@ -172,7 +173,7 @@
   // 0..1). The first slot is kept in the low byte of a's argument slot, the
   // second in the low byte of the pushed ecx at E-4 (ebx's low byte: its
   // other bytes are the caller's, unused). Calls entered at E-0x1c.
-  def(0x006dce50, 2, 'u32', (R, t, a, src) => {
+  def(0x006dce50, 2, 'u32', B.keepRegs((R, t, a, src) => {
     const m = R.m;
     const E = R.sp;
     const sp = u32(E - 0x1c);
@@ -184,8 +185,15 @@
     else if ((cl & 3) === 1) bl = 0xa;
     else bl = (cl & 3) !== 3 ? 0xb : 9;
     m.w32(u32(E - 4), u32((t & 0xffffff00) | bl));
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((r, j) => B.saveReg(R, u32(E - 8 - 4 * j), r));
+    const g = R.regs = Object.assign({}, R.regs, { ebp: 0, edi: u32(src) });
+    // (or bl, 0xff; mov bl, 0xa; or ebx = 2 ebx + 9 after setne bl)
+    if (g.ebx !== undefined && g.ebx !== null) {
+      g.ebx = bl === 0xff || bl === 0xa ? u32((g.ebx & 0xffffff00) | bl) : u32(2 * u32((g.ebx & 0xffffff00) | (bl === 0xb ? 1 : 0)) + 9);
+    }
     let esi = 0;
     for (let n = 0; n < 0x3e8; n++) {
+      g.ebp = n;
       const r = u32(at(R, sp, RANDOM_BELOW, src, m.u32(u32(m.u32(m.u32(0x00d54f14)) + 8)))) | 0;
       if (r === -1) esi = 0;
       else {
@@ -196,12 +204,13 @@
           esi = r < m.i32(u32(o + 8)) ? u32(vat(R, sp, o, 0x24, r)) : 0;
         }
       }
+      g.esi = esi;
       if ((at(R, sp, 0x0071e9b0, esi, m.u32(u32(E + 4))) & 0xff) === 0) continue;
       if (bl === 0xff) break;
       if ((at(R, sp, 0x0071e9b0, esi, m.u32(u32(E - 4))) & 0xff) !== 0) break;
     }
     return esi;
-  });
+  }));
 
   // ---------------------------------------------------------------------
   // 006dd820 (thiscall: the player's match-day state p, the fixture f): the
@@ -228,7 +237,7 @@
   // the whole slot 006dce50's result.
   // Not reached on the saves: the club type 0x31c with 007541e0.
   // ---------------------------------------------------------------------
-  def(0x006dd820, 2, 'u32', (R, t, p, f) => {
+  def(0x006dd820, 2, 'u32', B.keepRegs((R, t, p, f) => {
     const m = R.m;
     const E = R.sp;
     const S0 = u32(E - 0x30), S1 = u32(E - 0x34);
@@ -249,23 +258,30 @@
     if (per === 0) per = 3 * tdiv(m.u16(0x00d54f9e), 3);
     const fb = vbase(m, f);
     const k1 = m.u32(u32(fb + 8));
+    const g = R.regs = Object.assign({}, R.regs, { ebx: u32(f), ebp: k1, esi: per });
     const a1 = Math.imul(u32(vat(R, S0, fb, 8)), k1);
+    g.edi = u32(a1);
     m.w32(u32(E - 0x1c), per);
     const a2 = Math.imul(u32(vat(R, S0, vbase(m, f), 8)), per & 0xffff);
     const rng = u32(t + 0x1c);
     m.w32(u32(E + 8), rng);
+    g.esi = rng;
     at(R, u32(E - 0x3c), 0x00982980, rng, 0x00add728, u32(a2), u32(a1));
     at(R, S1, RANDOM_BELOW, rng, 0x64);
     const rnd = n => u32(at(R, S1, RANDOM_BELOW, rng, n));
     m.w32(u32(vb() + 4), vat(R, S0, vbase(m, f), 8));
     const fc = () => m.u32(u32(f + 0xc));
+    g.ebp = u32(p);
+    const vt = () => { g.edi = m.u32(vb()); };           // edi: the vftable of p's virtual base
     if (u32(at(R, S0, 0x0074d2e0, fc())) !== 0) {
+      vt();
       const c = u32(at(R, S0, 0x0074d2e0, fc()));
       V1(0x124, at(R, S0, 0x007597d0, c));
     } else if (fc() !== 0) {
+      vt();
       V1(0x124, at(R, S0, 0x0074d2f0, fc()));
     } else V1(0x124, 0);
-    if (u32(V0(0x60)) === 0) V1(0x124, at(R, S0, 0x0074d2f0, fc()));
+    if (u32(V0(0x60)) === 0) vt(), V1(0x124, at(R, S0, 0x0074d2f0, fc()));
     if (m.u8(u32(fc() + 0x24)) === 0) {
       V1(0x1e4, fc());
       V1(0x1e8, 1);
@@ -277,8 +293,10 @@
     }
     const S4 = u32(E - 0x40);
     let c = at(R, S0, 0x0074d2f0, fc());
+    vt();
     V1(0x114, at(R, S4, 0x00732280, 0x00d54ec8, c, 0xf, 1, rng));
     c = at(R, S0, 0x0074d2f0, fc());
+    vt();
     V1(0x118, at(R, S4, 0x00732280, 0x00d54ec8, c, 0x10, 1, rng));
     V1(0x11c, 0);
     // the date
@@ -293,7 +311,7 @@
       m.w16(u32(E - 0xe), (m.u32(u32(E - 0x1c)) - 0x10) & 0xffff);
     } else {
       const r1 = rnd(0xe);
-      const y = u32(m.u32(u32(E - 0x1c)) - r1 - 0x11);
+      const y = g.edi = u32(m.u32(u32(E - 0x1c)) - r1 - 0x11);
       const r2 = rnd(0x16d);
       m.w16(u32(E - 0xe), y & 0xffff);
       m.w16(u32(E - 0x10), r2 & 0xffff);
@@ -308,7 +326,7 @@
         m.w8(K, m.u8(K) - 1);
       } while (m.u8(K) < 0x80);
     }
-    const club = u32(at(R, S0, 0x0074d2e0, fc()));
+    const club = g.edi = u32(at(R, S0, 0x0074d2e0, fc()));
     if (club !== 0) {
       const o = m.u32(u32(club + 0x9c));
       if (o !== 0 && u32(vat(R, S0, o, 8)) === 0x31c && (at(R, S1, 0x007541e0, club, 1) & 0xff) !== 0) {
@@ -317,12 +335,15 @@
       }
     }
     {
+      vt();
       const r = rnd(0xa);
       V1(0x180, u32((r & 0xffffff00) | ((r + 1) & 0xff)));
     }
     const per1 = u32(at(R, u32(E - 0x38), 0x006dce50, m.u32(u32(E - 0x18)), f, rng));
     m.w32(u32(E + 4), per1);
+    g.esi = per1;
     const dst = u32(vat(R, S0, p, 0x80));
+    g.esi = u32(per1 + 0x4d); g.edi = u32(dst + 0x4d);         // (after the copy)
     for (let i = 0xc; i < 0x4d; i++) m.w8(u32(dst + i), m.u8(u32(per1 + i)));
     m.w8(u32(dst + 0x4d), m.u8(u32(m.u32(u32(E + 4)) + 0x4d)));
     // the form value
@@ -375,7 +396,7 @@
     const r = u32(vat(R, S1, p, 0x180, u32(esi)));
     if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
     return r;
-  });
+  }));
 
   const api = { PORTS: P, SPEC };
   if (node && module.exports) module.exports = api;

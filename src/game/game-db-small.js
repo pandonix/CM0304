@@ -19,6 +19,8 @@
 (function (root) {
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
+  // looked up when called: in a browser game-db-names.js loads later
+  const stringsNew = (...a) => (node ? require('./game-db-names.js') : root.CMGameDbNames).stringsNew(...a);
   const u32 = v => v >>> 0;
   const s8 = v => (v << 24) >> 24;
 
@@ -139,7 +141,7 @@
   function continentNew(R, p) {
     const m = R.m;
     head(R, p, 0x00c173bc, 0x00c173ac);
-    for (const o of [0x10, 0x20, 0x2c, 0x38, 0x48]) rawNew(R, p + o);
+    stringsNew(R, p, 0x00a770f4, true, [0x10, 0x20, 0x2c, 0x38, 0x48], [0x00775dd0, 0x00775ddd, 0x00775dea, 0x00775df7, 0x00775e04]);
     m.w32(p + 0x64, 0); m.w8(p + 0x68, 0); m.w8(p + 0x6c, 0);
     m.w32(p + 0x60, 0x00adc720);
     m.w8(p + 0x5c, 0);
@@ -365,9 +367,7 @@
   // 00461440
   function stageNameNew(R, p) {
     head(R, p, 0x00ae4b34, 0x00ae4b24);
-    rawNew(R, p + 0x10);
-    rawNew(R, p + 0x20);
-    rawNew(R, p + 0x30);
+    stringsNew(R, p, 0x00a46eee, false, [0x10, 0x20, 0x30], [0x00461481, 0x0046148e, 0x0046149b]);
     return p;
   }
   // 007762a0 (failures ignored)
