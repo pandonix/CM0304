@@ -1309,13 +1309,24 @@
       if (team === 0) continue;
       r.edi = team;
       const rec = r.ebx = c.A(0x006aae80, t, team, 1);
-      r.ebp = c.A(0x006aaed0, t, team, 1);
+      const own = r.ebp = c.A(0x006aaed0, t, team, 1);
       m.w32(at0(0x28), m.u32(u32(team + 0x54)));
       m.w16(at0(0x24), m.u16(u32(c.X(c.X(mt, 0x34), 0x100) + 0x3c)));
       const n = m.u8(u32(c.X(mt, 0x8c, i) + 4));
       m.w8(u32(E + 4), n);
       const same = o => m.u32(u32(rec + o));
       const put = o => { m.w8(u32(rec + o), n); m.w32(u32(rec + o + 4), id); m.w16(u32(rec + o + 8), 0); };
+      // the club's own table too: with its year, and news of it for a
+      // person's club (or one like it) with five seasons in it
+      const its = o => m.u32(u32(own + o));
+      const mine = (o, which) => {
+        const year = m.u16(at0(0x24));
+        m.w8(u32(own + o), n); m.w32(u32(own + o + 4), id); m.w16(u32(own + o + 8), year);
+        if (c.a(0x0074ecf0, e, 0) === 0 && m.u8(u32(e + 0x24)) !== 1) return;
+        if (m.i16(u32(m.u32(at0(0x28)) + 0x68)) < 5) { h('b0150:' + which); return; }
+        const who = m.u32(u32(e + 8));
+        if (c.a(0x006aa090, t, who, which) === 0) { h('b0169:' + which); c.A(0x006a98d0, t, who, which); }
+      };
       if (c.a(0x006aa440, t, 1, team, 1) !== 0) {
         let set = same(4) === NONE;
         if (!set) {
@@ -1324,7 +1335,16 @@
           set = m.i16(at0(0x2c)) > m.i16(u32(x + 0x60)) || (id === same(4) && i8(n) < m.i8(rec));
         }
         if (set) { h('b00bb'); put(0); }
-        if ((flag & 0xff) !== 0) no(0x006b00da);
+        if ((flag & 0xff) !== 0) {
+          h('b00da');
+          let set = its(4) === NONE;
+          if (!set) {
+            m.w16(at0(0x2c), m.u16(u32(cup + 0x60)));
+            const x = place(its(4));
+            set = m.i16(at0(0x2c)) > m.i16(u32(x + 0x60)) || (id === its(4) && i8(n) < m.i8(own));
+          }
+          if (set) { h('b0117'); mine(0, 1); }
+        }
       }
       if (c.a(0x006aa440, t, 2, team, 1) !== 0) {
         let set = same(0x10) === NONE;
@@ -1335,7 +1355,17 @@
           set = i16(k) < m.i16(u32(x + 0x60)) || (id === same(0x10) && i8(n) > m.i8(u32(rec + 0xc)));
         }
         if (set) { h('b01c5'); put(0xc); }
-        if ((flag & 0xff) !== 0) no(0x006b01e5);
+        if ((flag & 0xff) !== 0) {
+          h('b01e5');
+          let set = its(0x10) === NONE;
+          if (!set) {
+            const k = m.u16(u32(cup + 0x60));
+            r.edi = lo16(r.edi, k);
+            const x = place(its(0x10));
+            set = i16(k) < m.i16(u32(x + 0x60)) || (id === its(0x10) && i8(n) > m.i8(u32(own + 0xc)));
+          }
+          if (set) { h('b0218'); r.edi = e; mine(0xc, 2); }
+        }
       }
     } while ((m.w32(at0(0x20), ++i), r.ebx = i, i < i8(c.X(mt, 0x80))));
     return lo(r.eax, 1);

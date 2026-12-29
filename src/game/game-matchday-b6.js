@@ -167,12 +167,16 @@
     const m = R.m;
     const E = R.sp;
     const S = u32(E - 0xc);
-    const first = () => {
+    // (ra: the call's return address stays below; a round copied later on this
+    // stack, 008176b0, takes it along)
+    const first = ra => {
       const o = m.u32(u32(t + 0x1c));
-      return i8(m.u8(u32(o + 0x60))) > 0 ? u32(vat(R, u32(S - 8), u32(o + 0x58), 0x24, 0)) : 0;
+      if (!(i8(m.u8(u32(o + 0x60))) > 0)) return 0;
+      if (ra) m.w32(u32(S - 8), ra);
+      return u32(vat(R, u32(S - 8), u32(o + 0x58), 0x24, 0));
     };
-    if (u32(t) !== first()) {
-      const r = u32(at(R, u32(S - 8), 0x0074f5b0, first(), 1));
+    if (u32(t) !== first(0x0074f5ca)) {
+      const r = u32(at(R, u32(S - 8), 0x0074f5b0, first(0x0074f677), 1));
       m.w32(u32(E - 8), r);
       if (r === 0) return 0;
       const q = u32(at(R, u32(S - 4), AS_PERSON, vbase(m, r)));
@@ -181,17 +185,25 @@
     }
     const h = m.u32(u32(t + 0x4c));
     if (h !== 0 || (a & 0xff) === 0) return h;
-    // untested from here: no first side without +0x4c on the traced calls
+    // a side without a manager of its own (ebx, edi saved here; the return
+    // addresses stay below, as above)
     const S2 = u32(E - 0x14);
     let bl = 0;
+    B.saveReg(R, u32(E - 0x10), 'ebx'); B.saveReg(R, u32(E - 0x14), 'edi');
+    const ra = (o, a) => m.w32(u32(S2 - o), a), ebx = R.regs && R.regs.ebx;
+    const held = f => B.withRegs(R, { ebx: ebx === undefined || ebx === null ? ebx : u32((ebx & ~0xff) | bl), edi: u32(t + 0x6c) }, f);
     setLo(m, u32(E - 4), bl);
     if (i8(m.u8(u32(t + 0x74))) <= 0) return 0;
     for (;;) {
-      const p = u32(vat(R, u32(S2 - 8), u32(t + 0x6c), 0x24, m.u32(u32(E - 4))));
+      ra(8, 0x0074f603);
+      const p = u32(held(() => vat(R, u32(S2 - 8), u32(t + 0x6c), 0x24, m.u32(u32(E - 4)))));
       m.w32(u32(E - 8), p);
-      const v = vat(R, u32(S2 - 4), vbase(m, p), m.u8(u32(t + 0x24)) !== 0 ? 0x88 : 0x9c);
+      const other = m.u8(u32(t + 0x24)) !== 0;
+      ra(4, other ? 0x0074f628 : 0x0074f620);
+      const v = held(() => vat(R, u32(S2 - 4), vbase(m, p), other ? 0x88 : 0x9c));
       setLo(m, u32(E + 4), v);
-      if ((at(R, u32(S2 - 8), 0x007225e0, null, m.u32(u32(E + 4))) & 0xff) !== 0) return m.u32(u32(E - 8));
+      ra(8, 0x0074f636);
+      if ((held(() => at(R, u32(S2 - 8), 0x007225e0, null, m.u32(u32(E + 4)))) & 0xff) !== 0) return m.u32(u32(E - 8));
       bl = (bl + 1) & 0xff;
       setLo(m, u32(E - 4), bl);
       if (!(i8(bl) < i8(m.u8(u32(t + 0x74))))) return 0;
@@ -594,17 +606,19 @@
   // 0074fa80 (thiscall; key): the +4 of the first entry of the list +0xc0
   // (count byte +0xc8, vf +0x1c) whose [0] is key; 0 when none. The index
   // is the low byte of the slot E-4, which holds this (pushed).
+  // Saves ebx, ebp, esi, edi at E-8 .. E-0x14.
   def(0x0074fa80, 1, 'u32', (R, t, key) => {
     const m = R.m;
     const E = R.sp;
-    const S = u32(E - 0x14);
+    const S = u32(E - 0x14), L = u32(t + 0xc0);
     m.w32(u32(E - 4), t);
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((n, k) => B.saveReg(R, u32(E - 8 - 4 * k), n));
     setLo(m, u32(E - 4), 0);
     if (i8(m.u8(u32(t + 0xc8))) <= 0) return 0;
+    const ask = i => u32(B.withRegs(R, Object.assign({}, R.regs, { ebx: u32(key), ebp: u32(t), esi: L, edi: i }), () => vat(R, u32(S - 8), L, 0x1c, i)));
     for (;;) {
       const i = m.u32(u32(E - 4));
-      const e = u32(vat(R, u32(S - 8), u32(t + 0xc0), 0x1c, i));
-      if (m.u32(e) === u32(key)) return m.u32(u32(u32(vat(R, u32(S - 8), u32(t + 0xc0), 0x1c, i)) + 4));
+      if (m.u32(ask(i)) === u32(key)) return m.u32(u32(ask(i) + 4));
       const al = (m.u8(u32(E - 4)) + 1) & 0xff;
       setLo(m, u32(E - 4), al);
       if (!(i8(al) < i8(m.u8(u32(t + 0xc8))))) return 0;
@@ -615,25 +629,31 @@
   // with flag a free slot of the list +0x18 (count i16 +0x20; the first
   // entry whose [0] is 0) is given a (0074ec60, 007c1fb0), or 007c3b50
   // adds one (both untested); 0 without flag
+  // Saves ebx, ebp, esi at E-4 .. E-0xc, edi at E-0x10 (a later round
+  // copies bytes of the first).
   def(0x007c3e50, 2, 'u32', (R, t, a, flag) => {
     const m = R.m;
     const E = R.sp;
-    const S = u32(E - 0xc);
-    const r = u32(at(R, u32(S - 8), 0x0074fa80, a, m.u32(u32(t + 4))));
+    const S = u32(E - 0xc), L = u32(t + 0x18);
+    ['ebx', 'ebp', 'esi'].forEach((n, k) => B.saveReg(R, u32(E - 4 - 4 * k), n));
+    const g = Object.assign({}, R.regs, { ebx: u32(a), ebp: 0, esi: u32(t) });
+    const under = (x, f) => u32(B.withRegs(R, Object.assign({}, g, x), f));
+    const r = under({}, () => at(R, u32(S - 8), 0x0074fa80, a, m.u32(u32(t + 4))));
     if (r !== 0) return r;
     let e = 0;                                                                        // untested from here
+    B.saveReg(R, u32(E - 0x10), 'edi');
     for (let di = 0; i16(di) < i16(m.u16(u32(t + 0x20))); di++) {
-      const x = u32(vat(R, u32(E - 0x18), u32(t + 0x18), 0x24, u32(di)));
+      const x = under({ ebx: L, edi: di }, () => vat(R, u32(E - 0x18), L, 0x24, u32(di)));
       if (m.u32(x) === 0) { e = x; break; }
     }
     if ((flag & 0xff) === 0) return 0;
     if (e !== 0) {
       m.w32(e, a);
-      at(R, u32(S - 0xc), 0x0074ec60, a, m.u32(u32(t + 4)), e);
-      at(R, u32(S - 8), 0x007c1fb0, t, e);
+      under({ ebp: e }, () => at(R, u32(S - 0xc), 0x0074ec60, a, m.u32(u32(t + 4)), e));
+      under({ ebp: e }, () => at(R, u32(S - 8), 0x007c1fb0, t, e));
       return e;
     }
-    return u32(at(R, u32(S - 8), 0x007c3b50, t, a));
+    return under({}, () => at(R, u32(S - 8), 0x007c3b50, t, a));
   });
 
   // 00618c30 (thiscall on the match day; competition c, manager p): al 1

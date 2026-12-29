@@ -42,12 +42,13 @@ test('0097cbb0 adapter: an empty text with the node 0 reads no node state', () =
   // only the text and, after the effect, the STRING's node slot
   assert.deepStrictEqual([...new Set(reads)].sort(), [text, u32(s + 4)].sort());
   // the frame: ebx, esi saved; edi, the length 0, the text, return 0097cbf7;
-  // 0097b4b0's two saves (esi = s, edi); then the pool's vf +8 (0097cc04)
+  // 0097b4b0's two saves (esi = s, edi); it takes its two arguments, so the
+  // pool's vf +8 (return 0097cc04) goes over the length
   assert.strictEqual(m.u32(u32(E - 4)), 0x11223344);
   assert.strictEqual(m.u32(u32(E - 8)), 0x55);
   assert.strictEqual(m.u32(u32(E - 0xc)), 0x66);
-  assert.strictEqual(m.u32(u32(E - 0x10)), 0);
-  assert.strictEqual(m.u32(u32(E - 0x14)), 0x0097cc04);
+  assert.strictEqual(m.u32(u32(E - 0x10)), 0x0097cc04);
+  assert.strictEqual(m.u32(u32(E - 0x14)), text);
   assert.strictEqual(m.u32(u32(E - 0x18)), 0x0097cbf7);
   assert.strictEqual(m.u32(u32(E - 0x1c)), s);
   assert.strictEqual(m.u32(u32(E - 0x20)), 0x66);

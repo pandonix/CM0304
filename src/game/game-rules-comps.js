@@ -18,6 +18,8 @@
   const B = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
   const { at, vat, withRegs, saveReg } = B;
   const CRT = node ? require('../core/crt.js') : root.CMCrt;
+  const SA = node ? require('../core/string-alloc.js') : root.CMStringAlloc;
+  const tidyAt = (m, Y, f) => (node ? require('./game-db-link.js') : root.CMGameDbLink).tidyAt(m, Y, f);
 
   const u32 = v => v >>> 0;
   const i8 = v => (v << 24) >> 24;
@@ -2301,33 +2303,9 @@
 
   // -- 00820430 RESERVES::load and its own callees (W1-J3c) --------------------------
   const TIDY = (R, sp) => {
-    const m = R.m, o = m.u32(0x00d4bd14), Y = u32(sp);
-    let f = null;
-    if (m.u32(u32(m.u32(o) + 8)) === 0x009c68d0 && m.u32(u32(o + 0x501c)) === 0) {
-      const node = m.u32(u32(o + 4)), next = m.u32(u32(o + 0x5028));
-      if (m.u32(u32(m.u32(next) + 0x10)) === 0x009c6410 && m.u32(u32(next + 0x10)) !== 0) {
-        f = { node, next, len: m.u16(u32(node + 4)), cap: m.u16(u32(node + 6)), text: m.u32(u32(node + 8)), part: m.u32(u32(next + 0x10)), to: m.u32(u32(m.u32(u32(next + 0x10)) + 0x28)) };
-      }
-    }
-    const r = vat(R, sp, o, 8);
-    if (f !== null) {
-      const w = (k, v) => m.w32(u32(Y - k), v), args = [f.next, f.text, f.len, u32(f.node + 8), u32(f.node + 6)];
-      let fs = null;
-      try { fs = m.u32(0x0efe0000); } catch (e) { /* no thread block */ }
-      w(8, f.len + 1); w(0xc, f.next); w(0x10, 0x009c68f2);
-      w(0x14, f.cap); w(0x20, o); w(0x28, f.cap); w(0x2c, f.text); w(0x30, 0x0047b098);
-      args[0] = f.len + 1;
-      const Z = 0x3c, X = Z + 0x2c;                         // 009c6410, 009c63a0
-      args.forEach((v, i) => { w(Z - 4 - 4 * i, v); w(Z + 0x28 - 4 * i, v); });
-      w(Z, 0x0047b083);
-      w(Z + 4, 0xffffffff); w(Z + 8, 0x00a8fb5b); if (fs !== null) w(Z + 0xc, fs); w(Z + 0x10, f.next); w(Z + 0x14, f.node);
-      w(X, 0x009c64a7);
-      w(X + 4, f.node + 8); w(X + 8, f.text); w(X + 0xc, f.next);
-      w(X + 0x14, f.len); w(X + 0x18, f.text); w(X + 0x1c, f.to); w(X + 0x20, 0x009c63cc); w(X + 0x24, f.part);
-      if (m.u32(u32(m.u32(f.next) + 8)) === 0x009c60e0) {   // then that pool's own
-        w(4, 0xffffffff); w(8, 0x00a8fb5b); if (fs !== null) w(0xc, fs); w(0x10, f.next); w(0x18, 0x009c6101);
-      }
-    }
+    SA.moved = null;
+    const r = vat(R, sp, R.m.u32(0x00d4bd14), 8);
+    if (SA.moved !== null) tidyAt(R.m, sp, SA.moved);
     return r;
   };
   // drop one reference of a text node (u16 +0; 0xffff: static); at 0 it

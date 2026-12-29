@@ -1789,14 +1789,23 @@
   // club's +0x98; the list is destroyed (004ca380) and freed. The club with
   // the highest count (above the i8 +0x44) sets +0x44 and +0x48 (its +8).
   // The local array is freed (the free import). Returns whether +0x48 changed.
-  def(0x007c3cc0, 0, 'u32', (R, t) => {
+  // Its frame as the original's: the exception record, ebx, ebp, esi, edi.
+  def(0x007c3cc0, 0, 'u32', B.keepRegs((R, t) => {
     const m = R.m, E = R.sp, S = u32(E - 0x34);
     t = u32(t);
-    const L = u32(E - 0x1c), KEY = u32(E - 0x24);
+    const L = u32(E - 0x1c), KEY = u32(E - 0x24), TEB = 0x0efe0000;
+    const teb = m.segments.some(g => g.base === TEB);
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), 0x00a7a308);
+    if (teb) { m.w32(u32(E - 0xc), m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((k, n) => save(R, E - 0x28 - 4 * n, k));
+    const hold = v => { R.regs = Object.assign({}, R.regs, v); };
+    hold({ ebp: 0, edi: t });
     m.w32(u32(E - 0x18), 0); m.w16(u32(E - 0x14), 0); m.w32(L, 0x00c24a24); m.w16(u32(E - 0x10), 0);
     const old = m.u32(u32(t + 0x48));
+    m.w32(u32(E - 4), 0);
     m.w32(u32(E - 0x20), old);
     const H = u32(at(R, u32(S - 4), 0x007d4590, m.u32(u32(t + 4))));
+    hold({ ebx: H });
     if (H) {
       m.w32(u32(H + 0xc), m.u32(u32(H + 4)));
       for (;;) {
@@ -1812,6 +1821,7 @@
         let found = 0;
         if (data) found = at(R, u32(S - 0x18), 0x00a400a6, null, KEY, data, i16(m.u16(u32(E - 0x14))), 4, 0x0071d170);
         if (!found) {
+          hold({ esi: club });
           const pos = at(R, u32(S - 0xc), 0x007db300, L, club, 0x0071d170) & 0xffff;
           vat(R, u32(S - 0xc), L, 8, club, pos);
           m.w32(u32(m.u32(KEY) + 0x98), 0);
@@ -1823,6 +1833,7 @@
       at(R, u32(S - 8), 0x009740b0, null, H);
     }
     for (let i = 0; i16(i) < i16(m.u16(u32(E - 0x14))); i++) {
+      hold({ esi: i });
       const c = u32(vat(R, u32(S - 8), L, 0x24, i));
       m.w32(KEY, c);
       const n = m.u32(u32(c + 0x98)) | 0;
@@ -1836,8 +1847,9 @@
     const d = m.u32(u32(E - 0x18));
     if (d) { R.free(d); m.w32(u32(E - 0x18), 0); }   // the free import [00ab51dc]
     m.w16(u32(E - 0x14), 0); m.w16(u32(E - 0x10), 0); m.w32(L, 0x00af2bc0);
+    if (teb) m.w32(TEB, m.u32(u32(E - 0xc)));
     return changed;
-  });
+  }));
   // 007c5190 COMP_STATS constructor (competition): vftables and empty
   // arrays, the two big records at +0x44 and +0x308 built (006e5b70) and
   // reset (007bc510), +0x5cc = -1, +0x5d0 list, +0x5e0 .. +0x640 zero, +4 =

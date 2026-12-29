@@ -258,16 +258,20 @@
     return lo(b, 0);
   });
   // 008b38d0 (thiscall on the grounds' register; a country, a day, a
-  // match; ret 0xc): a ground in its first town
-  def(0x008b38d0, 3, 'u32', (R, t, club, day) => {
+  // match; ret 0xc): the ground of its first team; for one country without
+  // one (a match whose stage is not of kind 1) a certain ground
+  def(0x008b38d0, 3, 'u32', (R, t, club, day, match) => {
     const m = R.m, E = R.sp;
     t = u32(t); club = u32(club);
     save(R, E, 'esi', 'edi');
     const c = caller(R, u32(E - 8), regs(R, { esi: club, edi: t }));
     if (m.i8(u32(club + 0x60)) <= 0) no(0x008b38ec);
     const got = c.A(0x008b3330, t, c.X(u32(club + 0x58), 0x24, 0), day);
-    if (got === 0) no(0x008b38ff);
-    return got;
+    if (got !== 0) return got;
+    h('38ff');
+    if (c.X(club, 8) !== 0x2fd || m.u8(u32(m.u32(u32(u32(match) + 0x10)) + 0x24)) === 1) return 0;
+    h('391a');
+    return c.A(0x00547fb0, m.u32(0x00d54f20), 0x19248);
   });
   // 007f1a50 (thiscall on a record; two things, a word; ret 0xc): their
   // numbers and the word

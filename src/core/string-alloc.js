@@ -304,8 +304,11 @@
     // node to the overflow pool (+0x5028) and lets that one tidy up
     0x009c68d0: (m, p) => {
       if (m.u32(p + 0x501c) !== 0) return;
-      const h = m.u32(p + 4);
-      moveNode(m, h, m.u32(p + 0x5028), m.u16(h + 4) + 1);
+      const h = m.u32(p + 4), to = m.u32(p + 0x5028);
+      const part = m.u32(u32(m.u32(to) + 0x10)) === 0x009c6410 ? m.u32(to + 0x10) : 0;
+      // what the move leaves on the original's stack (game-db-link.js tidyAt)
+      api.moved = part === 0 ? null : { node: h, next: to, len: m.u16(h + 4), cap: m.u16(h + 6), text: m.u32(h + 8), part, to: m.u32(part + 0x28) };
+      moveNode(m, h, to, m.u16(h + 4) + 1);
       const o = m.u32(p + 0x5028);
       vcall(TIDY, m, o, 8, 'vf8')(m, o);
     },
@@ -604,6 +607,7 @@
     copyUnits, widen, link, arena, intern, blockFull, compact, blockGiveBack,
     ALLOC, LINK, KEEP, TIDY, FULL, COMPACT, GIVE_BACK, FORGET, unlink,
     stringSetup: null,
+    moved: null,                                       // the last text node moved to the overflow pool
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CMStringAlloc = api;

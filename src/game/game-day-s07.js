@@ -3475,6 +3475,44 @@
     m.w32(a, 0x00aecb50);
   };
 
+  // 006b4040 (on the records; a stage or a group; ret 4): its table written
+  // to its clubs' own records, then to the competition's
+  def(0x006b4040, 1, 'none', (R, t, st) => {
+    const m = R.m, E = R.sp, L = u32(E - 0x28), I = u32(E + 4);
+    t = u32(t); st = u32(st);
+    const done = seh(R, E, 0x00a6c278);
+    try {
+      save(R, E - 0x28, 'ebx', 'ebp', 'esi');
+      const r = regs(R, { ebx: 0, ebp: t, esi: st }), c = caller(R, E - 0x34, r);
+      m.w32(L, 0x00bf3ce0); m.w32(u32(L + 4), 0); m.w32(u32(L + 0xc), 0);
+      for (const o of [0x14, 0x13, 0x12, 0x11, 0x10]) m.w8(u32(L + o), 0);
+      for (const o of [0x1a, 0x18, 0x16]) m.w16(u32(L + o), 0);
+      m.w32(u32(E - 4), 0);
+      c.X(st, 0x70, 0, 0, 0, 0);
+      m.w8(I, 0);
+      const n = () => i8(c.X(st, 0x80));
+      if (n() > 0) {
+        h('40bb');
+        save(R, E - 0x34, 'edi');
+        c.esp = u32(E - 0x38);
+        let i = 0;
+        do {
+          const row = r.edi = c.X(st, 0x8c, m.u32(I));
+          if (m.u32(u32(c.A(0x007e16e0, row) + 0x20)) === 0) {
+            m.w32(u32(L + 4), c.X(st, 0x10));
+            m.w8(u32(L + 0xa), m.u8(u32(row + 4)));
+            m.w16(u32(L + 8), m.u16(u32(c.X(st, 0x34) + 0x7c)));
+            for (const o of [0, 4, 8, 0xc]) m.w32(u32(L + 0xc + o), m.u32(u32(row + 0x10 + o)));
+            const q = m.u32(u32(m.u32(u32(c.A(0x007e16e0, row) + 0x1c)) + 0x54));
+            if (q !== 0) { h('412e'); c.A(0x006b2ef0, m.u32(u32(t + 0x20)), u32(q + 4), L, 0); }
+          } else h('4140');
+          m.w8(I, ++i);
+        } while (i8(i) < n());
+        c.esp = u32(E - 0x34);
+      }
+      c.A(0x006aff90, t, st, 1);
+    } finally { done(); }
+  });
   // 006b54e0 (on the records; a competition; ret 4): each club's place in it
   // written to the club's own records
   def(0x006b54e0, 1, 'u8', (R, t, comp) => {
@@ -3491,7 +3529,22 @@
       if (comp === 0 || c.x(comp, 0x58) !== 0) { h('5537'); return lo(r.eax, 0); }   // untested
       save(R, E - 0x50, 'esi');
       c.esp = S;
-      if (c.x(comp, 0x30) !== 0) no(0x006b555d);
+      if (c.x(comp, 0x30) !== 0) {
+        // one of tables: each stage's, and each group's of a stage
+        h('555d');
+        const I = u32(E + 4), J = u32(S + 0x10);
+        const tell = g => { if (g !== 0 && c.x(g, 0xb0) !== 0) c.A(0x006b4040, t, g); };
+        m.w8(I, 0);
+        for (let i = 0; i < m.i8(u32(comp + 0x78)); m.w8(I, ++i)) {
+          const k = r.edi = m.u32(I);
+          tell(r.esi = c.A(0x007b7c20, comp, k, NONE));
+          const st = r.esi = c.A(0x007b60b0, comp, k);
+          if (st === 0) continue;
+          m.w8(J, 0);
+          for (let j = 0; j < i8(c.X(st, 0x70)); m.w8(J, ++j)) tell(r.edi = c.X(st, 0x74, m.u32(J)));
+        }
+        return lo(r.eax, 1);
+      }
       bits(m, BIT);
       const n = m.u32(u32(m.u32(m.u32(CLUBLIST)) + 8));
       m.w8(u32(E - 4), 1);

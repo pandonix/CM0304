@@ -2015,8 +2015,12 @@
     const last = pick(m.u32(u32(S + 0x14)), 0x43);
     r.ebx = lo(r.ebx, last);
     m.w8(u32(S + 0x14), last);
+    // (their return addresses stay on the stack: a later message copies a byte)
+    c.ra(0x007e3ba2, 3);
     c.A(0x007bd520, k, x, 3, m.u32(u32(S + 0x18)));
+    c.ra(0x007e3bb1, 3);
     c.A(0x007bd520, k, x, 1, m.u32(u32(S + 0x10)));
+    c.ra(0x007e3bc0, 3);
     c.A(0x007bd520, k, x, 2, m.u32(u32(S + 0x14)));
     if (m.u8(u32(S + 0x10)) !== last || m.u8(u32(row + 0x14)) !== m.u8(u32(m.u32(u32(t + 0x24)) + 0xe))) return;
     h('3bd5');
@@ -3021,6 +3025,68 @@
     r.edi = L;
     c.X(L, 8, e, c.A(0x009dd8c0, L, e, 0x008b26a0));
   });
+  // 008b25f0 (two towns; ret 8): how far apart they are, by their places
+  // (+0x24, +0x28)
+  def(0x008b25f0, 2, 'u32', (R, _, a, b) => {
+    const m = R.m, by = o => Math.abs(f32(m, u32(a + o)) - f32(m, u32(b + o))), x = by(0x24), y = by(0x28);
+    return u32(ftolAt(R, R.sp, 0x008b261f, Math.sqrt(y * y + x * x) * f64(m, 0x00c40e78)));
+  });
+  // 008b2830 (thiscall on the grounds' register; a match, a ground, is how
+  // far the two sides have to go looked at, is its size; ret 0x10): how good
+  // it is for the match, 0 for a ground of one of the two
+  def(0x008b2830, 4, 'u32', (R, t, o, g, near, size) => {
+    const m = R.m, E = R.sp, l = k => u32(E - k), SCORE = l(0x14), CAP = l(0x10);
+    t = u32(t); o = u32(o); g = u32(g);
+    save(R, l(0x14), 'ebx', 'ebp', 'edi');
+    const r = regs(R, { ebx: 0, ebp: t, edi: o }), c = caller(R, l(0x20), r);
+    const one = () => m.u32(u32(o + 0x10)), two = () => m.u32(u32(o + 0x18)), own = x => c.A(0x0074f9c0, x);
+    m.w32(l(0xc), t); m.w32(SCORE, 0x186a0); m.w32(CAP, 0);
+    if ((one() !== 0 && own(one()) === g) || (two() !== 0 && own(two()) === g)) { h('2872'); return 0; }
+    save(R, l(0x20), 'esi');
+    c.esp = l(0x24);
+    if ((near & 0xff) !== 0) {
+      const g1 = r.esi = own(one()), g2 = own(two());
+      const a = r.ebx = g1 !== 0 ? m.u32(u32(g1 + 0x20)) : 0, b = r.edi = g2 !== 0 ? m.u32(u32(g2 + 0x20)) : 0;
+      const w = r.esi = m.u32(u32(g + 0x20));
+      if (a !== 0 && b !== 0 && w !== 0) {
+        const far = (x, y) => c.A(0x008b25f0, t, x, y);
+        const d = i32(far(a, b));
+        r.ebx = t; r.ebp = u32(d);
+        m.w32(l(8), d);
+        const d1 = i32(far(a, w));
+        m.w32(u32(E + 0xc), d1);
+        const d2 = i32(far(b, w)), top = Math.max(d1, d2);
+        m.w32(l(0xc), d2);
+        if (d < 0x1e) {
+          const k = [0xf, 0x1e, 0x32, 0x64].findIndex(v => top < v);
+          h('28ff:' + k);
+          m.w32(SCORE, k < 0 ? 0x2710 : [0x30d40, 0x2bf20, 0x13880, 0x9c40][k]);
+        } else if (top < f64(m, 0x00c01cc0) * d) { h('2992'); m.w32(SCORE, 0x30d40); } else {
+          const lim = d * f64(m, 0x00bfe1b0);
+          w64(m, l(8), lim);
+          if (!(top < lim)) { h('29c4'); m.w32(SCORE, 0xc350); } else h('29cc');
+        }
+      } else h('28b7');                                                      // untested
+    }
+    if ((size & 0xff) === 0) { h('2aff'); return m.u32(SCORE); }             // untested
+    if (one() !== 0 && two() !== 0) {
+      r.esi = o;
+      const land = x => m.u32(u32(x + 0x1c));
+      if (c.x(land(one()), 0x18) !== 0 && c.x(land(two()), 0x18) !== 0) {
+        const n = i32(m.u32(u32(land(two()) + 0xa8)) + m.u32(u32(land(one()) + 0xa8)));
+        h(n < 0x1388 ? '2a2a' : '2a28');
+        m.w32(CAP, n < 0x1388 ? 0x1388 : n);
+      } else { h('2a34'); m.w32(CAP, 0xea60); }
+    } else h('29e1');                                                        // untested
+    const v = m.i32(u32(g + 0x28)), cap = m.i32(CAP), s = m.i32(SCORE);
+    m.w32(u32(E + 0xc), v);
+    if (v > cap) { h('2a4d'); m.w32(SCORE, 2 * s); return u32(2 * s); }
+    const k = [[0x00ae5260, 0x00beda40], [0x00ab5ec8, 0x00adb5d8], [0x00ae87d8, 0x00ae87d8], [0x00afbe08, 0x00afbe08]]
+      .find(q => v < f64(m, q[0]) * cap);
+    h('2a64:' + (k ? k[0].toString(16) : ''));
+    if (k) m.w32(SCORE, withRegs(R, r, () => ftolAt(R, c.esp, 0x008b2afb, s * f64(m, k[1]))));
+    return m.u32(SCORE);
+  });
   // 008b3940 (thiscall on the grounds' register; a match, a town, which one;
   // ret 0xc): that town's so-many-th ground for it
   def(0x008b3940, 3, 'none', (R, t, o, k, n) => {
@@ -3041,7 +3107,7 @@
         if (m.u8(u32(m.u32(u32(o + 0x10)) + 0x24)) === 1) { best = true; m.w8(u32(S + 0x13), 1); }
       }
       r.ebp = c.A(0x0074d2f0, m.u32(u32(o + 0x18)));
-      if (c.A(0x0074d2f0, m.u32(u32(o + 0x10))) === r.ebp) no(0x008b39c1);
+      if (c.A(0x0074d2f0, m.u32(u32(o + 0x10))) === r.ebp) { h('39c1'); m.w8(u32(S + 0x28), 1); }
       w(0x34, k);
       let p = c.A(0x008b2720, t, u32(S + 0x20), 0x008b2680);
       m.w32(u32(E + 8), p);
@@ -3076,7 +3142,7 @@
           h('3a97');
           w(0x18, --i);
           p = next();
-          if (p === 0) no(0x008b3ad8);
+          if (p === 0) h('3ad8');
         } else {
           if (best) {
             h('3af5');
@@ -3084,7 +3150,11 @@
             if (i32(v) > m.i32(u32(S + 0x1c))) { h('3b33'); w(0x24, g); w(0x1c, v); }
           } else {
             if (i8(n) === i) { m.w32(u32(o + 8), g); return; }
-            if (i8(n) === -1) no(0x008b3b1a);
+            if (i8(n) === -1) {
+              h('3b1a');
+              const v = c.A(0x008b2830, t, o, g, m.u32(u32(S + 0x28)), 1);
+              if (i32(v) > m.i32(u32(S + 0x1c))) { w(0x24, g); w(0x1c, v); }
+            }
           }
           p = next();
           if (p === 0) h('3b65');
@@ -4010,7 +4080,7 @@
       const first = () => c.X(coach(), 0);
       let more = r.esi = u32(c.A(RAND, RNG, i16(0xb4 - first())) + 0x14);
       if (i16(more) < i16(first())) { h('720d'); more = r.esi = u32((first() & 0xffff) + 0x14); }
-      if (i16(more) > 0xc8) no(0x00667231);
+      if (i16(more) > 0xc8) { h('7231'); more = r.esi = 0xc8; }              // untested
       c.X(coach(), 0xa4, more);
       r.ebx = t;
       c.A(0x0065e9d0, t, u32(x + 0xa0));
@@ -4018,14 +4088,13 @@
       c.A(0x0065ee50, now);
       // the kind of place there are fewer of now than there were
       const few = o => m.i32(u32(now + o)) < m.i32(u32(t + 0x90 + o));
-      if (m.u8(KIND) === 0) no(0x0066727b);
-      let job = 0x10;
-      if (!few(0x3c)) {
-        h('7362');
-        for (const [o, a] of [[0x4c, 0x00667373], [0x44, 0x00667388], [0xc, 0x0066739c], [0x2c, 0x006673ae], [0x34, 0x006673c0],
-          [0x24, 0x006673d2], [0x14, 0x006673e4], [0x1c, 0x006673f6], [0x54, 0x00667408]]) if (few(o)) no(a);
-        job = few(0x5c) ? 0x18 : 0;
-      }
+      // the first of the places, in this order, with fewer; a place k's two
+      // counts are at o(k), o(k) + 4
+      const o = k => (k === 2 ? 8 : k === 4 ? 0x50 : k === 0x18 ? 0x58 : 4 * k - 8);
+      const place = (d, none) => { const k = [0x10, 0x14, 0x12, 2, 0xc, 0xe, 0xa, 6, 8, 4, 0x18].find(k => few(o(k) + d)); return k === undefined ? none : k; };
+      if (m.u8(KIND) === 0) { const k = place(0, 2); h('727b:' + k); m.w8(KIND, k); }
+      const job = place(4, 0);
+      h('7353:' + job);
       m.w8(OLD, job);
       const his = r.esi = u32(x + 0xa0), me = vb(m, x, 4);
       c.X(his, 0xc8, m.u32(KIND));

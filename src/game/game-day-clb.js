@@ -835,7 +835,22 @@
     b(-0xe, sort >= 2 && sort <= 5 ? 1 : 0);
     r.ebp = award;
     b(-0xd, 0);
-    if (comp !== 0 && award !== 0 && m.u32(u32(award + 0x38)) !== 0 && c.x(m.u32(u32(award + 0x38)), 0x20) !== 0) no(0x00405339);
+    if (comp !== 0 && award !== 0 && m.u32(u32(award + 0x38)) !== 0 && c.x(m.u32(u32(award + 0x38)), 0x20) !== 0) {
+      // the award's competition is one of several: is the match in one of them
+      h('5339');
+      const all = m.u32(u32(award + 0x38)), n = m.i8(u32(all + 0x124)), l = u32(all + 0x11c);
+      r.ebx = lo(r.ebx, n);
+      b(-0xc, 0);
+      if (n > 0) r.edi = l;
+      for (let i = 0; i < n; b(-0xc, ++i)) {
+        const one = c.X(l, 0x24, m.u32(SIDE));
+        if (one === 0) continue;
+        const id = r.ebp = c.X(one, 8), its = c.X(comp, 8);
+        r.ebp = award;
+        if (id === its) { h('5389'); b(-0xd, 1); break; }
+      }
+      r.edi = match;
+    }
     b(8, 0);
     let a = u32(match + 0x5a0);
     m.w32(SIDE, a);
@@ -858,8 +873,8 @@
         if (award !== 0) {
           h('5422');
           const of = o => m.u32(u32(award + o));
-          if (of(0x34) !== 0 && of(0x38) !== 0 && m.u8(u32(E - 0xf)) === 0) no(0x0040543d);
-          if (![4, 0x1e].includes(m.u8(u32(award + 0x4a))) && c.a(0x0074c6d0, award, p, 1) === 0) no(0x00405459);
+          if (of(0x34) !== 0 && of(0x38) !== 0 && m.u8(u32(E - 0xf)) === 0) { h('543d'); if (m.u8(u32(E - 0xe)) === 0) continue; }
+          if (![4, 0x1e].includes(m.u8(u32(award + 0x4a))) && c.a(0x0074c6d0, award, p, 1) === 0) { h('5459'); if (m.u8(u32(E - 0xd)) === 0) continue; }
         }
         c.A(0x00404d40, t, match, m.u32(u32(E + 8)), m.u32(u32(E + 4)), fix, award);
       }

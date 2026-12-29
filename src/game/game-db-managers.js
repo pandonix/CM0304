@@ -1673,23 +1673,36 @@
   // 00402b20 (constructor of that record): vftable 00ab5eac, the three
   // entries at +4 (vector constructor 00a400ac with 00402b00), cleared
   // (0040cff0). Returns this.
-  def(0x00402b20, 0, 'u32', (R, t) => {
-    const E = R.sp, S = u32(E - 0x14);
-    t = u32(t);
+  // Both keep the frame of the original (the exception record in fs:[0], esi):
+  // the library's own frame below copies fs:[0], and later messages have
+  // bytes of it that they never set.
+  function framed(R, t, handler, f) {
+    const m = R.m, E = R.sp, TEB = 0x0efe0000, was = R.regs;
+    const fs = !!m.segments && m.segments.some(g => g.base === TEB);
+    if (!E) return f(E);
+    m.w32(u32(E - 4), 0xffffffff); m.w32(u32(E - 8), handler);
+    if (fs) { m.w32(u32(E - 0xc), m.u32(TEB)); m.w32(TEB, u32(E - 0xc)); }
+    B.saveReg(R, u32(E - 0x14), 'esi');
+    m.w32(u32(E - 0x10), t); m.w32(u32(E - 4), 0);
+    R.regs = Object.assign({}, was, { esi: t });
+    try { return f(E); } finally { R.regs = was; if (fs) m.w32(TEB, m.u32(u32(E - 0xc))); }
+  }
+  def(0x00402b20, 0, 'u32', (R, t) => framed(R, t = u32(t), 0x00a407de, E => {
+    const S = u32(E - 0x14);
     R.m.w32(t, 0x00ab5eac);
     at(R, u32(S - 0x18), 0x00a400ac, 0, u32(t + 4), 0x1c, 3, 0x00402b00, 0x0081afc0);
+    if (E) R.m.w8(u32(E - 4), 1);
     at(R, u32(S - 4), 0x0040cff0, t);
     return t;
-  });
+  }));
   // 004019e0 (its destructor): vftable 00ab5eac, the entries destroyed
   // (00a3ffce with 0081afc0), vftable 00ab534c.
-  def(0x004019e0, 0, null, (R, t) => {
-    const E = R.sp, S = u32(E - 0x14);
-    t = u32(t);
+  def(0x004019e0, 0, null, (R, t) => { framed(R, t = u32(t), 0x00a407a8, E => {
+    const S = u32(E - 0x14);
     R.m.w32(t, 0x00ab5eac);
     at(R, u32(S - 0x14), 0x00a3ffce, 0, u32(t + 4), 0x1c, 3, 0x0081afc0);
     R.m.w32(t, VT_FILE_TYPE0);
-  });
+  }); });
   // 0040ce50 (an entry written; stream): +4's +8 (-1 for none) as a u32,
   // +8 / +0xc / +0x10 (0072c4a0), +0x14 (007388a0 with 0, 0), u32 +0x18.
   // eax 1, or 0 at the first failure.

@@ -252,6 +252,7 @@
     try {
       save(R, u32(E - 0x24), 'esi', 'edi');
       const r = regs(R, { edi: u32(t), esi: u32(t + 4) }), c = caller(R, S, r);
+      c.ra(0x0071c7c6, 0);                                                   // stays below; a round copied later there (008176b0) takes it along
       if (c.a(0x0097a690, u32(t + 4)) === 0) {
         h('71c7f1');
         const NAME = u32(S + 8), OTHER = u32(S + 0x14);
@@ -3838,8 +3839,8 @@
     const teams = m.i8(COUNT), I8 = o => m.i8(u32(t + o));
     if (I8(0x30) < 0 || I8(0x30) >= teams) { h('c6ca'); b(0x30, teams - 1); }   // untested
     if (I8(0x28) >= teams) { h('c6d6'); b(0x28, teams - 1); }               // untested
-    if (U(t, 0x18) === 0xff) no(0x0041c6e4);
-    if (I8(0x18) >= teams) { h('c6f7'); b(0x18, teams - 1); }               // untested
+    if (U(t, 0x18) === 0xff) { h('c6e4'); if (U(t, 0x28) === 0xff) b(0x28, 0); b(0x18, U(t, 0x28)); }
+    else if (I8(0x18) >= teams) { h('c6f7'); b(0x18, teams - 1); }               // untested
     // the points and matches at those places
     for (const [at_, pts, played] of [[0x18, 0x1c, 0x3a], [0x28, 0x2c, 0x38], [0x30, 0x34, 0x39], [0x44, 0x24, 0x3b]]) {
       c.X(who, POINTS, U(t, at_), OUT, COUNT);
@@ -3852,7 +3853,7 @@
     m.w32(u32(t + 0x50), 0);
     for (const o of [0x54, 0x55, 0x16, 0x17]) b(o, 0);
     const past = own !== 0 ? m.u32(u32(own + 0x9c)) : 0, q = past !== 0 ? m.u32(u32(past + 0x88)) : 0;
-    if (q !== 0) { h('c80e'); if (c.X(q, 8) !== 3) no(0x0041c818); }
+    if (q !== 0) { h('c80e'); if (c.X(q, 8) !== 3) { h('c818'); b(0, 0); return 1; } }
     b(0, 1);
     return 1;
   });

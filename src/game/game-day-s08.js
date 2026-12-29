@@ -4161,10 +4161,11 @@
       if (m.u8(ON) === 0) no(0x007e34e4);
       const club = m.u32(e);
       if (m.u32(u32(club + 0x20)) === 0) {
-        if (m.u8(u32(e + 0x40)) === 1) no(0x007e34f3);
+        const up = m.u8(u32(e + 0x40)) === 1;                               // 1 going up, 4 going down
         r.ebp = club;
-        c.A(0x005dd560, part, club, c.A(0x007e5a00, t));
-        if (m.u8(u32(e + 0x40)) === 4) no(0x007e352f);
+        if (up) h('34f3');
+        c.A(up ? 0x005dd530 : 0x005dd560, part, club, c.A(0x007e5a00, t));
+        if (m.u8(u32(e + 0x40)) === 4) { h('352f'); r.edi = club; c.A(0x005dd580, part, club, c.X(t, 0x10)); }
       }
       m.w8(u32(E - 1), ++i);
     } while (i8(i) < n());
@@ -4179,24 +4180,82 @@
     m.w8(u32(E - 4), 0);
     for (let i = 0; i8(i) < n();) {
       const x = r.esi = c.X(u32(L() + 0x58), 0x24, m.u32(u32(E - 4)));
-      if (c.x(x, 0xc) === 1) no(0x007e5a47);
+      if (c.x(x, 0xc) === 1) { h('5a47'); return m.u32(u32(x + 4)); }
       r.ebx = lo(r.ebx, ++i);
       m.w8(u32(E - 4), i);
     }
     return 0;
   });
   def(0x005dd560, 2, 'none', (R, t, a, b) => { caller(R, R.sp, regs(R, { eax: u32(b) })).A(0x005dbcc0, t, a, 2, b); });
+  // 005dd530 (a club going up; a round; ret 8), 005dd580 (one going down)
+  def(0x005dd530, 2, 'none', (R, t, a, b) => {
+    const E = R.sp;
+    save(R, E, 'esi', 'edi');
+    const c = caller(R, u32(E - 8), regs(R, { eax: u32(b), edi: u32(a), esi: u32(t) }));
+    c.A(0x005dbcc0, t, a, 4, b);
+    c.A(0x005d9b20, t, a, 1);
+    c.A(0x005d9b20, t, a, 2);
+  });
+  def(0x005dd580, 2, 'none', (R, t, a, b) => {
+    const E = R.sp;
+    save(R, E, 'ebx', 'esi', 'edi');
+    const c = caller(R, u32(E - 0xc), regs(R, { ebx: u32(a), edi: u32(b), esi: u32(t) }));
+    c.A(0x005dbcc0, t, a, 1, b);
+    c.A(0x005dbcc0, t, a, 5, b);
+  });
+  // 005d9b20 (a club, 1 or 2; ret 8): the clause of that kind struck out of
+  // its players' contracts
+  def(0x005d9b20, 2, 'none', (R, t, club, kind) => {
+    const m = R.m, E = R.sp, I = u32(E - 8);
+    club = u32(club); kind = u32(kind);
+    save(R, u32(E - 8), 'esi');
+    const sq = m.u32(u32(club + 0x1c)), n = () => m.i8(u32(sq + 0x60));
+    m.w32(u32(E - 4), sq);
+    m.w8(I, 0);
+    if (n() <= 0) return;                                                   // untested
+    save(R, u32(E - 0xc), 'ebx', 'ebp', 'edi');
+    const r = regs(R, { esi: sq }), c = caller(R, u32(E - 0x18), r);
+    for (let i = 0; i8(i) < n(); m.w8(I, ++i)) {
+      const y = r.ebx = c.X(u32(sq + 0x58), 0x24, m.u32(I));
+      r.ebp = 0;
+      for (let j = 0; i16(j) < m.i16(u32(y + 0x64)); r.ebp = ++j) {
+        r.edi = u32(y + 0x5c);
+        const p = c.X(u32(y + 0x5c), 0x24, j), con = r.esi = c.X(vb(m, p, 4), 0xe4, club);
+        if (con === 0 || c.x(con, 0x1c) !== 0 || c.X(con, 0x4c, kind) === 0) continue;
+        const k = i8(kind);
+        if (k === 1 || k === 2) { h('9bb1:' + k); c.X(con, 0x50, k); }
+      }
+      r.esi = sq;
+    }
+  });
   // 005dbcc0 (thiscall on the news; a club, a kind, a round; ret 0xc): is
-  // one of its players away for his country; none is
-  def(0x005dbcc0, 3, 'none', (R, t, club) => {
+  // one of its players away for his country; none is. The clauses of its
+  // players' contracts that the kind (1 a rise, 2 a drop, ..) brings about:
+  // done with, or the wage up or down by so much in a hundred; a person's
+  // club is told of them in one message
+  def(0x005dbcc0, 3, 'none', (R, t, club, kind, round) => {
     const m = R.m, E = R.sp;
-    club = u32(club);
+    club = u32(club); kind = u32(kind); round = u32(round);
+    let msg = 0;
     const done = seh(R, E, 0x00a622cb), S = u32(E - 0x18);
     save(R, u32(E - 0x1c), 'ebx', 'ebp', 'esi', 'edi');
     const sq = m.u32(u32(club + 0x1c)), n = () => m.i8(u32(sq + 0x60));
     const r = regs(R, { ebx: 0, ebp: sq, edi: club }), c = caller(R, u32(E - 0x2c), r);
     m.w32(u32(E - 0x10), sq); m.w32(u32(E - 0x1c), 0);
-    if (c.a(0x0074ecf0, club, 1) !== 0) no(0x005dbcfa);
+    if (c.a(0x0074ecf0, club, 1) !== 0) {
+      h('bcfa');                                                            // untested
+      msg = r.esi = c.A(NEW, null, 0x44);
+      m.w32(u32(E - 0x14), msg);
+      m.w32(u32(E - 4), 0);
+      if (msg !== 0) {
+        c.A(0x0074b770, msg);
+        m.w32(msg, 0x00bedc64); m.w32(u32(msg + 4), 0x00bedc58); m.w32(u32(msg + 0x30), 0); m.w8(u32(msg + 0x34), 0);
+        m.w32(u32(msg + 0x2c), 0x00ab6908); m.w8(u32(msg + 0x38), 0);
+      }
+      m.w32(u32(E - 4), NONE);
+      m.w32(u32(E - 0x1c), msg);
+      if (msg !== 0) c.A(0x00554bb0, msg, club, kind, round);
+    }
     m.w8(S, 0);
     for (let i = 0; i8(i) < n();) {
       r.ebp = sq;
@@ -4206,12 +4265,30 @@
       r.ebp = 0;
       for (let j = 0; i16(j) < k();) {
         const p = r.ebx = c.X(u32(y + 0x5c), 0x24, u32(j));
-        if ((r.esi = c.X(vb(m, p, 4), 0xe4, club)) !== 0) no(0x005dbdce);
+        const con = r.esi = c.X(vb(m, p, 4), 0xe4, club);
+        if (con !== 0 && c.x(con, 0x1c) === 0) {
+          const e = r.edi = c.X(con, 0x4c, kind), k5 = i8(kind);
+          if (e !== 0 && k5 >= 1 && k5 <= 5 && k5 !== 3) {
+            h('bdf3.' + k5);
+            if (k5 < 3) m.w8(e, k5 === 1 ? 9 : 0xa);
+            else {
+              const w = m.i32(u32(con + 0x10)), part = Math.trunc(Math.imul(m.i32(u32(e + 4)), w) / 100);
+              m.w32(u32(con + 0x10), k5 === 4 ? w + part : w - part);
+            }
+            if (msg !== 0) c.A(0x00556550, msg, p, e);
+          }
+          r.edi = club;
+        }
         r.ebp = u32(++j);
         m.w32(u32(E - 0x14), j);
       }
       r.ebx = lo(r.ebx, ++i);
       m.w8(S, i);
+    }
+    if (msg !== 0) {
+      r.esi = msg;
+      if (m.u8(u32(msg + 0x34)) !== 0) { h('bea0'); c.A(0x0064fd50, c.A(PART, null, m.u8(0x00d0d30e)), msg, club, 0); }
+      c.X(msg, 0, 1);
     }
     done();
   });

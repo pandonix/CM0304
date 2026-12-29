@@ -15,6 +15,7 @@
   const Files = req('./game-files.js', 'CMGameFiles');
   const Util = req('./game-util.js', 'CMGameUtil');
   const Text = req('./game-text.js', 'CMGameText');
+  const SA = req('../core/string-alloc.js', 'CMStringAlloc');
   const Pool = req('./game-db-pool.js', 'CMGameDbPool');
   const Table = req('./game-db-table.js', 'CMGameDbTable');
   const Small = req('./game-db-small.js', 'CMGameDbSmall');
@@ -222,6 +223,25 @@
   // 0097cbd8); else edi saved, the length and the text pushed, 0097b4b0 on
   // s's node (return 0097cbf7; ebx = the caller's with the low byte 0,
   // esi = s), then the pool's vf +8 (return 0097cc04).
+  // the small-text pool's vf 8 (009c68d0), its return address at Y, when it
+  // moved a node f to the overflow pool: 0047b040, 009c6410, 009c63a0 and
+  // 0047a710 below it
+  function tidyAt(m, Y, f) {
+    const w = (k, v) => m.w32((Y - k) >>> 0, v >>> 0), args = [f.len + 1, f.text, f.len, f.node + 8, f.node + 6];
+    const fs = oldFrame(m), o = pk32(m, 0x00d4bd14);
+    w(8, f.len + 1); w(0xc, f.next); w(0x10, 0x009c68f2);
+    w(0x14, f.cap); w(0x20, o); w(0x28, f.cap); w(0x2c, f.text); w(0x30, 0x0047b098);
+    const Z = 0x3c, X = Z + 0x2c;                         // 009c6410, 009c63a0
+    args.forEach((v, i) => { w(Z - 4 - 4 * i, v); w(Z + 0x28 - 4 * i, v); });
+    w(Z, 0x0047b083);
+    w(Z + 4, 0xffffffff); w(Z + 8, 0x00a8fb5b); if (fs !== null) w(Z + 0xc, fs); w(Z + 0x10, f.next); w(Z + 0x14, f.node);
+    w(X, 0x009c64a7);
+    w(X + 4, f.node + 8); w(X + 8, f.text); w(X + 0xc, f.next);
+    w(X + 0x14, f.len); w(X + 0x18, f.text); w(X + 0x1c, f.to); w(X + 0x20, 0x009c63cc); w(X + 0x24, f.part);
+    if (pk32(m, pk32(m, f.next) + 8) === 0x009c60e0) {    // then that pool's own
+      w(4, 0xffffffff); w(8, 0x00a8fb5b); if (fs !== null) w(0xc, fs); w(0x10, f.next); w(0x18, 0x009c6101);
+    }
+  }
   function setTextAt(m, E, regs, s, text, st, r) {
     const w = (o, v) => m.w32((E - o) >>> 0, v >>> 0);
     const sv = (o, v) => { if (v !== undefined && v !== null) w(o, v); };
@@ -238,7 +258,8 @@
     // an empty text: 0097b4b0 saves esi, edi and returns (no node state; W1-X3)
     if (len === 0) { w(0x1c, s); sv(0x20, regs.edi); }
     else textCallAt(m, (E - 0x18) >>> 0, 0x0097b4b0, { ebx, ebp: regs.ebp, esi: s >>> 0, edi: regs.edi }, st, text, len, r);
-    w(0x14, 0x0097cc04);
+    w(0x10, 0x0097cc04);                             // (0097b4b0 took its two arguments)
+    if (SA.moved !== null) tidyAt(m, (E - 0x10) >>> 0, SA.moved);
   }
   // 0097cd70 (a STRING s constructed from a C string), entered at E: SEH
   // frame (state 1 at the end, handler 00a88373, the old fs:[0]); s and the
@@ -339,6 +360,7 @@
         if (addr === 0x0097cd70) {
           const E = R.sp >>> 0, regs = R.regs || {};
           const empty = nodeState(R.m, pk32(R.m, 0x00eedc64));
+          SA.moved = null;
           if (empty.cnt < 0xffff) empty.cnt = (empty.cnt + 1) & 0xffff;
           const r = f(R.m, ecx, args, { io });
           constructAt(R.m, E, regs, ecx, args[0], empty, pk32(R.m, (ecx + 4) >>> 0));
@@ -351,12 +373,22 @@
           else emptyAt(R.m, E, regs, ecx, fs);
           return r;
         }
+        // an empty STRING: esi saved, then 0097abc0 on s + 4 (return 0097ac3b)
+        if (addr === 0x0097ac30) {
+          const r = f(R.m, ecx, args, { io });
+          const E = R.sp >>> 0, regs = R.regs || {}, m = R.m;
+          if (regs.esi !== undefined && regs.esi !== null) m.w32((E - 4) >>> 0, regs.esi);
+          m.w32((E - 8) >>> 0, 0x0097ac3b);
+          emptyAt(m, (E - 8) >>> 0, Object.assign({}, regs, { esi: ecx >>> 0 }), (ecx + 4) >>> 0, oldFrame(m));
+          return r;
+        }
         if (addr === 0x0097cbb0) {
           // the node's state only where the original reads it (W1-X3): not
           // for "-" (0097ab00) nor an empty text (0097b4b0 returns at once)
           const E = R.sp >>> 0, regs = R.regs || {}, t = args[0] >>> 0, c0 = pk8(R.m, t);
           const dash = c0 === 0x2d && pk8(R.m, (t + 1) >>> 0) === 0 && (ecx >>> 0) !== 0x00eedc54;
           const st = dash || c0 === 0 ? null : nodeState(R.m, pk32(R.m, (ecx + 4) >>> 0));
+          SA.moved = null;
           const r = f(R.m, ecx, args, { io });
           setTextAt(R.m, E, regs, ecx, args[0], st, pk32(R.m, (ecx + 4) >>> 0));
           return r;
@@ -396,7 +428,7 @@
     return R;
   }
 
-  const api = { register, textPorts, E_PORTS, F_PORTS, H_PORTS, I_PORTS, G_PORTS };
+  const api = { register, textPorts, tidyAt, E_PORTS, F_PORTS, H_PORTS, I_PORTS, G_PORTS };
   if (node && module.exports) module.exports = api;
   else root.CMGameDbLink = api;
 })(this);

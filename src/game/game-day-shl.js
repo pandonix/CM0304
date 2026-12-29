@@ -1026,6 +1026,7 @@
       m.w32(u32(S + 0x34), eax);
       eax = A(S - 8, 0x009824d0, null, m.u8(KEY_A));
       m.w32(u32(S + 0x28), eax);
+      m.w32(u32(S - 0xc), 0x006a28ef);                    // the return address stays: a later message (006d53e0) copies a byte of it
       eax = A(S - 0xc, 0x009824d0, null, m.u8(KEY_B));
       m.w32(u32(S + 0x30), eax);
       const o70 = m.u32(u32(s + 0x70));

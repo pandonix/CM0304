@@ -2137,11 +2137,12 @@
       m.w32(u32(E - 4), 0);
       const news = c.A(PART, null, m.u8(0x00d0d30e));
       m.w32(u32(E - 0x58), news);
-      if (u8(how) === 0 || u8(how) === 8) no(0x007b4b86);
+      const prize = u8(how) === 0 || u8(how) === 8;                         // which book it goes into
+      if (prize) h('4b86');
       r.esi = side;
       const money = m.u32(u32(c.A(0x0074d2e0, side) + 0xd0));
       r.edi = u32(sum);
-      c.X(money, 0x7c, sum);
+      c.X(money, prize ? 0x88 : 0x7c, sum);
       c.A(0x0054f3f0, L, side, sum, t, draw, how, 0);
       c.A(0x0064fd50, news, L, side, 0);
     } finally { done(); }
@@ -2456,18 +2457,17 @@
       const e = r.edi = c.X(u32(rule() + 0x18), 0x24, m.u32(u32(E - 0xc)));
       if (c.x(e, 0xc) !== 0x33 || c.a(0x008b5ee0, u32(e + 0xc), key) === 0) continue;
       const k = m.i8(u32(e + 4));
-      if (k >= m.i8(u32(rule() + 0x14))) no(0x00810739);
+      if (k >= m.i8(u32(rule() + 0x14))) { h('0739'); return lo16(r.eax, 0); }   // untested
       m.w8(u32(E - 4), k);
       const s = r.ebx = c.X(t, 0x74, m.u32(u32(E - 4)));
       r.ebp = 0;
       for (let j = 0; j < m.i16(u32(s + 0x28)); r.ebp = ++j) {
         const tie = u32(m.u32(u32(m.u32(u32(t + 0x28)) + 4 * k)) + 0x46 * j), how = m.u8(u32(e + 5));
-        if (how === 1) no(0x008106c3);
-        const one = how === 0 && m.u8(u32(tie + 0x10)) === 0;
+        // 0 the winners, 1 the losers
+        const one = how < 2 && m.u8(u32(tie + 0x10)) === how;
         const id = m.i16(u32(tie + (one ? 0 : 8)));
-        if (id === -1) no(one ? 0x008106d2 : 0x008106eb);
-        h(one ? '06d6' : '06ef');
-        c.X(out, 4, m.u32(u32(m.u32(u32(t + 0x20)) + 8 * id)));
+        h((how === 1 ? '06c3' : '06b7') + (id === -1 ? '.none' : one ? '.06d6' : '.06ef'));
+        c.X(out, 4, id === -1 ? 0 : m.u32(u32(m.u32(u32(t + 0x20)) + 8 * id)));
         m.w32(N, m.u32(N) + 1);
       }
     }
