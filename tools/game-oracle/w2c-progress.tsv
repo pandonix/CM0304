@@ -4,14 +4,14 @@
 stage	item	hours	basis	done	total	state	evidence
 new-game	新建存档：全部录制步骤 0 差异	113	actual	3187	3187	committed	605b524；docs/game-w2c.md
 season	第一个赛季：每天由原版确认	56	actual	327	days:217-2003..178-2004	committed	3d7824b；第 214–216 天由开局录制覆盖
-change	换季到 2004 年底：每天由原版确认（只算不间断的一段）	24	estimate	125	days:179-2004..365-2004	verified	第 304 天有差异，修复中；之后单独核过的天不计
-change	换季测试文件整份通过	2	actual	34	34	verified	src/test/game-day-yr.test.js（未提交）
-change	重走第一赛季、全量测试、文档、提交	10	estimate	0	1	open	重走在跑，走完才计
-stand-in	查清所需输入，并在原版里证明走得通	5	actual	1	1	verified	2003-240 与 222 踢完玩家比赛后时钟继续；反向对照停住
-stand-in	录制玩家比赛日样本	3	estimate	0	1	open	
-stand-in	移植比赛会话路径，与原版 0 差异	12	estimate	0	1	open	0061a250 → 005b1ce0 → 005b0d00 → 006174b0
-stand-in	比赛中的操作（暂停、换人、改战术）	7	estimate	0	1	open	005b1040；还没有做过实验
-stand-in	可试玩版本和验证清单	3	estimate	0	1	open	
-line-up	查清阵容从哪里读，并在原版里证明有效	3	actual	1	1	verified	战术列表 008c5180；222 填好后不再出错
-line-up	读阵容进比赛的路径移植，与原版 0 差异	4	estimate	0	1	open	0096f380 → 00428240 → 006a6b20
-line-up	选人功能（人数、门将、替补等规则）	8	estimate	0	1	open	规则见 00433750
+change	换季到 2004 年底：每天由原版确认（只算不间断的一段）	24	estimate	187	days:179-2004..365-2004	committed	54e42b7；第 304 天的差异已改正；docs/game-w2c.md 第 28.5 节
+change	换季测试文件整份通过	2	actual	34	34	committed	src/test/game-day-yr.test.js；54e42b7
+change	重走第一赛季、全量测试、文档、提交	10	estimate	0	1	open	54e42b7：全量测试、文档、提交已做；从 2003 年第 364 天起的重走还没跑完，走完才计
+stand-in	查清所需输入，并在原版里证明走得通	5	actual	1	1	committed	2003-240 与 222 踢完玩家比赛后时钟继续；反向对照停住；54e42b7
+stand-in	录制玩家比赛日样本	3	estimate	1	1	committed	w2c/watch、change：2003-240 与 222；54e42b7
+stand-in	移植比赛会话路径，与原版 0 差异	12	estimate	1	1	committed	watch/m240 37/37 步；0061a250 → 005b1ce0 → 005b0d00 → 006174b0；54e42b7
+stand-in	比赛中的操作（暂停、换人、改战术）	7	estimate	1	1	committed	change/m240 42/42 步；005b1590、005b11e0；54e42b7
+stand-in	可试玩版本和验证清单	3	estimate	1	1	committed	dist/cm0304-game.html；plan/第一阶段/W2c 试玩清单.md；game-page.test.js；54e42b7
+line-up	查清阵容从哪里读，并在原版里证明有效	3	actual	1	1	committed	战术列表 008c5180；222 填好后不再出错；54e42b7
+line-up	读阵容进比赛的路径移植，与原版 0 差异	4	estimate	1	1	committed	0096f380 → 00428240 → 006a6b20；54e42b7
+line-up	选人功能（人数、门将、替补等规则）	8	estimate	1	1	committed	lineup/m240 121/121、moves/m240 152/152；界面接入归“可试玩版本”；54e42b7

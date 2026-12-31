@@ -1252,8 +1252,8 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 007627f0	FUN_007627f0	38	sim-stats	SIMULATED_STATS_MANAGER	shared	day1,days1-3	B	ported	game runtime port	
 00762880	FUN_00762880	57	shortlist	SHORTLIST_MAN	shared	day1,days1-3	B	ported	game runtime port	
 007628c0	FUN_007628c0	29	match	MATCHDAY_MANAGER	match	day1,days1-3	B	ported	game runtime port	
-00762950	FUN_00762950	769	morale	MORALE_MANAGER	development	day1,days1-3	A	todo		W2-MO1
-00762c60	FUN_00762c60	1105	morale	MORALE_MANAGER	development	day1,days1-3	A	todo		W2-MO1
+00762950	FUN_00762950	769	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
+00762c60	FUN_00762c60	1105	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 007630c0	FUN_007630c0	33	morale	MORALE_MANAGER	development	day1,days1-3	B	ported	game runtime port	
 007630f0	FUN_007630f0	463	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
 007632c0	FUN_007632c0	743	morale	MORALE_MANAGER	development	day1,days1-3	A	ported	game runtime port	
@@ -1970,14 +1970,14 @@ address	name	bytes	group	process	w0_subsystem	samples	tier	status	source	relay
 008d16d0	FUN_008d16d0	119	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; no game port	
 008d1750	FUN_008d1750	93	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; game port	
 008d19f0	FUN_008d19f0	120	match	MATCHDAY_MANAGER	match	day1,days1-3	A	ported	game runtime port	
-008d1c40	FUN_008d1c40	56	match	MATCHDAY_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; no game port	
+008d1c40	FUN_008d1c40	56	match	MATCHDAY_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; game port	
 008d1d20	FUN_008d1d20	36	match	MATCHDAY_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; no game port	
-008d1da0	FUN_008d1da0	69	match	MATCHDAY_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; no game port	
+008d1da0	FUN_008d1da0	69	match	MATCHDAY_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; game port	
 008d1df0	FUN_008d1df0	58	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; no game port	
 008d1e30	FUN_008d1e30	361	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; no game port	
 008d22c0	FUN_008d22c0	43	match	MATCHDAY_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; no game port	
 008d2500	FUN_008d2500	43	match	MATCHDAY_MANAGER	match	day1,days1-3	B	match-verified	port-ledger fn-verified; no game port	
-008d3da0	MATCH::display_minute	434	match	MATCHDAY_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; no game port	
+008d3da0	MATCH::display_minute	434	match	MATCHDAY_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; game port	
 008d4a40	FUN_008d4a40	5044	match	SIMULATED_STATS_MANAGER	match	day1,days1-3	A	match-verified	port-ledger fn-verified; game port	
 008d5e10	MATCH::setup_angle_table	345	match	MATCHDAY_MANAGER	match	day1,days1-3	A	ported	game runtime port	
 008d5f70	MATCH::distance_lookup_table	336	match	MATCHDAY_MANAGER	match	day1,days1-3	A	ported	game runtime port	
