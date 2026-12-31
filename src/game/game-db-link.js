@@ -175,6 +175,15 @@
       w(Z + 0x24, 0x0047b024);
       const W = Z + 0x24;
       w(W + 4, st.buf); sv(W + 8, rg.ebp); w(W + 0xc, obj); w(W + 0x10, short);
+      // the small-text pool's 009c6560 then copies: the length, the old and
+      // the new text pushed for 0047a710 (return 009c65c0), which saves esi
+      // (= the pool)
+      if (n1 <= 0x800) {
+        const pool = pk32(m, 0x00d4bd14);
+        if (pk32(m, pk32(m, pool) + 0x10) === 0x009c6560) {
+          w(W + 0x14, short); w(W + 0x18, st.buf); w(W + 0x1c, pk32(m, obj + 8)); w(W + 0x20, 0x009c65c0); w(W + 0x24, pool);
+        }
+      }
       w(Z + 0x14, obj); w(Z + 0x18, 0x0047b02c);
     } else if (n1 <= st.cap && !st.locked) {
       w(0x1c, st.node); w(0x20, 0x004b1769);

@@ -203,8 +203,11 @@
     }
     if (base) {
       for (const r of ['stack', 'teb']) if (!st.regions[r].len && base.regions[r].len) {
-        const g = base.regions[r];
-        st.regions[r] = { lo: g.lo, buf: g.buf.slice(0, g.len), len: g.len };
+        const g = base.regions[r], buf = g.buf.slice(0, g.len);
+        // only its upper part may be mapped (game-host.js open): what is there
+        // now, dead bytes too, for the original reads some of them
+        for (const s of m.segments) if (s.base > g.lo && s.base + s.bytes.length <= g.lo + g.len) buf.set(s.bytes, s.base - g.lo);
+        st.regions[r] = { lo: g.lo, buf, len: g.len };
       }
     }
     st.sizes = new Map(m.arena.sizes);

@@ -44,6 +44,9 @@ for (const name of Object.keys(J2_STEPS).filter(want).filter(() => PART !== 'ste
   const file = path.join(W1J2, name + '.trace');
   test(`J2 ports equal the original at every recorded call of trace ${name}`, { skip: !fs.existsSync(file) && 'no ' + file }, () => {
     const { spec } = require('./game-dbj2-spec.js');
+    // 007b0730 holds the manager in ebx at these calls (and in its frame, 0x18
+    // above the call): what the setups under it save is copied (game-heap.md 48)
+    if (spec[0x007a6990]) spec[0x007a6990].regs = e => ({ ebx: e.w[6] });
     const meta = JSON.parse(fs.readFileSync(file.replace(/\.trace$/, '.json'), 'utf8'));
     const rf = file.replace(/\.trace$/, '.reads.json');
     const reads = fs.existsSync(rf) ? JSON.parse(fs.readFileSync(rf, 'utf8')) : null;
@@ -163,6 +166,8 @@ function runStep(name, plant, splices = []) {
   const R = T.runtimeAt(before, meta.esp - 4, undefined, KEEP_DEAD.has(name));
   addTeb(R, before);
   register(R);
+  const held = meta.regs;                     // the registers the caller holds
+  if (held) R.regs = { ebx: held.ebx, ebp: held.ebp, esi: held.esi, edi: held.edi };
   if (SPLICED.has(name)) splice(R, pre, splices);
   if (plant) plant(R);
   const a = meta.args;
@@ -206,9 +211,9 @@ const PLANTS = {
   body: R => { wrap(R, 0x007bb480, (g, R2, t, id, ty, n) => g(R2, t, id, ty, id === 0x1bf7a ? 0 : n)); },
   // ctor: the record-size measure's second stream position one byte on
   ctor: R => { let n = 0; wrap(R, 0x00975490, (g, R2, s) => { const r = g(R2, s); return n++ === 1 ? (r + 1) >>> 0 : r; }); },
-  // setup (wwclub): the group pointer pushed by 007ba6d0 (the residue that
-  // ends in the fixture-group record) one bit off
-  setup3: R => { wrap(R, 0x007ba6d0, (g, R2, t) => { const r = g(R2, t); R2.m.w8(R2.sp - 8 + 1, R2.m.u8(R2.sp - 8 + 1) ^ 1); return r; }); },
+  // setup (wwclub): the group pointer left on the stack where 007d6d40 builds
+  // the fixture-group record (three bytes of it are copied) one bit off
+  setup3: R => { wrap(R, 0x007d6d40, (g, R2, ...a) => { const p = R2.sp - 0x38 + 1; R2.m.w8(p, R2.m.u8(p) ^ 1); return g(R2, ...a); }); },
   // setup (wc): the 5th competition's rule byte +0x6d one bit off
   setup1: R => { let n = 0; wrap(R, 0x007b4c20, (g, R2, t, k) => { if (n++ === 4) R2.m.w8(t + 0x6d, R2.m.u8(t + 0x6d) ^ 1); return g(R2, t, k); }); },
   // setup (inter): the 3rd append to the group's list writes the next slot

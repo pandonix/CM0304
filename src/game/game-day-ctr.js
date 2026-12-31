@@ -88,9 +88,7 @@
   // the same called at esp, returning to ra: the call and _ftol's saved ebp
   // stay below esp, where a later clause's kind dword is built (0078eee0)
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const eaxIn = R => (R.regs && R.regs.eax !== undefined && R.regs.eax !== null ? u32(R.regs.eax) : 0);

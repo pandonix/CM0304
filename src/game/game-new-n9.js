@@ -124,9 +124,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
 
@@ -1151,8 +1149,10 @@
       const k = m.u8(u32(x + 0x15));
       if (k === 0x64) continue;
       if (land !== 0 && its(0x4c) !== 0) {
-        if (k !== 0xff) no(0x007cfefe);
-        if (m.u8(u32(x + 0x16)) !== 0xff) no(0x007cff10);
+        // one for a part of the leagues only
+        if (k !== 0xff && i8(c.X(stage, 0x60)) < i8(m.u8(u32(x + 0x15)))) { h('fefe'); continue; }
+        const to = m.u8(u32(x + 0x16));
+        if (to !== 0xff && i8(c.X(stage, 0x60)) > i8(m.u8(u32(x + 0x16)))) { h('ff10'); continue; }
       }
       if (u8(how) === 3) no(0x007cff21);
       if (u8(how) !== 2) {
@@ -1542,7 +1542,17 @@
       F.b(0x30, quarter(time));
       c.A(0x00977360, F.at(0x28), m.u16(lead));
       if (c.a(0x007e1860, CAL, F.at(0x28), 2) === 0
-        && c.a(0x007cfc90, plan, stage, F.at(0x28), 2, m.u8(u32(rules + 0x1e)), 0, 0) === 0) no(0x007e8562);
+        && c.a(0x007cfc90, plan, stage, F.at(0x28), 2, m.u8(u32(rules + 0x1e)), 0, 0) === 0) {
+        h('8562');
+        const p = c.A(NEW, null, 0x14);
+        F.w(0x40, p);
+        F.b(0x35c, 3);
+        const round = p !== 0 ? c.A(0x007e4860, p, F.at(0x28), u32(t + 8), m.u8(u32(rules + 0x38)), NONE) : 0;
+        F.b(0x35c, 2);
+        c.X(days, 4, round);
+        mark(F.uw(0x2e), F.uw(0x2c));
+        F.w(0x14, F.d(0x14) + 1);
+      }
       const full = () => F.sw(0x14) >= wanted();
       const today = e => {
         r.edi = lo16(r.edi, m.u16(u32(e + 6)));

@@ -16,6 +16,9 @@
 //   node tools/game-oracle/w2b_chain.js --save NAME[-TAG] [--steps-dir DIR] [--src DIR] [--out DIR]
 //        [--passes N] [--stop] [--plant PASS]
 //   --first N: start with pass N (from the original's state before it); --passes N: end with pass N
+//   A step the recorder marked `outside` (w2c_watch.py) is not a pass: the recorded call
+//     itself is made, with its arguments, `count` times, after its `pokes` (words the recorder
+//     wrote: input from outside) are written.
 //   --orig-stack: before each recorded handler call of a pass, put the original's
 //     stack in (diagnosis: a difference that goes away comes from dead stack bytes)
 //   --watch PASS:ADDR,...: during that pass list who writes these addresses (chain of
@@ -166,12 +169,13 @@ function run(save, opt = {}) {
   const extra = W2S.gamePorts(SRC);
   const dir = path.join(opt.stepsDir || W2S.STEPS_DIR, save);
   const idx = GS.stepIndex(dir).records;
+  const quiet = GS.stepIndex(dir).result.quiet || [];            // calls from outside that changed nothing
   const files = fs.readdirSync(dir).filter(x => /^\d{4,}\.cmgs$/.test(x)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
   const st = GS.emptyState();
   const apply = i => GS.applyRecord(st, GS.decode(new Uint8Array(fs.readFileSync(path.join(dir, files[i])))));
   let i = 0;
   apply(0);
-  const top = (idx.find(r => r.kind === 'pre' && r.level === 0).esp - 4) >>> 0;     // the return address slot, as in w2s_steps.js
+  const top = ((idx.find(r => r.kind === 'pre' && r.level === 0 && !r.outside) || idx.find(r => r.kind === 'pre')).esp - 4) >>> 0;     // the return address slot, as in w2s_steps.js
   const passes = Math.max(...idx.map(r => r.pass));
   let R, procs, base;
   const hist = new Set();                 // the histories of the pass's full matches
@@ -205,7 +209,7 @@ function run(save, opt = {}) {
   while (i + 1 < files.length && idx[i + 1].pass < p0) apply(++i);
   load();
   for (const r of idx) {                  // the loop's calls are the recorded ones
-    if (r.kind === 'pre' && r.level === 0 && !procs.some(([, f, p]) => f === parseInt(r.callee, 16) && p === r.ecx >>> 0)) {
+    if (r.kind === 'pre' && r.level === 0 && !r.outside && !procs.some(([, f, p]) => f === parseInt(r.callee, 16) && p === r.ecx >>> 0)) {
       throw new Error(`the process list has no ${r.callee} at ${r.ecx}`);
     }
   }
@@ -236,8 +240,24 @@ function run(save, opt = {}) {
     const own = [];                       // our padding bytes, before the original's are set
     hist.clear();
     const trail = opt.watch && opt.watch.pass === pass ? watch(R) : null;
+    // calls from outside the loop (w2c_watch.py): this step is `count` of them
+    const out = idx.find(q => q.outside && q.pass === pass && q.kind === 'pre') || quiet.find(q => q.pass === pass);
+    if (out) row.outside = out.callee;
     try {
-      for (const [, f, p] of procs) {
+      for (const [a, v] of (out && out.pokes) || []) R.m.w32(a, v);
+      if (opt.origStack && out && out.kind === 'pre') {
+        while (idx[i + 1] && idx[i + 1].pass === pass && idx[i + 1].kind === 'pre') apply(++i);
+        const g = st.regions.stack;
+        for (const x of stackSegs(R.m, g)) x.bytes.set(g.buf.subarray(x.base - g.lo, x.base - g.lo + x.bytes.length));
+      }
+      for (let n = 0; out && n < out.count; n++) {
+        const sp = R.sp;
+        R.sp = (out.esp - 4) >>> 0;
+        out.args.forEach((v, k) => R.m.w32(out.esp + 4 * k, v));
+        R.regs = W1S.seedRegs({ regs: { ebx: 0, esi: 0, edi: 0, ebp: 0 } }, {}) || R.regs;
+        try { R.call(parseInt(out.callee, 16), out.ecx >>> 0, ...out.args); } finally { R.sp = sp; }
+      }
+      for (const [, f, p] of out ? [] : procs) {
         if (opt.origStack) {
           const j = idx.findIndex((q, k) => k > i && q.pass === pass && q.kind === 'pre' && parseInt(q.callee, 16) === f && q.ecx >>> 0 === p);
           if (j >= 0) {
@@ -250,8 +270,12 @@ function run(save, opt = {}) {
         const s = R.call(f, p, 0, 0, 0, 0, 0, 0) | 0;
         if (f !== KERNEL_DELIVER && s > 0 && s < 3) break;
       }
-    } catch (e) { err = String(e && e.message || e); }
+    } catch (e) { err = String(e && e.message || e); if (process.env.CHAIN_STACK) console.error(pass, e && e.stack); }
     row.ms = Date.now() - t;
+    if (process.env.CHAIN_TEXT && out && out.args.length > 1) {   // w2c_texts.py: our words, to lay beside its texts.txt
+      const nd = R.m.u32((out.args[1] + 4) >>> 0), at = R.m.u32((nd + 8) >>> 0);
+      row.text = Array.from({ length: R.m.u16((nd + 4) >>> 0) }, (_, k) => String.fromCharCode(R.m.u16((at + 2 * k) >>> 0))).join('');
+    }
     if (trail) row.writes = opt.watch.at.map(trail);
     if (opt.plant === pass && !err && opt.plantAt !== undefined) {
       const at = Math.min(...hist) + opt.plantAt;      // no history: an error
@@ -272,6 +296,12 @@ function run(save, opt = {}) {
         return W2S.diffCount(r, same, false);
       };
       row.diffs = strict();
+      if (same.includes('vfs')) {                 // which files: the original's, ours
+        const [x, y] = [st.vfs, got.vfs], say = (n, b) => `${n} ${b.length}`;
+        row.files = { theirs: [...x.overlay].filter(([n, b]) => !y.overlay.has(n) || Buffer.compare(Buffer.from(b), Buffer.from(y.overlay.get(n)))).map(q => say(...q)),
+          ours: [...y.overlay].filter(([n, b]) => !x.overlay.has(n) || Buffer.compare(Buffer.from(b), Buffer.from(x.overlay.get(n)))).map(q => say(...q)),
+          deleted: [[...x.deleted].filter(n => !y.deleted.has(n)), [...y.deleted].filter(n => !x.deleted.has(n))] };
+      }
       if (opt.keepPad) {
         for (const b of hist) known.add(b);
         const live = new Set(pooled(st, known));

@@ -3047,7 +3047,7 @@
   // other, 0 at the first that cannot be written. In a row: a letter, then
   // the field: P a person, C a club, K a club by its number, N a nation by
   // its number, L a competition, E a match, J a person's other record;
-  // b w d f: a number of 1, 2, 4, 4 bytes; v V: an object of its own that
+  // b w d f: a number of 1, 2, 4, 8 bytes; v V: an object of its own that
   // writes itself (vf +4, +0xc); @addr>x: so by a function (x '-': on the
   // news itself); #p#n, #c#n: a list of persons or clubs at p, their number
   // (byte) at n
@@ -3063,6 +3063,7 @@
       h('byid');
       return c.a(k === 'K' ? NUM.d : NUM.w, s, x !== 0 ? m.u32(u32(x + 8)) : NONE);
     }
+    if (k === 'f') return c.a(NUM.f, s, m.u32(a()), m.u32(u32(a() + 4)));
     if (NUM[k]) return c.a(NUM[k], s, k === 'b' ? m.u8(a()) : k === 'w' ? m.u16(a()) : m.u32(a()));
     if (k === 'v') return c.x(a(), 4, s);
     if (k === 'V') return c.x(a(), 0xc, s);
@@ -3095,7 +3096,7 @@
     '56dc90': 'C24 C2c P30 P34 P38 C3c N28 N40 b44 b45 b46 w4c w68 d84 b7a b7b b7c b7d b7e b7f b80 L6c N70 N74 b78 b79',
     '56dea0': 'C24 C28 P2c P30 b34 b35 b36 w38 d44 b40 N3c', '56e9c0': 'P24 C28 b2c @42f090>30 E48 @411d90>4c P54 L58 b5c b5d',
     '56f090': 'P2c K28 K24 P30', '574b60': 'C20 L24 b36 b37 w34 #C#28', 575060: 'C20 C24 P28 L30 b2c b34 #C#38', '575d80': 'P20 C24 N28 b2c',
-    '576b20': 'P20 P24 J2c C28 d30 b34', '576e70': 'P20 P24 N2c C28 d34 b38 b39 b3a b3c b3b E30', '5771f0': 'P20 d24', '5781e0': 'P20 K24',
+    '576b20': 'P20 P24 J2c C28 d30 b34', '74ad60': 'd10 C4 V8 d14', '576e70': 'P20 P24 N2c C28 d34 b38 b39 b3a b3c b3b E30', '5771f0': 'P20 d24', '5781e0': 'P20 K24',
     '5835c0': 'P20 C24 C28 C2c b30 w32 @4b3220>34 b3c', '5851a0': 'L20 C24 b28 b2c w2a', '5859e0': 'P20 C24 C28 b2c d30 d34 w38',
     586110: 'P20 C24 C28 d2c b30 d34', '5864d0': 'P20 C24 C28 C2c b30',
   };
@@ -3115,6 +3116,19 @@
       return 1;
     });
   }
+  // 0074b170 (thiscall on the account of a goal; the file; ret 4): so too; its
+  // byte +0x1c is made negative first and a byte 3 stands before the last three
+  def(0x0074b170, 1, 'u8', (R, t, s) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); s = u32(s);
+    save(R, E, 'esi', 'edi');
+    const c = caller(R, u32(E - 8), regs(R, { esi: t, edi: s })), k = i8(m.u8(u32(t + 0x1c)));
+    if (k > 0) m.w8(u32(t + 0x1c), -k);
+    for (const x of ['d18', 'b1c', 'C8', 'Cc', 'P4', 'V10', 'd20', 'd24', 'b28', 'v30', 3, 'b29', 'b2a', 'b2b', '@411d90>48']) {
+      if ((x === 3 ? c.a(NUM.b, s, 3) : put(R, c, t, s, E, x)) === 0) return 0;
+    }
+    return 1;
+  });
   // 005482b0: an award's news: who won it (none: 0), a list of a kind of its
   // own (+0x20, its length +0x28), the marks and the numbers
   def(0x005482b0, 1, 'u8', (R, t, s) => {                                    // untested

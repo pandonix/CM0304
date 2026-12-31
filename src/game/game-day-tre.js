@@ -145,9 +145,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const NEW = 0x009740c0, FREE = 0x00a3ff52, ALLOC = 0x00a401f0, QSORT = 0x00a4010e, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc;
@@ -187,6 +185,7 @@
     [0x0065dcd0, 0x4b]]) put8(a, 0x90, o, 1, 0x14);
   // (a goalkeeper's: none was recorded)
   for (const [a, o] of [[0x0065dd10, 0xd], [0x0065dd50, 0xf], [0x0065dd90, 0x10], [0x0065ddd0, 0x12], [0x0065de10, 0x15], [0x0065de50, 0x17]]) put8(a, 0x30, o, 1, 0x14);
+  for (const [a, o] of [[0x0065de90, 0x20], [0x0065ded0, 0x21]]) put8(a, 0x30, o, -0x7d, 0x7d);
   for (const [a, o] of [[0x0065df10, 0x24], [0x0065df50, 0x25]]) put8(a, 0x30, o, -0x7d, 0x7d);
   // a word of his figures, held to a range
   for (const [a, o, max] of [[0x0076d6d0, 0x14, 0xc8], [0x0076e7e0, 0xe, 0x2710], [0x0076e810, 0x10, 0x2710], [0x0076e840, 0xc, 0x2710],
@@ -3200,8 +3199,309 @@
       r.edi = e0;
       c.esp = u32(E - 0xc);
     }
-    if (m.u32(u32(m.u32(u32(t + 0x1c)) + 0x1c)) !== 0) no(0x0081e701);
-    if (c.x(t, 8, 0) !== 0) { h('e715'); if (m.u32(u32(m.u32(u32(t + 0x1c)) + 0x20)) !== 0) no(0x0081e721); }   // untested
+    if (m.u32(u32(m.u32(u32(t + 0x1c)) + 0x1c)) !== 0) { h('e701'); c.A(0x0081b540, t); }
+    if (c.x(t, 8, 0) !== 0) {
+      h('e715');
+      if (m.u32(u32(m.u32(u32(t + 0x1c)) + 0x20)) !== 0) { h('e721'); caller(R, u32(E + 4), regs(R)).A(0x0081d690, t); }
+    }
+  });
+  // 0052a740 (on a list of bytes; a place; ret 4): where that one is, or 0
+  def(0x0052a740, 1, 'u32', (R, t, i) => (i8(i) < 0 || i8(i) >= R.m.i8(u32(t + 8)) ? 0 : u32(R.m.u32(u32(t + 4)) + i8(i))));
+  // 007e14f0 (on a row of a table; another; ret 4): its lists let go, all
+  // the rest taken over from the other
+  def(0x007e14f0, 1, 'none', (R, t, x) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); x = u32(x);
+    save(R, E, 'ebx', 'esi', 'edi');
+    const c = caller(R, u32(E - 0xc), regs(R, { ebx: t }));
+    for (const o of [0xc, 8]) if (m.u32(u32(t + o)) !== 0) c.A(0x009740b0, null, m.u32(u32(t + o)));
+    for (let o = 0; o < 0x48; o += 4) m.w32(u32(t + o), m.u32(u32(x + o)));
+    m.w32(u32(t + 8), 0);
+    m.w32(u32(t + 0xc), 0);
+  });
+  // 0046dea0 (on a table): the word its rule has at +8
+  def(0x0046dea0, 0, 'u32', (R, t) => { const o = R.m.u32(u32(t + 0x24)); return o === 0 ? 0 : R.m.u16(u32(o + 8)); });
+  // 008b2340, 008b2360 (a table of some of the sides): let go; the rule is
+  // not its own
+  def(0x008b2340, 0, 'u32', (R, t) => {
+    t = u32(t);
+    R.m.w32(t, 0x00c40dac);
+    R.m.w32(u32(t + 0x24), 0);
+    return caller(R, u32(R.sp + 4), regs(R, {})).A(0x007ed150, t);
+  });
+  def(0x008b2360, 1, 'u32', (R, t, how) => {
+    t = u32(t);
+    save(R, R.sp, 'esi');
+    const c = caller(R, u32(R.sp - 4), regs(R, { esi: t }));
+    c.A(0x008b2340, t);
+    if ((how & 1) !== 0) c.A(0x009740b0, null, t);
+    return t;
+  });
+  // 008b2380 (the same; a list of matches; ret 4): those between two of its
+  // sides counted, and the order
+  def(0x008b2380, 1, 'none', (R, t, l) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); l = u32(l);
+    save(R, E, 'ebx', 'ebp', 'esi', 'edi');
+    const r = regs(R, { ebp: l, edi: t }), c = caller(R, u32(E - 0x10), r);
+    m.w32(u32(l + 0xc), m.u32(u32(l + 4)));
+    r.ebx = lo(r.ebx, 0xff);
+    for (let e; (e = m.u32(u32(l + 0xc))) !== 0;) {
+      const x = r.esi = m.u32(e);
+      m.w32(u32(l + 0xc), m.u32(u32(e + 4)));
+      if (x === 0) break;
+      if (m.i8(u32(x + 0x6b)) > -1) { h('23ab'); m.w8(u32(x + 0x6b), 0xff); m.w8(u32(x + 0x71), 0xff); }
+      if (m.i8(u32(x + 0x6c)) > -1) { h('23b6'); m.w8(u32(x + 0x6c), 0xff); m.w8(u32(x + 0x72), 0xff); }
+      c.A(0x007b1a80, x);
+      if (c.X(t, 0x88, m.u32(u32(x + 0x10))) === 0 || c.X(t, 0x88, m.u32(u32(x + 0x18))) === 0) continue;
+      h('23e7');
+      c.X(t, 4, x, 0, 0, 0, 0);
+    }
+    c.X(t, 0x70, 0, 0, 0, 0);
+  });
+  // 008b2410 (the same; its sides, its rule, the matches; ret 0xc): made
+  def(0x008b2410, 3, 'u32', (R, t, who, rule, l) => {
+    const m = R.m, E = R.sp, done = seh(R, E, 0x00a85f83), S = u32(E - 0x24);
+    t = u32(t); who = u32(who); rule = u32(rule);
+    try {
+      save(R, u32(E - 0x14), 'ebx', 'ebp', 'esi', 'edi');
+      const r = regs(R, { esi: t }), c = caller(R, S, r);
+      m.w32(u32(S + 0x10), t);
+      c.A(0x0046de10, t);
+      m.w32(t, 0x00c40dac);
+      const n = m.i8(u32(rule + 0xb));
+      r.edi = u32(n); r.ebx = 0;
+      m.w32(u32(E - 4), 0);
+      m.w8(u32(t + 0x20), n);
+      const p = c.A(NEW, null, u32(0x48 * n + 4));
+      m.w32(u32(S + 0x14), p);
+      m.w8(u32(E - 4), 1);
+      if (p === 0) no(0x008b248a);
+      const rows = r.ebp = u32(p + 4);
+      m.w32(p, n);
+      c.A(0x00a400ac, null, rows, 0x48, n, 0x007e1450, 0x007e14c0);
+      m.w8(u32(E - 4), 0);
+      m.w32(u32(t + 0x1c), rows);
+      for (let i = 0; i < n; i++) { r.ebx = rows; r.edi = u32(9 * i); m.w32(u32(rows + 0x48 * i), m.u32(u32(who + 4 * i))); }
+      m.w32(u32(t + 0x24), rule);
+      c.A(0x007e6550, t);
+      c.A(0x008b2380, t, l);
+      return t;
+    } finally { done(); }
+  });
+  // 0081b540 (on a competition's season): the table of those of one place in
+  // its groups (its rule +0x1c: the stage it is kept in, the place, how many
+  // of each group count; negative: all the matches do); by the matches among
+  // the first so many of a group only, each group has a table of its own made
+  // for a while and that side's row taken from it
+  def(0x0081b540, 0, 'none', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0xc0), L = u32(E - 0x90), st0 = u32(E - 4);
+    t = u32(t);
+    const w = (o, v) => m.w32(u32(S + o), v), b = (o, v) => m.w8(u32(S + o), v), d = o => m.u32(u32(S + o));
+    const rule = () => m.u32(u32(m.u32(u32(t + 0x1c)) + 0x1c)), groups = u32(t + 0x28), many = () => m.i8(u32(t + 0x30));
+    const done = seh(R, E, 0x00a7e5d9);
+    try {
+      save(R, u32(E - 0xb0), 'edi');
+      const r = regs(R, { edi: t }), c = caller(R, u32(E - 0xb4), r);
+      c.A(0x007ed870, L);
+      m.w32(st0, 0);
+      b(0x13, 1);
+      const over = () => { m.w32(st0, NONE); c.A(0x007ed280, L); };
+      if (rule() === 0) { h('b581'); over(); return; }                      // untested
+      save(R, u32(E - 0xb4), 'ebx', 'esi');
+      c.esp = u32(E - 0xbc);
+      r.ebx = NONE;
+      const k0 = m.u8(u32(rule() + 4));
+      const st = r.esi = c.A(0x007b7bc0, c.under([k0, NONE], () => c.X(t, 0x34)), k0, NONE);
+      w(0x1c, st);
+      if (st === 0 || c.x(st, 0x40) === 0) { h('b93e'); over(); return; }
+      save(R, u32(E - 0xbc), 'ebp');
+      c.esp = S;
+      if (m.i8(u32(rule() + 6)) < 0) {
+        h('b5f4');
+        r.ebx = lo(r.ebx, 0);
+        b(0x14, 0);
+        for (let i = 0; i8(i) < many();) {
+          r.ebp = groups;
+          const row = r.esi = c.X(st, 0x8c, d(0x14));
+          const g = c.X(groups, 0x24, d(0x14));
+          c.A(0x007e14f0, row, c.X(g, 0x8c, m.i8(u32(rule() + 5))));
+          m.w8(u32(row + 0x40), 0); m.w8(u32(row + 0x42), 0); m.w8(u32(row + 0x43), many() - 1);
+          r.esi = st;
+          r.ebx = lo(r.ebx, ++i);
+          b(0x14, i);
+        }
+        b(0x13, c.x(t, 8, 0) !== 0 ? 1 : 0);
+      } else {
+        h('b675');
+        const arr = c.A(NEW, null, u32(4 * m.i8(u32(rule() + 6))));
+        w(0x20, arr);
+        if (arr === 0) no(0x0081b68c);
+        b(0x14, 0);
+        for (let i = 0; i8(i) < many(); b(0x14, ++i)) {
+          const g = r.esi = c.X(groups, 0x24, d(0x14)), of = () => c.X(g, 0x98);
+          const him = c.A(0x007e16e0, c.X(g, 0x8c, m.u8(u32(rule() + 5))));
+          w(0x28, him);
+          if (i === 0) {
+            const M = u32(L + 0x1c);
+            m.w8(u32(L + 0xb), m.u8(u32(rule() + 6)));
+            for (const o of [0xa, 0x15, 0x18]) m.w8(u32(L + o), m.u8(u32(of() + o)));
+            const from = r.ebp = u32(of() + 0x1c);
+            c.X(M, 0x18, 1, 1);
+            r.ebx = lo(r.ebx, 0);
+            b(0x24, 0);
+            for (let j = 0; i8(j) < m.i8(u32(from + 8)); r.ebx = lo(r.ebx, ++j), b(0x24, j)) c.X(M, 4, m.u8(c.X(from, 0x1c, d(0x24))));
+          }
+          r.ebx = lo(r.ebx, 0);
+          b(0x18, 0);
+          for (let j = 0; i8(j) < m.i8(u32(rule() + 6)); r.ebx = lo(r.ebx, ++j), b(0x18, j)) {
+            r.ebp = d(0x18);
+            m.w32(u32(arr + 4 * i8(j)), c.A(0x007e16e0, c.X(g, 0x8c, d(0x18))));
+            const row = r.ebp = c.X(g, 0x8c, d(0x18));
+            if (m.i8(u32(row + 0x14)) < m.i8(u32(of() + 0xe))) { h('b7ef'); b(0x13, 0); }
+          }
+          const o = r.esi = c.A(NEW, null, 0x54);
+          w(0x2c, o);
+          m.w8(st0, 1);
+          if (o === 0) no(0x0081b845);
+          const s = r.esi = c.A(0x008b2410, o, arr, L, u32(c.X(t, 0x34) + 0xa0));
+          m.w8(st0, 0);
+          r.ebx = lo(r.ebx, 0);
+          b(0x18, 0);
+          for (let j = 0; i8(j) < i8(c.X(s, 0x80)); r.ebx = lo(r.ebx, ++j), b(0x18, j)) {
+            const row = r.ebp = c.X(s, 0x8c, d(0x18));
+            if (c.A(0x007e16e0, row) === d(0x28)) c.A(0x007e14f0, c.under([row], () => c.X(st, 0x8c, d(0x14))), row);
+          }
+          c.X(s, 0, 1);
+        }
+        r.esi = st;
+        c.A(0x009740b0, null, arr);
+      }
+      const all = m.u8(u32(S + 0x13)) !== 0;
+      if (all) c.X(st, 0x6c, 1); else { h('b912'); c.X(st, 0x70, 0, 0, 0, 0); }
+      const y = u32(c.X(st, 0x98) + 0xd);
+      m.w8(y, all ? m.u8(y) & 0xfe : m.u8(y) | 1);
+      over();
+    } finally { done(); }
+  });
+  // 0081d690 (the same): the clubs of its groups that go on by their place,
+  // the best of them first (its rule +0x20: how many, which place, what they
+  // go on to)
+  def(0x0081d690, 0, 'none', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x2c);
+    t = u32(t);
+    const done = seh(R, E, 0x00a7e768);
+    try {
+      save(R, u32(E - 0x24), 'esi', 'edi');
+      const w = (o, v) => m.w32(u32(S + o), v), b = (o, v) => m.w8(u32(S + o), v), d = o => m.u32(u32(S + o));
+      const r = regs(R, { esi: t, edi: 0 }), c = caller(R, S, r), rule = () => m.u32(u32(m.u32(u32(t + 0x1c)) + 0x20));
+      w(0x14, 0); b(0x18, 0); w(0x10, 0x00c28f94); b(0x1c, 0);
+      w(0x28, 0);
+      if (rule() === 0) return;                                             // untested
+      c.A(0x00819640, t, u32(S + 0x10));
+      const n = m.i8(u32(S + 0x18));
+      if (d(0x14) !== 0 && n >= 2) { c.ra(0x0081d703, 4); c.A(QSORT, null, d(0x14), n, 8, 0x008192d0); }
+      save(R, S, 'ebx');
+      c.esp = u32(S - 4);
+      r.ebx = lo(r.ebx, 0);
+      b(8, 0);
+      if (m.i8(u32(rule() + 4)) > 0) {
+        save(R, u32(S - 4), 'ebp');
+        c.esp = u32(S - 8);
+        r.ebp = u32(t + 0x28);
+        for (let i = 0; ;) {
+          const x = r.edi = c.X(u32(S + 0x10), 0x1c, d(8));
+          b(0xc, m.u8(u32(x + 4)));
+          const st = c.X(u32(t + 0x28), 0x24, d(0xc));
+          const a = u32(m.u32(u32(st + 0x24)) + m.i8(u32(rule() + 6)) + 0x11);
+          m.w8(a, m.u8(a) + 1);
+          const k = m.u8(u32(rule() + 6)), row = m.u32(x);
+          if (k === 0) { h('d76c'); m.w8(u32(row + 0x40), 5); } else if (k === 1) { h('d780'); m.w8(u32(row + 0x40), 2); }
+          c.A(0x007e7190, st, row, NONE, 0, 0);
+          r.ebx = lo(r.ebx, ++i);
+          b(8, i);
+          if (i8(i) >= m.i8(u32(rule() + 4))) break;
+        }
+        c.esp = u32(S - 4);
+      }
+      r.esi = m.u32(0x00ab51dc);
+      w(0x10, 0x00c28f94);
+      c.esp = S;
+      if (d(0x14) !== 0) { c.ra(0x0081d7c8, 1); c.A(0x00a3ff52, null, d(0x14)); w(0x14, 0); }
+      b(0x18, 0); b(0x1c, 0);
+      w(0x10, 0x00c28e80);
+    } finally { done(); }
+  });
+  // 00819640 (the same; a list; ret 4): the rows of that place in its groups
+  // (only those of the size asked for), each with its group's number
+  def(0x00819640, 1, 'none', (R, t, out) => {
+    const m = R.m, E = R.sp, b = (o, v) => m.w8(u32(E + o), v), I = u32(E - 0x14), J = u32(E - 0x10), G = u32(E - 4);
+    t = u32(t); out = u32(out);
+    save(R, u32(E - 0x18), 'ebx', 'edi');
+    const o = m.u32(u32(m.u32(u32(t + 0x1c)) + 0x20)), which = m.u8(u32(o + 5)), size = m.u8(u32(o + 7)), place = m.u8(u32(o + 8));
+    m.w32(u32(E - 0xc), t);
+    b(-0x16, which); b(-0x17, size); b(-0x15, place); b(-0x14, 0);
+    if (m.i8(u32(t + 0x30)) <= 0) return;                                   // untested
+    save(R, u32(E - 0x20), 'ebp', 'esi');
+    const r = regs(R, { edi: t, ebp: out }), c = caller(R, u32(E - 0x28), r);
+    r.ebx = lo(r.ebx, which);
+    for (let i = 0; i8(i) < m.i8(u32(t + 0x30)); m.w8(I, ++i)) {
+      const st = r.esi = c.X(u32(t + 0x28), 0x24, m.u32(I));
+      if (i8(size) > 0 && c.x(st, 0x80) !== size) { h('96a6'); continue; }
+      const ru = m.u32(u32(st + 0x24)), P = k => m.u8(u32(ru + k));
+      let from = 0, to = 0;
+      if (which === 0xff) {
+        h('96de');
+        r.edi = ru;
+        from = (P(0x12) + P(0x11)) & 0xff;
+        b(4, from);
+        to = c.x(st, 0x80) - P(0x14) - P(0x13);
+        r.edi = t;
+      } else if (which === 0) { h('96d1'); to = P(0x11); b(4, 0); }
+      else if (which === 1) { h('96c0'); from = P(0x11); to = P(0x12) + from; b(4, from); }
+      else h('96ba');                                                       // untested
+      if (place !== 0xff) { h('9716'); to = from + place; }
+      r.ebx = lo(r.ebx, to);
+      m.w8(J, from);
+      if (i8(from) < i8(to)) {
+        m.w8(G, m.u8(I));
+        r.edi = m.u32(G);
+        for (let j = i8(from); ;) {
+          c.X(out, 4, c.X(st, 0x8c, m.u32(J)), r.edi);
+          m.w8(J, ++j);
+          if (i8(j) >= i8(to)) break;
+        }
+        r.edi = t;
+      }
+      r.ebx = lo(r.ebx, which);
+    }
+  });
+  // 00500280 (thiscall on a list of pairs; a pair; ret 8): the pair at its
+  // end; the place it got
+  def(0x00500280, 2, 'u32', (R, t, x, y) => {
+    const m = R.m, E = R.sp;
+    t = u32(t);
+    save(R, E, 'esi');
+    const c = caller(R, u32(E - 4), regs(R, { esi: t }));
+    if (m.u8(u32(t + 8)) === m.u8(u32(t + 0xc))) {
+      const n = (m.u8(u32(t + 0xc)) + 0xa) & 0xff;
+      m.w8(u32(t + 0xc), n);
+      m.w32(u32(t + 4), c.A(0x00401050, 0x00eecc70, m.u32(u32(t + 4)), u32(i8(n) * 8)));
+    }
+    const p = u32(m.u32(u32(t + 4)) + m.i8(u32(t + 8)) * 8);
+    m.w32(p, x);
+    m.w32(u32(p + 4), y);
+    const n = (m.u8(u32(t + 8)) + 1) & 0xff;
+    m.w8(u32(t + 8), n);
+    return u32(n - 1);
+  });
+  // 008192d0 (cdecl; two of those entries): by their row in one group, else by
+  // points, goal difference, goals and row
+  def(0x008192d0, 2, 'u32', (R, _, a, b) => {
+    const m = R.m, x = m.u32(u32(a)), y = m.u32(u32(b)), H = (p, o) => m.i16(u32(p + o)), at4 = p => m.i8(u32(p + 4));
+    if (m.u8(u32(a + 4)) === m.u8(u32(b + 4))) return u32(at4(x) - at4(y));
+    const gd = p => i16(H(p, 0x1a) - H(p, 0x1c));
+    return u32((H(y, 0x1e) - H(x, 0x1e)) || (gd(y) - gd(x)) || (H(y, 0x1a) - H(x, 0x1a)) || (at4(x) - at4(y)));
   });
   // 007ec0e0 (on a division's stage): the end of a match day
   def(0x007ec0e0, 0, 'none', (R, t) => {

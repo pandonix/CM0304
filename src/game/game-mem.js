@@ -94,8 +94,10 @@
   // Numbers that stand in the exe's code (the immediates of instructions that
   // fill a table), read from the user's exe when they are needed: the source
   // holds only where they are. node reads copy/'s exe; elsewhere the caller
-  // gives the bytes to setCode first.
+  // gives the bytes to useExe first.
   let code = null;
+  // the exe's bytes for every module (a page has no file to read them from)
+  function useExe(exe) { exeCache = exe; setCode(exe); }
   function setCode(exe) {
     const s = peSections(exe).find(x => x.name === '.text');
     code = { lo: s.va, view: new DataView(s.bytes.buffer, s.bytes.byteOffset, s.bytes.byteLength) };
@@ -108,6 +110,71 @@
     }
     const o = a - code.lo;
     return size === 1 ? code.view.getInt8(o) : size === 2 ? code.view.getUint16(o, true) : code.view.getUint32(o, true);
+  }
+  // The return address of a call that function `fn` makes: to the address
+  // `to`, or (to = null) through slot `slot` of a vftable. 0 when its code has
+  // no such call, or more than one, or when the exe is not at hand. `end`: no
+  // function that is known begins before it. Read from the user's exe.
+  // A list that grows calls realloc (00a3ff4c), and once more after 00973fe0
+  // when there was no memory: that second call never runs and does not count.
+  const REALLOC = 0x00a3ff4c, WAIT = 0x00973fe0;
+  // is this number pushed as a constant in the 32 bytes before o?
+  function pushed(v, o, x) {
+    for (let k = o - 5; k >= o - 32 && k >= 0; k--) if (v.getUint8(k) === 0x68 && v.getUint32(k + 1, true) === x) return true;
+    return false;
+  }
+  // the filling after a function begins at o: up to a multiple of 16, after a
+  // ret or a jump (one or two bytes of it can stand between two functions)
+  function fills(v, lo, o) {
+    let e = o;
+    while (v.getUint8(e) === 0xcc) e++;
+    return (lo + e) % 16 === 0 && (v.getUint8(o - 1) === 0xc3 || v.getUint8(o - 3) === 0xc2 || v.getUint8(o - 5) === 0xe9 || v.getUint8(o - 2) === 0xeb);
+  }
+  // `type`: only the calls with this number pushed just before (the class a
+  // cast is to: a function can hold several casts, 00a40114).
+  function returnAddress(fn, to, slot, end, type) {
+    if (code === null) {
+      if (!node) return 0;
+      try { setCode(readExe()); } catch (e) { return 0; }
+    }
+    const v = code.view, lo = code.lo;
+    if (fn < lo) return 0;
+    let found = 0, again = false;
+    for (let o = fn - lo, n = Math.min(end - lo, v.byteLength - 8); o < n; o++) {
+      const b = v.getUint8(o);
+      let ra = 0;
+      if (b === 0xcc) { if ((v.getUint8(o + 1) === 0xcc && v.getUint8(o + 2) === 0xcc) || fills(v, lo, o)) break; }
+      else if (to !== null) {
+        if (b !== 0xe8) continue;
+        const x = lo + o + 5 + v.getInt32(o + 1, true);
+        if (to === REALLOC && x === WAIT) again = true;
+        else if (x === to && (!type || pushed(v, o, type))) { if (again) again = false; else ra = lo + o + 5; }
+      }
+      else if (b === 0xff) {
+        const mod = v.getUint8(o + 1), long = (mod & 0xf8) === 0x90;
+        if (mod === 0x54 || mod === 0x94) continue;                         // through the stack
+        if ((mod & 0xf8) === 0x50 ? v.getUint8(o + 2) === slot : long ? v.getUint32(o + 2, true) === slot
+          : slot === 0 && (mod & 0xf8) === 0x10 && mod !== 0x14 && mod !== 0x15) ra = lo + o + (long ? 6 : (mod & 0xf8) === 0x50 ? 3 : 2);
+      }
+      if (ra !== 0) { if (found !== 0) return 0; found = ra; }
+    }
+    return found;
+  }
+  // The first call after the address `from` to the address `to`, or (to = null)
+  // through slot `slot` of a vftable: its return address, or 0. For ports that
+  // make their calls in the order of the code.
+  function nextCall(from, to, slot) {
+    if (code === null) {
+      if (!node) return 0;
+      try { setCode(readExe()); } catch (e) { return 0; }
+    }
+    const v = code.view, lo = code.lo;
+    for (let o = from - lo, n = Math.min(o + 0x400, v.byteLength - 8); o < n; o++) {
+      const b = v.getUint8(o), mod = v.getUint8(o + 1);
+      if (to !== null ? b === 0xe8 && lo + o + 5 + v.getInt32(o + 1, true) === to : b === 0xff && (mod & 0xf8) === 0x50 && mod !== 0x54 && v.getUint8(o + 2) === slot)
+        return lo + o + (to !== null ? 5 : 3);
+    }
+    return 0;
   }
   // n of them, one every `step` bytes; and those at a list of addresses
   const imms = (first, step, n, size = 1) => Array.from({ length: n }, (_, k) => imm(first + step * k, size));
@@ -271,7 +338,7 @@
     }
   }
 
-  const api = { GameMem, capacity, peSections, readExe, exePath, setCode, imm, imms, immsAt, HEAP_BASE, HEAP_LIMIT, DATA_LO, DATA_HI,
+  const api = { GameMem, capacity, peSections, readExe, useExe, exePath, setCode, returnAddress, nextCall, imm, imms, immsAt, HEAP_BASE, HEAP_LIMIT, DATA_LO, DATA_HI,
     RDATA_LO, STACK, STACK_SIZE, TEB };
   if (node && module.exports) module.exports = api;
   else root.CMGameMem = api;

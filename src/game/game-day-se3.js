@@ -11,6 +11,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const S08 = node ? require('./game-day-s08.js') : root.CMGameDayS08;
+  const RB = node ? require('./game-rules-base.js') : root.CMGameRulesBase;
   const { imm, imms, immsAt } = node ? require('./game-mem.js') : root.CMGameMem;
   const { u32, i32, i16, i8, lo, lo16, div, C, vb, caller, regs, seh, f64, f32, save, NONE } = S08.HELP;
 
@@ -141,6 +142,89 @@
       } finally { done(); }
     });
   }
+  // 008a4680 (thiscall on a competition of nations): the eight of it. In 2003
+  // these countries; later the first two of last time (007b4c00), the winners
+  // of these competitions (the second one where the winner is in already),
+  // and the best countries for the places left; and the draw
+  def(0x008a4680, 0, 'none', (R, t) => {
+    const m = R.m, E = R.sp, B = u32((E - 4) & ~7), S = u32(B - 0x88), at0 = o => u32(S + o), w = (o, v) => m.w32(at0(o), v);
+    t = u32(t);
+    save(R, E, 'ebp');
+    const done = seh(R, B, 0x00a8567b), st = u32(B - 4);
+    try {
+      save(R, u32(B - 0x78), 'ebx');
+      m.w32(u32(B - 0x80), u32(E - 4));
+      save(R, u32(B - 0x80), 'esi', 'edi');
+      const r = regs(R, { ebp: u32(E - 4), esi: t, edi: 0 }), c = caller(R, S, r);
+      w(0x1c, t);
+      const L = vec(R, c, at0(0x28));
+      m.w32(st, 0);
+      const ids = imms(0x008a46d3, 8, 16, 4);
+      ids.forEach((v, i) => w(0x38 + 4 * i, v));
+      const look = x => {
+        const d = L.data(), n = L.n();
+        if (d === 0) return false;
+        r.edi = u32(n - 1);
+        for (r.esi = 0; r.esi < n; r.esi++) if (m.u32(u32(d + 4 * r.esi)) === u32(x)) return true;
+        return false;
+      };
+      if (m.u16(u32(t + 0x7c)) === 0x7d3) {
+        h('a4751');                                                         // untested
+        for (let i = 0; i < 8; r.edi = ++i) { const x = r.esi = team(m, c, ids[i]); L.push(x); }
+      } else {
+        const last = () => c.A(0x007b4c00, t, 0);
+        if (last() !== 0) {
+          c.A(0x0052ffe0, L.a, first(m, c, m.u32(u32(last() + 4))));
+          if (m.u32(u32(last() + 8)) !== 0) c.A(0x0052ffe0, L.a, first(m, c, m.u32(u32(last() + 8))));
+        }
+        for (let i = 8; ids[i] !== NONE && L.n() < 8; i++) {
+          r.ebx = at0(0x38 + 4 * i);
+          const x = r.ebp = c.A(0x00404230, m.u32(0x00d54ee0), ids[i]);
+          if (x === 0 || m.u32(u32(x + 0x10)) === 0) { h('a4931'); continue; }
+          w(0x10, m.u32(u32(m.u32(u32(x + 0x10)) + 0x18))); w(0x14, 0x00af2fa4); w(0x18, at0(0x10));
+          if (look(m.u32(at0(0x10)))) {
+            h('a48cd');
+            w(0x10, m.u32(u32(m.u32(u32(x + 0x10)) + 0x1c))); w(0x20, 0x00af2fa4); w(0x24, at0(0x10));
+            if (look(m.u32(at0(0x10)))) { h('a491e'); continue; }
+          }
+          c.A(0x0052ffe0, L.a, m.u32(at0(0x10)));
+        }
+        if (L.n() < 8) {
+          h('a494c');
+          const M = vec(R, c, at0(0x38)), all = () => m.u32(LANDS), many = () => m.i32(u32(m.u32(all()) + 8));
+          const land = i => (i < m.i32(u32(all() + 0x14)) ? c.X(u32(all() + 0xc), 0x24, i) : i < many() ? c.X(m.u32(all()), 0x24, i) : 0);
+          m.w8(st, 1);
+          r.edi = 0;
+          for (let i = 0; i < many(); r.edi = ++i) {
+            if (m.u32(u32(land(i) + 0x88)) === 0) continue;
+            r.ebx = first(m, c, land(i));
+            M.push(r.ebx, false);
+          }
+          r.edi = 0;
+          if (M.n() >= 2) M.sort(0, M.n(), 0x0074ef30);
+          r.ebx = 0;
+          w(0x14, 0);
+          for (let k = 0; k < M.n() && L.n() < 8; r.ebx = ++k, w(0x14, k)) {
+            const x = c.X(M.a, 0x24, k);
+            w(0x10, x); w(0x20, 0x00af2fa4); w(0x24, at0(0x10));
+            if (look(x)) continue;
+            r.ebp = x;
+            L.push(x, false);
+          }
+          m.w8(st, 0);
+          M.free();
+        }
+      }
+      const p = c.A(NEW, null, 0x34);
+      w(0x14, p);
+      r.esi = 0;
+      m.w8(st, 2);
+      const o = p !== 0 ? c.A(0x0081dbe0, p, 0, L.a, 0) : 0;
+      m.w8(st, 0);
+      c.A(0x007b5cb0, t, o, 1);
+      L.free();
+    } finally { done(); }
+  });
   // 008a3e30, 008a2620 (the same): eight places nobody is known for yet
   // drawn in pairs; the second also tells the table (007b98b0, 007b9b70)
   for (const [addr, handler] of [[0x008a3e30, 0x00a85603], [0x008a2620, 0x00a854f3]]) {
@@ -467,7 +551,7 @@
       if (addr === 0x008a5dd0) c.A(0x007b4ab0, t, 0xf, 4, 1);
     });
   }
-  for (const [addr, f] of [[0x008a5f20, 0x008a4f20], [0x008a69b0, 0x008a5f30]]) def(addr, 1, 'none', (R, t) => { caller(R, R.sp, regs(R, {})).A(f, t); });   // untested
+  for (const [addr, f] of [[0x008a5f10, 0x008a4680], [0x008a5f20, 0x008a4f20], [0x008a69b0, 0x008a5f30]]) def(addr, 1, 'none', (R, t) => { caller(R, R.sp, regs(R, {})).A(f, t); });   // untested
   def(0x008a5780, 1, 'none', (R, t, stage) => {                              // untested
     if (R.m.u8(u32(stage + 8)) === 0) caller(R, R.sp, regs(R, { eax: u32(stage) })).A(0x008a53b0, t);
   });
@@ -483,6 +567,8 @@
       [0x0085b263, 0x0085b258, 0x0085b25f], [0x0085b263, 0x0085b258, 0x0085b25f]],
     0x008a16e0: [0x008a16ec, [0, 0x008a171b, -1], [0, 0x008a172f, 0], [0, 0x008a1743, 0], [0, 0x008a1743, 0], [0x008a1754, 0x008a1759, 0],
       [0, 0x008a1770, 0], [0x008a177e, 0x008a1787, 0x008a1783]],
+    0x0089d520: [0x0089d52c, [0x0089d549, 0x0089d552, 0x0089d54e], [0x0089d561, 0x0089d571, 0x0089d56d], [0x0089d561, 0x0089d571, 0x0089d56d],
+      [0x0089d568, 0x0089d571, 0x0089d56d]],
   };
   for (const [addr, [n, ...rows]] of Object.entries(WAYS)) {
     def(Number(addr), 3, 'u8', (R, t, k, out, num) => {                      // untested
@@ -928,9 +1014,7 @@
   const DATE = 0x00d54f98, DATE_VT = 0x00ab53bc, RAND = 0x00982790, RNG = 0x00eee510;
   // _ftol (00a40030) called at esp, returning to ra
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    save(R, u32(esp - 4), 'ebp');
-    return Number(BigInt.asIntN(32, BigInt(Math.trunc(x))));
+    return RB.ftolAt(R, u32(esp), ra, x);
   }
   const bits = u => { const d = new DataView(new ArrayBuffer(4)); d.setUint32(0, u); return d.getFloat32(0); };
   // a list of pointers at `a` as the constructors leave it
@@ -1526,10 +1610,11 @@
         if (stage === 1) {
           const p = c.A(NEW, null, 0x48);
           F.w(d.rule, p);
+          if (d.sides) { r.edi = 4; r.ebp = NONE; }
           F.w(st, 4);
           const s = r.esi = p !== 0 ? c.A(0x00817520, p) : 0;
           F.w(st, NONE);
-          m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 8);
+          m.w32(u32(s + 4), 0); m.w16(u32(s + 8), d.sides || 8);
           const k = making(m, c, F.at(d.D));
           k.begin(d.year, t, s);
           F.w(st, 5);
@@ -1564,6 +1649,7 @@
           for (const v of [0, 1, 3]) c.X(on, 4, v);
           m.w16(u32(s + 0xc), 4);
           table(m, s, 2, 0);
+          if (d.sides) m.w8(u32(s + 0x29), 5);
           c.A(0x007e1e20, s, ...d.rows.map(x => F.at(x[0])));
           keyed(F, c, st, 3, s, d.key, d.id, 5);
           F.b(st, 2);
@@ -1678,6 +1764,29 @@
     k.size(2, 1, 0); k.legs(0xfe, 0xfe);
     k.slots([2, ...NO2], [3, ...NO2]); k.done();
     k.name(0x14); k.after(0x834, 0x12, 0); k.date(0x78a, 0x1b, 7, 0x7d0, 7, 0); k.b(0x32, 6);
+    k.slots([0, ...NO2], [1, ...NO2]); k.done();
+  });
+  // 008a8430 (the same of the eight of 008a4680): two groups, then the last
+  // four sides
+  stages(0x008a8430, 0x00a85888, 0x100, { own: 0x28, set: 0x14, k: 0x20, rule: 0x10, n: 2, sides: 4, how: () => 0xa, year: 0x7d0, rows: rows([0x24, 0x18, 0x1c], 0x008a848e),
+    Y: 0xc8, key: 0x2c, id: 0x12, D: 0x38, days: (o, i) => {
+      for (let k = 0; k < 3; k++) {
+        o.c.r.edi = 2 * k;
+        o.F.w(0x10, 3 - k);
+        o.c.A(0x007ecc60, null, o.Y, 0x4c + i, 2 * k, 2 * k + 1, NONE);
+      }
+      o.c.r.edi = 6;
+      o.F.w(0x10, 0);
+    } }, k => {
+    start(k, 4, 0x23);
+    k.b(0x33, 0); k.b(0x34, 1);
+    k.name(0x12); k.day(0x76c, 0x1a, 5, 0x7d0, 2); k.cal(0x12, 0, 1, NONE);
+    k.size(4, 2, 4); k.legs(2, 1);
+    k.slots([0, 1, 0], [2, 3, 2]); k.done();
+    k.name(0x13); k.after(0x834, 0x12, 0); k.pick(0x13, NONE, NONE, NONE);
+    k.size(2, 1, 0); k.legs(0xfe, 0xfe);
+    k.slots([2, ...NO2], [3, ...NO2]); k.done();
+    k.name(0x14); k.after(0x834, 0x12, 0); k.pick(0x14, NONE, NONE, NONE);
     k.slots([0, ...NO2], [1, ...NO2]); k.done();
   });
   // the first stage of 008a7540, whose second is in game-day-r4.js: two

@@ -218,18 +218,97 @@ def play(out, data_dir, skin, version):
           ', '.join('%s %.1f MB' % (n, len(t.encode('utf-8')) / 1048576) for n, t in tags)))
 
 
+# W2C: the game played on (src/game.html). A recorded match day of the first
+# season is where it starts (copy/game-oracle/w2c/watch/m240, record 0: a few
+# hours before his match; the line-up is read when the match is set up).
+GAME_STATE = os.path.join(ROOT, 'copy', 'game-oracle', 'w2c', 'watch', 'm240')
+GAME_FILES = ['data/db/pl_hist_id.dat', 'data/db/pl_hist_dt.dat']      # the files the clock reads (seen in runs)
+
+
+def game_code():
+    """The worker's script: every module of src/core, src/io's and src/game
+    wrapped as build.py wraps the engine's, then ui/game-worker.js."""
+    files = ['core/' + n for n in sorted(os.listdir(os.path.join(HERE, 'core'))) if n.endswith('.js')] + build.ENGINE_IO
+    files += ['game/' + n for n in sorted(os.listdir(os.path.join(HERE, 'game'))) if n.endswith('.js')]
+    text = {f: open(os.path.join(HERE, f), encoding='utf-8').read() for f in files}
+    parts = [build.ENGINE_HEAD]
+    parts += ['CMEngineModules.define(%s, function (require, module, exports) {\n%s\n});\n' % (json.dumps(f), s) for f, s in text.items()]
+    parts += [build.ENGINE_TAIL, open(os.path.join(HERE, 'ui', 'game-worker.js'), encoding='utf-8').read(),
+              '\nself.CMGameWorker.gameWorker(self, self.CMEngineModules.require);\n']
+    return ''.join(parts)
+
+
+def chinese(data_dir, exe):
+    """{sentence: its Chinese}, for the sentences the exe holds, from the
+    user's own language file (a KEY line, then a STR line for each way to say
+    it: the first is taken)."""
+    text = open(os.path.join(data_dir, 'languages', 'Chinese (Simplified).ltf'), 'rb').read().decode('utf-16')
+    code, out, key = open(exe, 'rb').read(), {}, None
+    for line in text.splitlines():
+        if line.startswith('KEY: '):
+            key = line[5:].replace('\\n', '\n')
+            continue
+        m = re.match(r'^STR-\d+: ?(.*)$', line)
+        if m and key is not None:
+            try:
+                here = m.group(1) != '' and key.encode('latin-1') + b'\0' in code
+            except UnicodeEncodeError:
+                here = False
+            if here:
+                out[key] = m.group(1).replace('\\n', '\n')
+            key = None
+    return out
+
+
+def game(out, data_dir, skin, version):
+    import base64
+    import gzip
+    index = json.load(open(os.path.join(GAME_STATE, 'index.json'), encoding='utf-8'))
+    records = index['records']
+    first = next(r for r in records if r['kind'] == 'pre' and not r.get('outside'))
+    result = index.get('result') or {}
+    meta = {'top': first['esp'] - 4, 'game': result.get('game') or records[0]['game'], 'files': [f.replace('/', '\\') for f in GAME_FILES]}
+    folder = os.path.dirname(os.path.abspath(data_dir))
+    state = next(n for n in sorted(os.listdir(GAME_STATE)) if re.match(r'^0+\.cmgs$', n))
+
+    def tag(name, path, pack):
+        b = path if isinstance(path, bytes) else open(path, 'rb').read()
+        if pack:
+            b = gzip.compress(b, 9)
+        return '<script type="text/x-cm-bytes" id="%s"%s>%s</script>\n' % (name, ' data-pack="gzip"' if pack else '', base64.b64encode(b).decode('ascii'))
+    code = game_code()
+    if '<!--' in code or '</script' in code:
+        build.fail('the game\'s modules hold a closing script tag or a comment mark')
+    more = '<script type="application/json" id="game-meta">%s</script>\n' % json.dumps(meta)
+    more += tag('game-exe', os.path.join(folder, 'cm0304.exe'), True) + tag('game-state', os.path.join(GAME_STATE, state), False)
+    for i, f in enumerate(GAME_FILES):
+        more += tag('game-file-%d' % i, os.path.join(folder, *f.split('/')), True)
+    more += tag('game-words', json.dumps(chinese(data_dir, os.path.join(folder, 'cm0304.exe')), ensure_ascii=False).encode('utf-8'), True)
+    more += '<script type="text/x-cm-code" id="game-code">%s</script>\n' % code
+    standalone('game.html', out, (), data_dir, skin, version, tags=[('play', open(PLAY_DATA, encoding='utf-8').read())])
+    html = open(out, encoding='utf-8').read()
+    if html.count('<!-- build:game -->') != 1:
+        build.fail('game.html has no <!-- build:game --> mark')
+    with open(out, 'w', encoding='utf-8') as f:
+        f.write(html.replace('<!-- build:game -->', more, 1))
+    print('wrote %s (%.1f MB): the game, its code %.1f MB' % (os.path.relpath(out, ROOT), os.path.getsize(out) / 1048576, len(code) / 1048576))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--new-matches', action='store_true', help='dist/cm0304-new-matches.html (P6-N1 worlds)')
     ap.add_argument('--play', action='store_true', help='dist/cm0304-play.html (the play page, P6-I1 new matches)')
+    ap.add_argument('--game', action='store_true', help='dist/cm0304-game.html (the game played on from a match day, W2C)')
     ap.add_argument('--data', default=os.environ.get('CM0304_DATA', build.DEFAULT_DATA))
     ap.add_argument('--skin', default='ter')
     ap.add_argument('--version', default=None)
     ap.add_argument('--out', default=None)
     args = ap.parse_args()
-    if args.new_matches == args.play:
-        ap.error('name one page: --new-matches or --play')
-    if args.play:
+    if args.new_matches + args.play + args.game != 1:
+        ap.error('name one page: --new-matches, --play or --game')
+    if args.game:
+        game(args.out or os.path.join(ROOT, 'dist', 'cm0304-game.html'), args.data, args.skin, args.version)
+    elif args.play:
         play(args.out or os.path.join(ROOT, 'dist', 'cm0304-play.html'), args.data, args.skin, args.version)
     else:
         new_matches(args.out or os.path.join(ROOT, 'dist', 'cm0304-new-matches.html'), args.data, args.skin, args.version)

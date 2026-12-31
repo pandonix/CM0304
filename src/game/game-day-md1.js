@@ -119,7 +119,7 @@
     return (at(R, u32(R.sp - 4), 0x00522880, p) & 0xff) !== 0 ? 1 : 0;
   });
   // 0076d5c0 (ACTUAL_PLAYER vf71, +0x11c): its vf +0x18 (0x3f)
-  def(0x0076d5c0, 0, 'u32', (R, t) => vat(R, u32(R.sp - 8), t, 0x18, 0x3f));
+  def(0x0076d5c0, 0, 'u32', (R, t) => { R.m.w32(u32(R.sp - 8), 0x0076d5c7); return vat(R, u32(R.sp - 8), t, 0x18, 0x3f); });
   // 00522880: the byte +0xc (al)
   def(0x00522880, 0, 'u8', (R, t) => R.m.u8(u32(t + 0xc)));
   // 007690e0 (ACTUAL_PLAYER; i): item i of the list +0x2c (a tail jump to

@@ -21,12 +21,16 @@
 // the registry is outside the game's memory). The save writer 0043cda0 is not
 // ported (decision G4). The file's meta says so (outside: [address, before,
 // after]), and w2c_seed.py lets the original's day before have the same input.
+// --run-on DAY-YEAR:DAY-YEAR: at the start of the first day the date that the
+// main loop runs to (Game +0xe8) becomes the second: a new game without a
+// manager was told to run for a year, then the loop ends and the screens would
+// ask how to go on. An outside input too.
 //
 // usage (heavy: heavy.sh):
 //   node tools/game-oracle/w2c_forward.js --save NAME --steps-dir DIR --out FILE
 //        [--src DIR] [--to DAY-YEAR] [--minutes N] [--stub] [--scout]
 //        [--cp DIR] [--keep N] [--from FILE] [--at PASS,...] [--hits FILE] [--autosave-off DAY-YEAR]
-//        [--new HITSFILE,...]   (with --hits and --cp: the state before each pass that first runs a branch not in
+//        [--run-on DAY-YEAR:DAY-YEAR] [--new HITSFILE,...]   (with --hits and --cp: the state before each pass that first runs a branch not in
 //        these files; w2c_walk.js uses it)
 'use strict';
 const fs = require('fs');
@@ -117,15 +121,18 @@ function forward(opt) {
   };
   // --autosave-off
   let outside = null;
-  const autosaveOff = () => {
-    outside = [];
-    for (const [o, v] of [[0x167, 0], [0xac, 0], [0xad, 0], [0xae, 0x6c], [0xaf, 0x07]]) {
+  const put = (what, bytes) => {
+    outside = outside || [];
+    for (const [o, v] of bytes) {
       const a = (game + o) >>> 0, was = R.m.u8(a);
       if (was !== v) outside.push([a, was, v]);
       R.m.w8(a, v);
     }
-    console.log('outside: autosave off', JSON.stringify({ day: date().join('-'), next: pass + 1, bytes: outside.map(x => x.map(y => y.toString(16)).join(' ')) }));
+    console.log('outside: ' + what, JSON.stringify({ day: date().join('-'), next: pass + 1, bytes: outside.map(x => x.map(y => y.toString(16)).join(' ')) }));
   };
+  const autosaveOff = () => put('autosave off', [[0x167, 0], [0xac, 0], [0xad, 0], [0xae, 0x6c], [0xaf, 0x07]]);
+  // the date the loop runs to (+0xe8 the day, +0xea the year)
+  const runTo = ([d, y]) => put('run on', [[0xe8, d & 0xff], [0xe9, d >> 8], [0xea, y & 0xff], [0xeb, y >> 8]]);
   // the state between two passes as a file (see --cp, --at)
   const written = [];
   const checkpoint = at => {
@@ -214,6 +221,7 @@ function forward(opt) {
       days.push(row);
       console.log(`${row.day} ${row.passes} passes ${row.ms} ms brk ${row.brk.toString(16)}`);
       if (opt.autosaveOff && now[0] === opt.autosaveOff[0] && now[1] === opt.autosaveOff[1]) autosaveOff();
+      if (opt.runOn && now[0] === opt.runOn[0] && now[1] === opt.runOn[1]) runTo(opt.runOn.slice(2));
       cp = keep();
       if (opt.cp) checkpoint();
       outside = null;
@@ -246,6 +254,7 @@ if (require.main === module) {
     else if (a[i] === '--cp') opt.cp = path.resolve(a[++i]);
     else if (a[i] === '--keep') opt.keep = Number(a[++i]);
     else if (a[i] === '--autosave-off') opt.autosaveOff = a[++i].split('-').map(Number);
+    else if (a[i] === '--run-on') opt.runOn = a[++i].split(/[-:]/).map(Number);
     else if (a[i] === '--from') opt.from = path.resolve(a[++i]);
     else throw new Error('unknown argument ' + a[i]);
   }

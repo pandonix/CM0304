@@ -274,8 +274,10 @@
     let S = E - 0xc;
     const X = (obj, slot, ...a) => (eax = u32(V(R, S - 4 - 4 * a.length, rg(), obj, slot, ...a)));
     const A = (addr, ecx, ...a) => (eax = u32(C(R, S - 4 - 4 * a.length, rg(), addr, ecx, ...a)));
-    if (cast(R, S - 0x18, rg(), o, 0x00d1d4ec) !== 0) {
-      eax = cast(R, S - 0x18, rg(), o, 0x00d1d4ec);
+    // two casts to one class: their return addresses kept by hand
+    const twice = ra => { R.m.w32(u32(S - 0x18), ra); return cast(R, S - 0x18, rg(), o, 0x00d1d4ec); };
+    if (twice(0x0072298b) !== 0) {
+      eax = twice(0x007229a6);
       bx = X(eax, 0x10);
     } else h('2960:no-staff');                                  // untested
     saveReg(R, u32(E - 0x10), 'ebp');
@@ -456,21 +458,30 @@
     const m = R.m, E = R.sp, S = E - 0x20;
     t = u32(t); p = u32(p); val = u32(val);
     const K = a => f64(m, a);
+    ['ebp', 'esi', 'edi'].forEach((k, i) => saveReg(R, u32(E - 0x14 - 4 * i), k));
+    m.w32(u32(E - 4), t);
+    m.w32(u32(E - 8), val);
     if (p === 0) { h('3970:none'); return lo16(val, 0); }       // untested
+    saveReg(R, u32(S), 'ebx');
     const pot = (kind & 0xff) === 2;
     const pb = vb(m, p, 4);
     let edi = t, ebx = pb;
     const X = (o, slot, ...a) => u32(V(R, S - 4 - 4 * a.length, { ebx, ebp: 0, esi: p, edi }, o, slot, ...a));
     const a = X(t, 8);
+    m.w32(u32(E + 4), a);
     const s = (a + X(pb, 8)) | 0;
+    m.w32(u32(S + 0x10), s);
     const x2 = X(pb, 8) >> 2;
     const s2 = Math.imul(x2, X(t, 8) >> 3);
+    m.w32(u32(S + 0x14), s2);
     let bl = i8(C(R, S - 8, { ebx: u32(s2), ebp: 0, esi: p, edi: t }, 0x00722b50, t, pot ? 1 : 0));
+    m.w8(u32(E + 4), bl);
     const v = i16(val) > -1 ? val : (h('3970:own'), X(p, 0x10));  // untested
     let q = div(i16(v), 50);
     edi = u32(q);
     let off = 0;
     if (pot) {
+      m.w8(u32(S + 0x2c), 0);
       if (i16(q) > 0x32) {
         const w = Math.imul((bl + i16(q) - 0xa) | 0, 10) | 0;
         if (w > rem(s, 0xc8)) {
@@ -483,8 +494,10 @@
     } else {
       const g = i8(X(p, 0x84)) < 0xf;
       off = i8(X(pb, 0x28, 0) - (g ? 0x17 : 0x1a));
+      m.w8(u32(S + 0x2c), off);
       h('3970:' + (g ? 'field' : 'goal'));
     }
+    m.w32(u32(E + 4), bl);
     bl = i8(B.withRegs(R, { ebp: 0 }, () => B.ftolAt(R, S, 0x00723ad0, rem(s, 0x65) * K(0x00be8af8) * bl + K(0x00ab5ec8))));
     if (bl > 0x14) { h('3970:20'); bl = 0x14; }                 // untested
     const err = i16(rem(s, (0x15 - bl) << 1) + bl - 0x15);
@@ -497,6 +510,8 @@
         bp = div(x, 100);
       } else h('3970:no-cast');                                 // untested
       ebx = k;
+      m.w32(u32(E + 4), bl);
+      m.w32(u32(S + 0x2c), rem(s, (0x15 - bl) << 1) + bl - 0x15);
       const x = (i16(X(p, 4)) + err + i16(bp)) | 0;
       q = div((Math.imul(x, k) + Math.imul(0x14 - k, i16(q))) | 0, 20);
     } else {
@@ -783,7 +798,7 @@
     const one = K(0x00ab62b8), top = K(0x00beda48);
     if (x < one) { h('8ec0:1'); return u32((a & ~0xffff) | 0x3901); }  // untested
     const y = (x + x * x * K(0x00adb5f0)) * K(0x00bfdc18) + K(0x00ab5ec8);
-    return u32(ftol(y > one ? (y < top ? y : top) : one));
+    return u32(B.ftolAt(R, u32(E - 4), y > one ? 0x00768f5d : 0x00768f4c, y > one ? (y < top ? y : top) : one));
   });
   def(0x0076de40, 1, 'u32', (R, t, k) => u32(at(R, R.sp, 0x00768ec0, u32(t - (R.m.u32(u32(t - 4)) | 0)), u32(k))));
   // (0079a560 through 0079a570: the same, 0x38 further down)
@@ -1449,6 +1464,7 @@
       ebp = (ebp + div(i8(X(mb, 0x1a8, cb)), 2)) | 0;
       wd(0x14, ebp);
     } else h('8df5');                                           // untested
+    edi = list;
     if ((flags & 0x2000) !== 0) {
       const q = v => (v < 1 ? 1 : v);
       if (list !== 0 && m.u32(list) === c) {

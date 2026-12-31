@@ -126,9 +126,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
 
@@ -712,6 +710,69 @@
       return 0;
     } finally { done(); }
   });
+  // 008a1b70 (thiscall on a competition; a team; ret 4): whether it is one of
+  // the competition's own (+0xec) that is still in it (its byte +4 not 2)
+  def(0x008a1b70, 1, 'u8', (R, t, team) => {
+    const m = R.m, E = R.sp;
+    t = u32(t); team = u32(team);
+    save(R, E, 'ebx', 'ebp', 'esi', 'edi');
+    const L = u32(t + 0xec), r = regs(R, { ebp: t, edi: 0 }), c = caller(R, u32(E - 0x10), r);
+    if (m.i16(u32(t + 0xf4)) <= 0) return 0;
+    r.ebx = team; r.esi = L;
+    for (let i = 0; i < m.i16(u32(t + 0xf4)); r.edi = ++i) {
+      if (m.u8(u32(c.X(L, 0x24, i) + 4)) !== 2 && m.u32(c.X(L, 0x24, i)) === team) return 1;
+    }
+    return 0;
+  });
+  // 008a1ea0 (thiscall on a competition): the first teams of the nations of
+  // its part of the world (+0x48) but for those still in the one it depends
+  // on (+0xb0), which are counted (+0x11c); by the better country, at most
+  // 49, and the draw
+  def(0x008a1ea0, 0, 'none', (R, t) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x40), F = frame(m, S), done = seh(R, E, 0x00a854ab), L = F.at(0x24);
+    t = u32(t);
+    try {
+      save(R, u32(E - 0x30), 'ebx', 'ebp', 'esi', 'edi');
+      const r = regs(R, { ebx: 0, ebp: t }), c = caller(R, S, r);
+      list(F, 0x24);
+      F.w(0x3c, 0);
+      F.w(0x18, 0x00ae2990); F.w(0x1c, 0); F.b(0x20, 0);
+      m.w8(u32(t + 0x11c), 0);
+      F.w(0x10, m.u32(u32(t + 0xb0)));
+      r.edi = 0;
+      F.b(0x3c, 1);
+      for (let i = 0; i < many(m, DB_NATIONS); r.edi = ++i) {
+        const x = r.esi = pick(c, m, DB_NATIONS, i, 0x008a1f14);
+        if (m.u32(u32(x + 0x88)) !== m.u32(u32(t + 0x48))) continue;
+        if (c.a(0x008a1b70, F.d(0x10), team1(c, m, x)) !== 0) {
+          m.w8(u32(t + 0x11c), m.u8(u32(t + 0x11c)) + 1);
+          continue;
+        }
+        F.w(0x14, c.X(x, 8));
+        const team = r.esi = team1(c, m, x);
+        if (F.uw(0x2c) === F.uw(0x30)) {
+          F.s(0x30, F.uw(0x30) + 0x1e);
+          F.w(0x28, c.A(REALLOC, HEAP, F.d(0x28), u32(F.sw(0x30) * 4)));
+        }
+        m.w32(u32(F.d(0x28) + 4 * F.sw(0x2c)), team);
+        F.s(0x2c, F.uw(0x2c) + 1);
+      }
+      if (F.d(0x28) !== 0 && F.sw(0x2c) >= 2) c.A(QSORT, null, F.d(0x28), F.sw(0x2c), 4, 0x0074ef30);
+      if (F.sw(0x2c) > 0x31) {
+        h('201d');
+        // the last ones taken out: from the 50th on, all but the one behind
+        // the end, which the original reads too
+        r.esi = u32(F.d(0x2c) - 0x32);
+        const d = i16(r.esi), a = F.d(0x28);
+        for (let k = 0x31; k < F.sw(0x2c) - d; k++) m.w32(u32(a + 4 * k), m.u32(u32(a + 4 * (d + k) + 4)));
+        if (F.sw(0x2c) - d > 0x31) r.edi = u32(F.sw(0x2c) - d);
+        F.s(0x2c, F.uw(0x2c) - 1 - r.esi);
+      }
+      stage(c, F, t, 0x10, 0x3c, 1, 0x34, 0x0081dbe0, [0, L, 0], 0x008a208d);
+      drop(c, m, F, 0x24);
+    } finally { done(); }
+  });
+  def(0x008a5da0, 1, 'none', (R, t) => { caller(R, R.sp, regs(R, {})).A(0x008a1ea0, t); });
   // 00803800, 0088d190, 0088d1b0, 0089d160, 0088d050, 008a5df0, 008a5ed0
   // (thiscall on a competition; a flag nobody reads; ret 4): how many go on
   // (007b4c20), and the stage
@@ -780,7 +841,10 @@
       });
       c.esp = S;
       const cup = r.esi = c.A(COMP, m.u32(DB_COMPS), 0x0013dba5);
-      if (m.u16(u32(t + 0x7c)) !== 0x7d3) no(0x0088c046);
+      // a later year takes them out only when the third competition is played
+      const skip = m.u16(u32(t + 0x7c)) !== 0x7d3 && c.x(cup, 0x1c, 1) === 0;
+      if (skip) h('c046');
+      if (!skip) {
       const last = m.u32(u32(cup + 0x10));
       F.w(0x60, m.u32(u32(last + 0x18)));
       F.w(0x5c, m.u32(u32(last + 0x1c)));
@@ -804,6 +868,7 @@
         }
       }
       for (const key of [0x60, 0x5c]) if (F.d(key) !== 0) c.A(0x004fd3a0, F.at(0x4c), F.d(key), 0);
+      }
       r.ebx = t;
       // the first k of a list into another; the rest move up (one more is read
       // than there is)
@@ -1126,6 +1191,51 @@
         c.esp = S;
         put(c, F, m, L, s, 0x18, 0x10);
       } while (F.sb(0x18) < m.i8(u32(set + 8)));
+      return set;
+    } finally { done(); }
+  });
+  // 008a60c0 (the same of another): thirteen groups, ten of four and three of
+  // three, six days each; as many of the seconds go on as make three with
+  // those still in the one before (+0x11c)
+  def(0x008a60c0, 2, 'u32', (R, t, part) => {
+    const m = R.m, E = R.sp, S = u32(E - 0x60), F = frame(m, S), done = seh(R, E, 0x00a856ee);
+    t = u32(t);
+    try {
+      save(R, u32(E - 0x50), 'ebx');
+      const r = regs(R, { ebx: 0 }), c = caller(R, u32(S + 0xc), r), L = { ptr: 0x24, st: 0x5c, Y: 0x28, k: 1 };
+      F.w(0x20, t);
+      if (u8(part) !== 0) return 0;
+      for (const o of [0x14, 0x10, 0x64]) row(F, o, 0, 1, 2, 3);
+      const p = c.A(NEW, null, 0x24);
+      F.w(0x1c, p);
+      F.w(0x5c, 0);
+      if (p === 0) no(0x008a6147);
+      const set = c.A(0x0081eac0, p);
+      F.w(0x1c, set);
+      save(R, u32(E - 0x54), 'ebp', 'esi', 'edi');
+      c.esp = S;
+      F.w(0x5c, NONE);
+      m.w8(u32(set + 8), 0xd); m.w8(u32(set + 9), 0); m.w32(u32(set + 4), 0); m.w8(u32(set + 0xa), 0xa);
+      F.b(0x18, 0);
+      do {
+        const s = rule(c, F, m, t, L, 0x008a6198), b = (o, v) => m.w8(u32(s + o), v);
+        F.w(0x5c, 2);
+        m.w32(u32(s + 4), 0); m.w16(u32(s + 8), 0); b(0xa, 2); b(0xb, F.sb(0x18) < 0xa ? 4 : 3);
+        points(c, s);
+        m.w16(u32(s + 0xc), 4);
+        for (const [o, v] of [[0x11, 1], [0x12, 0], [0x13, 0], [0x14, 0], [0x29, 9], [0x2a, 0], [0x2b, 0], [0x15, 3], [0x18, 1]]) b(o, v);
+        c.A(0x007e1e20, s, F.at(0x14), F.at(0x10), F.at(0x64));
+        c.A(0x007e4e50, s, 5, 0x0013db8e);
+        for (let k = 0; k < 6; k++) {
+          r.edi = k; r.ebp = 6 - k;
+          c.A(DAY_ON, F.at(0x28), 0x49, k, NONE);
+        }
+        r.edi = 6; r.ebp = 0;
+        put(c, F, m, L, s, 0x18, 0x1c);
+      } while (F.sb(0x18) < m.i8(u32(set + 8)));
+      const were = m.u8(u32(t + 0x11c));
+      r.ebx = were;
+      c.A(0x0081afd0, set, u8(3 - were), NONE, 0, 4, 1);
       return set;
     } finally { done(); }
   });

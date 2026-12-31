@@ -14,6 +14,7 @@
   'use strict';
   const node = typeof require === 'function' && typeof module !== 'undefined';
   const CRT = node ? require('../core/crt.js') : root.CMCrt;
+  const GM = node ? require('./game-mem.js') : root.CMGameMem;
 
   const u32 = v => v >>> 0;
   const i16 = v => (v << 16) >> 16;
@@ -27,15 +28,42 @@
   function push(R, sp, args) {
     for (let i = 0; i < args.length; i++) if (args[i] !== undefined) R.m.w32(u32(sp + 4 + 4 * i), args[i]);
   }
+  // The return address stands in the callee's entry slot; what later copies
+  // stack bytes it never wrote finds it there. It is written when the running
+  // function (R.fn) has one such call and no more (for a cast: one to that
+  // class; game-mem.js
+  // returnAddress); a port with several keeps them itself.
+  const CAST = 0x00a40114;
+  function keepReturn(R, sp, to, slot, type) {
+    if (!R.fn) return;
+    let by = R.returns;
+    if (by === undefined) {
+      by = R.returns = new Map();
+      R.starts = [...R.ports.keys()].sort((a, b) => a - b);
+    }
+    let of = by.get(R.fn);
+    if (of === undefined) by.set(R.fn, of = new Map());
+    const k = to === null ? -1 - slot : type ? 'cast ' + type : to;
+    let ra = of.get(k);
+    if (ra === undefined) {
+      const l = R.starts;
+      let a = 0, b = l.length;
+      while (a < b) { const c = (a + b) >> 1; if (l[c] <= R.fn) a = c + 1; else b = c; }
+      of.set(k, ra = GM.returnAddress(R.fn, to, slot, a < l.length ? l[a] : 0xffffffff, type));
+    }
+    if (ra !== 0) R.m.w32(u32(sp), ra);
+  }
   function at(R, sp, addr, ecx, ...args) {
     const s = R.sp;
     push(R, sp, args);
+    if (u32(sp) < s) keepReturn(R, sp, addr, 0, addr === CAST ? u32(args[3]) : 0);
     R.sp = u32(sp);
     try { return R.call(addr, ecx, ...args); } finally { R.sp = s; }
   }
   function vat(R, sp, obj, slot, ...args) {
     const s = R.sp;
     push(R, sp, args);
+    if (u32(sp) < s) keepReturn(R, sp, null, slot);
     R.sp = u32(sp);
     try { return R.vcall(obj, slot, ...args); } finally { R.sp = s; }
   }
@@ -792,6 +820,7 @@
   def(0x00975ee0, 1, 'u32', true, (R, ecx, o) => {
     const m = R.m, E = R.sp;
     m.w32(E - 4, ecx);
+    ['ebx', 'ebp', 'esi', 'edi'].forEach((k, i) => saveReg(R, u32(E - 8 - 4 * i), k));
     staticDate(R, E - 0x1c, 0x00eecc84, 0x00eecc7c, 0x00ab28a0);
     let n = 0;
     const ya = m.u16(ecx + 6), yb = m.u16(o + 6);

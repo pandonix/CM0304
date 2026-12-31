@@ -127,9 +127,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const FREE = 0x00a3ff52, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc, NOW = 0x00d54f9c, YEAR = 0x00d54f9e;
@@ -796,8 +794,9 @@
     let ok;
     if (m.u8(u32(st + 8)) === 0) ok = c.a(0x00414530, 0x00d54ec8, x, st);
     else { h('9190'); ok = c.a(0x00974410, st, x !== 0 ? m.u32(u32(x + 8)) : -1); }   // untested
-    for (const k of [0x24, 0x25, 0x26, 0x27]) {
+    for (const [k, ra] of [[0x24, 0x005891b5], [0x25, 0x005891c6], [0x26, 0x005891d7], [0x27, 0x005891e8]]) {
       if (ok === 0) { h('91f6'); return 0; }                            // untested
+      c.ra(ra, 1);
       ok = c.a(0x00974400, st, m.u8(u32(t + k)));
     }
     return ok !== 0 ? 1 : 0;
@@ -3772,7 +3771,7 @@
     const m = R.m, E = R.sp;
     save(R, E, 'ebp');
     const S = u32(((E - 4) & ~7) - 0x20);
-    const out = v => { EDX = Number((v >> 32n) & 0xffffffffn); return Number(v & 0xffffffffn); };
+    const out = v => { R.edx = EDX = Number((v >> 32n) & 0xffffffffn); return Number(v & 0xffffffffn); };
     if ((flags & 4) === 0) no(0x0098acfe);
     const v = Number((BigInt(b | 0) << 32n) | BigInt(u32(a))), unit = f64(m, UNIT);
     const k = p => unit * f64(m, p);
@@ -6189,7 +6188,13 @@
         if (c.x(t, 0x7c, c.A(0x007ce5c0, base(p))) === 0) { h('5fd1'); r.ebx = pl; return false; }
         const y = c.under([0], () => c.A(0x004027d0, his, 0));
         if (c.a(0x006c23d0, null, c.under([y, 0], () => c.A(0x007ce5c0, base(p))), y, 0) !== 0) { h('5fff'); r.ebx = pl; return false; }
-        if (i8(c.x(t, 0x38)) >= 1) no(0x00716010);
+        if (i8(c.x(t, 0x38)) >= 1) {
+          h('6010');
+          const k = r.ebx = i8(m.u8(at0(0x2b))) + 1;
+          const per = i32(Math.imul(i8(c.x(t, 0x38)), k)) >= 1 ? Math.imul(i8(c.x(t, 0x38)), k) : 1;
+          const one = r.ebx = c.A(0x00982790, 0x00eee510, u32(div(Math.imul(d(0x68), 10), per)));
+          if (i32(one) < i32(c.A(0x00982790, 0x00eee510, u32(d(0x14))))) { r.ebx = pl; return false; }
+        }
         const pb = r.edi = base(p);
         c.X(t, 4, pb);
         const v = d(0x68);
@@ -6602,6 +6607,15 @@
       return lo(r.eax, c.a(0x00722520, null, m.u8(u32(t + 0x70))) !== 0 ? 0x17 : 0x47);
     }
     return lo(r.eax, 0x47);
+  });
+  // 00585e70 (thiscall on a message): the same, for one about a co-owned
+  // player: 0x17 where the club is a man's own, else 0x47
+  def(0x00585e70, 0, 'u32', (R, t) => {
+    const club = R.m.u32(u32(u32(t) + 0x24));
+    if (club === 0) return lo(eaxIn(R), 0x47);                             // untested
+    const c = caller(R, R.sp, regs(R, {})), v = c.A(0x0074ecf0, club, 1);
+    h('5e80:' + ((v & 0xff) !== 0 ? 1 : 0));
+    return lo(v, (v & 0xff) !== 0 ? 0x17 : 0x47);
   });
   // 0076de90 (a person's virtual function; 8 dwords): the thunk of 0069ca50
   // (not ported): this moved by its own offset (this - 4) and 0xcc
@@ -7167,7 +7181,21 @@
       const v = i16(c.X(p, 8));
       return lo(v, v >= least ? 1 : 0);
     }
-    if (k !== 3) no(0x00807d61);
+    if (k !== 3) {
+      // a figure of his own (vf +0x68), or what his other record (vf +0x60) tells
+      if (k !== 4) { h('7d63'); return none(); }                        // untested
+      const p = r.esi = c.A(0x00722050, who), his = () => c.X(vb(m, p, 4), 0x60);
+      if (p === 0 || his() === 0) { h('7d8d'); return none(); }         // untested
+      const yes = () => lo(r.eax, 1);
+      r.eax = c.x(vb(m, p, 4), 0x68);
+      if ((r.eax | 0) >= m.i32(u32(w + 4))) { h('7dac'); return yes(); }
+      if (i16(m.u16(u32(his() + 0xd0))) <= 0xa) { h('7dcb'); return yes(); }                // untested
+      h('7dd1');
+      for (const [o, n] of [[0x88, 5], [0x8c, 0xe]]) {
+        if (m.u32(u32(his() + o)) !== 0 && c.X(m.u32(u32(his() + o)), 8) === n) { h('7e0b:' + n); return yes(); }   // untested
+      }
+      return none();
+    }
     const reg = c.A(PART, null, m.u8(0x00d0d312));
     const own = c.A(0x004c47a0, reg, who);
     r.edi = item;

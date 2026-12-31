@@ -153,9 +153,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const NEW = 0x009740c0, FREE = 0x00a3ff52, ALLOC = 0x00a401f0, QSORT = 0x00a4010e, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc;
@@ -3987,9 +3985,8 @@
 
   // the value of a club's players its own (00752b10) times 00ae87d8
   const worth = (R, c, t, S, at0, ra) => {
-    const m = R.m, own = c.A(0x00752b10, t, 0);
-    if (own === 0) return no(0x0075467f);
-    m.w32(at0, m.i16(u32(own + 0x48)));
+    const m = R.m, own = c.A(0x00752b10, t, 0) || c.A(0x00752b10, t, 2);     // (the second: untested)
+    m.w32(at0, own !== 0 ? m.i16(u32(own + 0x48)) : 0x5dc);
     return ftolAt(R, S, ra, m.i32(at0) * f64(m, 0x00ae87d8));
   };
   // 00754670 (thiscall on a club; one of the staff; ret 4): is he one of the
@@ -4002,12 +3999,14 @@
     const c = caller(R, S, r);
     const k = worth(R, c, t, S, u32(S + 8), 0x007546b4);
     r.esi = s; r.edi = u32(k);
-    if (s === 0 || c.x(vb(m, s, 4), 0x144) !== 0 || c.X(s, 0x80) === 0) return 0;                  // untested
-    if (c.x(s, 0x68) !== 0) { h('7546ed'); return 0; }
-    if (c.x(s, 0x6c) !== 0) return 0;                                       // untested
-    if (i16(c.X(s, 0x10)) > i16(k)) return 1;
+    // (the return addresses stay: 008176b0 copies one with a cup's round)
+    const x = (ra, o, slot) => { c.ra(ra, 0); return c.X(o, slot); };
+    if (s === 0 || (x(0x007546d2, vb(m, s, 4), 0x144) & 0xff) !== 0 || x(0x007546e0, s, 0x80) === 0) return 0;                  // untested
+    if ((x(0x007546eb, s, 0x68) & 0xff) !== 0) { h('7546ed'); return 0; }
+    if ((x(0x007546f6, s, 0x6c) & 0xff) !== 0) return 0;                    // untested
+    if (i16(x(0x00754701, s, 0x10)) > i16(k)) return 1;
     h('75470e');
-    return i16(c.X(s, 4)) * 0x32 > i16(k) ? 1 : 0;
+    return i16(x(0x00754715, s, 4)) * 0x32 > i16(k) ? 1 : 0;
   });
   // 00756250 (thiscall on a club; none): how many of those it has
   def(0x00756250, 0, 'u16', (R, t) => {
@@ -5179,9 +5178,9 @@
   // 004064a0 (thiscall on the database; a number; ret 4): one of the staff
   def(0x004064a0, 1, 'u32', (R, t, id) => {
     const m = R.m, g = m.u32(u32(u32(t) + 0x18)), l = m.u32(g);
-    if (i32(id) === -1) return no(0x004064cd);
-    if (i32(id) < m.i32(u32(g + 0x14))) return no(0x004064b1);
-    if (i32(id) >= m.i32(u32(l + 8))) return no(0x004064cd);
+    if (i32(id) === -1) return 0;
+    if (i32(id) < m.i32(u32(g + 0x14))) return caller(R, u32(R.sp + 8), regs(R, {})).X(u32(g + 0xc), 0x24, id);
+    if (i32(id) >= m.i32(u32(l + 8))) return 0;                                // untested
     return caller(R, u32(R.sp + 8), regs(R, {})).X(l, 0x24, id);            // a jump
   });
 
@@ -5808,6 +5807,7 @@
   });
   const WEEKDAYS = [0x00afd064, 0x00afd048, 0x00afd02c, 0x00afd008, 0x00afcfe8, 0x00afcfcc, 0x00afcfac];
   const MONTHS = [0x00c4572c, 0x00c45708, 0x00c456e8, 0x00c456c8, 0x00c456ac, 0x00c45690, 0x00c45674, 0x00c45654, 0x00c4562c, 0x00c4560c, 0x00c455e8, 0x00c455c4];
+  const WEEKDAYS2 = [0x00c45518, 0x00c455ac, 0x00c45594, 0x00c45578, 0x00c45560, 0x00c45548, 0x00c45530];
   const MONTHS2 = [0x00c45734, 0x00c45714, 0x00c456f0, 0x00c456d0, 0x00c456b0, 0x00c45698, 0x00c4567c, 0x00c4565c, 0x00c45638, 0x00c45614, 0x00c455f4, 0x00c455d0];
   def(0x00976400, 2, 'u8', (R, t, out, fmt) => {
     const m = R.m, E = R.sp, S = u32(E - 0x3c), A = u32(S + 0x24), B = u32(S + 0x18), state = u32(E - 4);
@@ -5833,7 +5833,6 @@
       let n = 0;
       if (fmt !== 0) while (m.u8(u32(fmt + n)) !== 0) n++;
       m.w32(u32(E + 8), n);
-      if (n === 0) return no(0x00976e75);
       const end = () => {
         r.esi = RAW_STRING;
         m.w32(B, RAW_STRING); m.w8(state, 2); c.A(0x009c58d0, B);
@@ -5842,8 +5841,20 @@
         m.w32(state, NONE);
         return lo(c.A(0x0097acb0, A), 0);
       };
-      for (const [other, part] of [[0x00d442a0, 0x00976501], [0x00d442a8, 0x0097653d], [0x00d442b4, 0x009765fd],
-        [0x00d442e0, 0x00976972]]) if (same(m, fmt, other)) return no(part);
+      const num = (k, v) => c.A(0x00979560, out, k, v, NUMBERS), str = (k, s) => c.A(0x00979600, out, k, s, NUMBERS);
+      const first = lit => { r.esi = out; c.A(0x00977690, out, lit, 0); };
+      const nth = u32(i16(week) - 1), dayOf = () => i16(m.u16(u32(S + 0x10))), year = () => m.i16(u32(t + 6));
+      const inShort = () => { if (nth <= 6) c.A(0x00977690, A, WEEKDAYS2[nth], 0); };
+      const byNumbers = () => { num(1, dayOf()); num(2, i16(month + 1)); num(3, year()); return end(); };
+      if (n === 0 || same(m, fmt, 0x00d442a0)) { first(0x00c457a0); return byNumbers(); }
+      if (same(m, fmt, 0x00d442a8)) { inShort(); first(0x00c45968); str(1, A); return byNumbers(); }
+      if (same(m, fmt, 0x00d442b4)) { if (nth <= 6) c.A(0x00977690, out, WEEKDAYS[nth], 0); return end(); }
+      if (same(m, fmt, 0x00d442e0)) {
+        if (nth <= 6) c.A(0x00977690, A, WEEKDAYS[nth], 0);      // (not said)
+        c.A(0x00977690, B, MONTHS[month], 0);
+        first(0x00c458b8); num(1, dayOf()); str(2, B); num(2, year());
+        return end();
+      }
       const short = same(m, fmt, 0x00d442b8) ? 1 : same(m, fmt, 0x00d442d0) ? 2 : 0;
       if (short !== 0) {
         c.A(0x00977690, B, (short === 1 ? MONTHS2 : MONTHS)[month], 0);
@@ -5853,7 +5864,18 @@
         c.A(0x00979560, out, 1, m.i16(u32(t + 6)), NUMBERS);
         return end();
       }
-      if (!same(m, fmt, 0x00d442ec)) return no(0x00976c13);
+      if (same(m, fmt, 0x00d442f4)) {
+        inShort();
+        c.A(0x00977690, B, MONTHS2[month], 0);
+        first(0x00c45810); str(1, A); num(1, dayOf()); str(2, B);
+        return end();
+      }
+      if (!same(m, fmt, 0x00d442ec)) {
+        if (!same(m, fmt, 0x00d44304)) return end();                        // untested
+        c.A(0x00977690, B, MONTHS[month], 0);
+        first(0x00c457dc); num(1, dayOf()); str(1, B);
+        return end();
+      }
       const w = u32(i16(week) - 1);
       if (w <= 6) c.A(0x00977690, A, WEEKDAYS[w], 0);
       c.A(0x00977690, B, MONTHS[month], 0);
@@ -5980,7 +6002,31 @@
       c.A(0x007dd830, null, id, name);
       r.edi = 0x00ab534c;
       if ((mark & 0xff) === 0) {
-        if (u32(a) !== 0) return no(0x007ddf3a);
+        if (u32(a) !== 0) {                                      // the match itself, written to it
+          h('7ddf3a');
+          const F2 = u32(S + 0xa4), T3 = u32(S - 0x1c);
+          a = r.esi = u32(a);
+          c.A(0x00401110, F2);
+          m.w32(u32(S - 4), 0); m.w32(u32(S - 8), 0xe0); m.w32(u32(S - 0xc), 4);
+          m.w32(u32(S + 0x28), T3);
+          m.w8(state, 6);
+          m.w32(T3, 0x00ab60ac);
+          c.esp = T3;
+          c.A(0x00401090, T3, 0x00adda88);
+          c.esp = S;
+          m.w32(u32(S - 0x20), name); m.w32(u32(S - 0x24), F);
+          const sp = R.sp;                                        // (the kind goes by value, 0x10 bytes)
+          let good;
+          R.sp = u32(S - 0x28);
+          try { good = (B.withRegs(R, r, () => R.call(0x009750a0, F2, F, name, T3, 4, 0xe0, 0)) & 0xff) !== 0; } finally { R.sp = sp; }
+          good = good && c.x(a, 4, F2) !== 0;
+          if (good) c.A(0x00975390, F2);
+          m.w8(state, 1);
+          c.A(0x00401170, F2);
+          m.w32(name, 0x00ab534c);
+          m.w32(state, NONE);
+          return lo(c.A(0x0097f700, F), good ? 1 : 0);
+        }
         // kept: the file of a finished match takes the name of the record
         h('7dde78');
         const other = u32(S + 0x68), T2 = u32(S - 0x10);

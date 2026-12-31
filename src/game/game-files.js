@@ -148,9 +148,17 @@
     return done(1);
   }
 
-  // 00981670: FILE_TYPE equals a C string, ignoring case
-  function typeIs(R, t, s) {
+  // What the original leaves on the stack below an open (W2c): the pushes
+  // of 0097fc00, 00981670, 009890e0, 009776f0 and 009777c0. An array on a
+  // later frame that is read past what was put in it (00727600's list from
+  // 0069de10) finds them. A register that isn't known is not written.
+  const push = (R, a, v) => { if (v !== undefined && v !== null) R.m.w32(u32(a), u32(v)); };
+
+  // 00981670: FILE_TYPE equals a C string, ignoring case. T: the entry esp
+  // when its frame is to be laid, with the caller's registers g.
+  function typeIs(R, t, s, T, g) {
     const m = R.m;
+    if (T) { push(R, T - 4, g.ebx); push(R, T - 8, g.ebp); push(R, T - 0xc, g.esi); push(R, T - 0x10, g.edi); }
     let a = u32(t + 4);
     let c = m.u16(a);
     if (c !== 0) {
@@ -158,6 +166,7 @@
         const b = m.u8(s);
         if (b === 0) break;
         const x = R.towlower(c);
+        if (T) m.w32(u32(T + 4), x & 0xffff);                 // the argument's place holds it
         const y = R.tolower((b << 24) >> 24);
         a = u32(a + 2); s = u32(s + 1);
         if (u32(y) !== x) return 0;
@@ -173,14 +182,23 @@
   // 0097fc00: the full path of a file in a folder: folder path, a
   // backslash unless it ends in one, the name, the type (none for the
   // "any", folder and file types), in the static buffer
-  function filePath(R, f, name, type) {
+  function filePath(R, f, name, type, F) {
     const m = R.m;
     const w = m.u32(f + 4);
+    const g0 = R.regs || {};
+    if (F) push(R, F - 4, g0.esi);
     if (w === 0) { m.w16(PATH_BUF, 0); return PATH_BUF; }
     let ext = WIDE_EMPTY;
-    if (!TYPE_ANY.some(x => typeIs(R, type, x))) ext = u32(type + 4);
+    if (F) push(R, F - 8, g0.edi);
+    const g = { ebx: g0.ebx, ebp: g0.ebp, esi: w, edi: type };
+    if (!TYPE_ANY.some((x, i) => {
+      if (F) { push(R, F - 0xc, x); push(R, F - 0x10, [0x0097fc29, 0x0097fc39, 0x0097fc49][i]); }
+      return typeIs(R, type, x, F ? u32(F - 0x10) : 0, g);
+    })) ext = u32(type + 4);
+    if (F) { push(R, F - 0xc, w); push(R, F - 0x10, 0x0097fc5e); }
     const n = R.wcslen(w);
     const sep = m.u16(u32(w + 2 * n - 2)) === 0x5c ? NARROW_EMPTY : WIDE_BACKSLASH;
+    if (F) [ext, u32(name + 4), sep, w, PATH_FMT, PATH_BUF, 0x0097fc8e].forEach((v, i) => push(R, F - 0xc - 4 * i, v));
     R.swprintf(PATH_BUF, PATH_FMT, w, sep, u32(name + 4), ext);
     return PATH_BUF;
   }
@@ -210,13 +228,17 @@
     m.w8(u32(d + n), 0);
   }
   // 009890e0: the narrow path of a UTF-16 path (length byte first)
-  function narrowPath(R, L, w) {
+  function narrowPath(R, L, w, G) {
     const m = R.m;
+    const g = R.regs || {};
+    if (G) { push(R, G - 4, g.ebx); push(R, G - 8, g.esi); push(R, G - 0xc, g.edi); }
     m.w32(L, 0); m.w32(L + 0x80c, 0x801); m.w32(L + 0x808, 0); m.w8(L + 4, 0);
     let n = 0;
     while (m.u16(u32(w + 2 * n))) n++;
+    if (G) [n, 0x00989116, L, w].forEach((v, i) => push(R, G - 0x10 - 4 * i, v));
     const p = narrowBuf(R, L, n);
     m.w8(p, n > 0xff ? 0xff : n & 0xff);
+    if (G) [n, w, u32(p + 1), 0x00989131, L, w].forEach((v, i) => push(R, G - 0x10 - 4 * i, v));
     narrowCopy(R, u32(p + 1), w, n);
     m.w32(L, n);
     return L;
@@ -234,12 +256,12 @@
   function fopenIn(R, folder, name, type, mode) {
     const m = R.m, sp = R.sp, E = u32(sp);
     const L = u32(E - 0x810);
-    R.sp = u32(E - 0x820);
+    R.sp = u32(E - 0x844);                                    // below the pushes laid here
     try {
       m.w32(u32(E - 0x814), type); m.w32(u32(E - 0x818), name); m.w32(u32(E - 0x81c), 0x009891cc);
-      const w = filePath(R, folder, name, type);
+      const w = filePath(R, folder, name, type, u32(E - 0x81c));
       m.w32(u32(E - 0x814), w); m.w32(u32(E - 0x818), 0x009891d6);
-      narrowPath(R, L, w);
+      narrowPath(R, L, w, u32(E - 0x818));
       const buf = m.u32(L + 0x808) || u32(L + 4);
       const esi = R.regs ? R.regs.esi : undefined;
       if (esi !== undefined && esi !== null) m.w32(u32(E - 0x814), esi);

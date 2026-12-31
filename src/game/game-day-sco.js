@@ -121,7 +121,9 @@
     saveReg(R, u32(E - 8), 'edi');
     if (o === 0) { h('bb10:none'); return lo(eaxIn(R), 0); }  // untested
     saveReg(R, u32(E - 0xc), 'esi');
+    m.w32(u32(E - 0x10), 0x0075bb2b);
     const s = u32(V(R, E - 0x10, { ebx: t, edi: o }, o, 8));
+    m.w32(u32(E - 0x10), 0x0075bb34);
     const k = x => u32(V(R, E - 0x10, { ebx: t, edi: o, esi: s }, x, 8));
     const a = k(t);
     // (the recorded calls only meet the same nation: these groups are untested)

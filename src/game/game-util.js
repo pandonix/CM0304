@@ -377,6 +377,20 @@
     R.m.w32(s, 0x00c46558); R.m.w32(s + 0xc, 0x00c46548);
     return s;
   }
+  // What the three leave in their frames below the entry esp E (later code
+  // copies stack bytes it never wrote); only for a caller that keeps the
+  // original's registers and made the call at its place (below its own frame).
+  function framed(R, f) {
+    if (R.regs && R.placed) f(R.m, R.sp, (a, v) => R.m.w32(u32(a), v));
+  }
+  function msgFrame(R, s, n, E, esi) {
+    const m = R.m, w = (a, v) => m.w32(u32(a), v);
+    w(E - 4, 1); w(E - 8, 0x00a8a5b3); w(E - 0x10, s);
+    save(R, E - 0x14, 'ebx'); save(R, E - 0x18, 'ebp');
+    if (esi === undefined) save(R, E - 0x1c, 'esi'); else w(E - 0x1c, esi);
+    save(R, E - 0x20, 'edi');
+    w(E - 0x28, 0x0097f513); w(E - 0x24, 0x0097f54e);
+  }
   // 0097f180: destructor
   function msgDestruct(R, s) {
     const m = R.m;
@@ -528,9 +542,19 @@
     // 00982980: set_seeds from a RANDOM_SEED passed by value (vftable, a, b)
     0x00982980: (R, r, _vt, a, b) => setSeeds(R, r, a, b),
     // MESSAGE
-    0x0097f4b0: (R, s, n) => msgConstruct(R, s, n),
-    0x00981f20: (R, s) => msgConstruct11(R, s),
-    0x0097f180: (R, s) => msgDestruct(R, s),
+    0x0097f4b0: (R, s, n) => { framed(R, (m, E) => msgFrame(R, s, n, E)); return msgConstruct(R, s, n); },
+    0x00981f20: (R, s) => {
+      framed(R, (m, E, w) => { save(R, E - 4, 'esi'); w(E - 8, 0xb); w(E - 0xc, 0x00981f2a); msgFrame(R, s, 0xb, u32(E - 0xc), s); });
+      return msgConstruct11(R, s);
+    },
+    0x0097f180: (R, s) => {
+      framed(R, (m, E, w) => {
+        save(R, E - 4, 'esi');
+        const p = m.u32(u32(s + 0x14));
+        if (p !== 0) { w(E - 8, p); w(E - 0xc, 0x0097f19e); }
+      });
+      return msgDestruct(R, s);
+    },
     0x0097f1f0: (R, s, n) => msgReserve(R, s, n),
     0x0097f3d0: (R, s, p, n, got) => { writeLeft(R, s, n); return msgWrite(R, s, p, n, got); },
     0x00983b80: () => 1,

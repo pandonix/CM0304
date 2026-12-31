@@ -254,6 +254,8 @@
         // on the pre-match world); its segments are bytes already
         const C = msg.world && msg.world.compose;
         const built = C ? decode(C.base).then(bb => ({ world: req('io/new-match.js').buildDoc(C, s => bb.get(s)).doc, get: s => s }))
+          // W2C: a world whose segments are bytes already (the game's own match)
+          : typeof msg.world.segments[0].data !== 'string' ? Promise.resolve({ world: msg.world, get: s => s })
           : decode(msg.world).then(bytes => ({ world: msg.world, get: s => bytes.get(s) }));
         built.then(({ world, get }) => {
           live = EW.liveMatch(world, get, { now: clockNow, source: msg.source, eventBytes: msg.eventBytes || null, eventConfig: msg.eventConfig || null,

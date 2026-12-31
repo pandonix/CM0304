@@ -125,9 +125,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const FREE = 0x00a3ff52, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc, NOW = 0x00d54f9c, YEAR = 0x00d54f9e;
@@ -558,6 +556,7 @@
       const more = i8(c.x(o, COUNT)) > 0 ? 1 : 0;
       const sum = F.i(0x1c) + F.i(0x20) | 0;
       const tc = c.under([sum, more], () => team(club));
+      c.esp = S;                             // (the call below counts all nine)
       c.A(0x007cda50, F.r(0x28), who, tc, sum, more, 0, 0, 1, 0, 0);
       c.esp = S;
     };
@@ -1367,8 +1366,15 @@
       m.w8(u32(x + 0xa5), m.u8(u32(x + 0xa5)) | 4);
     }
     F.b(0x20, m.u8(u32(o + 0x18)));
-    if (c.a(0x007225c0, null, F.r(0x20)) !== 0) no(0x006a33f8);
-    if (c.A(0x00722090, who) !== 0) no(0x006a342c);
+    if (c.a(0x007225c0, null, F.r(0x20)) !== 0 && c.x(who, 0x140) === 0) {
+      h('3406');                                                        // the club's new manager
+      c.A(0x00614220, c.A(PART, null, m.u8(0x00d0d314)), tc, 0);
+    }
+    if (c.A(0x00722090, who) !== 0) {
+      h('342c');
+      c.esp = u32(S - 4);
+      c.A(0x00650d70, c.A(PART, null, m.u8(0x00d0d323)), who);
+    }
     return r.eax;
   });
 
@@ -1449,7 +1455,10 @@
       if (x !== 0 && c.x(x, 0x1c, 1) !== 0) {
         h('1b9b');
         const y = r.edi = m.u32(u32(u32(comp) + 0x38));
-        if (c.x(y, 0x4c) !== 0 || c.x(y, 0x44) !== 0 || c.x(y, 0x48) !== 0) no(0x00401bbf);
+        if (c.x(y, 0x4c) !== 0 || c.x(y, 0x44) !== 0 || c.x(y, 0x48) !== 0) {
+          h('1bbf');
+          m.w32(u32(t + 8), c.X(m.u32(u32(t + 4)), 0x84));
+        }
       }
     }
     const p = c.A(0x00722050, m.u32(u32(t + 4)));
@@ -1684,7 +1693,17 @@
     save(R, E, 'ebx', 'ebp', 'esi');
     const r = regs(R, { ebx: nat }), c = caller(R, E - 0xc, r);
     r.eax = cl;
-    if (i16(place) !== -0xa) no(0x006a6d88);
+    if (i16(place) !== -0xa) {                                         // (one of his tactics only)
+      const x = c.A(0x006a6b20, t, cl, place);
+      if (x === 0) return 0;                                            // untested
+      r.esi = x;
+      const k = i8(c.a(0x008c4fc0, x, m.u32(u32(vb(m, nat, 4) + 8))));
+      if (k === -1) return 0;
+      const cap = c.A(0x008c5370, x), slot = u32(x + 4 + 4 * k);
+      if (cap !== 0 && m.u32(u32(cap + 8)) === m.u32(slot)) m.w32(u32(x + 0xc4), 0xffffffff);
+      m.w32(slot, 0xffffffff);
+      return 1;
+    }
     const team = r.eax = m.u32(u32(cl + 0x1c));
     if (team !== 0 && c.A(0x00753030, team) !== 0 && c.A(0x00722090, vb(m, c.A(0x00753030, team), 4)) !== 0) {
       // the club has a manager who plays: the man off his tactics
@@ -2205,9 +2224,19 @@
     if (who === 0) { h('56c3'); return r.eax; }                         // untested
     save(R, E - 0xc, 'ebx');
     const nat = () => c.A(0x007220f0, who);
-    if (nat() === 0) no(0x006255ea);
-    c.X(nat(), 0xc);
-    const f = i16(c.X(nat(), 0x10));
+    let f;
+    if (nat() !== 0) {
+      c.X(nat(), 0xc);
+      f = i16(c.X(nat(), 0x10));
+    } else {
+      // not a player: the same of a member of staff
+      const staff = () => c.A(0x007220b0, who);
+      if (staff() !== 0) {
+        h('55f3');
+        c.X(staff(), 8);
+        f = i16(c.X(staff(), 0xc));
+      } else f = m.i32(u32(E + 8));                                      // untested: neither: the team's address, as it is there
+    }
     r.ebx = u32(f);
     if (i8(c.x(who, 0x28, 0)) >= 0x13 && f >= 0x109a && m.i8(u32(team + 0x60)) > 0 && c.X(u32(team + 0x58), 0x24, 0) !== 0) {
       const tell = (tm, ...f_) => {
@@ -4075,7 +4104,7 @@
     team = u32(team); who = u32(who);
     save(R, E - 8, 'esi');
     const r = regs(R, { esi: who }), c = caller(R, E - 0xc, r);
-    if (nat_(c, who) === 0) no(0x00622653);
+    if (nat_(c, who) === 0) { h('2653'); return lo(r.eax, 0); }
     save(R, E - 0xc, 'edi');
     c.esp = E - 0x10;
     const out = v => lo(r.eax, v);
@@ -4104,25 +4133,44 @@
     c.A(0x00761e90, c.under([X], () => c.A(0x00722030, who)), X);
     return out(1);
   });
-  const older = (missing, more) => (R, t, team, who) => {
-    const E = R.sp;
-    who = u32(who);
+  // why he may be unhappy at the team he left: an older player of some name, by
+  // a number of his season; `second`: the other reason, a team that is run by
+  // somebody (00753030)
+  const older = second => (R, t, team, who) => {
+    const m = R.m, E = R.sp, X = u32(E - 8);
+    who = u32(who); team = u32(team);
     save(R, E - 8, 'esi');
-    const r = regs(R, { esi: who }), c = caller(R, E - 0xc, r);
-    if (nat_(c, who) === 0) no(missing);
+    const r = regs(R, { esi: who }), c = caller(R, E - 0xc, r), out = v => lo(r.eax, v);
+    if (nat_(c, who) === 0) { h(second ? '28f3' : '27d3'); return out(0); }
     save(R, E - 0xc, 'edi');
     c.esp = E - 0x10;
-    if (i16(c.X(nat_(c, who), 0xc)) > 0x186a && i8(c.x(who, 0x28, 0)) > 0x20 && i32(c.X(who, 0x1cc, 1)) > 0x721) no(more);
-    return lo(r.eax, 0);
+    if (i16(c.X(nat_(c, who), 0xc)) <= 0x186a || i8(c.x(who, 0x28, 0)) <= 0x20 || i32(c.X(who, 0x1cc, 1)) <= 0x721) return out(0);
+    h(second ? '293d' : '281d');
+    if (i16(c.A(0x007ca920, c.A(0x007cb1f0, c.A(0x00722050, who)))) <= 0x96) return out(0);
+    if (i8(c.x(who, 0x16c)) <= 0xc) return out(0);
+    h(second ? '296e' : '284e');
+    r.edi = team;
+    const run = () => m.u32(u32(team + 0x9c)) !== 0 && c.A(0x004027d0, team, 0) !== 0;
+    if (!run()) return out(0);
+    if (!second && c.A(0x00982790, RND, 2) === 0) return out(0);
+    if (!run()) return out(0);
+    if (second && c.A(0x00753030, team) === 0) return out(0);
+    h(second ? '29ab' : '2890');
+    m.w8(X, 0x21); m.w8(u32(X + 2), second ? 0xa : 5);
+    m.w32(u32(X + 4), c.A(0x004027d0, team, 0));
+    m.w8(u32(X + 1), 4); m.w8(u32(X + 3), 0);
+    c.A(0x00722030, who);
+    c.A(0x00761e90, c.under([X], () => c.A(0x00722030, who)), X);
+    return out(1);
   };
-  def(0x006227c0, 2, 'u32', older(0x006227d3, 0x0062281d));
-  def(0x006228e0, 2, 'u32', older(0x006228f3, 0x0062293d));
+  def(0x006227c0, 2, 'u32', older(false));
+  def(0x006228e0, 2, 'u32', older(true));
   def(0x00625020, 2, 'u32', (R, t, team, who) => {
     const E = R.sp;
     who = u32(who);
     save(R, E - 8, 'ebx', 'esi');
     const r = regs(R, { ebx: u32(t), esi: who }), c = caller(R, E - 0x10, r);
-    if (nat_(c, who) === 0) no(0x00625036);
+    if (nat_(c, who) === 0) { h('5036'); return lo(r.eax, 0); }
     save(R, E - 0x10, 'edi');
     c.esp = E - 0x14;
     if (i16(c.X(nat_(c, who), 0xc)) <= 0x186a) return lo(r.eax, 0);
@@ -4575,13 +4623,21 @@
       m.w8(u32(X + 2), v); m.w8(u32(X + 3), 0); m.w8(X, mine); m.w8(u32(X + 1), 3);
       return c.X(u32(t + 0x64), 4, m.u32(X), who);
     };
-    if (mine === 1) {
-      if (a !== 0) no(0x007535f7);
-      if (b !== 0) no(0x00753677);
-      if (m.i8(u32(t + 0x6c)) > 0x64) no(0x007536cc);
-      return put_(n);
+    if (a !== 0) {
+      // an entry of the kind is there: more of it, up to 100, less what the
+      // other kind says of him; the smaller of the two goes, or both
+      h('37' + (mine === 1 ? '5f7' : '787'));
+      const v = Math.min(m.i8(u32(a + 2)) + i8(n), 0x64);
+      m.w8(u32(a + 2), v);
+      if (b === 0) return r.eax;
+      const x = i8(v), y = m.i8(u32(b + 2));
+      r.ebx = u32(x - y);
+      if (x === y) { h('37b7'); c.A(0x007530f0, t, a); return c.A(0x007530f0, t, b); }
+      if (x > y) { h('37d5'); m.w8(u32(a + 2), x - y); return c.A(0x007530f0, t, b); }
+      h('37ec');
+      m.w8(u32(b + 2), y - x);
+      return c.A(0x007530f0, t, a);
     }
-    if (a !== 0) no(0x00753787);
     if (b === 0) {
       h('3855');
       const L = u32(t + 0x64), len = () => m.i8(u32(t + 0x6c));
@@ -4605,8 +4661,8 @@
     }
     const v = i8(m.u8(u32(b + 2)) - n);
     m.w8(u32(b + 2), v);
-    if (v === 0) no(0x007537da);
-    if (v > 0) no(0x007538e4);
+    if (v === 0) { h('37da'); return c.A(0x007530f0, t, b); }
+    if (v > 0) { h('38e4'); return r.eax; }
     put_(-v);
     return c.A(0x007530f0, t, b);
   };

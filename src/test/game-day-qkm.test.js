@@ -31,7 +31,7 @@ const { withRegs } = require('../game/game-rules-base.js');
 const regsOf = meta => (meta.regs ? { eax: meta.regs.eax, ebx: meta.regs.ebx, ebp: meta.regs.ebp, esi: meta.regs.esi, edi: meta.regs.edi } : {});
 
 // the functions of other files recorded with these -> stack arguments
-const OTHER = { '007fcf30': 3 };
+const OTHER = { '007fcf30': 3, '005abc80': 1 };
 
 const u32 = v => v >>> 0;
 const hx = a => (+a).toString(16).padStart(8, '0');
@@ -402,7 +402,8 @@ const plantAll = mod => {
 
 const PLANTS = [
   // 0096f380: who may play, how the match counts, the flags, the figures up front
-  ['const luck = c.A(0x008c6910, g, 0xfffff060, 0x7d0) | 0;', 'const luck = c.A(0x008c6910, g, 0xfffff060, 0x7d1) | 0;'],
+  ['flags(0x400000);\n          }\n        }\n        const luck = c.A(0x008c6910, g, 0xfffff060, 0x7d0) | 0;',
+    'flags(0x400000);\n          }\n        }\n        const luck = c.A(0x008c6910, g, 0xfffff060, 0x7d1) | 0;'],
   ['const good = slot => i8(c.X(m.u32(p), slot)) >= 0xf;', 'const good = slot => i8(c.X(m.u32(p), slot)) >= 0x10;'],
   // 0072a180: the limits 0 and 3500
   ['v = v < 0 ? 0 : v > 0xdac ? 0xdac : v;', 'v = v < 0 ? 0 : v > 0x64 ? 0x64 : v;'],

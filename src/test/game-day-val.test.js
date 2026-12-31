@@ -515,7 +515,7 @@ const PLANTS = [
   // the best positions: from 14 down
   ["for (let l = 0xf; l >= 0xa; l--) {", "for (let l = 0xe; l >= 0xa; l--) {"],
   // the judge's error one more
-  ["+ bl - 0x15);", "+ bl - 0x14);"],
+  ["const err = i16(rem(s, (0x15 - bl) << 1) + bl - 0x15);", "const err = i16(rem(s, (0x15 - bl) << 1) + bl - 0x14);"],
   // the ids' sum for their product (00723b29 reads it before add esp)
   ["(rem(s2, 0x28) + bl * 3)", "(rem(s, 0x28) + bl * 3)"],
   // a judge's quality without its half point

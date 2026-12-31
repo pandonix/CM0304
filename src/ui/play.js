@@ -58,7 +58,11 @@
     let committedAt = -1;
     const fromFrame = () => Math.max(driver.cursor(), committedAt + 1);
 
-    const start = root.CMPlayStart.create(app, { data, pool: play.pool, allowMock, onStart: begin });
+    // W2C: the match of a running game (src/ui/game-page.js): no start screen,
+    // the line-up was given to the game before; env.match = { world, side, onBack(changes) }
+    const own = env.match || null;
+    const changesOf = () => (api.commits.length ? api.commits[api.commits.length - 1].changes || [] : []);
+    const start = own ? { destroy() {} } : root.CMPlayStart.create(app, { data, pool: play.pool, allowMock, onStart: begin });
     api.start = start;
 
     function begin(s) {
@@ -82,7 +86,7 @@
         api.newMatch = nm;
         return buildNew().then(go, e => { msg.textContent = t('load_failed') + '：' + (e && e.message || e); console.error(e); });
       }
-      env.loadWorld(s.world).then(world => {
+      (own ? Promise.resolve(own.world) : env.loadWorld(s.world)).then(world => {
         const opts = engineOpts();
         const useWorker = params.get('worker') !== '0' && typeof Worker === 'function';
         let started;
@@ -144,14 +148,14 @@
         data, driver, managerName: t('you_manage'),
         onTactics: (s, btn) => tacticsClicked(s, btn),
         onProfile: (s, p) => openProfile(s, p, 'match'),
-        onBack: () => { location.href = location.pathname + location.search; },
+        onBack: () => (own ? leave() : (location.href = location.pathname + location.search)),
       });
       root.cmMatch = { screen, driver };
       if (mock) note(t('mock_mode'));
       if (humanEngine(side)) watchForced();
       // before kick-off: the team's tactics screen over the paused match
       // (once: after a pre-match rebuild the match is ready to start)
-      if (!nm || !nm.prematchDone) openTactics(side, false);
+      if (!own && (!nm || !nm.prematchDone)) openTactics(side, false);
     }
 
     const person = (s, id) => driver.teams[s].squad ? driver.teams[s].squad.find(p => p.id === id)
@@ -538,6 +542,20 @@
         },
       });
     }
+    function leave() {
+      if (driver.state.running) driver.pause();
+      own.onBack({ changes: changesOf(), finished: !!driver.state.finished, close });
+    }
+    if (own) api.leave = leave;
+    // the match screen taken down (its engine stopped)
+    function close() {
+      if (driver && driver.engine && driver.engine.terminate) driver.engine.terminate();
+      if (screen) screen.destroy();
+      screen = null;
+      app.textContent = '';
+    }
+    api.close = close;
+    if (own) begin({ side: own.side, world: true });
     api.openProfile = openProfile;
     api.openTactics = openTactics;
     return api;

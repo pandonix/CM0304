@@ -425,7 +425,7 @@ const PLANTS = [
   // the next injury: another list
   ['0x3c].includes(id) ? 0x50 : 0x4e;', '0x3c].includes(id) ? 0x50 : 0x4f;'],
   [': whole()) > 0x3c;', ': whole()) > 0x1;'],
-  ['return i16(c.X(s, 4)) * 0x32 > i16(k) ? 1 : 0;', 'return i16(c.X(s, 4)) * 0x32 < i16(k) ? 1 : 0;'],
+  ['return i16(x(0x00754715, s, 4)) * 0x32 > i16(k) ? 1 : 0;', 'return i16(x(0x00754715, s, 4)) * 0x32 < i16(k) ? 1 : 0;'],
   // a yes or no
   ['(i32(v) > 0x5dc ? 1 : 0)', '(i32(v) < 0x5dc ? 1 : 0)'],
   ['return lo(v, i8(v) < 0xa ? 1 : 0);', 'return lo(v, i8(v) < 0x7f ? 1 : 0);'],

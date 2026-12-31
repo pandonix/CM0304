@@ -985,14 +985,14 @@
       if ((b & 2) && m.u8(u32(con + 0x32)) === 0) { h('5022'); return true; }
       if ((a & 0x2000000) && st() !== 1 && st() !== 2 && st() !== 3 && m.u8(u32(con + 0x32)) === 0) { h('5038'); return true; }
       if (b & 8) {                                                           // untested
-        const x = v(0x170) < 6 && v(0x17c) > 0xa ? 0 : v(0x170) < 6 ? 1 : v(0x170) >= 0xf && v(0x17c) > 5 ? 3 : 2;
+        const x = v(0x170) < 6 && v(0x17c) > 0xa ? 0 : v(0x170) < 6 ? 1 : v(0x170) >= 0xf && v(0x17c) <= 5 ? 3 : 2;
         g.ebx = lo(g.ebx, x);
         // (the three tests of the status can never all hold)
         if (st() === 1 && st() === 2 && st() === 3 && m.i8(u32(con + 0x32)) > x) return true;
         g.ebx = con;
       }
       if (b & 0x20) {
-        const x = v(0x170) < 6 && v(0x17c) > 0xa ? 1 : v(0x170) < 6 ? 2 : v(0x170) >= 0xf && v(0x17c) > 5 ? 4 : 3;
+        const x = v(0x170) < 6 && v(0x17c) > 0xa ? 1 : v(0x170) < 6 ? 2 : v(0x170) >= 0xf && v(0x17c) <= 5 ? 4 : 3;
         if (m.i8(u32(con + 0x32)) > x) { h('5138'); return true; }
       }
       if ((a & 0x4000) && m.i8(u32(con + 0x33)) < 4) { h('51d8'); return true; }

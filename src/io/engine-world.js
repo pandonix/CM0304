@@ -217,7 +217,7 @@ function liveMatch(doc, bytes, opts) {
   // sound names, so the replaced-record queue at MATCH+0x41dac matches the
   // original's too (docs/commentary-text.md §4). Default: the weights only.
   const table = opts.eventConfig ? require('./event-config.js').eventTable(opts.eventConfig)
-    : eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null, opts.eventSounds || null);
+    : eventTable(doc.eventWeights, opts.eventBytes || doc.eventBytes || null, opts.eventSounds || doc.eventSounds || null);
   const fmIds = opts.eventConfig ? opts.eventConfig.records.map((r, i) => (r.variants.some(v => v.text.some(t => t.includes('<fm>'))) ? i : -1)).filter(i => i >= 0) : null;
   const rec = F.recorder(m, match, { meta: doc.meta, save: doc.save, archive: doc.archive, textJs: !!opts.eventConfig, fmIds,
     source: opts.source || `${doc.save} match_${doc.archive}.pkm, JS engine port (src/io/engine-world.js liveMatch)` });
@@ -278,14 +278,20 @@ function liveMatch(doc, bytes, opts) {
     if (!held || held.side !== side) return { ok: false, error: 'not holding for side ' + side };
     let recs;
     try { recs = MC.buildRecords(m, match, side, held.tick, commands || []); } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+    const tick = held.tick, from = stops.reduce((a, s) => (s[1] < tick && s[1] > a ? s[1] : a), 0);
     if (recs.length) {
       MC.appendLive(m, match, recs);
-      commits.push({ frame: held.frame, recs, done: true });
+      // (what was given at later stops is gone with them)
+      for (let i = commits.length - 1; i >= 0; i--) if (commits[i].frame >= held.frame) commits.splice(i, 1);
+      commits.push({ frame: held.frame, recs, done: true, tick, from, commands: commands.map(c => Object.assign({}, c)) });
       // checkpoints from the stop on hold the match without the batch
       dropCheckpointsFrom(held.frame);
     }
     held = null;
-    return { ok: true, records: recs.map(r => `${r.kind}@${r.tick}/${r.side}`) };
+    // changes: every batch given so far, with the stop it was given at and the
+    // stop before that one: what the game's own match is changed by (W2C,
+    // src/game/game-client.js watchOut)
+    return { ok: true, records: recs.map(r => `${r.kind}@${r.tick}/${r.side}`), changes: commits.map(({ tick, from, commands }) => ({ tick, from, commands })) };
   }
   function releaseHold() { held = null; }
   function replayCommits() {

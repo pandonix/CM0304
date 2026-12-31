@@ -115,10 +115,11 @@
     return w32(s, db.uid(rec));
   }
 
-  // 00738360: a competition; by id as refPack, else 00732030 (only its
-  // "none" case is ported)
+  // 00738360: a competition; by id as refPack, else 00732030 (db.comp where
+  // the whole game is there; alone only its "none" case)
   function compRef(s, rec, db) {
     if (s.byId()) return w16(s, rec === 0 ? -1 : db.index(rec));
+    if (db.comp) return db.comp(rec);          // the game's own writer (its adapter)
     if (rec !== 0) throw new NotPorted('competition reference outside a reference-by-id stream (00732030)');
     return w16(s, -1);
   }
@@ -173,6 +174,7 @@
       if (!w32(s, -1)) return false;
       return w8(s, mode);
     }
+    if (mode === 8 && db.person) return db.person(rec);          // the game's own writer
     if (!w32(s, db.index(rec))) return false;
     if (mode === 0) return w8(s, 0);
     if (mode === 8) throw new NotPorted('person reference mode 8 (0079c560/0079c580)');

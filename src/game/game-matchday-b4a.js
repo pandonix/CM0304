@@ -63,7 +63,10 @@
     m.w32(u32(E - 0x10), t);
     saveReg(R, u32(E - 0x14), 'esi');
     if (m.u32(t) !== 0) { done(); return m.u32(t); }
+    m.w32(u32(E - 0x1c), 0x00796f35);
     const p = u32(at(R, u32(E - 0x1c), NEW, null, 0x2c));
+    m.w32(u32(E - 0x10), p); m.w32(u32(E - 4), 0);
+    if (p !== 0) m.w32(u32(E - 0x18), 0x00796f4f);
     const o = p !== 0 ? u32(at(R, u32(E - 0x18), 0x00785460, p)) : 0;
     m.w32(t, o);
     done();
@@ -78,10 +81,16 @@
     m.w32(u32(E - 0x10), t);
     saveReg(R, u32(E - 0x14), 'esi');
     if (m.u32(u32(t + 0x2c)) === 0) {
+      m.w32(u32(E - 0x1c), 0x00769127);
       const p = u32(at(R, u32(E - 0x1c), NEW, null, 0x1c));
-      m.w32(u32(t + 0x2c), p !== 0 ? u32(at(R, u32(E - 0x18), 0x00797860, p)) : 0);
+      m.w32(u32(E - 0x10), p); m.w32(u32(E - 4), 0);
+      if (p !== 0) m.w32(u32(E - 0x18), 0x00769141);
+      const o = p !== 0 ? u32(at(R, u32(E - 0x18), 0x00797860, p)) : 0;
+      m.w32(u32(E - 4), 0xffffffff);
+      m.w32(u32(t + 0x2c), o);
     }
     const o = m.u32(u32(t + 0x2c));
+    if (o !== 0) m.w32(u32(E - 0x14), 0x0076915d);
     const r = o === 0 ? 0 : at(R, u32(E - 0x14), 0x00796f10, o);
     done();
     return r;
@@ -185,7 +194,6 @@
   // the same products.
   // ---------------------------------------------------------------------
   const i8 = v => (v << 24) >> 24;
-  const ftol = x => u32(Math.trunc(x));
   const vbaseOf = (m, p) => u32(p + 4 + (m.u32(u32(m.u32(u32(p + 4)) + 4)) | 0));
   const TABLE = 0x00d516e0;
   // the switch on the byte b (0060a8xx): the floor of +0xc by b's distance
@@ -202,6 +210,7 @@
     const m = R.m;
     const Bq = u32(E - 0x58);
     const L = k => u32(Bq + k);
+    const ftol = (ra, x) => B.ftolAt(R, Bq, ra, x);
     const C0 = u32(Bq - 4), C1 = u32(Bq - 8), C2 = u32(Bq - 0xc);
     const VB = (sp, slot, ...a) => vat(R, sp, vbaseOf(m, t), slot, ...a);
     const v11c = () => i8(vat(R, C0, t, 0x11c));
@@ -366,7 +375,7 @@
           m.w32(u32(E + 4), sum);
           const half = sum * 0.5;
           m.w32(u32(E - 4), 0xffffffff);
-          let r = u32(at(R, C1, 0x009761a0, 0x00d51740, ftol(half)));
+          let r = u32(at(R, C1, 0x009761a0, 0x00d51740, ftol(0x0060a5b0, half)));
           m.w16(0x00d5173e, m.u16(u32(r + 6)));
           m.w16(0x00d5173c, m.u16(u32(r + 4)));
           let e7 = at(R, C1, 0x00975770, GAME_DATE, 0x00d51738) | 0;
@@ -391,7 +400,7 @@
               x1c = days < e7 ? days : e7;
               ss = days - x1c;
             }
-            const h = ftol(half) | 0;
+            const h = ftol(0x0060a679, half) | 0;
             if (ss >= h) ss = h;
           }
           if (m.i32(L(0x2c)) !== 0) entry(2, m.u32(L(0x2c)));
@@ -454,11 +463,11 @@
       const b = i8(m.u8(L(0x12)));
       let v;
       if (ax < -0x2ee) v = -ms;                                                               // untested
-      else if (ax > 0x44c) v = -Math.imul(ms, ftol(((ax - 0x44c) * 0.0053 + 1.0) * 14.0)); // untested
+      else if (ax > 0x44c) v = -Math.imul(ms, ftol(0x0060a7e9, ((ax - 0x44c) * 0.0053 + 1.0) * 14.0)); // untested
       else if (b < 0x17 && b < (at(R, C1, 0x00982790, 0x00eee510, 0x19) | 0)) {
-        const f = b < 0x11 ? 0.7 : b < 0x13 ? 0.75 : b < 0x15 ? 0.85 : 0.95;
-        v = ftol(Math.imul(ms, -14) * f);
-      } else if (b > 0x22) v = ftol(Math.imul(ms, -14) * 0.95);
+        const [f, ra] = b < 0x11 ? [0.7, 0x0060a841] : b < 0x13 ? [0.75, 0x0060a867] : b < 0x15 ? [0.85, 0x0060a88a] : [0.95, 0x0060a8a9];
+        v = ftol(ra, Math.imul(ms, -14) * f);
+      } else if (b > 0x22) v = ftol(0x0060a8cf, Math.imul(ms, -14) * 0.95);
       else v = Math.imul(ms, -14);
       at(R, C1, 0x0076a460, t, u32(v));
     }
@@ -507,15 +516,15 @@
     let r = (at(R, C0, 0x00785290, oo) - b8) & 0xff;
     if ((r & 0x80) !== 0) r = 0;
     else if (r > 0x64) r = 0x64;
-    const t1 = ftol(i16((0x591 - r * 12) & 0xffff) * D2 * D1);
-    const t2 = ftol(D2 * D1 * 300.0);
+    const t1 = ftol(0x0060ab62, i16((0x591 - r * 12) & 0xffff) * D2 * D1);
+    const t2 = ftol(0x0060ab79, D2 * D1 * 300.0);
     m.w32(L(0x2c), t1);
     m.w32(L(0x14), t2);
     const w3c = (0x96 - v11c() - i8(VB(C0, 0x174))) & 0xffff;
     m.w16(L(0x3c), w3c);
     const floor = Math.imul(((Math.imul(v11c(), 0x19) / 20) | 0) + 0xf, 100);
     const n = i8(m.u8(L(0x11)));
-    const k2 = (x, K) => ftol(x * D2 * D1 * K) | 0;
+    const k2 = (x, K, ra) => ftol(ra, x * D2 * D1 * K) | 0;
     for (let j = 0; j < n; j++) {
       const kind = i8(m.u8(u32(TABLE + 8 * j)));
       const val = m.i32(u32(TABLE + 8 * j + 4));
@@ -528,14 +537,14 @@
         continue;
       } else if (kind === 2) {
         esi = prev + Math.imul(i16(t1 & 0xffff), val);
-        if (prev > 0x267a) esi = prev - k2(esi - prev, -0.1);                                // untested
+        if (prev > 0x267a) esi = prev - k2(esi - prev, -0.1, 0x0060ac48);                                // untested
         else if (prev > 0x2328) {                                                             // untested
-          esi = prev - k2(esi - prev, -0.2);
-          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5);
+          esi = prev - k2(esi - prev, -0.2, 0x0060ac72);
+          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5, 0x0060ad0c);
         } else if (prev > 0x1b58) {
-          esi = prev - k2(esi - prev, -0.925);
-          if (esi > 0x2328) esi = 0x2328 - k2(esi - 0x2328, -0.2);
-          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5);
+          esi = prev - k2(esi - prev, -0.925, 0x0060acb7);
+          if (esi > 0x2328) esi = 0x2328 - k2(esi - 0x2328, -0.2, 0x0060ace0);
+          if (esi > 0x267a) esi = 0x267a - k2(esi - 0x267a, -0.5, 0x0060ad0c);
         }
       } else continue;                                                                        // untested
       if (esi < floor) esi = floor;

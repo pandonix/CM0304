@@ -707,7 +707,7 @@
   }
 
   // -- 00437c70: the load's progress callback -----------------------------------
-  const progress = R => R.call(0x00437ba0, u32(R.call(0x009824d0, null, R.m.u8(0x00d0d309))));
+  const progress = R => R.call(0x00437ba0, u32(at(R, u32(R.sp - 8), 0x009824d0, null, R.m.u8(0x00d0d309))));
 
   // -- 00749ae0: the database load ----------------------------------------------
   // this: the database; (folder, skip, pl_hist, counter, progress). With
@@ -726,7 +726,7 @@
     const fail = () => { state(0xffffffff); c(0, 0x00401170, FS); return 0; };
     const fix8 = () => { if (m.u8(u32(db + 8))) m.w8(u32(db + 8), 1); };
     const tick = () => { if (counter) m.w16(counter, m.u16(counter) + 1); };
-    const step = () => { if (cb) R.call(cb, 0); };
+    const step = () => { if (cb) c(0, cb, null); };
     if (!skip) {
       fix8();
       const old = m.u32(u32(db + 0xcc));

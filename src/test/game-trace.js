@@ -181,6 +181,7 @@ function check(path, spec, register, opts = {}) {
           sg.buf[so + 4 * i + 2] << 16 | sg.buf[so + 4 * i + 3] << 24) >>> 0);
         const R = runtimeAt(st, e.esp, opts.base, sp.keepDead);
         register(R);
+        if (sp.regs) R.regs = sp.regs(e);              // registers its caller holds
         if (opts.hook) opts.hook(R);
         const log = opts.reads ? logReads(R) : null;
         let eax, err = null;

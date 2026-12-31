@@ -763,6 +763,18 @@
   Object.assign(PORTS, (node ? require('./game-day-sea.js') : root.CMGameDaySea).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-se2.js') : root.CMGameDaySe2).PORTS);
   Object.assign(PORTS, (node ? require('./game-day-se3.js') : root.CMGameDaySe3).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-yr1.js') : root.CMGameDayYr1).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-yr2.js') : root.CMGameDayYr2).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-wa1.js') : root.CMGameDayWa1).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-wa2.js') : root.CMGameDayWa2).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-wa3.js') : root.CMGameDayWa3).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-wa4.js') : root.CMGameDayWa4).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-lin.js') : root.CMGameDayLin).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-hum.js') : root.CMGameDayHum).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-msg.js') : root.CMGameDayMsg).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-use.js') : root.CMGameDayUse).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-txt.js') : root.CMGameDayTxt).PORTS);
+  Object.assign(PORTS, (node ? require('./game-day-tx2.js') : root.CMGameDayTx2).PORTS);
   Object.assign(PORTS, (node ? require('./game-new-n6.js') : root.CMGameNewN6).PORTS);
 
   // 007b2580 (W1-Z3) FIXTURE vf3: a copy of the fixture: 100 bytes from

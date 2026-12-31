@@ -149,9 +149,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const NEW = 0x009740c0, FREE = 0x00a3ff52, ALLOC = 0x00a401f0, QSORT = 0x00a4010e, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc;
@@ -204,7 +202,26 @@
           const x = r.ebp = c.A(PART, null, m.u8(0x00d0d309));
           m.w32(u32(E - 0x24), x);
           c.A(0x00435a40, x);
-          if (m.i32(u32(m.u32(u32(t + 0x18)) + 8)) > 0) no(0x005e5b24);
+          // the works on the grounds that are done by today (the one after such
+          // a one, and after one that is not done, waits for the next day)
+          const works = () => m.u32(u32(t + 0x18));
+          if (m.i32(u32(works() + 8)) > 0) {
+            h('5b24');
+            let i = 0;
+            do {
+              r.esi = i;
+              const w = r.ebx = c.X(works(), 0x24, i);
+              if (w !== 0) {
+                if (c.a(0x00461390, u32(w + 0xc), DATE) !== 0) {
+                  h('5b41');
+                  c.A(0x005e2ec0, t, w);
+                  c.X(works(), 0x10, i, 1, 1);
+                } else i++;
+              }
+              i++;
+            } while (i < m.i32(u32(works() + 8)));
+            r.esi = 0;
+          }
           c.A(0x00435a40, x);
           const list = () => m.u32(m.u32(u32(t + 8)));
           if ((c.A(0x00976110, DATE) & 0xffff) === 1) {
@@ -314,7 +331,14 @@
       r.ebx = r.edi = 0;
       for (let i = 0; i < m.i32(u32(t + 0xc)); r.ebx = ++i, r.edi = 0x44 * i) {
         const k = i8(c.a(0x00423680, u32(m.u32(u32(t + 8)) + 0x44 * i)));
-        if (k >= 1 && k <= 4) no(0x00615be7);
+        if (k < 1 || k > 4) continue;
+        const club = () => m.u32(u32(m.u32(u32(t + 8)) + 0x44 * i));
+        const boss = () => { const x = club() === 0 ? 0 : c.A(0x00755ab0, club()); return x === 0 ? 0 : vb(m, x, 4); };
+        h('5be7:' + k);
+        if (k === 1) { const x = boss(); c.A(0x006132d0, t, club(), x); }
+        else if (k === 2) c.A(0x00613c60, t, club(), 1, 0, 1);
+        else if (k === 3) { const x = boss(); c.A(0x00612c10, t, club(), x, 0); }
+        else { const x = boss(); c.A(0x00614160, t, club(), x); }
       }
       return m.u32(u32(t + 0xc));                                           // 00615cc7
     }
@@ -708,6 +732,13 @@
     return lo16(eaxIn(R), m.u16(u32(t + 0x60)));
   });
 
+  // 00401da0 (cdecl; two places of such a list): the higher total (+0x18)
+  // first
+  def(0x00401da0, 2, 'u32', (R, _, a, b) => {                               // untested
+    const m = R.m, v = p => m.i16(u32(m.u32(u32(p)) + 0x18));
+    return u32(v(b) - v(a));
+  });
+
   // 00404d40 (thiscall on an award's list; the match, the side, the place,
   // the fixture, the award; ret 0x14): the player's points and ratings
   // added to his entry, made when he has none
@@ -731,8 +762,13 @@
     if (award !== 0 && c.A(0x007220f0, who) !== 0 && ![4, 0x1e, 5].includes(m.u8(u32(award + 0x4a)))) {
       h('4deb');
       r.esi = award;
-      if (c.a(0x0074be30, award) !== 0) no(0x00404df8);
-      if (c.a(0x00401320, award) !== 0) no(0x00404e21);
+      if (c.a(0x0074be30, award) !== 0) {
+        h('4df8');                                                          // untested
+        if (i16(c.X(c.A(0x007220f0, who), 0x10)) < 0x1482) return 1;
+      } else if (c.a(0x00401320, award) !== 0) {
+        h('4e21');                                                          // untested
+        if (i16(c.X(c.A(0x007220f0, who), 0xc)) < 0x1482) return 1;
+      }
     }
     r.esi = 0;
     let e = 0;
@@ -745,9 +781,19 @@
       if (c.X(p, 8) === id) { e = r.esi = c.X(t, 0x24, i); break; }
     }
     if (e === 0) {
-      h('4ed9');
       r.ebp = who;
-      if (m.i16(u32(t + 8)) >= 0x2710) no(0x00404ee4);
+      // some awards take a new man only if he did what they are for
+      const for_ = award !== 0 ? m.u8(u32(award + 0x4a)) : 0;
+      if (for_ === 5) { h('4eaa'); if (m.u32(u32(who + 8)) !== m.u32(u32(match + 0xd0))) return 1; }
+      else if (for_ === 4) { h('4ec1'); if (m.u8(u32(pl + 0xe)) < 1) return 1; }
+      else if (for_ === 0x1e) { h('4ecf'); if (m.u8(u32(pl + 0x14)) < 1) return 1; }
+      h('4ed9');
+      if (m.i16(u32(t + 8)) >= 0x2710) {                                    // untested
+        h('4ee4');
+        const l = m.u32(u32(t + 4));
+        if (l !== 0) c.A(0x00a4010e, null, l, m.i16(u32(t + 8)), 4, 0x00401da0);
+        c.X(t, 0x14, 0x1b58, (m.u16(u32(t + 8)) - 1) & 0xffff, 1);
+      }
       e = c.A(NEW, null, 0x30);
       if (e !== 0) e = c.A(0x00402dc0, e);
       if (e === 0) return 0;                                                // untested
@@ -758,7 +804,7 @@
     // his club's standing against the average
     m.w8(u32(E + 0xc), 0);
     const club = m.u32(u32(e + 8));
-    if (own && club !== 0) {
+    if (own && award === 0 && club !== 0) {
       const n = m.i16(u32(club + 0x48)), q = div(n, 500);
       const v = i8(div(Math.imul(q, q), 20) + div(n - 5000, 1700));
       r.ebx = u32(n);

@@ -75,7 +75,7 @@
   });
   // 0076d370 .. 0076d400: this's vf +0x18 with a constant
   [[0x0076d370, 0], [0x0076d380, 1], [0x0076d390, 2], [0x0076d3a0, 3], [0x0076d3b0, 4], [0x0076d3c0, 5],
-    [0x0076d400, 0xa]].forEach(([addr, k]) => def(addr, 0, 'u8', (R, t) => vat(R, u32(R.sp - 8), t, 0x18, k)));
+    [0x0076d400, 0xa]].forEach(([addr, k]) => def(addr, 0, 'u8', (R, t) => { R.m.w32(u32(R.sp - 8), addr + 7); return vat(R, u32(R.sp - 8), t, 0x18, k); }));
   // 00411e10 (thiscall): al 1 when this's vf +0x90 is 0xf or more (signed)
   def(0x00411e10, 0, 'u8', (R, t) => (i8(vat(R, u32(R.sp - 4), t, 0x90)) >= 0xf ? 1 : 0));
 

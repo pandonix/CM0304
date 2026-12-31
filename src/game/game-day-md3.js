@@ -436,7 +436,20 @@
       if ((at(R, u32(E - 0x44), 0x00722560, null, k, 1) & 0xff) !== 0) {
         vat(R, S2, u32(t + 0xb8), 4, st);                                                      // untested
       }
-      if ((at(R, S2, 0x007225c0, null, k) & 0xff) !== 0) throw stop(0x00759e51, 'adding a manager'); // untested
+      if ((at(R, S2, 0x007225c0, null, k) & 0xff) !== 0) {
+        if (m.u32(u32(edi + 0x4c)) !== 0) throw stop(0x00759e5c, ERR);                         // untested
+        if ((at(R, S2, 0x007225c0, null, k) & 0xff) !== 0) {
+          // who stood in for a manager goes back to his own work
+          const x = u32(at(R, S, 0x00753030, t)), slot = u32(edi + 0x4c), him = () => vbase(m, m.u32(slot));
+          m.w32(slot, x);
+          if (x !== 0 && (at(R, S2, 0x007225e0, null, u32(vat(R, S, him(), 0x9c))) & 0xff) !== 0) {
+            if ((vat(R, S, him(), 0x9c) & 0xff) === 0x1a) vat(R, S2, him(), 0x1e8, 0x14);
+            if ((vat(R, S, him(), 0x9c) & 0xff) === 0x1c) vat(R, S2, him(), 0x1e8, 2);
+          }
+          m.w32(slot, st);
+        }
+        if ((vat(R, S, p, 0x140) & 0xff) !== 0) throw stop(0x00759fcf, 'a human manager');     // untested
+      }
       const esi = st;
       if ((at(R, S2, 0x00722620, null, k) & 0xff) !== 0 || (at(R, S2, 0x00722600, null, k) & 0xff) !== 0) {
         vat(R, S2, u32(edi + 0x6c), 4, esi);                                                   // untested

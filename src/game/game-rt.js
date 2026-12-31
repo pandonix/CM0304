@@ -36,6 +36,9 @@
       this.env = env;
       this.sp = u32(sp || (GM.STACK + GM.STACK_SIZE - 0x1000));
       this.ports = new Map();         // address -> port
+      this.fn = 0;                    // the ported function that runs now
+      this.entry = 0xffffffff;        // the esp it was entered at
+      this.placed = true;             // was the last call made below that (or by a port that keeps no esp)?
     }
     register(table) {
       for (const [a, f] of Object.entries(table)) this.ports.set(Number(a), f);
@@ -47,11 +50,16 @@
       return f;
     }
     // a direct call to the original at addr
-    call(addr, ecx, ...args) { return this.port(addr)(this, ecx, ...args); }
+    call(addr, ecx, ...args) {
+      const f = this.port(addr), was = this.fn, e = this.entry;
+      this.fn = addr; this.placed = this.sp < e; this.entry = this.sp;
+      try { return f(this, ecx, ...args); } finally { this.fn = was; this.entry = e; }
+    }
     // a virtual call: method at obj's vftable + slot
     vcall(obj, slot, ...args) {
-      const f = this.m.u32(u32(this.m.u32(obj) + slot));
-      return this.port(f)(this, obj, ...args);
+      const a = this.m.u32(u32(this.m.u32(obj) + slot)), f = this.port(a), was = this.fn, e = this.entry;
+      this.fn = a; this.placed = this.sp < e; this.entry = this.sp;
+      try { return f(this, obj, ...args); } finally { this.fn = was; this.entry = e; }
     }
     // n bytes of stack (4-aligned); release by restoring R.sp. Filled with
     // 0xcd (as the original's frames hold whatever was there before), so a

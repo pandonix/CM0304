@@ -132,9 +132,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const NEW = 0x009740c0, FREE = 0x00a3ff52, ALLOC = 0x00a401f0, QSORT = 0x00a4010e, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc;
@@ -1713,6 +1711,8 @@
         lent = true;
         return { get 0() { return nameOf(x, 0x30); }, get 1() { return nameOf(x, 0x34); }, get 2() { return nameOf(x, 0x38); } };
       },
+      person: x => { drop(); return c.a(0x0072c4d0, 0x00d54ec8, x, s, 0) !== 0; },
+      comp: x => { drop(); return c.a(0x00738360, 0x00d54ec8, x, s) !== 0; },
       club: x => ({ b20: m.u8(u32(x + 0x20)), b24: m.u8(u32(x + 0x24)), parent: m.u32(u32(x + 0x1c)) }),
     };
     const Pk = node ? require('../core/pack.js') : root.CMPack;
@@ -3782,8 +3782,7 @@
     }
     r.esi = e;
     if (e === 0) return 0;                                                   // untested
-    if ((k & 0xffff) === 0xffff) no(0x006a6be1);
-    return c.A(0x0041bc30, e, k);
+    return c.A(0x0041bc30, e, (k & 0xffff) === 0xffff ? c.A(0x0041baa0, e, x) : k);
   });
   // 006a7060 (thiscall on the tactics; a team, a person, which; ret 0xc):
   // his place in its tactic, -1 without

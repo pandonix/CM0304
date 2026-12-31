@@ -147,9 +147,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const NEW = 0x009740c0, FREE = 0x00a3ff52, ALLOC = 0x00a401f0, QSORT = 0x00a4010e, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc;
@@ -199,11 +197,13 @@
   // 00819080 (cdecl; a group's place, how they are named): its name's number
   def(0x00819080, 2, 'u32', (R, _, i, how) => {
     if (u8(how) === 1) return i8(i) >= 0 && i8(i) <= 0x13 ? u32(0x2b + i8(i)) : NONE;
-    if (u8(how) !== 0) no(0x008191ae);
     const k = u32(i8(i));
-    if (k > 0x13) no(0x00819215);
-    if (k > 7) no(u32(0x00819166 + 6 * (k - 8)));
-    return u32(0x4c + k);
+    if (u8(how) === 2) { h('91ae'); return k < 2 ? u32(0x44 + k) : NONE; }
+    if (u8(how) === 3) { h('91cb'); return k < 4 ? u32(0x66 + k) : NONE; }     // untested
+    if (u8(how) === 4) { h('91f8'); return k === 0 ? 0x70 : k === 1 ? 0x73 : NONE; }   // untested
+    if (u8(how) !== 0) return NONE;
+    if (k > 0x13) return NONE;
+    return k < 0x10 ? u32(0x4c + k) : u32(0x7a + k);
   });
   // 008b4d40 (thiscall on a competition; where to; ret 4): a text of it
   def(0x008b4d40, 1, 'u32', (R, t, out) => {
@@ -1555,7 +1555,7 @@
           r.esi = rec;
           m.w8(u32(rec + 0x4a), i);
           r.ebx = u32(i + 4);
-          if (i + 4 > rounds() && m.u8(u32(rec + 0x4f)) === 2) no(0x007e94a5);
+          if (i + 4 > rounds() && m.u8(u32(rec + 0x4f)) === 2) { h('94a5'); m.w8(u32(rec + 0x4f), 4); }
           c.A(0x007e9370, L);
           m.w16(u32(rec + 0x2a), m.u16(u32(day + 6)));
           m.w16(u32(rec + 0x28), m.u16(u32(day + 4)));
@@ -1630,7 +1630,22 @@
           }
           r.ebp = day;
           c.A(0x007e67c0, null, L, day);
-          if (c.x(c.X(stage, 0x34), 0x30) !== 0) no(0x007e980a);
+          // the last rounds of a league of a country: all at one time, when
+          // the day is a Saturday or a Sunday
+          if (c.x(c.X(stage, 0x34), 0x30) !== 0 && m.i8(u32(day + 0x11)) < rounds() - i8(m.u8(u32(E - 0x3d)))) {
+            h('9821');
+            const wd = r.ebx = c.A(0x00976090, day);
+            if ((wd & 0xffff) === 7 || (wd & 0xffff) === 1) {
+              h('9836');
+              for (let q = F.d(0x18); q !== 0;) {
+                const x = m.u32(q);
+                q = r.esi = m.u32(u32(q + 4));
+                F.w(0x10, q);
+                if (x === 0) break;                                         // untested
+                c.A(0x007b4400, m.u32(x), wd);
+              }
+            }
+          }
           let node = r.esi = F.d(0x18);
           F.w(0x10, node);
           while (node !== 0) {
@@ -1991,7 +2006,7 @@
     const r = regs(R, { eax: u32(E + 4), ebx: u32(t), esi: file, edi: out }), c = caller(R, u32(E - 0xc), r);
     m.w32(out, 0);
     if (c.a(0x009741b0, file, u32(E + 4)) === 0) no(0x00466ff4);
-    if (m.i16(u32(E + 4)) === -1) no(0x00467022);
+    if (m.i16(u32(E + 4)) === -1) return 1;
     if (c.a(0x00974210, file, u32(E + 8)) === 0) no(0x00466ff4);
     const i = m.i16(u32(E + 4));
     if (i < 0) no(0x00466ff4);
@@ -2369,7 +2384,16 @@
             r.ebx = lo(r.ebx, 1);
           }
         } while (c.a(0x00974730, FILE) === 0);
-        if ((r.ebx & 0xff) === 0) no(0x008b5e22);
+        if ((r.ebx & 0xff) === 0) {
+          // no table for that season in the file
+          h('5e22');
+          c.A(0x008b5640, LIST);
+          F.b(4, 0);
+          c.A(0x00401170, FILE);
+          F.w(4, NONE);
+          c.A(0x0097acb0, NAME);
+          return 0;
+        }
         r.ebp = u32(lo16(0, m.i8(u32(rule() + 0xb))) - 1);
         const ax = rule(), all = lo16(ax, m.i8(u32(ax + 0xa)));
         r.ebx = lo(r.ebx, 0);

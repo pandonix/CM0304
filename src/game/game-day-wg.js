@@ -966,8 +966,8 @@
       if (k1 === 0 || found(0x00d21e64)) return tail(0x00aeecc4, 0x30);
       return k1 === 8 ? tail(0x00c11d88, 0x30) : tail(0, 0x30, KIND_SHORT[k1] || NONE_);
     }
-    if (found(0x00d21e30)) throw notTaken('0074de80', 0x0074e627);
-    if (found(0x00d21e24)) throw notTaken('0074de80', 0x0074e672);
+    if (found(0x00d21e30)) return tail(m.u8(u32(th + 0x18)) !== 0 ? 0x00aec644 : 0x00c11aa0, 0x30, 0, true);
+    if (found(0x00d21e24)) return tail(m.u8(u32(th + 0x18)) !== 0 ? 0x00aec644 : 0x00c11a8c, 0x30, 0, true);
     if (found(0x00d21e50)) throw notTaken('0074de80', 0x0074e6c6);
     const kind = m.u32(u32(th + 0x14));
     if (m.u8(u32(th + 0x18)) !== 0) {                                       // 0074e937 (without 0074d810)
@@ -1025,7 +1025,17 @@
     if (strstr(R, opt, 0x00ab6844) !== 0) return fin(copy(8), 0x14);
     if (strstr(R, opt, 0x00ab657c) !== 0) return fin(copy(0x18), 0x24);    // untested
     const vf18 = (r) => (V(R, u32(E - 0x34), r, u32(th - 0xc), 0x18) & 0xff) !== 0;
-    if (strstr(R, opt, 0x00c12104) !== 0 && vf18(rb)) throw notTaken('00753c40', 0x00753d14);
+    if (strstr(R, opt, 0x00c12104) !== 0 && vf18(rb)) {                      // without the article before it
+      const ro = Object.assign({}, rb, { esi: out }), A = u32(E - 0x24), B = u32(E - 0x18), D = u32(E - 0x40);
+      copy(0x70, ro);
+      C(R, D, ro, 0x0097cd70, A, 0x00c120fc);
+      const same = C(R, D, ro, 0x0097a7e0, C(R, D, ro, 0x0097cb50, out, B, 0, 3), A) & 0xff;
+      C(R, D, ro, 0x0097acb0, B);
+      C(R, D, ro, 0x0097acb0, A);
+      if (same !== 0) m.w32(u32(out + 4), C(R, D, ro, 0x00481400, m.u32(u32(out + 4)), 0, 3));
+      if (m.u16(u32(m.u32(u32(out + 4)) + 4)) !== 0) return fin(0, 0x7c);
+      return fin(copy(0x18, ro), 0x24);
+    }
     if (strstr(R, opt, 0x00c120f0) !== 0 && vf18(rb)) {                    // untested
       const ro = Object.assign({}, rb, { esi: out });
       const r = copy(0x70, ro);
@@ -1431,7 +1441,7 @@
   offThunk(0x0076dc60, 0, 4, -0xcc, 0x0075f3a0);
   for (let i = 0; i < 5; i++) if (i !== 2) offThunk(0x0076dca0 + 0x10 * i, 0, 4, -0xcc, 0x0075f3b0 + 0x10 * i);
 
-  const api = { PORTS: P, SPEC };
+  const api = { PORTS: P, SPEC, strstr };
   if (node && module.exports) module.exports = api;
   else root.CMGameDayWg = api;
 })(this);

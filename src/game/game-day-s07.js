@@ -2309,6 +2309,10 @@
         if (m.u32(c.X(L, 0x24, i)) === x && m.u8(u32(c.X(L, 0x24, i) + 5)) === (k2 & 0xff)) { h('5b6d'); return; }   // untested
       }
     }
+    // operator new saves esi and edi (the places looked through): the round
+    // made next copies three bytes of that slot it never set
+    if (r.esi !== undefined && r.esi !== null) m.w32(u32(E - 0x1c), r.esi);
+    if (r.edi !== undefined && r.edi !== null) m.w32(u32(E - 0x20), r.edi);
     const e = c.A(NEW, null, 8);
     if (e !== 0) { m.w8(u32(e + 5), k2); m.w32(e, x); m.w8(u32(e + 4), kind); }
     c.X(L, 4, e);

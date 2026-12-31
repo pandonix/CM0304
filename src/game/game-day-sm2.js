@@ -126,9 +126,7 @@
   // the same called at esp, returning to ra: the return address and
   // _ftol's saved ebp stay below esp
   function ftolAt(R, esp, ra, x) {
-    R.m.w32(u32(esp - 4), ra);
-    saveReg(R, u32(esp - 8), 'ebp');
-    return ftol(x);
+    return B.ftolAt(R, u32(esp), ra, x);
   }
 
   const FREE = 0x00a3ff52, DATE = 0x00d54f98, DATE_VT = 0x00ab53bc, NOW = 0x00d54f9c, YEAR = 0x00d54f9e;
@@ -1153,8 +1151,9 @@
         q.b(0xb, m.u8(season));
         for (const k of [0, 1, 3]) c.X(list, 4, k);
         q.h(0xc, 1); q.b(0x11, 0); q.b(0x12, 0);
-        if (m.u16(u32(t + 0x7c)) !== 0x7d3) no(0x0088f853);
-        q.b(0x13, 1); q.b(0x14, 3); q.b(0x29, 2); q.b(0x2a, 0); q.b(0x2b, 0); q.b(0x15, 3); q.b(0x18, 1);
+        const year = m.u16(u32(t + 0x7c)), first = year === 0x7d3;
+        if (!first) h('f853');
+        q.b(0x13, first ? 1 : 0); q.b(0x14, 3); q.b(0x29, 2); q.b(0x2a, 0); q.b(0x2b, 0); q.b(0x15, 3); q.b(0x18, 1);
         c.A(0x007e4c10, o, 0x21, 3, (m.u8(u32(o + 0x13)) + 3) & 0xff);
         r.ebp = 0xffffffff;
         F.w(0x50, 0x00c267d8); F.w(0x54, 0x6f); F.w(0x58, 0xffffffff);
@@ -1162,8 +1161,14 @@
         c.A(0x007e4c60, o, 3, u32(S + 0x50));
         F.w(0x14, K2);
         F.b(0x120, 2);
-        c.A(0x007e46a0, P, 1, 3, 8, 0x7d0);
-        c.A(0x007e4780, P, 1, 3, 5, 0x7d1);
+        if (!first && c.a(0x007a8600, c.X(t, 0x100, 0, year)) !== 0) {
+          h('f8e3');
+          c.A(0x007e46a0, P, 1, 0x1b, 7, 0x7d0);
+          c.A(0x007e4780, P, 1, 0x1b, 4, 0x7d1);
+        } else {
+          c.A(0x007e46a0, P, 1, 3, 8, 0x7d0);
+          c.A(0x007e4780, P, 1, 3, 5, 0x7d1);
+        }
         c.A(0x007e1920, P, m.u8(u32(o + 0xa)));
         F.b(0x32, 1);
         c.A(0x007e19c0, P, 1, 0x5dc);

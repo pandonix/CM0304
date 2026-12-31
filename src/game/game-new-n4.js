@@ -166,7 +166,10 @@
     saveReg(R, u32(E - 0x10), 'edi');
     r.edi = n;
     m.w32(u32(E - 4), n);
-    if (i32(i) > -1) return no(0x0097c04b);
+    if (i32(i) > -1) {                                           // one unit (game-day-tx2.js)
+      if (i32(i) < n) c.A(0x0097bd00, r.ebp, i, c.A(0x00979850, null, m.u16(u32(m.u32(u32(node_ + 8)) + 2 * i))));
+      return u32(r.eax);
+    }
     if (n === 0) return u32(r.eax);
     saveReg(R, u32(E - 0x14), 'ebx');
     for (let k = 0; k < n; k++) {

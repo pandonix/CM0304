@@ -175,6 +175,22 @@ def check(paths, planted=None, keep=None):
     return all(r['same'] for r in rows)
 
 
+def watch_out(mc, server):
+    """a player's match open after a pass, stepped to its end as w2c_watch.py
+    does (no client is there, and the clock stands till then); -> calls"""
+    arr, n = server + 8, 0
+    arr = mc.u32(arr)
+    for x in [mc.u32(mc.u32(arr + 4) + 4 * i) for i in range(mc.u16(arr + 8))]:
+        k = 0
+        while mc.u32(x + 0x5c) != 5:
+            if k > 5000:
+                raise gamevm.OracleError('the session does not end')
+            mc.call(0x005b0d00, [1, 0], ecx=x, limit=200_000_000_000)
+            k += 1
+        n += k
+    return n
+
+
 def day(folder, name, tsv, planted=None, until=None):
     d, y = map(int, name.split('-'))
     leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
@@ -201,6 +217,7 @@ def day(folder, name, tsv, planted=None, until=None):
     vt = w0.vtable_names()
     names = {i: vt.get(mc.u32(p), '?') for i, p in procs.items()}
     names[0] = 'KERNEL'
+    server, stepped = procs[mc.u8(0x00d0d321)], 0
     t, n, start = time.time(), 0, w0.date(mc)[:2]
     # to the next day's start by the original's own calendar, not by our count
     while list(w0.date(mc))[:2] == list(start):
@@ -210,6 +227,7 @@ def day(folder, name, tsv, planted=None, until=None):
         if not mc.u8(game + 0xe0) or w0.main_loop_step(mc, procs, names=names):
             break
         n += 1
+        stepped += watch_out(mc, server)
     sec = time.time() - t
     got = mc.snapshot()
     left = outside(got, mb)
@@ -228,7 +246,7 @@ def day(folder, name, tsv, planted=None, until=None):
     if not same:
         with open(f'{tsv}.{name}.txt', 'w') as f:
             f.write('\n'.join([f'differs: {bad} {other}'] + at) + '\n')
-    print(f"{name}: {n} passes, {k} bytes differ, {pad} padding bytes, {sec:.0f} s, {'same' if same else 'DIFFERS ' + ', '.join(bad + other)}", flush=True)
+    print(f"{name}: {n} passes, {k} bytes differ, {pad} padding bytes, {sec:.0f} s, {f'{stepped} calls of a watched match, ' if stepped else ''}{'same' if same else 'DIFFERS ' + ', '.join(bad + other)}", flush=True)
     return 0
 
 

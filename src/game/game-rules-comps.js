@@ -745,6 +745,14 @@
     for (let p = u32(fmt), c; (c = b(p)); p = u32(p + 1)) {
       if (c !== 0x25) { out.push(c); continue; }
       // %d, or %ld (the same on this target)
+      if ([0x2e, 0x30, 0x4c, 0x66].every((q, i) => b(u32(p + 1 + i)) === q)) {     // %.0Lf: a double, a whole number here
+        const w = new DataView(new ArrayBuffer(8));
+        w.setUint32(4, u32(args[k++])); w.setUint32(0, u32(args[k++]));
+        if (!Number.isInteger(w.getFloat64(0))) throw new Error('sprintf: %.0Lf of a fraction not modelled');
+        for (const ch of BigInt(w.getFloat64(0)).toString()) out.push(ch.charCodeAt(0));
+        p = u32(p + 4);
+        continue;
+      }
       const l = b(u32(p + 1)) === 0x6c ? 1 : 0;
       const d = b(u32(p + 1 + l));
       if (d !== 0x64 && d !== 0x75) throw new Error('sprintf: conversion %' + String.fromCharCode(d) + ' not modelled');
@@ -2236,9 +2244,9 @@
   // 00ab5134) into a 0x400-byte stack buffer (E-0x400; only %d / %ld
   // formats are modelled, the result is far below the limit), then the
   // text set from it (0097cbb0).
-  def(0x0097cf80, 3, null, (R, _c, str, fmt, v) => {
+  def(0x0097cf80, 3, null, (R, _c, str, fmt, ...v) => {
     const E = R.sp, buf = u32(E - 0x400);
-    sprintfD(R, buf, fmt, v);
+    sprintfD(R, buf, fmt, ...v);
     return at(R, u32(E - 0x408), 0x0097cbb0, u32(str), buf);
   });
   // 0097d840 (text, number): -99..99 and 1950..2010 come from the tables

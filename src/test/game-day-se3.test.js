@@ -81,7 +81,7 @@ const PLANTS = [
   [at('p13960'), 'game-day-se3.js', 'c.A(0x007bafe0, t, L.a, 0x10);', ''],
   [at('p13960'), 'game-day-se3.js', '+ 0x48)) - R.m.i16(u32(R.m.u32(a) + 0x48))));', '+ 0x48)) + R.m.i16(u32(R.m.u32(a) + 0x48))));'],
   [at('p12312'), 'game-day-se3.js', 'k.legs(3, 2); k.done();', 'k.legs(2, 3); k.done();'],
-  [at('p12312'), 'game-day-s07.js', 'm.w32(u32(E - 0x14), 0x0082018e);', ''],
+  [at('p12312'), 'game-day-s07.js', 'm.w32(u32(p + 4 * k), v);\n    m.w8(u32(t + 8), n + 1);', 'm.w32(u32(p + 4 * k), v + 1);\n    m.w8(u32(t + 8), n + 1);'],
 ];
 for (const [k, [p, file, from, to]] of PLANTS.entries()) {
   test(`planted fault ${k + 1} (${file}, pass ${p[1]}) is reported`, { skip: !has(p[0]) && 'no ' + p[0] }, () => {
